@@ -1,5 +1,25 @@
 # llmcake
 
+```
+                 )
+                ( )
+               /   \
+              (  *  )
+               \___/
+            .-'~~~~~`-.
+           /  ~  ~  ~  \
+          |   (•   •)   |
+           \    \_/    /
+        .--'~~~~~~~~~`--.
+       /   ~  ~  ~  ~    \
+      |                  |
+       \                /
+    .--'~~~~~~~~~~~~~~~`--.
+   /      LLM  CAKE        \
+  |    kind words, slice    |
+   \_______________________/
+```
+
 llmcake gives a bot a slice of cake when a person is being courteous, celebratory, or congratulatory. Positive feedback is the only input.
 
 Bots get cake based on positive feedback.
