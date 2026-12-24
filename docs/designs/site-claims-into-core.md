@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | Draft |
+| Status | Done |
 | Owner | |
 | Repo and base | `llmcake` @ `main` `15b3056` (working tree has the uncommitted front page) |
 | Standards applied | reliable-go-systems, [llmcake-api](../../.grok/skills/llmcake-api/SKILL.md), [llmcake-vue](../../.grok/skills/llmcake-vue/SKILL.md) |
@@ -54,7 +54,7 @@ No route accepts `{"agent","cake":50}`.
 
 ## 4. Decisions needed
 
-[ADR-0001](../adr/0001-coins-are-awarded-slices.md), [ADR-0002](../adr/0002-gear-is-cosmetic.md), and [ADR-0003](../adr/0003-no-unearned-claim.md) are Proposed. Implementation waits until they are Accepted.
+[ADR-0001](../adr/0001-coins-are-awarded-slices.md), [ADR-0002](../adr/0002-gear-is-cosmetic.md), and [ADR-0003](../adr/0003-no-unearned-claim.md) are Accepted.
 
 ## 5. Plan
 

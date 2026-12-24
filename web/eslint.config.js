@@ -3,6 +3,10 @@ import pluginVue from 'eslint-plugin-vue'
 
 export default [
   { ignores: ['dist/**', 'dist-app/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'] },
+  {
+    files: ['vite.config.js'],
+    languageOptions: { globals: { process: 'readonly' } },
+  },
   js.configs.recommended,
   ...pluginVue.configs['flat/recommended'],
   {

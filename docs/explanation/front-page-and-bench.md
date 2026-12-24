@@ -9,6 +9,6 @@ The app serves two pages from one process.
 
 `scripts/assemble-web.sh` builds both and writes `web/dist`. The Go server's `--web` directory is that folder. Docker runs the same build.
 
-The front page **Enter the Bakery** link goes to `/app/`. The API card shows `llmcake claim` and `POST /v1/claims`. The shop, the starting balance of 1,250, and **Complete Sample Task (+50 Cake)** change only the page's memory. Reload and they are gone. They do not pass the kindness check and they do not write the ledger.
+The front page **Enter the Bakery** link goes to `/app/`. The API card shows `llmcake claim` and `POST /v1/claims`. The header balance, the shop, and the scoreboard read `GET /v1/balance`, `GET /v1/gear`, and `GET /v1/feed`. If those calls fail, the page says the bakery API is not reachable and does not invent a balance.
 
 The claim bench is the part a bot can trust. Its selectors and refusal sentences are what Playwright checks.

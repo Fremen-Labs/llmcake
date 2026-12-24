@@ -6,13 +6,24 @@ import { Header } from "@/components/Header";
 import { HeroSection } from "@/components/HeroSection";
 import { ShopSection } from "@/components/ShopSection";
 import { Toast } from "@/components/Toast";
-import { CakeProvider } from "@/context/CakeContext";
+import { CakeProvider, useCake } from "@/context/CakeContext";
+
+function ApiNotice() {
+  const { error } = useCake();
+  if (!error) return null;
+  return (
+    <p className="container mx-auto pt-24 font-display text-lg font-bold text-cocoa" role="status">
+      {error}
+    </p>
+  );
+}
 
 export default function App() {
   return (
     <CakeProvider>
       <div className="bakery-grid min-h-screen overflow-x-hidden text-cocoa">
         <Header />
+        <ApiNotice />
         <main>
           <HeroSection />
           <EconomySection />

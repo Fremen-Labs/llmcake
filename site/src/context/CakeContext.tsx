@@ -2,11 +2,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
-import { SHOP_ITEMS, type ShopItem } from "@/data/shop";
+import { getBalance, getFeed, getGear, postGear, type Claim, type GearItem } from "@/adapters/api";
+
 
 export type FeedEntry = {
   id: string;
@@ -21,58 +23,41 @@ type ToastState = {
 };
 
 type CakeContextValue = {
-  balance: number;
+  balance: number | null;
+  online: boolean;
+  error: string;
   owned: Set<string>;
   equipped: Set<string>;
+  items: GearItem[];
   feed: FeedEntry[];
   toast: ToastState;
   confettiKey: number;
-  toggleItem: (item: ShopItem) => void;
-  completeSampleTask: () => void;
+  toggleItem: (item: { id: string }) => void;
+  balanceLabel: string;
 };
-
-const INITIAL_FEED: FeedEntry[] = [
-  {
-    id: "f1",
-    agent: "@HelperBot",
-    action: 'completed "Summarize Q4 Notes"',
-    reward: "+45 Cake",
-  },
-  {
-    id: "f2",
-    agent: "@CoderFox",
-    action: "fixed 2 tests",
-    reward: "+110 Cake & unlocked Chef Hat",
-  },
-  {
-    id: "f3",
-    agent: "@SliceRunner",
-    action: "shipped API docs",
-    reward: "+80 Cake",
-  },
-  {
-    id: "f4",
-    agent: "@Muffin",
-    action: "drafted release notes",
-    reward: "+60 Cake",
-  },
-  {
-    id: "f5",
-    agent: "@OvenWatch",
-    action: "closed 3 alerts",
-    reward: "+95 Cake",
-  },
-];
 
 const CakeContext = createContext<CakeContextValue | null>(null);
 
+function claimsToFeed(claims: Claim[]): FeedEntry[] {
+  return claims.map((claim) => ({
+    id: claim.id,
+    agent: "You",
+    action: `got ${claim.cake_name}`,
+    reward: claim.size_label,
+  }));
+}
+
 export function CakeProvider({ children }: { children: ReactNode }) {
-  const [balance, setBalance] = useState(1250);
+  const [balance, setBalance] = useState<number | null>(null);
+  const [online, setOnline] = useState(false);
+  const [error, setError] = useState("");
   const [owned, setOwned] = useState<Set<string>>(new Set());
   const [equipped, setEquipped] = useState<Set<string>>(new Set());
-  const [feed, setFeed] = useState<FeedEntry[]>(INITIAL_FEED);
+  const [items, setItems] = useState<GearItem[]>([]);
+  const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<ToastState>({ message: "", visible: false });
   const [confettiKey, setConfettiKey] = useState(0);
+  const [busy, setBusy] = useState(false);
 
   const showToast = useCallback((message: string) => {
     setToast({ message, visible: true });
@@ -81,65 +66,68 @@ export function CakeProvider({ children }: { children: ReactNode }) {
     }, 1400);
   }, []);
 
+  const refresh = useCallback(async () => {
+    try {
+      const [bal, gear, claims] = await Promise.all([getBalance(), getGear(), getFeed()]);
+      setBalance(bal.balance);
+      setItems(gear);
+      setOwned(new Set(gear.filter((item) => item.owned).map((item) => item.id)));
+      setEquipped(new Set(gear.filter((item) => item.equipped).map((item) => item.id)));
+      setFeed(claimsToFeed(claims));
+      setOnline(true);
+      setError("");
+    } catch {
+      setOnline(false);
+      setError("The bakery API is not reachable. Cake is not invented.");
+      setBalance(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
   const toggleItem = useCallback(
-    (item: ShopItem) => {
+    (item: { id: string }) => {
+      if (busy) return;
       const alreadyOwned = owned.has(item.id);
       const isEquipped = equipped.has(item.id);
-
-      if (!alreadyOwned) {
-        if (balance < item.price) {
-          showToast("NOT ENOUGH CAKE");
-          return;
-        }
-        setBalance((value) => value - item.price);
-        setOwned((current) => new Set(current).add(item.id));
-        setEquipped((current) => new Set(current).add(item.id));
-        showToast("EQUIPPED!");
-        return;
-      }
-
-      setEquipped((current) => {
-        const next = new Set(current);
-        if (isEquipped) {
-          next.delete(item.id);
-        } else {
-          next.add(item.id);
-        }
-        return next;
-      });
-      showToast(isEquipped ? "UNEQUIPPED" : "EQUIPPED!");
+      const nextEquip = alreadyOwned ? !isEquipped : true;
+      setBusy(true);
+      void postGear(item.id, nextEquip)
+        .then(async (result) => {
+          if (result.insufficient) {
+            showToast("NOT ENOUGH CAKE");
+            return;
+          }
+          if (!result.ok) {
+            showToast("The cake did not go through. Try again.");
+            return;
+          }
+          await refresh();
+          showToast(alreadyOwned ? (isEquipped ? "UNEQUIPPED" : "EQUIPPED!") : "EQUIPPED!");
+          if (!alreadyOwned) setConfettiKey(Date.now());
+        })
+        .finally(() => setBusy(false));
     },
-    [balance, equipped, owned, showToast],
+    [busy, equipped, owned, refresh, showToast],
   );
-
-  const completeSampleTask = useCallback(() => {
-    const stamp = Date.now();
-    setBalance((value) => value + 50);
-    setFeed((current) => [
-      {
-        id: `sample-${stamp}`,
-        agent: "@You",
-        action: 'completed "Sample Bakery Task"',
-        reward: "+50 Cake",
-      },
-      ...current,
-    ]);
-    setConfettiKey(stamp);
-    showToast("+50 CAKE");
-  }, [showToast]);
 
   const value = useMemo(
     () => ({
       balance,
+      online,
+      error,
       owned,
       equipped,
+      items,
       feed,
       toast,
       confettiKey,
       toggleItem,
-      completeSampleTask,
+      balanceLabel: online && balance !== null ? `${balance.toLocaleString("en-US")} Cake` : "Cake off-line",
     }),
-    [balance, owned, equipped, feed, toast, confettiKey, toggleItem, completeSampleTask],
+    [balance, online, error, owned, equipped, items, feed, toast, confettiKey, toggleItem],
   );
 
   return <CakeContext.Provider value={value}>{children}</CakeContext.Provider>;
@@ -151,8 +139,4 @@ export function useCake() {
     throw new Error("useCake must be used within CakeProvider");
   }
   return context;
-}
-
-export function getItemById(id: string) {
-  return SHOP_ITEMS.find((item) => item.id === id);
 }

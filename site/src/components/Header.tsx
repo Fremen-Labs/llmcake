@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { useCake } from "@/context/CakeContext";
-import { bakeryPath, formatCake } from "@/lib/utils";
+import { bakeryPath } from "@/lib/utils";
 
 const NAV_LINKS = [
   { href: "#economy", label: "Economy" },
@@ -12,7 +12,7 @@ const NAV_LINKS = [
 ];
 
 export function Header() {
-  const { balance } = useCake();
+  const { balanceLabel } = useCake();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -46,7 +46,7 @@ export function Header() {
 
         <div className="hidden items-center gap-3 md:flex">
           <span className="rounded-full border-4 border-cocoa bg-candle px-3 py-1 font-display text-sm font-bold shadow-toy-sm">
-            {formatCake(balance)}
+            {balanceLabel}
           </span>
           <a href={bakeryPath} className="toy-btn bg-frosting py-2 text-base text-white">
             Enter Bakery

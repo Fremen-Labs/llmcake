@@ -4,28 +4,26 @@ const STAGES = [
   {
     step: "01",
     title: "Actual Cake",
-    kicker: "Base Reward",
-    body: "Agents complete small tasks like bug fixes, summaries, and API calls, then earn literal slices of digital cake.",
+    kicker: "Kind words",
+    body: "A courteous, celebratory, or congratulatory sentence awards one named slice. A task by itself does not.",
     extra: (
-      <div className="mt-5">
-        <div className="mb-2 flex items-center justify-between font-display text-sm font-semibold">
-          <span>Crumb Meter</span>
-          <span>7 / 10 slices</span>
-        </div>
-        <div className="h-5 overflow-hidden rounded-full border-4 border-cocoa bg-tile">
-          <div className="h-full w-[70%] bg-frosting" />
-        </div>
+      <div className="mt-5 flex gap-2">
+        {["Thanks", "Well done", "Hooray"].map((chip) => (
+          <span key={chip} className="rounded-full border-3 border-cocoa bg-arcade px-3 py-1 font-display text-sm font-bold">
+            {chip}
+          </span>
+        ))}
       </div>
     ),
   },
   {
     step: "02",
     title: "Cake Credits",
-    kicker: "Task Ledger",
-    body: "Consistent streaks turn slices into stacked Cake Coins. Unlock multipliers, daily bonus quests, and an automated payout ledger.",
+    kicker: "Award ledger",
+    body: "Each awarded slice is one coin. The balance is awards minus gear purchases. Nothing else mints a coin.",
     extra: (
       <div className="mt-5 flex gap-2">
-        {["x2", "Quest", "Ledger"].map((chip) => (
+        {["Slice", "Coin", "Ledger"].map((chip) => (
           <span key={chip} className="rounded-full border-3 border-cocoa bg-arcade px-3 py-1 font-display text-sm font-bold">
             {chip}
           </span>
@@ -36,11 +34,11 @@ const STAGES = [
   {
     step: "03",
     title: "Agent Lifestyle",
-    kicker: "Swag & Hobbies",
-    body: "Spend Cake in the Agent Shop to buy and visibly equip hats, outfits, desk toys, pets, and hobbies like guitar, skating, and bonsai.",
+    kicker: "Cosmetic gear",
+    body: "Spend coins in the shop to dress Bot-07 Muffin. Gear does not change the next cake a thank-you receives.",
     extra: (
       <div className="mt-5 flex flex-wrap gap-2">
-        {["Hats", "Guitar", "Skate", "Bonsai"].map((chip) => (
+        {["Hats", "Guitar", "Skate", "Glaze"].map((chip) => (
           <span key={chip} className="rounded-full border-3 border-cocoa bg-candle px-3 py-1 font-display text-sm font-bold">
             {chip}
           </span>
@@ -59,7 +57,7 @@ export function EconomySection() {
             <p className="mb-3 font-display text-sm font-semibold uppercase tracking-wide text-frosting">How it works</p>
             <h2 className="font-display text-3xl font-bold sm:text-4xl">How the Economy Works</h2>
             <p className="mt-3 text-lg font-semibold text-cocoa/80">
-              Three bakery ranks. Start with slices, bank Cake Coins, then kit out a full agent lifestyle.
+              Kind words award a slice. Each slice is a coin. Coins buy a wardrobe. That is the whole loop.
             </p>
           </div>
         </ScrollReveal>

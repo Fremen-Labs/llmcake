@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { AgentPreview } from "@/components/AgentPreview";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { useCake } from "@/context/CakeContext";
-import { RARITY_STYLES, SHOP_CATEGORIES, SHOP_ITEMS, type ShopCategory } from "@/data/shop";
+import { RARITY_STYLES, SHOP_CATEGORIES, SHOP_ITEMS, type Rarity, type ShopCategory } from "@/data/shop";
 import { cn } from "@/lib/utils";
 
 function ItemGlyph({ id }: { id: string }) {
@@ -33,12 +33,13 @@ function ItemGlyph({ id }: { id: string }) {
 }
 
 export function ShopSection() {
-  const { toggleItem, owned, equipped } = useCake();
+  const { toggleItem, owned, equipped, items: apiItems } = useCake();
   const [category, setCategory] = useState<ShopCategory>("All");
 
+  const catalog = apiItems.length > 0 ? apiItems : SHOP_ITEMS;
   const items = useMemo(
-    () => (category === "All" ? SHOP_ITEMS : SHOP_ITEMS.filter((item) => item.category === category)),
-    [category],
+    () => (category === "All" ? catalog : catalog.filter((item) => item.category === category)),
+    [category, catalog],
   );
 
   return (
@@ -87,7 +88,7 @@ export function ShopSection() {
                 >
                   <div className="mb-3 flex items-start justify-between gap-3">
                     <ItemGlyph id={item.id} />
-                    <span className={cn("rounded-full border-3 border-cocoa px-2 py-1 font-display text-xs font-bold", RARITY_STYLES[item.rarity])}>
+                    <span className={cn("rounded-full border-3 border-cocoa px-2 py-1 font-display text-xs font-bold", RARITY_STYLES[item.rarity as Rarity] ?? RARITY_STYLES.Common)}>
                       {item.rarity}
                     </span>
                   </div>

@@ -1,9 +1,9 @@
 import { useCake } from "@/context/CakeContext";
 import { SHOP_ITEMS } from "@/data/shop";
-import { formatCake } from "@/lib/utils";
+
 
 export function AgentPreview() {
-  const { equipped, balance } = useCake();
+  const { equipped, balanceLabel } = useCake();
   const has = (id: string) => equipped.has(id);
 
   return (
@@ -14,7 +14,7 @@ export function AgentPreview() {
           <h3 className="font-display text-2xl font-bold">Bot-07 “Muffin”</h3>
         </div>
         <div className="rounded-full border-4 border-cocoa bg-candle px-3 py-1 font-display text-sm font-bold shadow-toy-sm">
-          {formatCake(balance)}
+          {balanceLabel}
         </div>
       </div>
 

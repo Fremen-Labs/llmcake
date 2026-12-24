@@ -182,6 +182,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/balance:
+    get:
+      responses:
+        "200":
+          description: Awarded slices minus gear spend.
+  /v1/gear:
+    get:
+      responses:
+        "200":
+          description: Shop items with owned and equipped flags.
+  /v1/gear/{id}:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                equip:
+                  type: boolean
+      responses:
+        "201":
+          description: Purchased or equip toggled.
+        "422":
+          description: Not enough slices, or unequip of an unowned item.
+  /v1/feed:
+    get:
+      responses:
+        "200":
+          description: The local claim log. Same body as GET /v1/claims.
   /v1/health:
     get:
       responses:
