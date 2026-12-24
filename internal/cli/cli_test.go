@@ -105,6 +105,20 @@ func TestClaimStdout(t *testing.T) {
 	}
 }
 
+func TestMCPCommand(t *testing.T) {
+	home := t.TempDir()
+	out, errb, code := runClaim(t, home, []string{"mcp", "--home", home}, `{"jsonrpc":"2.0","id":1,"method":"ping"}`+"\n")
+	if code != 0 {
+		t.Fatalf("exit %d %q", code, errb)
+	}
+	if errb != "" {
+		t.Fatalf("stderr %q", errb)
+	}
+	if !strings.Contains(out, `"jsonrpc":"2.0"`) {
+		t.Fatalf("stdout %q", out)
+	}
+}
+
 func TestHomeFlagPositions(t *testing.T) {
 	homes := []func(home string) []string{
 		func(home string) []string { return []string{"--home", home, "claim", "thank", "you"} },

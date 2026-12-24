@@ -1,0 +1,6 @@
+# Project MCP. Grok loads this from the repo. make build also writes .mcp.json.
+[mcp_servers.llmcake]
+type = "stdio"
+command = "sh"
+args = ["scripts/llmcake-mcp.sh"]
+enabled = true

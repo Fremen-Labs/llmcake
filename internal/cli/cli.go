@@ -15,7 +15,7 @@ import (
 	"llmcake/internal/positive"
 )
 
-const usageLine = "llmcake: usage: llmcake [--home DIR] <claim|serve|health|version>\n"
+const usageLine = "llmcake: usage: llmcake [--home DIR] <claim|serve|mcp|health|version>\n"
 
 // Options wires process inputs. Tests replace the lookups and the catalog bytes.
 type Options struct {
@@ -79,6 +79,12 @@ func Run(ctx context.Context, opt Options) int {
 			return 1
 		}
 		return serve(ctx, opt, p)
+	case "mcp":
+		if len(p.words) != 0 {
+			fmt.Fprint(opt.Stderr, usageLine)
+			return 1
+		}
+		return runMCP(ctx, opt, p)
 	default:
 		fmt.Fprintf(opt.Stderr, "llmcake: unknown command %q\n", p.cmd)
 		return 1

@@ -10,6 +10,7 @@ GOBIN := $(CURDIR)/.tools
 build:
 	mkdir -p bin
 	go build -trimpath -ldflags="-s -w" -o bin/llmcake ./cmd/llmcake
+	sh scripts/hook-mcp.sh
 
 tools:
 	mkdir -p $(GOBIN)

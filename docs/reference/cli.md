@@ -14,6 +14,7 @@ The binary is `llmcake`. Exit codes:
 
 ```text
 llmcake [--home DIR] claim "their words"
+llmcake [--home DIR] mcp
 llmcake [--home DIR] serve [--web DIR]
 llmcake health
 llmcake version

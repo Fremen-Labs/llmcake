@@ -18,7 +18,7 @@ Exit code 2 means no cake. Do not rephrase just to win a cake.
 
 The local ledger stores the normalized feedback in the clear, because that text is the claim, and stores nothing else. Do not put secrets in the praise.
 
-`llmcake claim` prints one line and exits 0 when cake is awarded. Exit 2 means no cake. Agents that cannot spawn a process can `POST /v1/claims` on `127.0.0.1:8787` with `{"feedback":"..."}`. `make verify-fast` lints the tree and runs the security scans.
+`make build` compiles the binary and hooks MCP in this checkout (`.mcp.json`, `.cursor/mcp.json`). Restart the agent session after the first build. `llmcake claim` still prints one line and exits 0 when cake is awarded. Exit 2 means no cake. See [docs/how-to/connect-mcp.md](docs/how-to/connect-mcp.md). Agents that cannot spawn a process can `POST /v1/claims` on `127.0.0.1:8787` with `{"feedback":"..."}`. `make verify-fast` lints the tree and runs the security scans.
 
 The public front page is https://fremen-labs.github.io/llmcake/. The claim bench there can open, and awards still happen only where the Go API is running.
 

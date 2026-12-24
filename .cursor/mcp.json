@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "llmcake": {
+      "command": "sh",
+      "args": [
+        "scripts/llmcake-mcp.sh"
+      ]
+    }
+  }
+}

@@ -9,12 +9,14 @@ These pages follow [Diátaxis](https://diataxis.fr/): tutorials to learn, how-to
 ## How-to guides
 
 - [Run the app](how-to/run-the-app.md)
+- [Connect a bot with MCP](how-to/connect-mcp.md)
 - [Add a cake type](how-to/add-a-cake-type.md)
 
 ## Reference
 
 - [CLI](reference/cli.md)
 - [HTTP](reference/http.md)
+- [MCP](reference/mcp.md)
 
 ## Explanation
 

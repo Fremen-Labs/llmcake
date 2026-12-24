@@ -18,6 +18,10 @@ The container listens on `127.0.0.1:8787` only. Soteria uses 8766, 8770, and 878
 
 Stop it with `docker compose stop`. The ledger stays in `docker-data/`.
 
+## MCP
+
+See [Connect a bot with MCP](connect-mcp.md).
+
 ## Claim without the page
 
 ```bash
