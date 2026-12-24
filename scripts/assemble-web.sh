@@ -1,0 +1,18 @@
+#!/bin/sh
+# Build the front page and the claim bench into web/dist.
+# / is the React site. /app/ is the Vue claim bench.
+set -eu
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+npm --prefix site run build
+npm --prefix web run build
+
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+cp -R site/dist/. "$stage/"
+mkdir -p "$stage/app"
+cp -R web/dist-app/. "$stage/app/"
+rm -rf web/dist
+mkdir -p web/dist
+cp -R "$stage"/. web/dist/

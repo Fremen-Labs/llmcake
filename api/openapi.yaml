@@ -1,0 +1,290 @@
+openapi: 3.0.3
+info:
+  title: llmcake
+  version: "1"
+paths:
+  /v1/claims:
+    post:
+      summary: Award a cake for feedback.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                feedback:
+                  type: string
+      responses:
+        "201":
+          description: Cake awarded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+        "400":
+          description: The body is not a feedback string.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The body is longer than 4096 bytes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The feedback is no-cake.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many claim requests are in flight.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The claim could not be stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The ledger lock was busy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      summary: List awarded claims.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        "200":
+          description: Awarded claims.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimList"
+        "400":
+          description: The query is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/claims/{id}:
+    get:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One claim.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+        "404":
+          description: No such claim.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/cakes:
+    get:
+      responses:
+        "200":
+          description: The cake catalog, including cakes this install added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CakeList"
+    post:
+      summary: Add one cake type on this site.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Cake"
+      responses:
+        "201":
+          description: The cake is stored on this install and its sticker is local.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cake"
+        "409":
+          description: That cake id already exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The cake does not match the schema, or the text is not kind.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/cakes/{id}:
+    get:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One cake.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cake"
+        "404":
+          description: No such cake.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/cakes/{id}/svg:
+    get:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A local SVG sticker. It contains no cake name or description.
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+        "404":
+          description: No such cake.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/health:
+    get:
+      responses:
+        "200":
+          description: The process is answering.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+components:
+  schemas:
+    Claim:
+      type: object
+      properties:
+        id:
+          type: string
+        seq:
+          type: integer
+        created_unix_ms:
+          type: integer
+        feedback:
+          type: string
+        cake_id:
+          type: string
+        cake_name:
+          type: string
+        size:
+          type: string
+        size_label:
+          type: string
+        description:
+          type: string
+        origin:
+          type: string
+    ClaimList:
+      type: object
+      properties:
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/Claim"
+        rejected:
+          type: integer
+        skipped_version:
+          type: integer
+    Cake:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        origin:
+          type: string
+        region:
+          type: string
+        description:
+          type: string
+        shape:
+          type: string
+        layers:
+          type: integer
+        base:
+          type: string
+        filling:
+          type: string
+        frosting:
+          type: string
+        topping:
+          type: string
+        garnish:
+          type: string
+        colors:
+          $ref: "#/components/schemas/Colors"
+        source:
+          type: string
+    Colors:
+      type: object
+      properties:
+        crumb:
+          type: string
+        frosting:
+          type: string
+        filling:
+          type: string
+        accent:
+          type: string
+    CakeList:
+      type: object
+      properties:
+        cakes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Cake"
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        reason:
+          type: string
+    Health:
+      type: object
+      properties:
+        ok:
+          type: boolean

@@ -1,0 +1,355 @@
+package httpapi
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"sort"
+	"strconv"
+
+	"llmcake/internal/catalog"
+	"llmcake/internal/engine"
+	"llmcake/internal/id"
+	"llmcake/internal/ledger"
+	"llmcake/internal/pick"
+)
+
+// ClaimJSON is the award body for POST 201 and GET.
+type ClaimJSON struct {
+	ID            string `json:"id"`
+	Seq           uint64 `json:"seq"`
+	CreatedUnixMs int64  `json:"created_unix_ms"`
+	Feedback      string `json:"feedback"`
+	CakeID        string `json:"cake_id"`
+	CakeName      string `json:"cake_name"`
+	Size          string `json:"size"`
+	SizeLabel     string `json:"size_label"`
+	Description   string `json:"description"`
+	Origin        string `json:"origin"`
+}
+
+type claimsJSON struct {
+	Claims         []ClaimJSON `json:"claims"`
+	Rejected       int         `json:"rejected"`
+	SkippedVersion int         `json:"skipped_version"`
+}
+
+type cakesJSON struct {
+	Cakes []catalog.Cake `json:"cakes"`
+}
+
+func (s *Server) routes() {
+	s.mux.HandleFunc("/v1/claims", s.claims)
+	s.mux.HandleFunc("/v1/claims/{id}", s.claimByID)
+	s.mux.HandleFunc("/v1/cakes", s.cakes)
+	s.mux.HandleFunc("/v1/cakes/{id}/svg", s.cakeSVG)
+	s.mux.HandleFunc("/v1/cakes/{id}", s.cakeByID)
+	s.mux.HandleFunc("/v1/health", s.health)
+	s.mux.HandleFunc("/v1", s.missingV1)
+	s.mux.HandleFunc("/v1/", s.missingV1)
+	s.mux.HandleFunc("/", s.static)
+}
+
+func (s *Server) claims(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodPost:
+		s.postClaim(w, r)
+	case http.MethodGet:
+		s.listClaims(w, r)
+	default:
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+	}
+}
+
+func (s *Server) postClaim(w http.ResponseWriter, r *http.Request) {
+	select {
+	case s.sem <- struct{}{}:
+		defer func() { <-s.sem }()
+	default:
+		s.writeErr(w, http.StatusTooManyRequests, "busy", "")
+		return
+	}
+	// Unwrap so MaxBytesReader can set the server's too-large flag. The capture
+	// wrapper hides that method, and the connection would otherwise stay open.
+	r.Body = http.MaxBytesReader(underlyingWriter(w), r.Body, maxBodyBytes)
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			s.writeErr(w, http.StatusRequestEntityTooLarge, "too-large", "")
+			return
+		}
+		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
+		return
+	}
+	text, status, token, reason := parseFeedback(body)
+	if status != 0 {
+		s.writeErr(w, status, token, reason)
+		return
+	}
+	res, err := s.backend.Claim(r.Context(), text)
+	if err != nil {
+		s.claimErr(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusCreated, claimFromResult(res), "")
+}
+
+func parseFeedback(body []byte) (text string, status int, token, reason string) {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	var wrap struct {
+		Feedback json.RawMessage `json:"feedback"`
+	}
+	if err := dec.Decode(&wrap); err != nil || dec.More() {
+		return "", http.StatusBadRequest, "bad-request", ""
+	}
+	if wrap.Feedback == nil {
+		return "", http.StatusUnprocessableEntity, "no-cake", "empty"
+	}
+	raw := bytes.TrimSpace(wrap.Feedback)
+	if bytes.Equal(raw, []byte("null")) || len(raw) == 0 || raw[0] != '"' {
+		return "", http.StatusBadRequest, "bad-request", ""
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return "", http.StatusBadRequest, "bad-request", ""
+	}
+	if s == "" {
+		return "", http.StatusUnprocessableEntity, "no-cake", "empty"
+	}
+	return s, 0, "", ""
+}
+
+func (s *Server) listClaims(w http.ResponseWriter, r *http.Request) {
+	limit, order, ok := listQuery(r)
+	if !ok {
+		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
+		return
+	}
+	list, err := s.backend.List(r.Context())
+	if err != nil {
+		s.claimErr(w, err)
+		return
+	}
+	claims := make([]ClaimJSON, 0, len(list.Records))
+	cat := s.backend.Catalog()
+	for _, rec := range list.Records {
+		claims = append(claims, claimFromRecord(rec, cat))
+	}
+	sort.Slice(claims, func(i, j int) bool {
+		return lessClaim(claims[i], claims[j], order)
+	})
+	if len(claims) > limit {
+		claims = claims[:limit]
+	}
+	s.writeJSON(w, http.StatusOK, claimsJSON{
+		Claims:         claims,
+		Rejected:       list.Rejected,
+		SkippedVersion: list.SkippedVersion,
+	}, "")
+}
+
+func listQuery(r *http.Request) (limit int, order string, ok bool) {
+	limit = 50
+	if v := r.URL.Query().Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 200 {
+			return 0, "", false
+		}
+		limit = n
+	}
+	order = r.URL.Query().Get("order")
+	if order == "" {
+		order = "desc"
+	}
+	if order != "asc" && order != "desc" {
+		return 0, "", false
+	}
+	return limit, order, true
+}
+
+func lessClaim(a, b ClaimJSON, order string) bool {
+	if a.CreatedUnixMs != b.CreatedUnixMs {
+		if order == "asc" {
+			return a.CreatedUnixMs < b.CreatedUnixMs
+		}
+		return a.CreatedUnixMs > b.CreatedUnixMs
+	}
+	if a.Seq != b.Seq {
+		if order == "asc" {
+			return a.Seq < b.Seq
+		}
+		return a.Seq > b.Seq
+	}
+	if order == "asc" {
+		return a.ID < b.ID
+	}
+	return a.ID > b.ID
+}
+
+func (s *Server) claimByID(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	claimID := r.PathValue("id")
+	if !id.ValidHexID(claimID) {
+		s.writeErr(w, http.StatusNotFound, "not-found", "")
+		return
+	}
+	list, err := s.backend.List(r.Context())
+	if err != nil {
+		s.claimErr(w, err)
+		return
+	}
+	cat := s.backend.Catalog()
+	for _, rec := range list.Records {
+		if rec.ID == claimID {
+			s.writeJSON(w, http.StatusOK, claimFromRecord(rec, cat), "")
+			return
+		}
+	}
+	s.writeErr(w, http.StatusNotFound, "not-found", "")
+}
+
+func (s *Server) cakes(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		s.listCakes(w, r)
+	case http.MethodPost:
+		s.postCake(w, r)
+	default:
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+	}
+}
+
+func (s *Server) listCakes(w http.ResponseWriter, r *http.Request) {
+	seen := map[string]struct{}{}
+	cakes := []catalog.Cake{}
+	if cat := s.backend.Catalog(); cat != nil {
+		for _, ck := range cat.Cakes {
+			seen[ck.ID] = struct{}{}
+			cakes = append(cakes, ck)
+		}
+	}
+	custom, err := catalog.LoadCustom(s.backend.Home())
+	if err != nil {
+		s.writeErr(w, http.StatusInternalServerError, "internal", "")
+		return
+	}
+	for _, ck := range custom {
+		if _, ok := seen[ck.ID]; ok {
+			continue
+		}
+		cakes = append(cakes, ck)
+	}
+	s.writeJSON(w, http.StatusOK, cakesJSON{Cakes: cakes}, "")
+}
+
+func (s *Server) cakeByID(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	id := r.PathValue("id")
+	if !catalog.ValidID(id) {
+		s.writeErr(w, http.StatusNotFound, "not-found", "")
+		return
+	}
+	if cat := s.backend.Catalog(); cat != nil {
+		if ck, ok := cat.Get(id); ok {
+			s.writeJSON(w, http.StatusOK, ck, "")
+			return
+		}
+	}
+	ck, ok, err := catalog.FindCustom(s.backend.Home(), id)
+	if err != nil {
+		s.writeErr(w, http.StatusInternalServerError, "internal", "")
+		return
+	}
+	if !ok {
+		s.writeErr(w, http.StatusNotFound, "not-found", "")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, ck, "")
+}
+
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, healthJSON{OK: true}, "")
+}
+
+func (s *Server) missingV1(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodPost && r.Method != http.MethodHead {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	s.writeErr(w, http.StatusNotFound, "not-found", "")
+}
+
+func (s *Server) static(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	if !s.webOK {
+		if r.URL.Path == "/" {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, "The UI has not been built.\n")
+			return
+		}
+		http.NotFound(w, r)
+		return
+	}
+	http.FileServer(http.Dir(s.webDir)).ServeHTTP(w, r)
+}
+
+func claimFromResult(r engine.Result) ClaimJSON {
+	return ClaimJSON{
+		ID:            r.ID,
+		Seq:           r.Seq,
+		CreatedUnixMs: r.CreatedUnixMs,
+		Feedback:      r.FeedbackNorm,
+		CakeID:        r.CakeID,
+		CakeName:      r.CakeName,
+		Size:          r.Size,
+		SizeLabel:     r.SizeLabel,
+		Description:   r.Description,
+		Origin:        r.Origin,
+	}
+}
+
+func claimFromRecord(rec ledger.Record, cat *catalog.Catalog) ClaimJSON {
+	cj := ClaimJSON{
+		ID:            rec.ID,
+		Seq:           rec.Seq,
+		CreatedUnixMs: rec.CreatedUnixMs,
+		Feedback:      rec.Feedback,
+		CakeID:        rec.CakeID,
+		CakeName:      rec.CakeName,
+		Size:          rec.Size,
+		SizeLabel:     pick.Label(rec.Size),
+	}
+	if cat != nil {
+		if ck, ok := cat.Get(rec.CakeID); ok {
+			cj.Description = ck.Description
+			cj.Origin = ck.Origin
+		}
+	}
+	return cj
+}
+
+func dirExists(path string) bool {
+	if path == "" {
+		return false
+	}
+	fi, err := os.Stat(path)
+	return err == nil && fi.IsDir()
+}

@@ -3,5 +3,8 @@
 /docker-data/
 /web/node_modules/
 /web/dist/
+/web/dist-app/
+/site/node_modules/
+/site/dist/
 /web/playwright-report/
 /web/test-results/

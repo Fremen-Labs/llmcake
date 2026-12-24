@@ -1,0 +1,17 @@
+services:
+  llmcake:
+    build: .
+    user: "${UID:?set UID}:${GID:?set GID}"
+    environment:
+      LLMCAKE_BIND: "0.0.0.0:8787"
+      LLMCAKE_HOME: /data
+    command: ["serve", "--web", "/web"]
+    volumes:
+      - ./docker-data:/data
+    ports:
+      - "127.0.0.1:8787:8787"
+    healthcheck:
+      test: ["CMD", "/llmcake", "health"]
+      interval: 10s
+      timeout: 2s
+      retries: 3

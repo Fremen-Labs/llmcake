@@ -1,0 +1,160 @@
+// Package engine awards one cake for courteous, celebratory, or congratulatory feedback.
+package engine
+
+import (
+	"context"
+	"encoding/hex"
+	"fmt"
+	"time"
+
+	"llmcake/internal/catalog"
+	"llmcake/internal/clean"
+	"llmcake/internal/id"
+	"llmcake/internal/ledger"
+	"llmcake/internal/pick"
+	"llmcake/internal/positive"
+)
+
+// Result is the in-memory award. Wire JSON uses its own struct.
+type Result struct {
+	ID            string
+	CakeID        string
+	CakeName      string
+	Size          string
+	SizeLabel     string
+	Description   string
+	Origin        string
+	Seq           uint64
+	CreatedUnixMs int64
+	FeedbackNorm  string
+}
+
+// List is a ledger scan. Description and origin are joined by the caller.
+type List struct {
+	Records        []ledger.Record
+	Rejected       int
+	SkippedVersion int
+}
+
+// NoCakeError is a refusal. It is not an infrastructure failure and it is not persisted.
+type NoCakeError struct {
+	Reason string
+}
+
+func (e *NoCakeError) Error() string {
+	return "no-cake: " + e.Reason
+}
+
+// Engine shares one Claim implementation between the CLI and HTTP.
+type Engine struct {
+	home string
+	cat  *catalog.Catalog
+	lex  *positive.Lexicon
+	now  func() time.Time
+}
+
+// New binds a home directory, catalog, and lexicon. The catalog must be non-empty.
+func New(home string, cat *catalog.Catalog, lex *positive.Lexicon) (*Engine, error) {
+	if home == "" {
+		return nil, fmt.Errorf("engine: empty home")
+	}
+	if cat == nil || len(cat.Cakes) == 0 {
+		return nil, fmt.Errorf("engine: empty catalog")
+	}
+	if lex == nil {
+		return nil, fmt.Errorf("engine: empty lexicon")
+	}
+	return &Engine{home: home, cat: cat, lex: lex, now: time.Now}, nil
+}
+
+// SetClock replaces the award clock. A nil clock restores time.Now.
+func (e *Engine) SetClock(now func() time.Time) {
+	if now == nil {
+		e.now = time.Now
+		return
+	}
+	e.now = now
+}
+
+// Catalog returns the embedded catalog used for picks and joins.
+func (e *Engine) Catalog() *catalog.Catalog { return e.cat }
+
+// Home is the install directory. Custom cakes are stored there, not in the embedded catalog.
+func (e *Engine) Home() string {
+	if e == nil {
+		return ""
+	}
+	return e.home
+}
+
+// Claim normalizes and matches first. A refusal returns before the ledger lock
+// and does not create an install id. Any other error awards nothing.
+func (e *Engine) Claim(ctx context.Context, raw string) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, fmt.Errorf("claim: %w", err)
+	}
+	if clean.Bad(raw) {
+		return Result{}, &NoCakeError{Reason: clean.Reason}
+	}
+	norm, reason := positive.Normalize(raw)
+	if reason != "" {
+		return Result{}, &NoCakeError{Reason: string(reason)}
+	}
+	if reason = e.lex.Match(norm); reason != "" {
+		return Result{}, &NoCakeError{Reason: string(reason)}
+	}
+	var out Result
+	_, err := ledger.Append(ctx, e.home, func(install []byte, seq uint64) (ledger.Record, error) {
+		ms := e.now().UnixMilli()
+		if ms < 0 {
+			ms = 0
+		}
+		digest, hexID, err := id.Compute(install, seq, uint64(ms), norm)
+		if err != nil {
+			return ledger.Record{}, fmt.Errorf("claim: id: %w", err)
+		}
+		idx, err := pick.CakeIndex(digest, len(e.cat.Cakes))
+		if err != nil {
+			return ledger.Record{}, fmt.Errorf("claim: pick: %w", err)
+		}
+		cake := e.cat.Cakes[idx]
+		size := pick.Size(digest)
+		out = Result{
+			ID:            hexID,
+			CakeID:        cake.ID,
+			CakeName:      cake.Name,
+			Size:          size,
+			SizeLabel:     pick.Label(size),
+			Description:   cake.Description,
+			Origin:        cake.Origin,
+			Seq:           seq,
+			CreatedUnixMs: ms,
+			FeedbackNorm:  norm,
+		}
+		return ledger.Record{
+			V:             1,
+			ID:            hexID,
+			InstallID:     hex.EncodeToString(install),
+			Seq:           seq,
+			CreatedUnixMs: ms,
+			Feedback:      norm,
+			CakeID:        cake.ID,
+			CakeName:      cake.Name,
+			Size:          size,
+			CatalogSHA256: e.cat.SHA256,
+		}, nil
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	return out, nil
+}
+
+// List reads awarded lines. It does not create the install id or the home directory.
+func (e *Engine) List(ctx context.Context) (List, error) {
+	sc, err := ledger.Read(ctx, e.home)
+	if err != nil {
+		return List{}, fmt.Errorf("claim: read ledger: %w", err)
+	}
+	return List{Records: sc.Records, Rejected: sc.Rejected, SkippedVersion: sc.SkippedVersion}, nil
+}

@@ -1,17 +1,22 @@
 # syntax=docker/dockerfile:1
 
 FROM node:24-bookworm AS web
-WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci
-COPY web/ ./
-RUN npm run build
+WORKDIR /src
+COPY site/package.json site/package-lock.json site/
+COPY web/package.json web/package-lock.json web/
+RUN npm ci --prefix site && npm ci --prefix web
+COPY site site
+COPY web web
+COPY scripts/assemble-web.sh scripts/assemble-web.sh
+RUN sh scripts/assemble-web.sh
 
 FROM golang:1.27.5-bookworm AS build
 WORKDIR /src
 ENV CGO_ENABLED=0
 COPY go.mod ./
 COPY cmd ./cmd
+COPY internal ./internal
+COPY data ./data
 RUN go build -trimpath -ldflags="-s -w" -o /llmcake ./cmd/llmcake
 
 FROM scratch

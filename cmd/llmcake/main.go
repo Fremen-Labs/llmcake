@@ -3,32 +3,33 @@
 package main
 
 import (
-	"fmt"
+	"context"
 	"io"
 	"os"
+	"os/signal"
+	"syscall"
+
+	"llmcake/data"
+	"llmcake/internal/cli"
 )
 
-const version = "0.1.0"
+// version is overridden with -ldflags "-X main.version=...".
+var version = "dev"
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	os.Exit(run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: llmcake version")
-		return 1
-	}
-	switch args[0] {
-	case "-h", "--help", "help":
-		fmt.Fprintln(stderr, "usage: llmcake version")
-		return 0
-	case "version":
-		fmt.Fprintln(stdout, "llmcake "+version)
-		return 0
-	default:
-		fmt.Fprintf(stderr, "llmcake: unknown command %q\n", args[0])
-		fmt.Fprintln(stderr, "usage: llmcake version")
-		return 1
-	}
+func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return cli.Run(ctx, cli.Options{
+		Args:      args,
+		Stdin:     stdin,
+		Stdout:    stdout,
+		Stderr:    stderr,
+		Version:   version,
+		Phrases:   data.Phrases(),
+		LoadCakes: data.Cakes,
+	})
 }

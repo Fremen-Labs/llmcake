@@ -1,0 +1,89 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"llmcake/internal/engine"
+	"llmcake/internal/jsonx"
+)
+
+func claim(ctx context.Context, opt Options, p parsed) int {
+	feedback, code := feedbackText(opt, p.words)
+	if code != 0 {
+		return code
+	}
+	home, err := opt.homeDir(p)
+	if err != nil {
+		fmt.Fprintf(opt.Stderr, "llmcake: %s\n", err)
+		return 3
+	}
+	eng, err := opt.load(home)
+	if err != nil {
+		fmt.Fprintf(opt.Stderr, "llmcake: %s\n", err)
+		return 4
+	}
+	res, err := eng.Claim(ctx, feedback)
+	if err != nil {
+		return claimError(opt.Stderr, err)
+	}
+	name, err := jsonString(res.CakeName)
+	if err != nil {
+		fmt.Fprintf(opt.Stderr, "llmcake: %s\n", err)
+		return 4
+	}
+	fmt.Fprintf(opt.Stdout, "ok cake=%s size=%s name=%s\n", res.CakeID, res.Size, name)
+	return 0
+}
+
+func feedbackText(opt Options, words []string) (string, int) {
+	if len(words) > 0 {
+		return strings.Join(words, " "), 0
+	}
+	if opt.IsTerminal(opt.Stdin) {
+		fmt.Fprint(opt.Stderr, usageLine)
+		return "", 1
+	}
+	buf := make([]byte, 4097)
+	n, err := io.ReadFull(opt.Stdin, buf)
+	if err == nil {
+		fmt.Fprint(opt.Stderr, "llmcake: stdin too long\n")
+		return "", 3
+	}
+	if err != io.EOF && err != io.ErrUnexpectedEOF {
+		fmt.Fprintf(opt.Stderr, "llmcake: stdin: %s\n", err)
+		return "", 3
+	}
+	b := buf[:n]
+	if len(b) > 0 && b[len(b)-1] == '\n' {
+		b = b[:len(b)-1]
+		if len(b) > 0 && b[len(b)-1] == '\r' {
+			b = b[:len(b)-1]
+		}
+	}
+	return string(b), 0
+}
+
+func claimError(stderr io.Writer, err error) int {
+	var nc *engine.NoCakeError
+	if errors.As(err, &nc) {
+		fmt.Fprintf(stderr, "no-cake: %s\n", nc.Reason)
+		return 2
+	}
+	fmt.Fprintf(stderr, "llmcake: %s\n", err)
+	return 3
+}
+
+func jsonString(s string) (string, error) {
+	b, err := jsonx.Encode(s)
+	if err != nil {
+		return "", err
+	}
+	if len(b) == 0 || b[len(b)-1] != '\n' {
+		return "", fmt.Errorf("jsonx: encode missing newline")
+	}
+	return string(b[:len(b)-1]), nil
+}

@@ -1,0 +1,42 @@
+import type { Config } from "tailwindcss";
+
+export default {
+  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  theme: {
+    container: {
+      center: true,
+      padding: {
+        DEFAULT: "1.25rem",
+        sm: "1.5rem",
+        lg: "2.5rem",
+        xl: "3.5rem",
+      },
+      screens: {
+        "2xl": "1280px",
+      },
+    },
+    extend: {
+      fontFamily: {
+        display: ["Fredoka", "Nunito", "system-ui", "sans-serif"],
+        sans: ["Nunito", "system-ui", "sans-serif"],
+      },
+      colors: {
+        cream: "#FFF7EA",
+        tile: "#F3E6D3",
+        frosting: "#FF4D8D",
+        arcade: "#2EC4FF",
+        candle: "#FFC82C",
+        cocoa: "#2A1B2E",
+      },
+      boxShadow: {
+        toy: "4px 4px 0px #2A1B2E",
+        "toy-sm": "3px 3px 0px #2A1B2E",
+        "toy-press": "2px 2px 0px #2A1B2E",
+      },
+      borderWidth: {
+        3: "3px",
+      },
+    },
+  },
+  plugins: [],
+} satisfies Config;
