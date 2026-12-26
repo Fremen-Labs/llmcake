@@ -1,0 +1,8 @@
+type: feature
+component: backend
+title: The Bakery Below hidden 1989 DikuMUD & 8-bit Web Audio chiptune synth
+customerImpact: Players can discover a hidden 1989 text MUD with shared persistent room graffiti, chat, who presence, ANSI-colored CRT terminal, live mini ASCII map, and synthesized 8-bit chiptune music.
+author: jonathan
+description: |
+  Adds internal/cartridge/mud, BakeryMudTerminal.vue, and web/src/audio/chiptune.js
+  (100% browser Web Audio API 4-track synthesizer and SFX with zero external assets).

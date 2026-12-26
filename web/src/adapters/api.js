@@ -282,3 +282,107 @@ export async function postTreat(treatId) {
     treat: null,
   }
 }
+
+export async function getCartridges(includeHidden = false) {
+  const suffix = includeHidden ? '?include_hidden=true' : ''
+  const response = await globalThis.fetch('/v1/cartridges' + suffix, {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error('cartridges failed')
+  const body = await readJson(response)
+  if (!body || !Array.isArray(body.cartridges)) throw new Error('cartridges failed')
+  return body
+}
+
+export async function postCartridgeUnlock(id) {
+  const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/unlock', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({}),
+  })
+  const body = await readJson(response)
+  if (response.ok) return { ok: true, data: body }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'unlock-failed',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+  }
+}
+
+export async function postCartridgeSession(id, payload = {}) {
+  const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/sessions', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+  const body = await readJson(response)
+  if (response.ok) return { ok: true, session: body }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'session-failed',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+  }
+}
+
+export async function postCartridgeAction(id, sessionId, action) {
+  const response = await globalThis.fetch(
+    '/v1/cartridges/' + encodeURIComponent(id) + '/sessions/' + encodeURIComponent(sessionId) + '/actions',
+    {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(action),
+    },
+  )
+  const body = await readJson(response)
+  if (response.ok) return { ok: true, data: body }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'action-failed',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+  }
+}
+
+export async function getCartridgeLeaderboard(id) {
+  const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/leaderboard', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) return []
+  const body = await readJson(response)
+  return body && Array.isArray(body.entries) ? body.entries : []
+}
+
+export async function postCartridgeExpand(id, upgrade) {
+  const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/expand', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ upgrade }),
+  })
+  const body = await readJson(response)
+  if (response.ok) return { ok: true, data: body }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'expand-failed',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+  }
+}
+
+export async function getCartridgeAwards() {
+  const response = await globalThis.fetch('/v1/cartridges/awards', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) return { awards: [], stats: {}, unlocked_count: 0, total_count: 0 }
+  const body = await readJson(response)
+  return body || { awards: [], stats: {}, unlocked_count: 0, total_count: 0 }
+}

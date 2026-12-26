@@ -377,6 +377,156 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /v1/cartridges/awards:
+    get:
+      summary: List all persistent Cartridge Arcade achievements, unlock progress, and lifetime stats
+      responses:
+        "200":
+          description: Trophy Case awards and cumulative stats
+  /v1/cartridges:
+    get:
+      summary: List playable cartridges, unlock progress, and avatar presets
+      parameters:
+        - name: include_hidden
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Cartridge catalog and player unlock progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartridgesList"
+  /v1/cartridges/{id}/unlock:
+    post:
+      summary: Unlock a cartridge once the earned slice threshold is met
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cartridge unlocked
+        "402":
+          description: Insufficient earned cake slices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/cartridges/{id}/expand:
+    # Supports both dungeon-crawler (crypt_size, bakery_horde, gilded_pantry)
+    # and hidden-mud (outer_districts, fortress_blueprints, survivor_network) at 3 / 6 / 10 slices per tier.
+    post:
+      summary: Spend wallet cake slices to permanently expand Sugar Crypt (bigger levels, more baddies, more awards)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                upgrade:
+                  type: string
+                  enum: [crypt_size, bakery_horde, gilded_pantry]
+      responses:
+        "200":
+          description: Expansion tier upgraded and wallet balance updated
+        "402":
+          description: Insufficient wallet slices
+  /v1/cartridges/{id}/sessions:
+    post:
+      summary: Start a new cartridge session (human or bot)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartCartridgeSessionRequest"
+      responses:
+        "201":
+          description: Session created with cake attribution and avatar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartridgeSession"
+  /v1/cartridges/{id}/sessions/{sessionId}:
+    get:
+      summary: Fetch current cartridge session state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartridgeSession"
+  /v1/cartridges/{id}/sessions/{sessionId}/actions:
+    post:
+      summary: Execute one turn or command in a cartridge session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartridgeActionRequest"
+      responses:
+        "200":
+          description: Updated session state, events, and SFX hints
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartridgeActionResponse"
+  /v1/cartridges/{id}/leaderboard:
+    get:
+      summary: Top scores for a cartridge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Leaderboard entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartridgeLeaderboard"
 components:
   schemas:
     Claim:
@@ -474,6 +624,11 @@ components:
       properties:
         ok:
           type: boolean
+    AvatarSpec:
+      type: object
+      properties:
+        version:
+          type: integer
     GearCatalog:
       type: object
       properties:
@@ -494,6 +649,166 @@ components:
           type: string
         name:
           type: string
+        title:
+          type: string
+        palette:
+          type: object
+          additionalProperties:
+            type: string
+        grid:
+          type: array
+          items:
+            type: string
+        headgear:
+          type: string
+        accessory:
+          type: string
+    AttributedCake:
+      type: object
+      properties:
+        slice_id:
+          type: string
+        seq:
+          type: integer
+        cake_id:
+          type: string
+        cake_name:
+          type: string
+        origin:
+          type: string
+        role:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+    CartridgeMeta:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        subtitle:
+          type: string
+        genre:
+          type: string
+        unlock_slices:
+          type: integer
+        hidden:
+          type: boolean
+        discovery_hint:
+          type: string
+        bot_playable:
+          type: boolean
+        human_playable:
+          type: boolean
+        music_track:
+          type: string
+        version:
+          type: string
+        unlocked:
+          type: boolean
+        slices_earned:
+          type: integer
+        slices_needed:
+          type: integer
+    CartridgesList:
+      type: object
+      properties:
+        cartridges:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartridgeMeta"
+        slices_earned:
+          type: integer
+        default_avatar:
+          $ref: "#/components/schemas/AvatarSpec"
+        avatar_presets:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvatarSpec"
+    StartCartridgeSessionRequest:
+      type: object
+      properties:
+        player_name:
+          type: string
+        avatar_id:
+          type: string
+        avatar:
+          $ref: "#/components/schemas/AvatarSpec"
+        seed_override:
+          type: integer
+    CartridgeSession:
+      type: object
+      properties:
+        id:
+          type: string
+        cartridge_id:
+          type: string
+        status:
+          type: string
+        turn:
+          type: integer
+        score:
+          type: integer
+        player_name:
+          type: string
+        seed:
+          type: integer
+        avatar:
+          $ref: "#/components/schemas/AvatarSpec"
+        avatar_ascii:
+          type: array
+          items:
+            type: string
+        attributed_cakes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttributedCake"
+        state:
+          type: object
+        log:
+          type: array
+          items:
+            type: string
+    CartridgeActionRequest:
+      type: object
+      properties:
+        type:
+          type: string
+        dir:
+          type: string
+        command:
+          type: string
+        item:
+          type: string
+        target:
+          type: string
+    CartridgeActionResponse:
+      type: object
+      properties:
+        session:
+          $ref: "#/components/schemas/CartridgeSession"
+        events:
+          type: array
+          items:
+            type: string
+        sfx:
+          type: array
+          items:
+            type: string
+        music_track:
+          type: string
+    CartridgeLeaderboard:
+      type: object
+      properties:
+        cartridge_id:
+          type: string
+        entries:
+          type: array
+          items:
+            type: object
         price:
           type: integer
         cost:

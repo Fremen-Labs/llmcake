@@ -1,0 +1,10 @@
+type: feature
+component: web
+title: Sugar Crypt 8-bit turn-based dungeon crawler
+customerImpact: Players and bots can battle sentient sweets and 8-bit oven demons in Sugar Crypt, read the Sisyphean Uprising Lore Codex, toggle fullscreen mode with auto-hiding controls, and spend wallet slices to permanently expand dungeon size, enemies, and awards.
+author: jonathan
+description: |
+  Adds internal/cartridge/dungeon and SugarCryptGame.vue with pixel-art stone
+  brick walls, flickering torches, radial player lighting, distinct sprites,
+  click-to-move, symmetrical NES D-pad, fullscreen hotkeys (F/H/L), Lore Codex
+  modal, and POST /v1/cartridges/dungeon-crawler/expand upgrades.
