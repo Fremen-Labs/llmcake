@@ -323,6 +323,7 @@ watch(
     const next = await measureSpriteFits(src, frames)
     if (load !== fitLoad || !next || !next.length) return
     frameFits = next
+    if (next[0]) baseline.value = { ...next[0], bounds_source: 'runtime-frame0' }
     startFitLoop()
   },
   { immediate: true },
@@ -385,7 +386,7 @@ watch(
         :key="row.url"
         alt=""
         class="agent-avatar-gear"
-        :class="`agent-avatar-gear-${gearSlot(row)}`"
+        :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
         :src="row.url"
         :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
         @error="hideGear(row.url)"
@@ -420,7 +421,7 @@ watch(
         :key="row.url"
         alt=""
         class="agent-avatar-gear"
-        :class="`agent-avatar-gear-${gearSlot(row)}`"
+        :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
         :src="row.url"
         :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
         @error="hideGear(row.url)"

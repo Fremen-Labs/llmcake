@@ -260,6 +260,46 @@ function findNeckY(data, w, h, full, bh) {
   return full.miny + Math.round(bh * 0.22)
 }
 
+function findShoulderY(data, w, h, full, bh) {
+  const torsoW = medianSpan(data, w, h, full.miny + Math.round(bh * 0.52), full.miny + Math.round(bh * 0.78)) || 1
+  const target = Math.max(12, Math.round(torsoW * 0.58))
+  const need = Math.max(5, Math.round(bh * 0.035))
+  const peakNeed = Math.max(14, Math.round(torsoW * 0.45))
+  const neckStart = full.miny + Math.round(bh * 0.16)
+  const neckEnd = Math.min(full.maxy, full.miny + Math.round(bh * 0.58))
+  let peak = 0
+  for (let y = full.miny; y < neckStart; y += 1) {
+    const rw = rowWidth(data, w, y)
+    if (rw > peak) peak = rw
+  }
+  let neck = null
+  let dropRun = 0
+  for (let y = neckStart; y <= neckEnd; y += 1) {
+    const rw = rowWidth(data, w, y)
+    if (rw > peak) {
+      peak = rw
+      dropRun = 0
+    } else if (neck == null && peak >= peakNeed && rw > 0 && rw <= peak * 0.7) {
+      dropRun += 1
+      if (dropRun >= 2) neck = y - 1
+    } else {
+      dropRun = 0
+    }
+  }
+  const start = neck != null ? neck : full.miny + Math.round(bh * 0.22)
+  const end = Math.min(full.maxy, full.miny + Math.round(bh * 0.78))
+  let run = 0
+  for (let y = start; y <= end; y += 1) {
+    if (rowWidth(data, w, y) >= target) {
+      run += 1
+      if (run >= need) return y - need + 1
+    } else {
+      run = 0
+    }
+  }
+  return start
+}
+
 function findHipY(data, w, h, full, bh) {
   const sampleTop = Math.max(full.miny, full.maxy - Math.max(6, Math.round(bh * 0.18)))
   const legW = medianSpan(data, w, h, sampleTop, full.maxy + 1) || 1
@@ -285,8 +325,11 @@ export function fitFromImageData(data, w, h) {
   const y = (t) => full.miny + Math.round(bh * t)
   const neckY = findNeckY(data, w, h, full, bh)
   const hipY = Math.max(neckY + 8, findHipY(data, w, h, full, bh))
+  const shoulderY = Math.min(hipY - 8, Math.max(full.miny, findShoulderY(data, w, h, full, bh)))
+  const shoulderBot = Math.min(hipY, shoulderY + Math.max(6, Math.round(bh * 0.08)))
   const head = bandBoxRange(data, w, h, full.miny, neckY) || full
   const chest = bandBoxRange(data, w, h, neckY, hipY) || full
+  const shoulders = bandBoxRange(data, w, h, shoulderY, shoulderBot) || chest
   const chestBand = bandBoxRange(data, w, h, y(0.4), y(0.68)) || full
   const grip = bandBoxRange(data, w, h, y(0.46), y(0.74)) || chestBand
   const held = rightHand(data, w, h, y(0.3), y(0.78), chestBand.maxx + 1)
@@ -296,6 +339,7 @@ export function fitFromImageData(data, w, h) {
   const legsWOld = medianSpan(data, w, h, y(0.78), full.maxy + 1) || legsW
   const headH = Math.max(8, neckY - full.miny)
   const torsoH = Math.max(12, hipY - neckY)
+  const shoulderW = medianSpan(data, w, h, shoulderY, shoulderBot) || chestW
   const garmentW = Math.max(28, Math.min(Math.max(legsW * 1.55, headW * 1.05), bh * 0.4))
   const bottomsW = Math.max(28, Math.min(Math.max(legsWOld * 1.45, bh * 0.28), bh * 0.36))
   const bottomsTop = full.miny + Math.round(bh * 0.54)
@@ -325,6 +369,12 @@ export function fitFromImageData(data, w, h) {
       left: pct(boxCX(head)),
       width: pct(garmentW),
       height: pct(torsoH),
+    },
+    cape: {
+      top: pct(shoulderY),
+      left: pct(boxCX(shoulders)),
+      width: pct(Math.max(22, Math.round(shoulderW * 1.18))),
+      height: pct(Math.max(16, hipY - shoulderY)),
     },
     hand: {
       top: pct(held ? held.y : grip.miny + (grip.maxy - grip.miny) * 0.08),
@@ -531,7 +581,9 @@ const HAND_GRIPS = {
 }
 const HEAD_SKUS = { 'chef-hat': true, 'ball-cap': true, 'beanie': true, 'bucket-hat': true, 'visor': true, 'bandana': true, 'paper-toque': true, 'beret': true, 'headband-ears': true, 'party-cone': true, 'chef-cloche': true, 'crown-crumb': true }
 const EYE_SKUS = { 'studio-headphones': true, 'round-glasses': true, 'sleep-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'visor-tint': true, 'heart-frames': true, 'earmuffs': true, 'gold-monocle': true, 'aviators': true }
-const TOP_SKUS = { 'cozy-apron': true, 'strawberry-bomber': true, 'jean-vest': true, 'work-shirt': true, 'hoodie': true, 'cardigan': true, 'baker-coat': true, 'overalls-bib': true, 'pinafore': true, 'raincoat': true, 'puffer-vest': true, 'varsity-letter': true, 'cape': true, 'trench-coat': true }
+const TOP_SKUS = { 'cozy-apron': true, 'strawberry-bomber': true, 'jean-vest': true, 'work-shirt': true, 'hoodie': true, 'cardigan': true, 'baker-coat': true, 'overalls-bib': true, 'pinafore': true, 'raincoat': true, 'puffer-vest': true, 'varsity-letter': true, 'trench-coat': true }
+const VEST_APRON_SKUS = { 'cozy-apron': true, 'jean-vest': true, 'puffer-vest': true, pinafore: true, 'overalls-bib': true }
+const COAT_SKUS = { 'strawberry-bomber': true, 'work-shirt': true, hoodie: true, cardigan: true, 'baker-coat': true, raincoat: true, 'varsity-letter': true, 'trench-coat': true }
 const BOTTOM_SKUS = { 'cargo-pants': true, 'pleated-skirt': true, 'cozy-joggers': true, 'apron-skirt': true, 'jean-shorts': true, 'baker-trousers': true, 'track-pants': true, 'overall-pants': true, 'denim-skirt': true, 'tennis-skirt': true, 'cargo-shorts': true, 'painter-pants': true, 'tutu': true, 'culottes': true, 'skater-skirt': true, 'wide-leg-jeans': true, 'maxi-skirt': true }
 const GARMENT_CONTENT = {
   'chef-hat': { x: 6, y: 6, w: 20, h: 16 },
@@ -599,9 +651,20 @@ function fitForSku(sku, slot, fit) {
   if (!fit || !fit.head) return null
   if (HEAD_SKUS[sku] && fit.head) return fit.head
   if (EYE_SKUS[sku] && fit.eyewear) return fit.eyewear
+  if (sku === 'cape' && fit.cape) return fit.cape
   if (TOP_SKUS[sku] && fit.clothing) return fit.clothing
   if (BOTTOM_SKUS[sku] && fit.feet) return fit.feet
   return slot && fit[slot] ? fit[slot] : null
+}
+
+function clothingFitForSku(sku, fitted) {
+  if (!fitted || !fitted.height || !fitted.top) return fitted
+  const dropRatio = COAT_SKUS[sku] ? 0.22 : (VEST_APRON_SKUS[sku] ? 0.1 : 0)
+  if (!dropRatio) return fitted
+  const top = pctNum(fitted.top)
+  const height = pctNum(fitted.height)
+  const drop = height * dropRatio
+  return { ...fitted, top: `${top + drop}%`, height: `${height - drop}%` }
 }
 
 function garmentBoxStyle(sku, fitted) {
@@ -618,10 +681,43 @@ function garmentBoxStyle(sku, fitted) {
   }
 }
 
+const FIT_SLOTS = ['head', 'eyewear', 'neck', 'clothing', 'cape', 'hand', 'feet']
+
+function shiftPct(value, delta) {
+  if (value == null || value === '') return value
+  const n = parseFloat(value)
+  if (!finite(n)) return value
+  return `${n + delta}%`
+}
+
+function stickSlot(live, stable, dx, dy) {
+  const src = stable || live
+  if (!src) return null
+  if (!dx && !dy) return src
+  return {
+    ...src,
+    top: shiftPct(src.top, dy),
+    left: shiftPct(src.left, dx),
+    right: shiftPct(src.right, dx),
+    bottom: shiftPct(src.bottom, dy),
+  }
+}
+
+function stickFit(current, baseline) {
+  if (!baseline || !baseline.head) return current || baseline || null
+  if (!current) return baseline
+  const delta = frameDelta(current, baseline)
+  const next = { ...baseline }
+  if (finite(current.min_y)) next.min_y = current.min_y
+  if (finite(current.center_x)) next.center_x = current.center_x
+  for (const slot of FIT_SLOTS) next[slot] = stickSlot(current[slot], baseline[slot], delta.x, delta.y)
+  return next
+}
+
 function fittedOverlayStyle(item, offsets, fit) {
   const slot = item.anchor || item.slot
   const sku = item.sku || ''
-  const fitted = fitForSku(sku, slot, fit)
+  const fitted = clothingFitForSku(sku, fitForSku(sku, slot, fit))
   if (!fitted) return null
   const nudge = resolveCharNudge(offsets && offsets[slot])
   const mapped = Boolean(GARMENT_CONTENT[sku])
@@ -660,7 +756,8 @@ export function overlayStyle(sku, offsets, fit, baseline) {
     scale: row.scale || 1,
     rotation_deg: 0,
   }
-  return fittedOverlayStyle(item, offsets, fit) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit)
+  const stuck = stickFit(fit, baseline)
+  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit)
 }
 
 export const gearGlyphs = {
@@ -1099,5 +1196,6 @@ export function overlaysFromManifest(ids, items) {
 export function pngOverlayStyle(item, offsets, fit, baseline) {
   if (!item) return {}
   const slot = item.anchor || item.slot
-  return fittedOverlayStyle(item, offsets, fit) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {}
+  const stuck = stickFit(fit, baseline)
+  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {}
 }

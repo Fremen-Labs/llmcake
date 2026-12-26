@@ -712,9 +712,30 @@ export function GearLayers({
           <div className={`gear-aura${treatIds.includes("frosting-refill") ? " shimmer" : ""}${treatIds.includes("hobby-club") ? " notes" : ""}`} />
         ) : null}
       </div>
+      <div className="gear-layer gear-layer-back" aria-hidden="true">
+        {equippedIds.map((id) => {
+          if (id !== "cape" || skipIds.includes(id)) return null;
+          const meta = gearOverlays[id];
+          const style = overlayStyle(id, offsets, fit, baseline);
+          if (!meta || !style) return null;
+          return (
+            <svg
+              key={id}
+              className="gear-item"
+              data-sku={id}
+              data-slot={meta.slot}
+              style={style}
+              viewBox="0 0 16 16"
+              shapeRendering="crispEdges"
+            >
+              <Glyph id={id} />
+            </svg>
+          );
+        })}
+      </div>
       <div className="gear-layer gear-layer-body" aria-hidden="true">
         {equippedIds.map((id) => {
-          if (skipIds.includes(id)) return null;
+          if (id === "cape" || skipIds.includes(id)) return null;
           const meta = gearOverlays[id];
           const style = overlayStyle(id, offsets, fit, baseline);
           if (!meta || !style) return null;

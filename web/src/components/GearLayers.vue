@@ -44,6 +44,9 @@ const worn = computed(() =>
     .filter((row) => row.meta && row.style && !props.skipIds.includes(row.id)),
 )
 
+const wornBack = computed(() => worn.value.filter((row) => row.id === 'cape'))
+const wornFront = computed(() => worn.value.filter((row) => row.id !== 'cape'))
+
 const showFx = computed(() => props.clip === 'celebrate' || props.clip === 'victory' || props.treatIds.length > 0)
 </script>
 
@@ -59,11 +62,38 @@ const showFx = computed(() => props.clip === 'celebrate' || props.clip === 'vict
     />
   </div>
   <div
+    class="gear-layer gear-layer-back"
+    aria-hidden="true"
+  >
+    <svg
+      v-for="row in wornBack"
+      :key="row.id"
+      class="gear-item"
+      :data-sku="row.id"
+      :data-slot="row.meta.slot"
+      :style="row.style"
+      viewBox="0 0 16 16"
+      shape-rendering="crispEdges"
+    >
+      <rect
+        v-for="(cell, idx) in row.cells"
+        :key="`${row.id}-${idx}`"
+        :x="cell[0]"
+        :y="cell[1]"
+        :width="cell[2]"
+        :height="cell[3]"
+        :fill="cell[4]"
+        :stroke="cell[5] ? '#2a1b2e' : 'none'"
+        :stroke-width="cell[5] ? 1 : 0"
+      />
+    </svg>
+  </div>
+  <div
     class="gear-layer gear-layer-body"
     aria-hidden="true"
   >
     <svg
-      v-for="row in worn"
+      v-for="row in wornFront"
       :key="row.id"
       class="gear-item"
       :data-sku="row.id"

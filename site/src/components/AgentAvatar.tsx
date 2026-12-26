@@ -194,7 +194,10 @@ export function AgentAvatar({
       if (!alive || !next || !next.length) return;
       frameFits.current = next;
       fitStarted.current = performance.now();
-      if (next[0]) setFit(next[0]);
+      if (next[0]) {
+        setBaseline({ ...next[0], bounds_source: "runtime-frame0" });
+        setFit(next[0]);
+      }
     });
     return () => {
       alive = false;
@@ -294,7 +297,7 @@ export function AgentAvatar({
             <img
               key={row.url}
               alt=""
-              className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}`}
+              className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}${row.sku === "cape" ? " agent-avatar-gear-behind" : ""}`}
               src={row.url}
               style={pngOverlayStyle(row, anchorOffsets, fit, baseline)}
               onError={() => setFailedGear((cur) => ({ ...cur, [row.url as string]: true }))}
@@ -337,7 +340,7 @@ export function AgentAvatar({
           <img
             key={row.url}
             alt=""
-            className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}`}
+            className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}${row.sku === "cape" ? " agent-avatar-gear-behind" : ""}`}
             src={row.url}
             style={pngOverlayStyle(row, anchorOffsets, fit, baseline)}
             onError={() => setFailedGear((cur) => ({ ...cur, [row.url as string]: true }))}

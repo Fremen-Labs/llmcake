@@ -330,6 +330,7 @@
 }
 
 .gear-layer-aura { z-index: 0; }
+.gear-layer-back { z-index: 0; }
 .gear-layer-body { z-index: 2; }
 .gear-layer-fx { z-index: 3; }
 
@@ -376,6 +377,10 @@
   transform: translate(-50%, 0);
   transform-origin: top center;
   z-index: 2;
+}
+
+.agent-avatar-gear-behind {
+  z-index: 0;
 }
 
 .agent-avatar-gear-hand {
