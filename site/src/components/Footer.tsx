@@ -4,6 +4,7 @@ const LINKS = [
   { label: "Bakery", href: bakeryPath },
   { label: "Docs", href: "#docs" },
   { label: "Shop", href: "#shop" },
+  { label: "Avatars", href: "/avatars" },
   { label: "API", href: "#api" },
 ];
 

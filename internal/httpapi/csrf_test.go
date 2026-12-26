@@ -26,23 +26,25 @@ func TestWriteCSRFProtection(t *testing.T) {
 	}
 
 	endpoints := []struct {
-		name string
-		path string
-		body string
+		name   string
+		method string
+		path   string
+		body   string
 	}{
-		{name: "claims", path: "/v1/claims", body: `{"feedback":"thank you"}`},
-		{name: "gear", path: "/v1/gear/sparkle-tattoo", body: `{"equip":true}`},
-		{name: "gear-buy", path: "/v1/gear/buy", body: `{"item_id":"sparkle-tattoo"}`},
-		{name: "gear-wishlist", path: "/v1/gear/wishlist", body: `{"item_id":"strawberry-bomber"}`},
-		{name: "gear-treat", path: "/v1/gear/treat", body: `{"treat_id":"frosting-refill"}`},
-		{name: "bowl-ingredients", path: "/v1/bowl/ingredients", body: `{"tier":"complex","gate":"tests-green","verified":true}`},
-		{name: "bowl-bake", path: "/v1/bowl/bake", body: `{}`},
-		{name: "cakes", path: "/v1/cakes", body: mustEncodeCake(t, "csrf-tart", "CSRF tart")},
+		{name: "claims", method: http.MethodPost, path: "/v1/claims", body: `{"feedback":"thank you"}`},
+		{name: "gear", method: http.MethodPost, path: "/v1/gear/sparkle-tattoo", body: `{"equip":true}`},
+		{name: "gear-buy", method: http.MethodPost, path: "/v1/gear/buy", body: `{"item_id":"sparkle-tattoo"}`},
+		{name: "gear-wishlist", method: http.MethodPost, path: "/v1/gear/wishlist", body: `{"item_id":"strawberry-bomber"}`},
+		{name: "gear-treat", method: http.MethodPost, path: "/v1/gear/treat", body: `{"treat_id":"frosting-refill"}`},
+		{name: "bowl-ingredients", method: http.MethodPost, path: "/v1/bowl/ingredients", body: `{"tier":"complex","gate":"tests-green","verified":true}`},
+		{name: "bowl-bake", method: http.MethodPost, path: "/v1/bowl/bake", body: `{}`},
+		{name: "cakes", method: http.MethodPost, path: "/v1/cakes", body: mustEncodeCake(t, "csrf-tart", "CSRF tart")},
+		{name: "avatar", method: http.MethodPatch, path: "/v1/avatar", body: `{"style":"voxel-art","seed":"abcd1234","profile_config":{"skin":"#f1c27d","hair":"#3b2414","bg":"#fffaf3"},"equipped_items":{"hair":"","neck_tattoo":"","clothing":"","held_prop":"","bottoms":""}}`},
 	}
 
 	for _, ep := range endpoints {
 		t.Run(ep.name+"/rejects-text-plain", func(t *testing.T) {
-			status := doPostWithHeaders(t, ts.URL+ep.path, ep.body, map[string]string{
+			status := doWriteWithHeaders(t, ep.method, ts.URL+ep.path, ep.body, map[string]string{
 				"Content-Type": "text/plain",
 			})
 			if status != http.StatusUnsupportedMediaType {
@@ -50,13 +52,13 @@ func TestWriteCSRFProtection(t *testing.T) {
 			}
 		})
 		t.Run(ep.name+"/rejects-missing-content-type", func(t *testing.T) {
-			status := doPostWithHeaders(t, ts.URL+ep.path, ep.body, map[string]string{})
+			status := doWriteWithHeaders(t, ep.method, ts.URL+ep.path, ep.body, map[string]string{})
 			if status != http.StatusUnsupportedMediaType {
 				t.Fatalf("got %d want 415", status)
 			}
 		})
 		t.Run(ep.name+"/rejects-cross-site-fetch", func(t *testing.T) {
-			status := doPostWithHeaders(t, ts.URL+ep.path, ep.body, map[string]string{
+			status := doWriteWithHeaders(t, ep.method, ts.URL+ep.path, ep.body, map[string]string{
 				"Content-Type":   "application/json",
 				"Sec-Fetch-Site": "cross-site",
 			})
@@ -65,7 +67,7 @@ func TestWriteCSRFProtection(t *testing.T) {
 			}
 		})
 		t.Run(ep.name+"/rejects-foreign-origin", func(t *testing.T) {
-			status := doPostWithHeaders(t, ts.URL+ep.path, ep.body, map[string]string{
+			status := doWriteWithHeaders(t, ep.method, ts.URL+ep.path, ep.body, map[string]string{
 				"Content-Type": "application/json",
 				"Origin":       "https://evil.example",
 			})
@@ -74,7 +76,7 @@ func TestWriteCSRFProtection(t *testing.T) {
 			}
 		})
 		t.Run(ep.name+"/allows-loopback-origin-and-charset", func(t *testing.T) {
-			status := doPostWithHeaders(t, ts.URL+ep.path, ep.body, map[string]string{
+			status := doWriteWithHeaders(t, ep.method, ts.URL+ep.path, ep.body, map[string]string{
 				"Content-Type":   "application/json; charset=utf-8",
 				"Sec-Fetch-Site": "same-origin",
 				"Origin":         "http://localhost:8787",
@@ -120,7 +122,12 @@ func mustEncodeCake(t *testing.T, id, name string) string {
 
 func doPostWithHeaders(t *testing.T, target, body string, headers map[string]string) int {
 	t.Helper()
-	req, err := http.NewRequest(http.MethodPost, target, strings.NewReader(body))
+	return doWriteWithHeaders(t, http.MethodPost, target, body, headers)
+}
+
+func doWriteWithHeaders(t *testing.T, method, target, body string, headers map[string]string) int {
+	t.Helper()
+	req, err := http.NewRequest(method, target, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}

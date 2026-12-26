@@ -108,7 +108,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 // are served. The raw value is not logged and not copied into the response.
 
 // checkWriteCSRF enforces JSON Content-Type, Sec-Fetch-Site, and loopback Origin
-// on state-changing POST endpoints so cross-site HTML forms cannot forge writes.
+// on state-changing POST and PATCH endpoints so cross-site HTML forms cannot forge writes.
 func (s *Server) checkWriteCSRF(w http.ResponseWriter, r *http.Request) bool {
 	ct := strings.TrimSpace(r.Header.Get("Content-Type"))
 	if ct == "" {

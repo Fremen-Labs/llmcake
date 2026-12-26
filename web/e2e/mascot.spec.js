@@ -41,6 +41,12 @@ test('/app/ renders the cake mascot with no runtime errors and hover try-on work
 
   await expect(page.locator('.hero-stage svg.mascot-svg')).toHaveCount(1)
   await expectVisibleMascot(page, '.hero-stage svg.mascot-svg')
+  await expect(page.getByTestId('agent-avatar')).toBeVisible()
+  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'idle')
+  await expect(page.getByTestId('avatar-character')).toBeVisible()
+  const appOptions = await page.request.get(`${ctx.origin}/v1/avatar/options`)
+  const appCatalog = await appOptions.json()
+  await expect(page.getByTestId('avatar-character').locator('option')).toHaveCount(appCatalog.characters.length)
 
   const card = page.locator('.shop-card').filter({
     has: page.getByRole('heading', { name: 'Strawberry Bomber Jacket', exact: true }),
@@ -83,7 +89,52 @@ test('/ renders the landing cake mascot with no runtime errors', async ({ page }
   const errors = collectErrors(page)
   await page.goto(`${ctx.origin}/`)
   await expectVisibleMascot(page, 'svg[aria-label^="Living three-tier birthday cake mascot"]')
+  await expect(page.getByTestId('agent-avatar')).toBeVisible()
+  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'idle')
+  const siteOptions = await page.request.get(`${ctx.origin}/v1/avatar/options`)
+  const siteCatalog = await siteOptions.json()
+  await expect(page.getByTestId('avatar-character').locator('option')).toHaveCount(siteCatalog.characters.length)
   await page.locator('[aria-label="Poke the cake mascot"]').first().click()
   await page.waitForLoadState('networkidle')
+  expect(errors).toEqual([])
+})
+
+test('/app/avatar shows the live stage and updates after a claim', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto(`${ctx.origin}/app/avatar`)
+  await expect(page.getByTestId('live-avatar-stage')).toBeVisible()
+  await expect(page.getByTestId('agent-avatar')).toBeVisible()
+  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'idle')
+  await expect(page.getByTestId('live-avatar-ledger')).toBeVisible()
+  await page.mouse.move(0, 0)
+
+  const claim = await page.request.post(`${ctx.origin}/v1/claims`, {
+    headers: { 'Content-Type': 'application/json' },
+    data: { feedback: 'thank you' },
+  })
+  expect(claim.ok()).toBeTruthy()
+  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'celebrate')
+  await expect(page.getByTestId('live-avatar-toast')).toBeVisible()
+
+  await page.locator('.live-avatar-drawer summary').click()
+  const picker = page.getByTestId('live-avatar-character')
+  const current = await picker.inputValue()
+  await picker.selectOption(current === 'jimmy' ? 'zombie' : 'jimmy')
+  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'wave')
+  expect(errors).toEqual([])
+})
+
+test('/avatars and /app/avatars show the portrait library', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto(`${ctx.origin}/avatars`)
+  await expect(page.getByTestId('avatar-library')).toBeVisible()
+  await expect(page.getByTestId('avatar-library-jimmy')).toBeVisible()
+  await expect(page.getByTestId('avatar-library-zombie')).toBeVisible()
+  await expect(page.getByTestId('avatar-library-aesthetica')).toBeVisible()
+  await expect(page.getByTestId('avatar-library-anchor')).toBeVisible()
+  await page.goto(`${ctx.origin}/app/avatars`)
+  await expect(page.getByTestId('avatar-library')).toBeVisible()
+  await expect(page.getByTestId('avatar-library-jimmy')).toBeVisible()
+  await expect(page.getByTestId('avatar-library-zombie')).toBeVisible()
   expect(errors).toEqual([])
 })

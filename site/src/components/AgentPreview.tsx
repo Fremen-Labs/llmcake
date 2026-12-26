@@ -1,10 +1,11 @@
+import { AgentAvatar } from "@/components/AgentAvatar";
 import { CakeMascot } from "@/components/CakeMascot";
 import { useCake } from "@/context/CakeContext";
-import { SHOP_ITEMS } from "@/data/shop";
 
 export function AgentPreview() {
-  const { equipped, balanceInfo, balanceLabel, items, wishlistId, pinWishlist } = useCake();
-  const catalog = items.length > 0 ? items : SHOP_ITEMS.map((it) => ({ ...it, owned: false, equipped: false }));
+  const { equipped, balanceInfo, balanceLabel, items, wishlistId, pinWishlist, online, avatarKey, avatarCharacters, avatarCharacter, pickCharacter, confettiKey } = useCake();
+  const currentAvatar = avatarCharacters.find((row) => row.id === avatarCharacter);
+  const catalog = items;
   const unowned = catalog.filter((it) => !it.owned);
   const target = (wishlistId ? unowned.find((it) => it.id === wishlistId) : undefined) ?? unowned[0] ?? null;
   const pct = target && target.price > 0 ? Math.min(100, Math.round((balanceInfo.balance / target.price) * 100)) : 100;
@@ -28,6 +29,47 @@ export function AgentPreview() {
       <div className="mb-4 rounded-[1.4rem] border-4 border-cocoa bg-white p-3">
         <CakeMascot compact showBadge={false} />
       </div>
+      {online ? (
+        <div className="mb-4 rounded-[1.4rem] border-4 border-cocoa bg-white p-3">
+          <AgentAvatar
+            animations={currentAvatar?.animations}
+            cacheKey={avatarKey}
+            celebrateToken={confettiKey}
+            character={avatarCharacter}
+          />
+          {avatarCharacters.length ? (
+            <label className="mt-3 flex flex-col gap-1 text-sm font-bold">
+              Character
+              <select
+                className="rounded-xl border-4 border-cocoa bg-white px-2 py-1"
+                data-testid="avatar-character"
+                value={avatarCharacter}
+                onChange={(event) => pickCharacter(event.target.value)}
+              >
+                {avatarCharacters.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.display_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <a
+            className="mt-3 inline-block text-sm font-bold underline"
+            data-testid="avatar-library-link"
+            href="/avatars"
+          >
+            Browse avatar library
+          </a>
+          <a
+            className="mt-2 block text-sm font-bold underline"
+            data-testid="live-avatar-link"
+            href="/app/avatar"
+          >
+            Open live avatar
+          </a>
+        </div>
+      ) : null}
 
       {/* Mixing Bowl 7-slice meter */}
       <div className="mb-4 rounded-2xl border-3 border-cocoa bg-white p-3.5">
