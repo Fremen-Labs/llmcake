@@ -23,11 +23,11 @@ var seedPattern = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
 var AvatarSlots = []string{"hair", "neck_tattoo", "clothing", "held_prop", "bottoms"}
 
 var slotItems = map[string][]string{
-	"hair":        {"chef-hat", "studio-headphones"},
-	"clothing":    {"cozy-apron", "strawberry-bomber"},
-	"neck_tattoo": {"sparkle-tattoo", "pixel-heart-tattoo", "arcade-sleeve-tattoo"},
-	"held_prop":   {"desk-plant", "golden-whisk", "skateboard", "arcade-cabinet", "bonsai-kit", "electric-guitar"},
-	"bottoms":     {"cargo-pants", "pleated-skirt", "cozy-joggers"},
+	"hair":        {"chef-hat", "studio-headphones", "ball-cap", "round-glasses", "beanie", "bucket-hat", "visor", "bandana", "paper-toque", "beret", "headband-ears", "party-cone", "chef-cloche", "crown-crumb", "sleep-mask", "pixel-shades", "safety-goggles", "visor-tint", "heart-frames", "earmuffs", "gold-monocle", "aviators"},
+	"clothing":    {"cozy-apron", "strawberry-bomber", "jean-vest", "work-shirt", "hoodie", "cardigan", "baker-coat", "overalls-bib", "pinafore", "raincoat", "puffer-vest", "varsity-letter", "cape", "trench-coat"},
+	"neck_tattoo": {"sparkle-tattoo", "pixel-heart-tattoo", "arcade-sleeve-tattoo", "crumb-tattoo", "sprinkle-mark", "star-stamp", "whisk-tattoo", "controller-tattoo", "doughnut-crest", "arcade-cuff", "rolling-pin-sleeve", "frosting-sleeve"},
+	"held_prop":   {"desk-plant", "golden-whisk", "skateboard", "arcade-cabinet", "bonsai-kit", "electric-guitar", "coffee-mug", "spatula", "recipe-book", "rolling-pin", "timer-egg", "piping-bag", "cartridge", "desk-lamp", "mug-warmer", "floppy-disk", "donut-box", "yarn-ball", "jump-rope", "stylus-pen", "handheld-console", "paint-palette", "ukulele", "fishing-rod", "keytar", "trophy-cup"},
+	"bottoms":     {"cargo-pants", "pleated-skirt", "cozy-joggers", "apron-skirt", "jean-shorts", "baker-trousers", "track-pants", "overall-pants", "denim-skirt", "tennis-skirt", "cargo-shorts", "painter-pants", "tutu", "culottes", "skater-skirt", "wide-leg-jeans", "maxi-skirt"},
 }
 
 var itemSlot = map[string]string{}

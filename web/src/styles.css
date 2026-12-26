@@ -1589,7 +1589,7 @@ fieldset {
   top: 92%;
   left: 50%;
   width: 42%;
-  transform: translate(-50%, 0);
+  transform: translate(-50%, -100%);
   transform-origin: bottom center;
 }
 

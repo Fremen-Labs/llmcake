@@ -123,7 +123,7 @@ function clipLoops() {
 
 function applyFrameFit(now) {
   if (reducedMotion()) {
-    fit.value = baseline.value || fit.value
+    fit.value = (frameFits && frameFits[0]) || baseline.value || fit.value
     return
   }
   if (!frameFits || !frameFits.length) return
@@ -293,14 +293,18 @@ watch(
 watch(
   () => [props.character, props.cacheKey, props.bounds, props.boundsSource],
   async () => {
+    const live = await measureAvatarFit(portraitSrc(props.character, props.cacheKey))
+    if (live) {
+      baseline.value = { ...live, bounds_source: 'runtime-frame0' }
+      if (!fit.value || !fit.value.head) fit.value = baseline.value
+      return
+    }
     if (boundsOK(props.bounds)) {
       baseline.value = { ...props.bounds, bounds_source: props.boundsSource || 'idle-median' }
       if (!fit.value) fit.value = baseline.value
       return
     }
-    const live = await measureAvatarFit(portraitSrc(props.character, props.cacheKey))
-    baseline.value = live ? { ...live, bounds_source: 'runtime-frame0' } : null
-    if (!fit.value) fit.value = baseline.value
+    baseline.value = null
   },
   { immediate: true },
 )

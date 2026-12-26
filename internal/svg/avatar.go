@@ -39,8 +39,20 @@ func RenderAvatar(av gear.Avatar) ([]byte, error) {
 		leg = "#3d4f3a"
 	case "pleated-skirt":
 		leg = "#6b3a2a"
+	case "apron-skirt", "baker-trousers", "painter-pants", "tennis-skirt":
+		leg = "#f4e1c1"
 	case "cozy-joggers":
 		leg = "#8d7b68"
+	case "jean-shorts", "overall-pants", "denim-skirt", "wide-leg-jeans":
+		leg = "#3a5c8c"
+	case "track-pants":
+		leg = "#3a3a42"
+	case "cargo-shorts":
+		leg = "#3d4f3a"
+	case "tutu", "skater-skirt":
+		leg = "#e07a8a"
+	case "culottes", "maxi-skirt":
+		leg = "#6b4423"
 	}
 
 	shirt := "#f4e1c1"
@@ -49,6 +61,18 @@ func RenderAvatar(av gear.Avatar) ([]byte, error) {
 		shirt = "#f4e1c1"
 	case "strawberry-bomber":
 		shirt = "#e07a8a"
+	case "jean-vest", "overalls-bib":
+		shirt = "#3a5c8c"
+	case "work-shirt":
+		shirt = "#5a6a7a"
+	case "hoodie", "cape", "puffer-vest":
+		shirt = "#e07a8a"
+	case "cardigan", "trench-coat":
+		shirt = "#6b4423"
+	case "baker-coat", "varsity-letter", "pinafore":
+		shirt = "#fffaf3"
+	case "raincoat":
+		shirt = "#2ec4ff"
 	}
 
 	var b strings.Builder
@@ -68,9 +92,20 @@ func RenderAvatar(av gear.Avatar) ([]byte, error) {
 	if av.EquippedItems.Bottoms == "pleated-skirt" {
 		isoCube(&b, 80, 116, 24, 12, 14, "#6b3a2a")
 	}
+	if av.EquippedItems.Bottoms == "apron-skirt" {
+		isoCube(&b, 80, 116, 24, 12, 14, "#fffaf3")
+		isoCube(&b, 80, 112, 8, 4, 5, "#c9a227")
+	}
 	if av.EquippedItems.Bottoms == "cargo-pants" {
 		isoCube(&b, 64, 128, 5, 2.5, 8, "#2c3a2a")
 		isoCube(&b, 96, 128, 5, 2.5, 8, "#2c3a2a")
+	}
+	switch av.EquippedItems.Bottoms {
+	case "denim-skirt", "tennis-skirt", "tutu", "skater-skirt", "maxi-skirt":
+		isoCube(&b, 80, 116, 24, 12, 14, leg)
+	case "jean-shorts", "cargo-shorts", "culottes":
+		isoCube(&b, 70, 128, 8, 4, 8, leg)
+		isoCube(&b, 90, 128, 8, 4, 8, leg)
 	}
 
 	isoCube(&b, 80, 78, 22, 11, 36, shirt)
@@ -81,6 +116,17 @@ func RenderAvatar(av gear.Avatar) ([]byte, error) {
 	if av.EquippedItems.Clothing == "strawberry-bomber" {
 		isoCube(&b, 80, 108, 18, 9, 5, "#8e1b2c")
 		isoCube(&b, 68, 86, 4, 2, 10, "#fffaf3")
+	}
+	if av.EquippedItems.Clothing == "jean-vest" {
+		isoCube(&b, 80, 86, 16, 8, 22, "#3a5c8c")
+		isoCube(&b, 80, 80, 10, 5, 5, "#fffaf3")
+		isoCube(&b, 80, 92, 2, 1, 2, "#c9a227")
+	}
+	switch av.EquippedItems.Clothing {
+	case "hoodie", "raincoat", "baker-coat", "trench-coat", "cardigan", "work-shirt", "varsity-letter", "puffer-vest", "overalls-bib", "pinafore":
+		isoCube(&b, 80, 86, 16, 8, 24, shirt)
+	case "cape":
+		isoCube(&b, 80, 90, 20, 10, 18, "#e07a8a")
 	}
 
 	isoCube(&b, 52, 92+nudge, 9, 4.5, 26, shirt)
@@ -160,6 +206,64 @@ func drawHair(b *strings.Builder, id, hair string) {
 	case "studio-headphones":
 		isoCube(b, 50, 32, 4, 2, 18, "#2ec4ff")
 		isoCube(b, 110, 32, 4, 2, 18, "#2ec4ff")
+	case "ball-cap":
+		isoCube(b, 80, 10, 18, 9, 10, "#2ec4ff")
+		isoCube(b, 80, 18, 22, 11, 4, "#6b4423")
+		isoCube(b, 80, 6, 3, 1.5, 3, "#fffaf3")
+	case "round-glasses":
+		isoCube(b, 68, 44, 6, 3, 6, "#2a1b2e")
+		isoCube(b, 92, 44, 6, 3, 6, "#2a1b2e")
+		isoCube(b, 68, 44, 4, 2, 4, "#2ec4ff")
+		isoCube(b, 92, 44, 4, 2, 4, "#2ec4ff")
+	case "beanie":
+		isoCube(b, 80, 10, 18, 9, 12, "#ff4d8d")
+		isoCube(b, 80, 18, 19, 9.5, 4, "#fffaf3")
+	case "bucket-hat":
+		isoCube(b, 80, 10, 16, 8, 10, "#fffaf3")
+		isoCube(b, 80, 18, 22, 11, 4, "#6b4423")
+	case "visor":
+		isoCube(b, 80, 16, 22, 11, 4, "#2ec4ff")
+	case "bandana":
+		isoCube(b, 80, 16, 20, 10, 6, "#ff4d8d")
+		isoCube(b, 98, 18, 4, 2, 6, "#6b4423")
+	case "paper-toque":
+		isoCube(b, 80, 6, 16, 8, 12, "#fffaf3")
+		isoCube(b, 80, 16, 18, 9, 3, "#c9a227")
+	case "beret":
+		isoCube(b, 84, 10, 18, 9, 8, "#8e1b2c")
+		isoCube(b, 80, 6, 3, 1.5, 3, "#6b4423")
+	case "headband-ears":
+		isoCube(b, 62, 12, 5, 2.5, 10, "#ffe0a3")
+		isoCube(b, 98, 12, 5, 2.5, 10, "#ffe0a3")
+		isoCube(b, 80, 16, 18, 9, 3, "#fffaf3")
+	case "party-cone":
+		isoCube(b, 80, 4, 8, 4, 16, "#c9a227")
+	case "chef-cloche":
+		isoCube(b, 80, 8, 18, 9, 12, "#fffaf3")
+		isoCube(b, 80, 4, 3, 1.5, 3, "#c9a227")
+	case "crown-crumb":
+		isoCube(b, 80, 8, 18, 9, 8, "#c9a227")
+	case "sleep-mask":
+		isoCube(b, 80, 42, 16, 8, 6, "#fffaf3")
+	case "pixel-shades":
+		isoCube(b, 68, 44, 7, 3.5, 6, "#1a1a1a")
+		isoCube(b, 92, 44, 7, 3.5, 6, "#1a1a1a")
+	case "safety-goggles":
+		isoCube(b, 68, 44, 7, 3.5, 6, "#c9a227")
+		isoCube(b, 92, 44, 7, 3.5, 6, "#c9a227")
+	case "visor-tint":
+		isoCube(b, 80, 44, 18, 9, 5, "#2ec4ff")
+	case "heart-frames":
+		isoCube(b, 68, 44, 6, 3, 6, "#ff4d8d")
+		isoCube(b, 92, 44, 6, 3, 6, "#ff4d8d")
+	case "earmuffs":
+		isoCube(b, 50, 32, 4, 2, 16, "#ff4d8d")
+		isoCube(b, 110, 32, 4, 2, 16, "#ff4d8d")
+	case "gold-monocle":
+		isoCube(b, 92, 44, 6, 3, 6, "#c9a227")
+	case "aviators":
+		isoCube(b, 68, 44, 7, 3.5, 6, "#c9a227")
+		isoCube(b, 92, 44, 7, 3.5, 6, "#c9a227")
 	}
 }
 
@@ -171,6 +275,21 @@ func drawTattoo(b *strings.Builder, id string) {
 		isoCube(b, 69, 64, 3.6, 1.8, 3.6, "#8e1b2c")
 		isoCube(b, 73, 66, 2.8, 1.4, 2.8, "#8e1b2c")
 	case "arcade-sleeve-tattoo":
+		isoCube(b, 52, 96, 5, 2.5, 12, "#2a6f97")
+	case "crumb-tattoo":
+		isoCube(b, 70, 64, 2.8, 1.4, 2.8, "#c9a227")
+	case "sprinkle-mark":
+		isoCube(b, 70, 64, 2.2, 1.1, 2.2, "#ff4d8d")
+		isoCube(b, 74, 66, 1.8, 0.9, 1.8, "#2ec4ff")
+	case "star-stamp":
+		isoCube(b, 90, 64, 2.6, 1.3, 2.6, "#2ec4ff")
+	case "whisk-tattoo":
+		isoCube(b, 90, 64, 1.6, 0.8, 6, "#c9a227")
+	case "controller-tattoo":
+		isoCube(b, 80, 66, 4, 2, 3, "#2ec4ff")
+	case "doughnut-crest":
+		isoCube(b, 80, 66, 3.2, 1.6, 3.2, "#c9a227")
+	case "arcade-cuff", "rolling-pin-sleeve", "frosting-sleeve":
 		isoCube(b, 52, 96, 5, 2.5, 12, "#2a6f97")
 	}
 }
@@ -196,6 +315,51 @@ func drawProp(b *strings.Builder, id string) {
 	case "electric-guitar":
 		isoCube(b, 32, 108, 5, 2.5, 34, "#8e1b2c")
 		isoCube(b, 32, 94, 8, 4, 12, "#c9a227")
+	case "coffee-mug":
+		isoCube(b, 126, 124, 7, 3.5, 14, "#fffaf3")
+		isoCube(b, 126, 118, 5, 2.5, 4, "#6b4423")
+		isoCube(b, 134, 124, 3, 1.5, 8, "#c9a227")
+	case "spatula":
+		isoCube(b, 126, 128, 3, 1.5, 22, "#6b4423")
+		isoCube(b, 126, 108, 8, 4, 10, "#fffaf3")
+	case "recipe-book":
+		isoCube(b, 126, 118, 8, 4, 16, "#6b4423")
+	case "rolling-pin":
+		isoCube(b, 126, 124, 10, 5, 6, "#fffaf3")
+	case "timer-egg":
+		isoCube(b, 126, 120, 6, 3, 12, "#7ec8b0")
+	case "piping-bag":
+		isoCube(b, 126, 116, 6, 3, 16, "#ff4d8d")
+	case "cartridge":
+		isoCube(b, 126, 118, 7, 3.5, 14, "#8c8c94")
+	case "desk-lamp":
+		isoCube(b, 126, 112, 8, 4, 8, "#2ec4ff")
+		isoCube(b, 126, 124, 3, 1.5, 12, "#6b4423")
+	case "mug-warmer":
+		isoCube(b, 126, 128, 8, 4, 6, "#c9a227")
+	case "floppy-disk":
+		isoCube(b, 126, 118, 8, 4, 14, "#2ec4ff")
+	case "donut-box":
+		isoCube(b, 126, 120, 9, 4.5, 12, "#ff4d8d")
+	case "yarn-ball":
+		isoCube(b, 126, 120, 7, 3.5, 12, "#ff4d8d")
+	case "jump-rope":
+		isoCube(b, 126, 124, 10, 5, 4, "#ff4d8d")
+	case "stylus-pen":
+		isoCube(b, 126, 118, 2.5, 1.2, 20, "#2ec4ff")
+	case "handheld-console":
+		isoCube(b, 126, 118, 8, 4, 14, "#2ec4ff")
+	case "paint-palette":
+		isoCube(b, 126, 120, 9, 4.5, 10, "#6b4423")
+	case "ukulele":
+		isoCube(b, 126, 124, 4, 2, 18, "#6b4423")
+		isoCube(b, 126, 112, 7, 3.5, 10, "#fffaf3")
+	case "fishing-rod":
+		isoCube(b, 126, 112, 2, 1, 28, "#6b4423")
+	case "keytar":
+		isoCube(b, 126, 120, 10, 5, 8, "#8e1b2c")
+	case "trophy-cup":
+		isoCube(b, 126, 116, 7, 3.5, 12, "#c9a227")
 	}
 }
 

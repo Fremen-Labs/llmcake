@@ -11,8 +11,8 @@ func TestGearLibraryEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) < 1 {
-		t.Fatal("empty gear catalog")
+	if len(items) < 92 {
+		t.Fatalf("gear catalog %d", len(items))
 	}
 	found := false
 	for _, it := range items {
@@ -50,6 +50,46 @@ func TestGearLibraryEmbedded(t *testing.T) {
 	}
 	if !foundPickaxe {
 		t.Fatal("missing pickaxe shop listing")
+	}
+	want := map[string]GearShop{
+		"ball-cap":      {SKU: "ball-cap", Price: 2, Category: "outfits_hats", WardrobeSlot: "hair", MinRank: 1},
+		"round-glasses": {SKU: "round-glasses", Price: 2, Category: "outfits_hats", WardrobeSlot: "hair", MinRank: 1},
+		"jean-vest":     {SKU: "jean-vest", Price: 3, Category: "outfits_hats", WardrobeSlot: "clothing", MinRank: 1},
+		"crumb-tattoo":  {SKU: "crumb-tattoo", Price: 2, Category: "tattoos", WardrobeSlot: "neck_tattoo", MinRank: 1},
+		"apron-skirt":   {SKU: "apron-skirt", Price: 5, Category: "pants_skirts", WardrobeSlot: "bottoms", MinRank: 2},
+		"coffee-mug":    {SKU: "coffee-mug", Price: 3, Category: "desk_objects", WardrobeSlot: "held_prop", MinRank: 1},
+		"spatula":       {SKU: "spatula", Price: 3, Category: "hobbies", WardrobeSlot: "held_prop", MinRank: 1},
+	}
+	for _, row := range GearShopListings() {
+		exp, ok := want[row.SKU]
+		if !ok {
+			continue
+		}
+		if row.Price != exp.Price || row.Category != exp.Category || row.WardrobeSlot != exp.WardrobeSlot || row.MinRank != exp.MinRank {
+			t.Fatalf("%s shop %+v", row.SKU, row)
+		}
+		delete(want, row.SKU)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing shop listings %v", want)
+	}
+	crumb, ok := GearLookup("crumb-tattoo")
+	if !ok || crumb.Slot != "neck" || crumb.OffsetX != -22 || crumb.Scale != 0.85 {
+		t.Fatalf("crumb overlay %+v", crumb)
+	}
+	need := []string{"beanie", "sleep-mask", "hoodie", "tutu", "star-stamp", "recipe-book", "trophy-cup"}
+	have := map[string]bool{}
+	for _, it := range items {
+		have[it.SKU] = true
+	}
+	for _, sku := range need {
+		if !have[sku] {
+			t.Fatalf("missing %s", sku)
+		}
+	}
+	star, ok := GearLookup("star-stamp")
+	if !ok || star.OffsetX != 22 || star.Scale != 0.85 {
+		t.Fatalf("star overlay %+v", star)
 	}
 }
 

@@ -163,17 +163,19 @@ export function AgentAvatar({
 
   useEffect(() => {
     let alive = true;
-    if (boundsOK(bounds)) {
-      const next = { ...bounds, bounds_source: boundsSource || "idle-median" };
-      setBaseline(next);
-      setFit((cur) => cur || next);
-      return;
-    }
     void measureAvatarFit(portraitSrc(character, cacheKey)).then((next) => {
       if (!alive) return;
-      const fallback = next ? { ...next, bounds_source: "runtime-frame0" } : null;
-      setBaseline(fallback);
-      setFit((cur) => cur || fallback);
+      if (next) {
+        const fallback = { ...next, bounds_source: "runtime-frame0" };
+        setBaseline(fallback);
+        setFit((cur) => (cur && cur.head ? cur : fallback));
+        return;
+      }
+      if (boundsOK(bounds)) {
+        const fallback = { ...bounds, bounds_source: boundsSource || "idle-median" };
+        setBaseline(fallback);
+        setFit((cur) => cur || fallback);
+      }
     });
     return () => {
       alive = false;
@@ -192,7 +194,6 @@ export function AgentAvatar({
       if (!alive || !next || !next.length) return;
       frameFits.current = next;
       fitStarted.current = performance.now();
-      if (reducedMotion()) return;
       if (next[0]) setFit(next[0]);
     });
     return () => {
@@ -203,7 +204,9 @@ export function AgentAvatar({
   useEffect(() => {
     fitStarted.current = performance.now();
     if (reducedMotion()) {
-      if (baseline) setFit(baseline);
+      const still = frameFits.current && frameFits.current[0];
+      if (still) setFit(still);
+      else if (baseline) setFit(baseline);
       return;
     }
     const tick = (now: number) => {
@@ -211,7 +214,7 @@ export function AgentAvatar({
       const fits = frameFits.current;
       if (fits && fits.length) {
         if (reducedMotion()) {
-          setFit((cur) => baseline || cur);
+          setFit((cur) => fits[0] || baseline || cur);
           return;
         }
         const frames = spec?.frames || fits.length;
