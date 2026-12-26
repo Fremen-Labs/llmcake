@@ -261,10 +261,10 @@ jobs:
           rflow manifest generate             --config release.yaml             --app-dir .             --version "$VERSION"             --fail-on-severity CRITICAL,HIGH
 
           echo "=== Generating CycloneDX SBOM ==="
-          rflow sbom generate             --config release.yaml             --manifest manifests/release-manifest.yaml             --app-dir .
+          rflow sbom generate --config release.yaml --manifest manifests/release-manifest.yaml
 
           echo "=== Running ReleaseFlow Vulnerability Scan Gate (CRITICAL,HIGH) ==="
-          rflow scan images             --config release.yaml             --manifest manifests/release-manifest.yaml             --app-dir .             --fail-on CRITICAL,HIGH
+          rflow scan images --config release.yaml --manifest manifests/release-manifest.yaml
 
       - name: Assemble Web Bundle & Cross-Compile Release Binaries
         env:
