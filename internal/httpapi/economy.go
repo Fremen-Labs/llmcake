@@ -60,7 +60,11 @@ func (s *Server) computeBalance(r *http.Request) (balanceJSON, error) {
 	if err != nil {
 		return balanceJSON{}, err
 	}
-	return buildBalance(list.Records, st.Spent, time.Now()), nil
+	cartSpent, err := s.cartridges.Store().ExpansionSpent()
+	if err != nil {
+		return balanceJSON{}, err
+	}
+	return buildBalance(list.Records, st.Spent+cartSpent, time.Now()), nil
 }
 
 func (s *Server) gear(w http.ResponseWriter, r *http.Request) {
