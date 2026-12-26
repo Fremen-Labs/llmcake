@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
+  getCartridgeAwards,
   getCartridgeLeaderboard,
   getCartridges,
   postCartridgeExpand,
@@ -21,6 +22,7 @@ const walletBalance = ref(0)
 const cartridges = ref([])
 const avatarPresets = ref([])
 const expansionTracks = ref([])
+const mudExpansionTracks = ref([])
 const loreChapters = ref([])
 const selectedAvatarId = ref('baker-knight')
 const playerName = ref('Bimble')
@@ -31,6 +33,9 @@ const maxFloorSeen = ref(1)
 
 const activeSession = ref(null)
 const leaderboard = ref([])
+const awards = ref([])
+const awardsUnlocked = ref(0)
+const awardsTotal = ref(0)
 const leaderboardCartridgeId = ref('dungeon-crawler')
 const busyId = ref('')
 const expandBusyId = ref('')
@@ -109,16 +114,24 @@ async function loadCatalog() {
     cartridges.value = data.cartridges
     avatarPresets.value = data.avatar_presets || []
     expansionTracks.value = data.expansion_tracks || []
+    mudExpansionTracks.value = data.mud_expansion_tracks || []
     loreChapters.value = data.lore_chapters || []
     if (!selectedAvatarId.value && avatarPresets.value.length > 0) {
       selectedAvatarId.value = avatarPresets.value[0].id
     }
-    await loadLeaderboard(leaderboardCartridgeId.value)
+    await Promise.all([loadLeaderboard(leaderboardCartridgeId.value), loadAwards()])
   } catch {
     error.value = 'Could not load Cartridge Arcade catalog.'
   } finally {
     loading.value = false
   }
+}
+
+async function loadAwards() {
+  const data = await getCartridgeAwards()
+  awards.value = data.awards || []
+  awardsUnlocked.value = data.unlocked_count || 0
+  awardsTotal.value = data.total_count || awards.value.length
 }
 
 async function loadLeaderboard(id) {
@@ -142,6 +155,25 @@ async function onUnlock(cart) {
   }
 }
 
+async function onExpandMud(track) {
+  if (!track || expandBusyId.value) return
+  expandBusyId.value = track.id
+  error.value = ''
+  try {
+    const res = await postCartridgeExpand('hidden-mud', track.id)
+    if (!res.ok) {
+      error.value = res.reason || 'Could not expand Crumb Zero yet.'
+      return
+    }
+    chiptune.playSFX('level_up')
+    walletBalance.value = res.data.wallet_balance ?? walletBalance.value
+    mudExpansionTracks.value = res.data.mud_expansion_tracks || []
+    loadAwards()
+  } finally {
+    expandBusyId.value = ''
+  }
+}
+
 async function onExpandDungeon(track) {
   expandBusyId.value = track.id
   error.value = ''
@@ -154,6 +186,7 @@ async function onExpandDungeon(track) {
     chiptune.playSFX('level_up')
     walletBalance.value = res.data.wallet_balance
     expansionTracks.value = res.data.expansion_tracks || []
+    loadAwards()
     emit('balance-changed')
   } finally {
     expandBusyId.value = ''
@@ -211,6 +244,7 @@ function onExitGame() {
   activeSession.value = null
   chiptune.startTrack('lobby')
   loadLeaderboard(prevId)
+  loadAwards()
 }
 
 function onGlobalKeyDown(e) {
@@ -490,6 +524,112 @@ onUnmounted(() => {
                   Expand → Tier {{ tr.tier + 1 }} ({{ tr.next_cost }} slices)
                 </template>
               </button>
+            </article>
+          </div>
+        </div>
+
+        <div
+          class="arcade-card"
+          data-testid="mud-expansions-panel"
+        >
+          <div class="card-head">
+            <p class="eyebrow">
+              Expand Crumb Zero MUD · Spend Wallet Slices
+            </p>
+            <span class="badge-gold">{{ walletBalance }} slices available</span>
+          </div>
+          <p class="card-sub">
+            Permanently expand The Bakery Below: Crumb Zero with new Outer Districts on the live ASCII map, advanced Fortress Blueprints, and a Survivor Network.
+          </p>
+          <div class="expansion-grid">
+            <article
+              v-for="tr in mudExpansionTracks"
+              :key="tr.id"
+              :data-testid="'mud-expand-track-' + tr.id"
+              class="expand-card"
+            >
+              <div class="expand-head">
+                <strong>{{ tr.name }}</strong>
+                <span class="tier-pips">
+                  <span
+                    v-for="n in tr.max_tier"
+                    :key="n"
+                    :class="['tier-pip', { filled: n <= tr.tier }]"
+                  />
+                </span>
+              </div>
+              <p class="expand-desc">
+                {{ tr.description }}
+              </p>
+              <p class="expand-effect">
+                Current: <strong>{{ tr.effect }}</strong>
+              </p>
+              <button
+                :disabled="tr.tier >= tr.max_tier || walletBalance < tr.next_cost || expandBusyId === tr.id"
+                :data-testid="'mud-expand-btn-' + tr.id"
+                class="arcade-btn btn-secondary btn-sm"
+                type="button"
+                @click="onExpandMud(tr)"
+              >
+                <template v-if="tr.tier >= tr.max_tier">
+                  MAX TIER ({{ tr.max_tier }}/{{ tr.max_tier }})
+                </template>
+                <template v-else-if="expandBusyId === tr.id">
+                  Expanding…
+                </template>
+                <template v-else>
+                  Expand → Tier {{ tr.tier + 1 }} ({{ tr.next_cost }} slices)
+                </template>
+              </button>
+            </article>
+          </div>
+        </div>
+
+        <div
+          class="arcade-card"
+          data-testid="arcade-awards-panel"
+        >
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">
+                Arcade Trophy Case · Persistent Awards
+              </p>
+              <p class="card-sub">
+                Unlocked {{ awardsUnlocked }} / {{ awardsTotal }} achievements across Sugar Crypt &amp; Crumb Zero MUD.
+              </p>
+            </div>
+            <span class="badge-gold">🏆 {{ awardsUnlocked }}/{{ awardsTotal }}</span>
+          </div>
+          <div class="awards-progress-track">
+            <div
+              :style="{ width: (awardsTotal ? Math.round((awardsUnlocked / awardsTotal) * 100) : 0) + '%' }"
+              class="awards-progress-fill"
+            />
+          </div>
+          <div class="awards-grid">
+            <article
+              v-for="aw in awards"
+              :key="aw.id"
+              :class="['award-tile', aw.rarity, { unlocked: aw.unlocked }]"
+            >
+              <div class="award-top">
+                <span class="award-icon">{{ aw.icon }}</span>
+                <span :class="['rarity-pill', aw.rarity]">{{ aw.rarity }}</span>
+              </div>
+              <h4>{{ aw.title }}</h4>
+              <p class="award-desc">
+                {{ aw.description }}
+              </p>
+              <div class="award-foot">
+                <span
+                  v-if="aw.unlocked"
+                  class="award-done"
+                >✓ UNLOCKED{{ aw.attributed_cake ? ' · ' + aw.attributed_cake : '' }}</span>
+                <span
+                  v-else
+                  class="award-prog"
+                >{{ aw.current }} / {{ aw.target }}</span>
+              </div>
             </article>
           </div>
         </div>
@@ -841,4 +981,73 @@ onUnmounted(() => {
   color: var(--muted);
   font-size: 0.8rem;
 }
+
+.awards-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 210, 77, 0.25);
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+}
+.awards-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ffd24d, #ff4d8d, #38bdf8);
+  transition: width 0.3s ease;
+}
+.awards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 0.55rem;
+}
+.award-tile {
+  background: #141926;
+  border: 2px solid #2b354b;
+  border-radius: 10px;
+  padding: 0.6rem 0.7rem;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.award-tile.unlocked {
+  border-color: #facc15;
+  background: linear-gradient(155deg, #272112 0%, #141926 70%);
+  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.18);
+}
+.award-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+.award-icon {
+  font-size: 1.15rem;
+}
+.rarity-pill {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  font-weight: 800;
+}
+.rarity-pill.bronze { background: rgba(217, 119, 6, 0.28); color: #fdba74; border: 1px solid rgba(251, 146, 60, 0.45); }
+.rarity-pill.silver { background: rgba(148, 163, 184, 0.25); color: #e2e8f0; border: 1px solid rgba(203, 213, 225, 0.45); }
+.rarity-pill.gold { background: rgba(250, 204, 21, 0.24); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.55); }
+.rarity-pill.mythic { background: rgba(192, 132, 252, 0.26); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.55); }
+.award-tile h4 {
+  margin: 0 0 0.22rem;
+  font-size: 0.82rem;
+  color: #f8fafc;
+}
+.award-desc {
+  margin: 0 0 0.4rem;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+.award-foot {
+  font-size: 0.68rem;
+  font-family: ui-monospace, monospace;
+}
+.award-done { color: #fde047; font-weight: 700; }
+.award-prog { color: #94a3b8; font-weight: 600; }
 </style>

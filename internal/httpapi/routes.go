@@ -70,6 +70,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/v1/feed", s.feed)
 	s.mux.HandleFunc("/v1/events", s.events)
 	s.mux.HandleFunc("/v1/cartridges", s.cartridgesList)
+	s.mux.HandleFunc("/v1/cartridges/awards", s.cartridgeAwards)
 	s.mux.HandleFunc("/v1/cartridges/{id}/unlock", s.cartridgeUnlock)
 	s.mux.HandleFunc("/v1/cartridges/{id}/expand", s.cartridgeExpand)
 	s.mux.HandleFunc("/v1/cartridges/{id}/sessions", s.cartridgeSessions)

@@ -367,3 +367,12 @@ export async function postCartridgeExpand(id, upgrade) {
     reason: body && typeof body.reason === 'string' ? body.reason : '',
   }
 }
+
+export async function getCartridgeAwards() {
+  const response = await globalThis.fetch('/v1/cartridges/awards', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) return { awards: [], stats: {}, unlocked_count: 0, total_count: 0 }
+  const body = await readJson(response)
+  return body || { awards: [], stats: {}, unlocked_count: 0, total_count: 0 }
+}

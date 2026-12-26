@@ -188,6 +188,7 @@ func TestOrderAndMissingCake(t *testing.T) {
 	home := t.TempDir()
 	eng := realEngine(t, home)
 	eng.SetClock(func() time.Time { return time.UnixMilli(1700000000000) })
+	eng.SetAntiGaming(engine.AntiGamingPolicy{Disabled: true})
 	ts := httptest.NewServer(New(eng, "", ioDiscard()).Handler())
 	t.Cleanup(ts.Close)
 	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
@@ -572,7 +573,9 @@ func realEngine(t *testing.T, home string) *engine.Engine {
 
 func stubEngine(t *testing.T) *engine.Engine {
 	t.Helper()
-	return realEngine(t, t.TempDir())
+	eng := realEngine(t, t.TempDir())
+	eng.SetAntiGaming(engine.AntiGamingPolicy{Disabled: true})
+	return eng
 }
 
 func loadLex() (*positive.Lexicon, error) {

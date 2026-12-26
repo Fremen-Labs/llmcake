@@ -59,6 +59,8 @@ func TestClaimAwardsAndRefuses(t *testing.T) {
 	if res.Description != cake.Description || res.Origin != cake.Origin {
 		t.Fatalf("join %+v", res)
 	}
+	// Advance past anti-gaming dedupe/cooldown window for the second sequential ledger check.
+	eng.SetClock(func() time.Time { return time.Now().Add(25 * time.Minute) })
 	second, err := eng.Claim(context.Background(), "Thank you!")
 	if err != nil {
 		t.Fatal(err)
@@ -167,6 +169,7 @@ func TestRaceFirstAward(t *testing.T) {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+		eng.SetAntiGaming(AntiGamingPolicy{Disabled: true})
 		if _, err := eng.Claim(context.Background(), "thank you"); err != nil {
 			fmt.Fprintf(os.Stderr, "home %q: %v\n", home, err)
 			os.Exit(1)

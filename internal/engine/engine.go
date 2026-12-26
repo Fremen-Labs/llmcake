@@ -38,7 +38,8 @@ type List struct {
 
 // NoCakeError is a refusal. It is not an infrastructure failure and it is not persisted.
 type NoCakeError struct {
-	Reason string
+	Reason        string
+	RetryAfterSec int
 }
 
 func (e *NoCakeError) Error() string {
@@ -47,10 +48,11 @@ func (e *NoCakeError) Error() string {
 
 // Engine shares one Claim implementation between the CLI and HTTP.
 type Engine struct {
-	home string
-	cat  *catalog.Catalog
-	lex  *positive.Lexicon
-	now  func() time.Time
+	home       string
+	cat        *catalog.Catalog
+	lex        *positive.Lexicon
+	now        func() time.Time
+	antiGaming AntiGamingPolicy
 }
 
 // New binds a home directory, catalog, and lexicon. The catalog must be non-empty.
@@ -64,7 +66,12 @@ func New(home string, cat *catalog.Catalog, lex *positive.Lexicon) (*Engine, err
 	if lex == nil {
 		return nil, fmt.Errorf("engine: empty lexicon")
 	}
-	return &Engine{home: home, cat: cat, lex: lex, now: time.Now}, nil
+	return &Engine{home: home, cat: cat, lex: lex, now: time.Now, antiGaming: DefaultAntiGamingPolicy()}, nil
+}
+
+// SetAntiGaming overrides the congrats-to-cake anti-gaming policy.
+func (e *Engine) SetAntiGaming(p AntiGamingPolicy) {
+	e.antiGaming = p
 }
 
 // SetClock replaces the award clock. A nil clock restores time.Now.
@@ -102,6 +109,17 @@ func (e *Engine) Claim(ctx context.Context, raw string) (Result, error) {
 	}
 	if reason = e.lex.Match(norm); reason != "" {
 		return Result{}, &NoCakeError{Reason: string(reason)}
+	}
+	if !e.antiGaming.Disabled {
+		if sc, err := ledger.Read(ctx, e.home); err == nil {
+			nowMs := e.now().UnixMilli()
+			if nowMs < 0 {
+				nowMs = 0
+			}
+			if agErr := checkAntiGaming(e.antiGaming, nowMs, norm, sc.Records); agErr != nil {
+				return Result{}, agErr
+			}
+		}
 	}
 	return e.appendAward(ctx, norm)
 }

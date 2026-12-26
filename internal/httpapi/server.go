@@ -251,6 +251,13 @@ func (s *Server) writeErr(w http.ResponseWriter, status int, token, reason strin
 func (s *Server) claimErr(w http.ResponseWriter, err error) {
 	var nc *engine.NoCakeError
 	if errors.As(err, &nc) {
+		if nc.RetryAfterSec > 0 {
+			w.Header().Set("Retry-After", fmt.Sprintf("%d", nc.RetryAfterSec))
+		}
+		if nc.Reason == "cooldown" || nc.Reason == "rate-limited" {
+			s.writeErr(w, http.StatusTooManyRequests, "no-cake", nc.Reason)
+			return
+		}
 		s.writeErr(w, http.StatusUnprocessableEntity, "no-cake", nc.Reason)
 		return
 	}
@@ -313,7 +320,7 @@ func underlyingWriter(w http.ResponseWriter) http.ResponseWriter {
 func newDefaultCartridgeRegistry(home string) *cartridge.Registry {
 	st := cartridge.NewStore(home)
 	reg := cartridge.NewRegistry(st, cartridge.NewBuiltinAvatarProvider())
-	reg.Register(dungeon.New())
+	reg.Register(dungeon.NewWithStore(st))
 	reg.Register(mud.New(st))
 	return reg
 }

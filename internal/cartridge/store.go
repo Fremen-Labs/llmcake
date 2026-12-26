@@ -48,11 +48,22 @@ type MUDPresence struct {
 	SeenUnixMs int64  `json:"seen_unix_ms"`
 }
 
+// MUDSafehouse tracks a player-claimed & fortified building shared across all Crumb Zero explorers.
+type MUDSafehouse struct {
+	RoomID      string   `json:"room_id"`
+	Owner       string   `json:"owner"`
+	DefenseHP   int      `json:"defense_hp"`
+	MaxDefense  int      `json:"max_defense"`
+	Structures  []string `json:"structures,omitempty"`
+	ClaimedAtMs int64    `json:"claimed_at_unix_ms"`
+}
+
 // MUDWorldState holds shared persistent world data for THE BAKERY BELOW.
 type MUDWorldState struct {
-	Graffiti map[string][]MUDGraffiti `json:"graffiti,omitempty"`
-	Chat     map[string][]MUDChatLine `json:"chat,omitempty"`
-	Presence map[string]MUDPresence   `json:"presence,omitempty"`
+	Graffiti   map[string][]MUDGraffiti `json:"graffiti,omitempty"`
+	Chat       map[string][]MUDChatLine `json:"chat,omitempty"`
+	Presence   map[string]MUDPresence   `json:"presence,omitempty"`
+	Safehouses map[string]MUDSafehouse  `json:"safehouses,omitempty"`
 }
 
 type storeDoc struct {
@@ -62,7 +73,10 @@ type storeDoc struct {
 	Leaderboard    map[string][]LeaderboardEntry `json:"leaderboard"`
 	MUDWorld       MUDWorldState                 `json:"mud_world"`
 	Expansions     DungeonExpansions             `json:"expansions"`
+	MUDExpansions  MUDExpansions                 `json:"mud_expansions"`
 	ExpansionSpent int                           `json:"expansion_spent"`
+	Stats          PlayerStats                   `json:"stats"`
+	UnlockedAwards map[string]AwardRecord        `json:"unlocked_awards,omitempty"`
 }
 
 // Store persists cartridge unlocks, sessions, leaderboards, and shared MUD state
@@ -81,14 +95,16 @@ func NewStore(home string) *Store {
 
 func emptyDoc() storeDoc {
 	return storeDoc{
-		V:           1,
-		Unlocked:    make(map[string]int64),
-		Sessions:    make(map[string]SessionState),
-		Leaderboard: make(map[string][]LeaderboardEntry),
+		V:              1,
+		Unlocked:       make(map[string]int64),
+		Sessions:       make(map[string]SessionState),
+		Leaderboard:    make(map[string][]LeaderboardEntry),
+		UnlockedAwards: make(map[string]AwardRecord),
 		MUDWorld: MUDWorldState{
-			Graffiti: make(map[string][]MUDGraffiti),
-			Chat:     make(map[string][]MUDChatLine),
-			Presence: make(map[string]MUDPresence),
+			Graffiti:   make(map[string][]MUDGraffiti),
+			Chat:       make(map[string][]MUDChatLine),
+			Presence:   make(map[string]MUDPresence),
+			Safehouses: make(map[string]MUDSafehouse),
 		},
 	}
 }
@@ -147,6 +163,12 @@ func (s *Store) loadLocked() (storeDoc, error) {
 	}
 	if doc.MUDWorld.Presence == nil {
 		doc.MUDWorld.Presence = make(map[string]MUDPresence)
+	}
+	if doc.MUDWorld.Safehouses == nil {
+		doc.MUDWorld.Safehouses = make(map[string]MUDSafehouse)
+	}
+	if doc.UnlockedAwards == nil {
+		doc.UnlockedAwards = make(map[string]AwardRecord)
 	}
 	return doc, nil
 }
@@ -416,4 +438,80 @@ func (s *Store) UpgradeExpansion(track string, availableBalance int) (DungeonExp
 		return DungeonExpansions{}, 0, 0, err
 	}
 	return doc.Expansions, doc.ExpansionSpent, cost, nil
+}
+
+// GetMUDExpansions returns Crumb Zero expansion tiers and total slices spent on expansions.
+func (s *Store) GetMUDExpansions() (MUDExpansions, int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return MUDExpansions{}, 0, err
+	}
+	return doc.MUDExpansions, doc.ExpansionSpent, nil
+}
+
+// UpgradeMUDExpansion atomically purchases the next tier of a Crumb Zero expansion track.
+func (s *Store) UpgradeMUDExpansion(track string, availableBalance int) (MUDExpansions, int, int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return MUDExpansions{}, 0, 0, err
+	}
+
+	var curTier *int
+	switch track {
+	case "outer_districts":
+		curTier = &doc.MUDExpansions.OuterDistricts
+	case "fortress_blueprints":
+		curTier = &doc.MUDExpansions.FortressBlueprints
+	case "survivor_network":
+		curTier = &doc.MUDExpansions.SurvivorNetwork
+	default:
+		return doc.MUDExpansions, doc.ExpansionSpent, 0, ErrUnknownUpgrade
+	}
+
+	cost, ok := ExpansionTierCost(*curTier)
+	if !ok {
+		return doc.MUDExpansions, doc.ExpansionSpent, 0, ErrMaxTier
+	}
+	if availableBalance < cost {
+		return doc.MUDExpansions, doc.ExpansionSpent, cost, ErrInsufficient
+	}
+
+	*curTier++
+	doc.ExpansionSpent += cost
+	if err := s.saveLocked(doc); err != nil {
+		return MUDExpansions{}, 0, 0, err
+	}
+	return doc.MUDExpansions, doc.ExpansionSpent, cost, nil
+}
+
+// RecordStats mutates cumulative PlayerStats under lock, evaluates any newly unlocked
+// awards, persists them, and returns the newly unlocked AwardViews.
+func (s *Store) RecordStats(attributedCake string, fn func(st *PlayerStats)) ([]AwardView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return nil, err
+	}
+	fn(&doc.Stats)
+	newly := EvaluateAndUnlock(doc.Stats, doc.UnlockedAwards, attributedCake)
+	if err := s.saveLocked(doc); err != nil {
+		return nil, err
+	}
+	return newly, nil
+}
+
+// GetAwards returns the full Trophy Case view and cumulative stats.
+func (s *Store) GetAwards() ([]AwardView, PlayerStats, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return nil, PlayerStats{}, err
+	}
+	return BuildAwardViews(doc.Stats, doc.UnlockedAwards), doc.Stats, nil
 }

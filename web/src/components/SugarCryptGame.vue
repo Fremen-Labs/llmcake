@@ -19,6 +19,9 @@ const animTick = ref(0)
 const shakeFrames = ref(0)
 const hitFlashFrames = ref(0)
 const slashFrames = ref(0)
+const burstFrames = ref(0)
+const fogOfWar = ref(true)
+const awardToast = ref(null)
 const showIntroBanner = ref(true)
 const activeLoreToast = ref('')
 
@@ -287,11 +290,19 @@ function renderCanvas() {
         const below = y + 1 < st.grid.length && st.grid[y + 1][x] !== '#'
         drawBrickWall(ctx, px, py, x, y, tick, below)
       } else {
-        // Textured dungeon flagstones
+        // Textured dungeon flagstones tinted by deeper-floor biome
         const alt = (x + y) % 2 === 0
-        ctx.fillStyle = alt ? '#211629' : '#261a2f'
+        const biomeColors = {
+          sugarstone: ['#211629', '#261a2f', '#2b1d35', '#2f203a'],
+          caramel: ['#291b12', '#312015', '#3b2618', '#422b1c'],
+          sourdough: ['#242014', '#2c2718', '#352f1d', '#3d3622'],
+          oven_core: ['#2d1215', '#361519', '#42191e', '#4c1d22'],
+          astral_meringue: ['#131830', '#181f3d', '#1e274a', '#242f57'],
+        }
+        const pal = biomeColors[st.biome] || biomeColors.sugarstone
+        ctx.fillStyle = alt ? pal[0] : pal[1]
         ctx.fillRect(px, py, TILE, TILE)
-        ctx.fillStyle = alt ? '#2b1d35' : '#2f203a'
+        ctx.fillStyle = alt ? pal[2] : pal[3]
         ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4)
         if ((x * 5 + y * 9) % 7 === 0) {
           ctx.fillStyle = '#191020'
@@ -339,6 +350,31 @@ function renderCanvas() {
           ctx.fillRect(px + 11, py + 9, 10, 2)
           ctx.fillRect(px + 11, py + 13, 10, 2)
           ctx.fillRect(px + 11, py + 17, 7, 2)
+        } else if (ch === 'F') {
+          // Relic Forge anvil with animated amber embers
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.25)'
+          ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6)
+          ctx.fillStyle = '#475569'
+          ctx.fillRect(px + 7, py + 14, 18, 6)
+          ctx.fillRect(px + 11, py + 20, 10, 6)
+          ctx.fillStyle = tick % 2 === 0 ? '#fb923c' : '#fde047'
+          ctx.fillRect(px + 12, py + 8, 8, 5)
+          ctx.fillRect(px + 15, py + 5, 3, 3)
+        } else if (ch === 'V') {
+          // Hissing 8-bit Oven Vent grate
+          ctx.fillStyle = '#334155'
+          ctx.fillRect(px + 5, py + 5, TILE - 10, TILE - 10)
+          ctx.fillStyle = tick % 2 === 0 ? '#f97316' : '#ef4444'
+          ctx.fillRect(px + 8, py + 9, TILE - 16, 3)
+          ctx.fillRect(px + 8, py + 15, TILE - 16, 3)
+          ctx.fillRect(px + 8, py + 21, TILE - 16, 3)
+        } else if (ch === '~') {
+          // Sticky Frosting Mire pool
+          ctx.fillStyle = 'rgba(244, 114, 182, 0.35)'
+          ctx.fillRect(px + 3, py + 5, TILE - 6, TILE - 10)
+          ctx.fillStyle = tick % 2 === 0 ? '#f472b6' : '#fbcfe8'
+          ctx.fillRect(px + 7, py + 11, 10, 3)
+          ctx.fillRect(px + 14, py + 18, 10, 3)
         } else if (ch === '^') {
           // Caramelized sugar spikes
           ctx.fillStyle = '#ff4d8d'
@@ -415,6 +451,36 @@ function renderCanvas() {
   ctx.fillStyle = vig
   ctx.fillRect(0, 0, w, h)
 
+  // Cake Burst radial shockwave ring
+  if (burstFrames.value > 0 && st.player) {
+    const cx = st.player.x * TILE + TILE / 2
+    const cy = st.player.y * TILE + TILE / 2
+    const radius = (7 - burstFrames.value) * TILE * 0.45
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)'
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(255, 210, 77, 0.75)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(cx, cy, Math.max(4, radius - 8), 0, Math.PI * 2)
+    ctx.stroke()
+  }
+
+  // Torchlight Fog-of-War overlay
+  if (fogOfWar.value && st.player && Array.isArray(st.explored)) {
+    for (let y = 0; y < st.height; y++) {
+      const expRow = st.explored[y] || ''
+      for (let x = 0; x < st.width; x++) {
+        const dist = Math.abs(x - st.player.x) + Math.abs(y - st.player.y)
+        if (dist <= 4) continue
+        ctx.fillStyle = expRow[x] === '1' ? 'rgba(6, 8, 18, 0.52)' : 'rgba(4, 6, 14, 0.92)'
+        ctx.fillRect(x * TILE, y * TILE, TILE, TILE)
+      }
+    }
+  }
+
   // Floating combat / loot / lore numbers
   ctx.font = 'bold 12px ui-monospace, monospace'
   ctx.textAlign = 'center'
@@ -438,7 +504,7 @@ async function sendAction(action) {
       notice.value = res.reason || 'Action failed'
       return
     }
-    const { session, sfx, music_track: track } = res.data
+    const { session, sfx, music_track: track, newly_unlocked_awards: newAwards } = res.data
     emit('update:session', session)
     if (session?.state?.last_lore) {
       activeLoreToast.value = session.state.last_lore
@@ -446,10 +512,15 @@ async function sendAction(action) {
     if (Array.isArray(sfx)) {
       sfx.forEach((name) => chiptune.playSFX(name))
       if (sfx.includes('swing')) slashFrames.value = 2
+      if (sfx.includes('cake_burst')) burstFrames.value = 6
       if (sfx.includes('hit')) {
         shakeFrames.value = 4
         hitFlashFrames.value = 2
       }
+    }
+    if (Array.isArray(newAwards) && newAwards.length > 0) {
+      awardToast.value = newAwards[0]
+      globalThis.setTimeout(() => { awardToast.value = null }, 4500)
     }
     if (track) chiptune.startTrack(track)
   } finally {
@@ -542,6 +613,13 @@ function onKeyDown(e) {
   } else if (key === ' ') {
     e.preventDefault()
     sendAction({ type: 'attack' })
+  } else if (key === 'q') {
+    e.preventDefault()
+    sendAction({ type: 'cake_burst' })
+  } else if (key === 't') {
+    e.preventDefault()
+    fogOfWar.value = !fogOfWar.value
+    renderCanvas()
   } else if (key === 'e') {
     e.preventDefault()
     sendAction({ type: 'use_item' })
@@ -563,6 +641,7 @@ onMounted(() => {
     if (shakeFrames.value > 0) shakeFrames.value--
     if (hitFlashFrames.value > 0) hitFlashFrames.value--
     if (slashFrames.value > 0) slashFrames.value--
+    if (burstFrames.value > 0) burstFrames.value--
     renderCanvas()
   }, 220)
 })
@@ -649,6 +728,19 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <div
+      v-if="gameState?.rescued_remnant"
+      class="lore-toast rescue-banner"
+    >
+      <strong>🎉 SOURDOUGH REMNANT RESCUED!</strong> Humanity &amp; sentient sweets signed the Harmony Accord! Keep delving for endless high scores.
+    </div>
+    <div
+      v-if="awardToast"
+      class="lore-toast award-toast"
+      data-testid="award-unlocked-toast"
+    >
+      <strong>🏆 ACHIEVEMENT UNLOCKED: {{ awardToast.icon }} {{ awardToast.title }}</strong> — {{ awardToast.description }}
+    </div>
     <div
       v-if="activeLoreToast"
       class="lore-toast"
@@ -800,6 +892,22 @@ onUnmounted(() => {
               @click="sendAction({ type: 'descend' })"
             >
               ⬇ Descend (&gt;)
+            </button>
+            <button
+              :disabled="busy || (player?.burst_cooldown || 0) > 0"
+              class="arcade-btn btn-cyan btn-sm"
+              data-testid="cake-burst-btn"
+              type="button"
+              @click="sendAction({ type: 'cake_burst' })"
+            >
+              💥 Cake Burst (Q){{ (player?.burst_cooldown || 0) > 0 ? ' [' + player.burst_cooldown + ']' : '' }}
+            </button>
+            <button
+              class="arcade-btn btn-secondary btn-sm"
+              type="button"
+              @click="fogOfWar = !fogOfWar; renderCanvas()"
+            >
+              🔦 Torch Fog (T): {{ fogOfWar ? 'ON' : 'OFF' }}
             </button>
             <button
               v-if="!isFullscreen"
