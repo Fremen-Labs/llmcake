@@ -1,0 +1,235 @@
+package httpapi
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+
+	"llmcake/data"
+	"llmcake/internal/gear"
+	"llmcake/internal/svg"
+)
+
+// Overridable so tests can force the missing-portrait SVG fallback.
+var avatarPortrait = data.AvatarPortrait
+var avatarSpriteBytes = data.AvatarSprite
+
+func (s *Server) gearCatalog(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, gear.CatalogMeta(), "")
+}
+
+func (s *Server) avatarOptions(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	st, slices, err := s.gearStateAndSlices(r)
+	if err != nil {
+		s.claimErr(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, gear.OptionsFor(s.backend.Home(), st, slices), "")
+}
+
+func (s *Server) avatarSVG(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	s.writeAvatarSVG(w, r)
+}
+
+func (s *Server) avatarPNG(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	st, err := gear.Load(s.backend.Home())
+	if err != nil {
+		s.writeErr(w, http.StatusInternalServerError, "internal", "")
+		return
+	}
+	av := gear.ResolveAvatar(s.backend.Home(), st)
+	body := avatarPortrait(av.Character)
+	if len(body) == 0 {
+		s.writeAvatarSVG(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
+}
+
+func (s *Server) avatarSprite(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	id := r.PathValue("id")
+	clip := strings.TrimSuffix(r.PathValue("clip"), ".png")
+	if !knownPortrait(id) || (clip != "idle" && clip != "wave" && clip != "celebrate") {
+		s.writeErr(w, http.StatusNotFound, "not-found", "")
+		return
+	}
+	body := avatarSpriteBytes(id, clip)
+	if len(body) == 0 {
+		s.writeErr(w, http.StatusNotFound, "not-found", "")
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
+}
+
+func (s *Server) avatarPortraitByID(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	id := strings.TrimSuffix(r.PathValue("id"), ".png")
+	if !knownPortrait(id) {
+		s.writeErr(w, http.StatusNotFound, "not-found", "")
+		return
+	}
+	body := avatarPortrait(id)
+	if len(body) == 0 {
+		s.writeErr(w, http.StatusNotFound, "not-found", "")
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
+}
+
+func knownPortrait(id string) bool {
+	if id == "" {
+		return false
+	}
+	for _, have := range gear.CharacterIDs() {
+		if have == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) writeAvatarSVG(w http.ResponseWriter, r *http.Request) {
+	st, err := gear.Load(s.backend.Home())
+	if err != nil {
+		s.writeErr(w, http.StatusInternalServerError, "internal", "")
+		return
+	}
+	body, err := svg.RenderAvatar(gear.ResolveAvatar(s.backend.Home(), st))
+	if err != nil {
+		s.writeErr(w, http.StatusInternalServerError, "internal", "")
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body) // #nosec G705 -- SVG is built from enums and validated hex colors
+	}
+}
+
+func (s *Server) avatarPatch(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPatch {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	if !s.checkWriteCSRF(w, r) {
+		return
+	}
+	select {
+	case s.sem <- struct{}{}:
+		defer func() { <-s.sem }()
+	default:
+		s.writeErr(w, http.StatusTooManyRequests, "busy", "")
+		return
+	}
+	r.Body = http.MaxBytesReader(underlyingWriter(w), r.Body, maxBodyBytes)
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			s.writeErr(w, http.StatusRequestEntityTooLarge, "too-large", "")
+			return
+		}
+		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
+		return
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	var req gear.AvatarPatch
+	if err := dec.Decode(&req); err != nil || dec.More() {
+		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
+		return
+	}
+	saved, err := gear.ApplyAvatarPatch(r.Context(), s.backend.Home(), req, func() (int, error) {
+		list, err := s.backend.List(r.Context())
+		if err != nil {
+			return 0, err
+		}
+		return len(list.Records), nil
+	})
+	if err != nil {
+		s.avatarErr(w, err)
+		return
+	}
+	s.broker.publish(liveEvent{Kind: "gear"})
+	s.writeJSON(w, http.StatusOK, saved, "")
+}
+
+func (s *Server) gearStateAndSlices(r *http.Request) (gear.State, int, error) {
+	st, err := gear.Load(s.backend.Home())
+	if err != nil {
+		return gear.State{}, 0, err
+	}
+	list, err := s.backend.List(r.Context())
+	if err != nil {
+		return gear.State{}, 0, err
+	}
+	return st, len(list.Records), nil
+}
+
+func (s *Server) avatarErr(w http.ResponseWriter, err error) {
+	var rl *gear.RankLockedError
+	switch {
+	case errors.As(err, &rl):
+		s.writeErr(w, http.StatusConflict, "rank-locked", rl.Error())
+	case errors.Is(err, gear.ErrUnknownCharacter):
+		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
+	case errors.Is(err, gear.ErrUnknown):
+		s.writeErr(w, http.StatusNotFound, "not-found", "")
+	case errors.Is(err, gear.ErrInvalid):
+		s.writeErr(w, http.StatusUnprocessableEntity, "invalid", "")
+	case errors.Is(err, gear.ErrBusy):
+		s.writeErr(w, http.StatusServiceUnavailable, "busy", "")
+	default:
+		s.writeErr(w, http.StatusInternalServerError, "internal", "")
+	}
+}

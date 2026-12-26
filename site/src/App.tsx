@@ -1,3 +1,4 @@
+import { AvatarLibrary } from "@/components/AvatarLibrary";
 import { DocsApiSection } from "@/components/DocsApiSection";
 import { EconomySection } from "@/components/EconomySection";
 import { FeedSection } from "@/components/FeedSection";
@@ -7,6 +8,10 @@ import { HeroSection } from "@/components/HeroSection";
 import { ShopSection } from "@/components/ShopSection";
 import { Toast } from "@/components/Toast";
 import { CakeProvider, useCake } from "@/context/CakeContext";
+
+function isLibraryPath() {
+  return window.location.pathname.replace(/\/$/, "") === "/avatars";
+}
 
 function ApiNotice() {
   const { error } = useCake();
@@ -19,6 +24,14 @@ function ApiNotice() {
 }
 
 export default function App() {
+  if (isLibraryPath()) {
+    return (
+      <CakeProvider>
+        <AvatarLibrary />
+        <Toast />
+      </CakeProvider>
+    );
+  }
   return (
     <CakeProvider>
       <div className="bakery-grid min-h-screen overflow-x-hidden text-cocoa">

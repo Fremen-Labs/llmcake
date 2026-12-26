@@ -6,6 +6,7 @@ import { bakeryPath } from "@/lib/utils";
 const NAV_LINKS = [
   { href: "#economy", label: "Economy" },
   { href: "#shop", label: "Shop" },
+  { href: "/avatars", label: "Avatars" },
   { href: "#feed", label: "Feed" },
   { href: "#docs", label: "Docs" },
   { href: "#api", label: "API" },

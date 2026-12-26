@@ -156,6 +156,164 @@
   animation: toast-in 0.18s ease-out;
 }
 
+.agent-avatar-sprite {
+  overflow: visible;
+  background-color: #fff;
+  cursor: pointer;
+}
+
+.agent-avatar-motion,
+.agent-avatar-viewport {
+  width: 100%;
+  height: 100%;
+}
+
+.agent-avatar-viewport {
+  overflow: hidden;
+}
+
+.agent-avatar-strip {
+  height: 100%;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+
+.agent-avatar-motion {
+  transform-origin: center bottom;
+}
+
+.agent-avatar-move-hop {
+  animation: agent-avatar-hop 800ms ease-in-out both;
+}
+
+.agent-avatar-move-bounce {
+  animation: agent-avatar-bounce 1000ms ease-in-out both;
+}
+
+.agent-avatar-move-sway {
+  animation: agent-avatar-sway 1100ms ease-in-out both;
+}
+
+.agent-avatar-move-nod {
+  animation: agent-avatar-nod 900ms ease-in-out both;
+}
+
+.agent-avatar-move-dance {
+  animation: agent-avatar-dance 1200ms ease-in-out both;
+}
+
+.agent-avatar-move-spin {
+  animation: agent-avatar-spin 900ms ease-in-out both;
+}
+
+.agent-avatar-move-wiggle {
+  animation: agent-avatar-wiggle 800ms ease-in-out both;
+}
+
+.agent-avatar-move-squash {
+  animation: agent-avatar-squash 700ms ease-in-out both;
+}
+
+@keyframes agent-avatar-play {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes agent-avatar-hop {
+  40% {
+    transform: translateY(-12%);
+  }
+}
+
+@keyframes agent-avatar-bounce {
+  25% {
+    transform: translateY(-14%);
+  }
+
+  50% {
+    transform: translateY(0);
+  }
+
+  75% {
+    transform: translateY(-8%);
+  }
+}
+
+@keyframes agent-avatar-sway {
+  25% {
+    transform: rotate(-8deg);
+  }
+
+  75% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes agent-avatar-nod {
+  30% {
+    transform: translateY(6%) rotate(4deg);
+  }
+
+  60% {
+    transform: translateY(0) rotate(-3deg);
+  }
+}
+
+@keyframes agent-avatar-dance {
+  20% {
+    transform: translateY(-8%) rotate(-10deg);
+  }
+
+  40% {
+    transform: translateY(0) rotate(10deg);
+  }
+
+  60% {
+    transform: translateY(-10%) rotate(-8deg);
+  }
+
+  80% {
+    transform: translateY(0) rotate(8deg);
+  }
+}
+
+@keyframes agent-avatar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes agent-avatar-wiggle {
+  20% {
+    transform: rotate(-6deg);
+  }
+
+  40% {
+    transform: rotate(6deg);
+  }
+
+  60% {
+    transform: rotate(-4deg);
+  }
+
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes agent-avatar-squash {
+  35% {
+    transform: scale(1.08, 0.86);
+  }
+
+  70% {
+    transform: scale(0.94, 1.08);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -166,6 +324,8 @@
   .animate-pop-float,
   .animate-flame,
   .animate-toast-in,
+  .agent-avatar-strip,
+  .agent-avatar-motion,
   .tilt-card:hover,
   .toy-btn:hover,
   .toy-btn:active {

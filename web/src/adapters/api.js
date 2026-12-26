@@ -74,6 +74,56 @@ export async function getBalance() {
   return body
 }
 
+export async function getGearCatalog() {
+  const response = await globalThis.fetch('/v1/gear/catalog', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error('catalog failed')
+  const body = await readJson(response)
+  if (!body || !Array.isArray(body.items)) throw new Error('catalog failed')
+  return body
+}
+
+export async function getAvatarState() {
+  const response = await globalThis.fetch('/v1/avatar/state', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error('avatar state failed')
+  const body = await readJson(response)
+  if (!body || !body.character || !body.ledger || typeof body.state_hash !== 'string') {
+    throw new Error('avatar state failed')
+  }
+  return body
+}
+
+export async function getAvatarOptions() {
+  const response = await globalThis.fetch('/v1/avatar/options', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error('avatar options failed')
+  const body = await readJson(response)
+  if (!body || !body.avatar) throw new Error('avatar options failed')
+  return body
+}
+
+export async function patchAvatar(avatar) {
+  let response
+  try {
+    response = await globalThis.fetch('/v1/avatar', {
+      method: 'PATCH',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(avatar),
+    })
+  } catch {
+    return { ok: false }
+  }
+  const body = await readJson(response)
+  return { ok: response.ok, avatar: body }
+}
+
 export async function getGear() {
   const response = await globalThis.fetch('/v1/gear', {
     headers: { Accept: 'application/json' },

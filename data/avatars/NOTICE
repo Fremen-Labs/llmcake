@@ -1,0 +1,5 @@
+These portraits are stills of Shapeweld voxel models dedicated to the
+public domain under CC0-1.0. Idle, wave, and celebrate sprite sheets
+were baked offline from the same CC0 models. llmcake ships the
+vendored stills, sprite sheets, and manifest only. The running binary
+does not fetch models or thumbnails.
