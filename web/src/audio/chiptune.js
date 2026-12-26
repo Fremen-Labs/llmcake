@@ -204,6 +204,17 @@ class ChiptuneEngine {
         this.playTone(587.33, 'square', 0.1, 0.16, 0.16)
         this.playTone(783.99, 'square', 0.16, 0.18, 0.24)
         break
+      case 'cake_burst':
+        this.playNoise(0.14, 0.22, 1200, 0)
+        ;[261.63, 392.0, 523.25, 783.99, 1046.5].forEach((f, idx) => {
+          this.playTone(f, 'sawtooth', 0.08, 0.16, idx * 0.035)
+        })
+        break
+      case 'award':
+        ;[523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, idx) => {
+          this.playTone(f, 'square', 0.11, 0.2, idx * 0.075)
+        })
+        break
       case 'level_up':
         [392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
           this.playTone(f, 'square', 0.09, 0.18, idx * 0.07)

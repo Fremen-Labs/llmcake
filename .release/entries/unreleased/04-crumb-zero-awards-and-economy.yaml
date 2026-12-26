@@ -1,0 +1,13 @@
+type: feature
+component: backend
+title: Crumb Zero Sweets Zombie MUD, Persistent Trophy Case & Anti-Gaming Economy
+customerImpact: Players can earn 15 persistent arcade trophies, battle Sweets Zombies and fortify shared town safehouses in Crumb Zero MUD, expand both games with wallet slices, and enjoy a fair congrats-to-cake economy protected against spam and paraphrase farming.
+author: jonathan
+description: |
+  Adds 4-layer congrats-to-cake anti-gaming guards (cooldown, synonym/near-duplicate
+  detection, terse praise pacing, and sliding-window/daily caps) with simulation tests,
+  tunes expansion costs to 3/6/10 slices per tier, adds persistent Trophy Case awards
+  (GET /v1/cartridges/awards), expands Sugar Crypt with Cake Burst AoE, Torchlight
+  Fog-of-War, Relic Forges, Oven Vents, Frosting Mires, and deeper-floor biomes, and
+  overhauls hidden-mud into The Bakery Below: Crumb Zero with 8 core + 3 expandable
+  Outer District buildings, safehouse building/defense, and 3 victory endings.

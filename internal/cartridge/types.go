@@ -71,15 +71,16 @@ type AttributedCake struct {
 
 // StartOptions supplies player context and earned cake history to Cartridge.Start.
 type StartOptions struct {
-	SessionID    string
-	PlayerName   string
-	Avatar       AvatarSpec
-	SeedOverride int64
-	HasSeed      bool
-	Claims       []ledger.Record
-	Catalog      *catalog.Catalog
-	NowUnixMs    int64
-	Expansions   DungeonExpansions
+	SessionID     string
+	PlayerName    string
+	Avatar        AvatarSpec
+	SeedOverride  int64
+	HasSeed       bool
+	Claims        []ledger.Record
+	Catalog       *catalog.Catalog
+	NowUnixMs     int64
+	Expansions    DungeonExpansions
+	MUDExpansions MUDExpansions
 }
 
 // SessionState is the persisted state of one cartridge run.
@@ -111,11 +112,12 @@ type ActionRequest struct {
 
 // ActionResponse is returned after executing one turn or command.
 type ActionResponse struct {
-	Session    SessionState `json:"session"`
-	Events     []string     `json:"events"`
-	SFX        []string     `json:"sfx,omitempty"`
-	MusicTrack string       `json:"music_track,omitempty"`
-	Notice     string       `json:"notice,omitempty"`
+	Session             SessionState `json:"session"`
+	Events              []string     `json:"events"`
+	SFX                 []string     `json:"sfx,omitempty"`
+	MusicTrack          string       `json:"music_track,omitempty"`
+	Notice              string       `json:"notice,omitempty"`
+	NewlyUnlockedAwards []AwardView  `json:"newly_unlocked_awards,omitempty"`
 }
 
 // LeaderboardEntry records a high score for a cartridge run.
@@ -202,17 +204,66 @@ type ExpansionTrackInfo struct {
 }
 
 // ExpansionTierCost returns the slice cost for upgrading from currentTier -> currentTier+1.
-// Tiers: 0->1 costs 2 slices, 1->2 costs 4 slices, 2->3 costs 6 slices.
+// Tuned progression curve: 0->1 costs 3 slices, 1->2 costs 6 slices, 2->3 costs 10 slices
+// (19 slices per maxed track, 57 per game) so expansions are genuinely earned.
 func ExpansionTierCost(currentTier int) (int, bool) {
 	switch currentTier {
 	case 0:
-		return 2, true
+		return 3, true
 	case 1:
-		return 4, true
-	case 2:
 		return 6, true
+	case 2:
+		return 10, true
 	default:
 		return 0, false
+	}
+}
+
+// MUDExpansions tracks permanent cake-funded upgrades to Crumb Zero MUD.
+type MUDExpansions struct {
+	OuterDistricts     int `json:"outer_districts"`
+	FortressBlueprints int `json:"fortress_blueprints"`
+	SurvivorNetwork    int `json:"survivor_network"`
+}
+
+// TotalTiers returns the sum of all purchased Crumb Zero expansion tiers.
+func (e MUDExpansions) TotalTiers() int {
+	return e.OuterDistricts + e.FortressBlueprints + e.SurvivorNetwork
+}
+
+// DescribeMUDExpansions builds the API/UI catalog of the 3 Crumb Zero expansion tracks.
+func DescribeMUDExpansions(e MUDExpansions) []ExpansionTrackInfo {
+	oCost, _ := ExpansionTierCost(e.OuterDistricts)
+	fCost, _ := ExpansionTierCost(e.FortressBlueprints)
+	sCost, _ := ExpansionTierCost(e.SurvivorNetwork)
+	return []ExpansionTrackInfo{
+		{
+			ID:          "outer_districts",
+			Name:        "Outer Districts",
+			Description: "Unlock new high-risk town buildings on the live ASCII map with rare gear and mini-bosses.",
+			Tier:        e.OuterDistricts,
+			MaxTier:     3,
+			NextCost:    oCost,
+			Effect:      []string{"8 Core Buildings", "+Harbor Flour Mill", "+Old Firehouse", "+Abandoned 1989 Arcade"}[min(3, max(0, e.OuterDistricts))],
+		},
+		{
+			ID:          "fortress_blueprints",
+			Name:        "Fortress Blueprints",
+			Description: "Raise safehouse defense caps and unlock advanced structures (solar-gen, triage-ward, rail-mortar).",
+			Tier:        e.FortressBlueprints,
+			MaxTier:     3,
+			NextCost:    fCost,
+			Effect:      []string{"Standard Defenses", "+20 Cap · Solar Gen", "+40 Cap · Triage Ward", "+60 Cap · Rail Mortar"}[min(3, max(0, e.FortressBlueprints))],
+		},
+		{
+			ID:          "survivor_network",
+			Name:        "Survivor Network",
+			Description: "Unlock roaming supply couriers ('supply'), richer NPC rescue/trade payoffs, and high-value sieges.",
+			Tier:        e.SurvivorNetwork,
+			MaxTier:     3,
+			NextCost:    sCost,
+			Effect:      []string{"Solo Scavenger", "Supply Drops · +1 Trade", "Allied Scouts · +2 Trade", "Coalition Command · 2× Siege"}[min(3, max(0, e.SurvivorNetwork))],
+		},
 	}
 }
 

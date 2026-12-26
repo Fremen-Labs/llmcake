@@ -20,10 +20,15 @@ const (
 )
 
 // Cartridge implements cartridge.Cartridge for SUGAR CRYPT.
-type Cartridge struct{}
+type Cartridge struct {
+	store *cartridge.Store
+}
 
-// New returns a new SUGAR CRYPT dungeon crawler cartridge.
+// New returns a SUGAR CRYPT cartridge without an attached award store.
 func New() *Cartridge { return &Cartridge{} }
+
+// NewWithStore returns a SUGAR CRYPT cartridge wired to store for persistent Awards.
+func NewWithStore(store *cartridge.Store) *Cartridge { return &Cartridge{store: store} }
 
 // Meta returns the cartridge catalog metadata.
 func (c *Cartridge) Meta() cartridge.CartridgeMeta {
@@ -37,7 +42,7 @@ func (c *Cartridge) Meta() cartridge.CartridgeMeta {
 		BotPlayable:   true,
 		HumanPlayable: true,
 		MusicTrack:    "dungeon",
-		Version:       "2.0.0",
+		Version:       "4.0.0",
 	}
 }
 
@@ -73,21 +78,22 @@ type Enemy struct {
 	SourceCake string `json:"source_cake,omitempty"`
 }
 
-// Player holds the hero's position, combat stats, and pack.
+// Player holds the hero's position, combat stats, special cooldown, and pack.
 type Player struct {
-	X          int    `json:"x"`
-	Y          int    `json:"y"`
-	HP         int    `json:"hp"`
-	MaxHP      int    `json:"max_hp"`
-	ATK        int    `json:"atk"`
-	DEF        int    `json:"def"`
-	Level      int    `json:"level"`
-	XP         int    `json:"xp"`
-	NextXP     int    `json:"next_xp"`
-	Crumbs     int    `json:"crumbs"`
-	Kills      int    `json:"kills"`
-	WeaponName string `json:"weapon_name"`
-	Inventory  []Item `json:"inventory"`
+	X             int    `json:"x"`
+	Y             int    `json:"y"`
+	HP            int    `json:"hp"`
+	MaxHP         int    `json:"max_hp"`
+	ATK           int    `json:"atk"`
+	DEF           int    `json:"def"`
+	Level         int    `json:"level"`
+	XP            int    `json:"xp"`
+	NextXP        int    `json:"next_xp"`
+	Crumbs        int    `json:"crumbs"`
+	Kills         int    `json:"kills"`
+	BurstCooldown int    `json:"burst_cooldown"`
+	WeaponName    string `json:"weapon_name"`
+	Inventory     []Item `json:"inventory"`
 }
 
 // FloatingText conveys visual hit/heal/lore popups to the 8-bit canvas renderer.
@@ -101,14 +107,18 @@ type FloatingText struct {
 // State is the serialized JSON state stored inside SessionState.State.
 type State struct {
 	Floor           int                         `json:"floor"`
+	Biome           string                      `json:"biome"`
 	FloorTheme      string                      `json:"floor_theme"`
 	ShrineName      string                      `json:"shrine_name"`
 	Width           int                         `json:"width"`
 	Height          int                         `json:"height"`
 	Grid            []string                    `json:"grid"`
+	Explored        []string                    `json:"explored"`
 	Player          Player                      `json:"player"`
 	Enemies         []Enemy                     `json:"enemies"`
 	BossAlive       bool                        `json:"boss_alive"`
+	RescuedRemnant  bool                        `json:"rescued_remnant,omitempty"`
+	BurstFX         bool                        `json:"burst_fx,omitempty"`
 	StairsX         int                         `json:"stairs_x"`
 	StairsY         int                         `json:"stairs_y"`
 	LastEffects     []FloatingText              `json:"last_effects,omitempty"`
@@ -146,6 +156,8 @@ var hordeSweetRoster = []enemyTemplate{
 	{name: "Camus Croissant", kind: "sweet", sprite: "croissant", hp: 19, atk: 6, def: 2, xp: 30, score: 105, quip: "mutters 'one must imagine the pastry furious!'"},
 	{name: "Sisyphus Souffle", kind: "sweet", sprite: "souffle", hp: 22, atk: 7, def: 2, xp: 34, score: 115, quip: "rises endlessly only to collapse on your head!"},
 	{name: "Microtransaction Mimic", kind: "sweet", sprite: "mimic", hp: 21, atk: 7, def: 2, xp: 35, score: 125, quip: "demands $4.99 to unlock its second health bar!"},
+	{name: "Glaze Slinger", kind: "sweet", sprite: "glaze", hp: 20, atk: 7, def: 1, xp: 32, score: 110, quip: "hurls boiling raspberry glaze across the tiles!"},
+	{name: "Frosting Necromancer", kind: "sweet", sprite: "wraith", hp: 24, atk: 8, def: 2, xp: 42, score: 140, quip: "chants over stale cupcakes to raise the crumb dead!"},
 }
 
 var demonRoster = []enemyTemplate{
@@ -159,6 +171,18 @@ var demonRoster = []enemyTemplate{
 var hordeDemonRoster = []enemyTemplate{
 	{name: "Paywall Gargoyle", kind: "demon", sprite: "gargoyle", hp: 24, atk: 7, def: 3, xp: 38, score: 135, quip: "blocks the corridor with a 'Subscribe to Continue' popup!"},
 	{name: "Arch-Demon of Loot Boxes", kind: "demon", sprite: "balrog", hp: 28, atk: 9, def: 3, xp: 50, score: 175, quip: "rolls 0.01% drop-rate hellfire at your feet!"},
+	{name: "8-Bit Oven Drake", kind: "demon", sprite: "balrog", hp: 32, atk: 10, def: 3, xp: 60, score: 210, quip: "exhales a 500-degree convection blast!"},
+}
+
+type stepDeltas struct {
+	sweetsSlain     int
+	demonsSlain     int
+	bossesSlain     int
+	scopeCreepSlain int
+	burstsUsed      int
+	loreRead        int
+	relicsFound     int
+	floorReached    int
 }
 
 func dimensionsForTier(cryptTier int) (int, int, int) {
@@ -191,26 +215,19 @@ func (c *Cartridge) Start(_ context.Context, opts cartridge.StartOptions) (cartr
 	}
 
 	exp := opts.Expansions
+	healAmt := 16 + exp.GildedPantry*2
 	p := Player{
-		HP:         36 + exp.GildedPantry*3,
-		MaxHP:      36 + exp.GildedPantry*3,
+		HP:         38 + exp.GildedPantry*3,
+		MaxHP:      38 + exp.GildedPantry*3,
 		ATK:        7 + exp.GildedPantry/2,
 		DEF:        2,
 		Level:      1,
 		XP:         0,
 		NextXP:     35,
-		Crumbs:     0,
-		Kills:      0,
 		WeaponName: relic.Title,
 		Inventory: []Item{
-			{
-				ID:          "cake-tonic-1",
-				Name:        potion.Title,
-				Kind:        "consumable",
-				Heal:        16 + exp.GildedPantry*2,
-				SourceCake:  potion.CakeName,
-				Description: potion.Description,
-			},
+			{ID: "cake-tonic-1", Name: potion.Title, Kind: "consumable", Heal: healAmt, SourceCake: potion.CakeName, Description: potion.Description},
+			{ID: "cake-tonic-2", Name: potion.Title, Kind: "consumable", Heal: healAmt, SourceCake: potion.CakeName, Description: potion.Description},
 		},
 	}
 
@@ -222,8 +239,8 @@ func (c *Cartridge) Start(_ context.Context, opts cartridge.StartOptions) (cartr
 
 	introLog := []string{
 		fmt.Sprintf("CARTRIDGE INSERTED: SUGAR CRYPT — %s descends into %s!", opts.Avatar.Name, wing.Title),
-		fmt.Sprintf("QUEST: Battle the Sisyphean sweets & 8-bit oven demons to rescue The Sourdough Remnant."),
-		fmt.Sprintf("CAKE ATTRIBUTION: Wielding %s (from %s). Score mult: %.1fx.", relic.Title, relic.CakeName, st.ScoreMultiplier),
+		"QUEST: Battle the Sisyphean sweets & 8-bit oven demons to reach Floor 5 and rescue The Sourdough Remnant.",
+		fmt.Sprintf("SPECIAL READY: Press [Q] for Cake Burst AoE! Wielding %s (%s). Score mult: %.1fx.", relic.Title, relic.CakeName, st.ScoreMultiplier),
 	}
 
 	now := opts.NowUnixMs
@@ -264,8 +281,10 @@ func (c *Cartridge) Step(_ context.Context, sess cartridge.SessionState, act car
 	rng := cartridge.NewRNG(st.RNGState + int64(sess.Turn+1)*131)
 	st.LastEffects = nil
 	st.LastLore = ""
-	events := make([]string, 0, 6)
-	sfx := make([]string, 0, 4)
+	st.BurstFX = false
+	events := make([]string, 0, 8)
+	sfx := make([]string, 0, 5)
+	deltas := stepDeltas{floorReached: st.Floor}
 
 	actionType := strings.ToLower(strings.TrimSpace(act.Type))
 	if actionType == "" && act.Command != "" {
@@ -285,14 +304,15 @@ func (c *Cartridge) Step(_ context.Context, sess cartridge.SessionState, act car
 		acted = true
 		nx, ny := st.Player.X+dx, st.Player.Y+dy
 		if idx := enemyAt(st.Enemies, nx, ny); idx >= 0 {
-			ev, fx := playerAttack(&st, idx, rng, &sess.Score)
+			ev, fx := playerAttack(&st, idx, rng, &sess.Score, &deltas)
 			events = append(events, ev...)
 			sfx = append(sfx, fx...)
 		} else if isWalkable(st.Grid, nx, ny) {
 			st.Player.X = nx
 			st.Player.Y = ny
+			revealExplored(&st, 4)
 			sfx = append(sfx, "step")
-			ev, fx := handleTileStep(&st, sess.AttributedCakes, rng, &sess.Score)
+			ev, fx := handleTileStep(&st, sess.AttributedCakes, rng, &sess.Score, &deltas)
 			events = append(events, ev...)
 			sfx = append(sfx, fx...)
 		} else {
@@ -306,9 +326,46 @@ func (c *Cartridge) Step(_ context.Context, sess cartridge.SessionState, act car
 			events = append(events, "You swing your "+st.Player.WeaponName+" dramatically at empty air.")
 			sfx = append(sfx, "swing")
 		} else {
-			ev, fx := playerAttack(&st, idx, rng, &sess.Score)
+			ev, fx := playerAttack(&st, idx, rng, &sess.Score, &deltas)
 			events = append(events, ev...)
 			sfx = append(sfx, fx...)
+		}
+
+	case "cake_burst", "burst", "special", "q":
+		acted = true
+		if st.Player.BurstCooldown > 0 {
+			events = append(events, fmt.Sprintf("Cake Burst recharging (%d turns left)!", st.Player.BurstCooldown))
+		} else {
+			st.Player.BurstCooldown = 5
+			st.BurstFX = true
+			deltas.burstsUsed++
+			sfx = append(sfx, "cake_burst")
+			relic := cartridge.FindAttribution(sess.AttributedCakes, "relic")
+			hits := 0
+			for i := len(st.Enemies) - 1; i >= 0; i-- {
+				e := &st.Enemies[i]
+				dist := abs(e.X-st.Player.X) + abs(e.Y-st.Player.Y)
+				if dist <= 2 {
+					hits++
+					dmg := st.Player.ATK*2 + 4 - e.DEF
+					if dmg < 4 {
+						dmg = 4
+					}
+					e.HP -= dmg
+					st.LastEffects = append(st.LastEffects, FloatingText{
+						X: e.X, Y: e.Y, Text: fmt.Sprintf("BURST -%d!", dmg), Color: "#38bdf8",
+					})
+					if e.HP <= 0 {
+						recordEnemyKill(&st, i, &sess.Score, &deltas)
+						events = append(events, fmt.Sprintf("CAKE BURST vaporizes %s for %d dmg!", e.Name, dmg))
+					} else {
+						events = append(events, fmt.Sprintf("CAKE BURST blasts %s for %d dmg (%d/%d HP)!", e.Name, dmg, e.HP, e.MaxHP))
+					}
+				}
+			}
+			if hits == 0 {
+				events = append(events, fmt.Sprintf("You channel %s into a dazzling Cake Burst shockwave! (No enemies within 2 tiles.)", relic.CakeName))
+			}
 		}
 
 	case "use_item", "use":
@@ -345,9 +402,16 @@ func (c *Cartridge) Step(_ context.Context, sess cartridge.SessionState, act car
 			bonus := scaleScore(120*st.Floor, st.ScoreMultiplier)
 			sess.Score += bonus
 			st = generateFloor(nextFloor, sess.Seed+int64(nextFloor)*7919, st.Player, sess.AttributedCakes, st.Expansions, st.LoreFound)
+			deltas.floorReached = st.Floor
 			events = append(events, fmt.Sprintf("Descended to Floor %d: %s! (+%d score)", st.Floor, st.FloorTheme, bonus))
 			sfx = append(sfx, "level_up")
-			if st.BossAlive {
+			if st.Floor == 5 && !st.RescuedRemnant {
+				st.RescuedRemnant = true
+				rescueBonus := scaleScore(500, st.ScoreMultiplier)
+				sess.Score += rescueBonus
+				events = append(events, fmt.Sprintf("🎉 THE SOURDOUGH REMNANT RESCUED! Humanity and sentient sweets sign the Harmony Accord! (+%d score — endless deeper delve unlocked!)", rescueBonus))
+				sfx = append(sfx, "shrine")
+			} else if st.BossAlive {
 				events = append(events, "WARNING: A cake-born Floor Boss lurks on this level!")
 			}
 		} else {
@@ -365,6 +429,10 @@ func (c *Cartridge) Step(_ context.Context, sess cartridge.SessionState, act car
 
 	default:
 		return cartridge.ActionResponse{}, fmt.Errorf("%w: unsupported action %q", cartridge.ErrInvalidAction, act.Type)
+	}
+
+	if acted && st.Player.BurstCooldown > 0 && actionType != "cake_burst" && actionType != "burst" && actionType != "special" && actionType != "q" {
+		st.Player.BurstCooldown--
 	}
 
 	if acted && st.Player.HP > 0 {
@@ -406,6 +474,30 @@ func (c *Cartridge) Step(_ context.Context, sess cartridge.SessionState, act car
 		sfx = append(sfx, "game_over")
 	}
 
+	var newlyUnlocked []cartridge.AwardView
+	if c.store != nil {
+		sigCake := cartridge.FindAttribution(sess.AttributedCakes, "wing_theme").CakeName
+		if awards, err := c.store.RecordStats(sigCake, func(ps *cartridge.PlayerStats) {
+			ps.SweetsSlain += deltas.sweetsSlain
+			ps.DemonsSlain += deltas.demonsSlain
+			ps.TotalKills += deltas.sweetsSlain + deltas.demonsSlain
+			ps.BossesSlain += deltas.bossesSlain
+			ps.ScopeCreepSlain += deltas.scopeCreepSlain
+			ps.CakeBurstsUsed += deltas.burstsUsed
+			ps.LoreRead += deltas.loreRead
+			ps.RelicsFound += deltas.relicsFound
+			if deltas.floorReached > ps.DeepestFloor {
+				ps.DeepestFloor = deltas.floorReached
+			}
+			if sess.Score > ps.BestScore {
+				ps.BestScore = sess.Score
+			}
+		}); err == nil && len(awards) > 0 {
+			newlyUnlocked = awards
+			sfx = append(sfx, "award")
+		}
+	}
+
 	st.RNGState = int64(rng.Next() & 0x7fffffffffffffff) // #nosec G115 -- masked positive
 	rawState, err := jsonx.Encode(st)
 	if err != nil {
@@ -423,11 +515,47 @@ func (c *Cartridge) Step(_ context.Context, sess cartridge.SessionState, act car
 	}
 
 	return cartridge.ActionResponse{
-		Session:    sess,
-		Events:     events,
-		SFX:        sfx,
-		MusicTrack: musicTrack,
+		Session:             sess,
+		Events:              events,
+		SFX:                 sfx,
+		MusicTrack:          musicTrack,
+		NewlyUnlockedAwards: newlyUnlocked,
 	}, nil
+}
+
+func recordEnemyKill(st *State, idx int, score *int, deltas *stepDeltas) {
+	e := st.Enemies[idx]
+	st.Player.XP += e.XP
+	st.Player.Kills++
+	st.Player.Crumbs += 5 + st.Floor*3
+	*score += scaleScore(e.Score, st.ScoreMultiplier)
+	if e.Kind == "sweet" {
+		deltas.sweetsSlain++
+	} else {
+		deltas.demonsSlain++
+	}
+	if e.IsBoss {
+		deltas.bossesSlain++
+	}
+	if strings.Contains(strings.ToLower(e.Name), "scope creep") {
+		deltas.scopeCreepSlain++
+	}
+	st.Enemies = append(st.Enemies[:idx], st.Enemies[idx+1:]...)
+}
+
+func revealExplored(st *State, radius int) {
+	if len(st.Explored) != st.Height {
+		return
+	}
+	for y := max(0, st.Player.Y-radius); y <= min(st.Height-1, st.Player.Y+radius); y++ {
+		row := []byte(st.Explored[y])
+		for x := max(0, st.Player.X-radius); x <= min(st.Width-1, st.Player.X+radius); x++ {
+			if abs(x-st.Player.X)+abs(y-st.Player.Y) <= radius+1 {
+				row[x] = '1'
+			}
+		}
+		st.Explored[y] = string(row)
+	}
 }
 
 func scaleScore(base int, mult float64) int {
@@ -450,6 +578,8 @@ func parseShorthand(cmd string) (string, string) {
 		return "move", "w"
 	case "a", "attack":
 		return "attack", ""
+	case "q", "burst", "cake_burst", "special":
+		return "cake_burst", ""
 	case "u", "use", "heal":
 		return "use_item", ""
 	case "d", "descend", ">":
@@ -503,16 +633,14 @@ func adjacentEnemy(enemies []Enemy, x, y int) int {
 		if enemies[i].HP <= 0 {
 			continue
 		}
-		dx := abs(enemies[i].X - x)
-		dy := abs(enemies[i].Y - y)
-		if dx+dy == 1 {
+		if abs(enemies[i].X-x)+abs(enemies[i].Y-y) == 1 {
 			return i
 		}
 	}
 	return -1
 }
 
-func playerAttack(st *State, idx int, rng *cartridge.RNG, score *int) ([]string, []string) {
+func playerAttack(st *State, idx int, rng *cartridge.RNG, score *int, deltas *stepDeltas) ([]string, []string) {
 	e := &st.Enemies[idx]
 	events := []string{}
 	sfx := []string{"swing"}
@@ -535,19 +663,17 @@ func playerAttack(st *State, idx int, rng *cartridge.RNG, score *int) ([]string,
 	st.LastEffects = append(st.LastEffects, FloatingText{X: e.X, Y: e.Y, Text: label, Color: color})
 
 	if e.HP <= 0 {
-		e.HP = 0
-		st.Player.XP += e.XP
-		st.Player.Kills++
-		st.Player.Crumbs += 5 + st.Floor*3
+		name := e.Name
+		xp := e.XP
 		pts := scaleScore(e.Score, st.ScoreMultiplier)
-		*score += pts
-		if e.Kind == "sweet" {
+		kind := e.Kind
+		recordEnemyKill(st, idx, score, deltas)
+		if kind == "sweet" {
 			sfx = append(sfx, "sweet_splat")
 		} else {
 			sfx = append(sfx, "demon_growl")
 		}
-		events = append(events, fmt.Sprintf("You obliterate %s for %d dmg! (+%d XP, +%d score)", e.Name, dmg, e.XP, pts))
-		st.Enemies = append(st.Enemies[:idx], st.Enemies[idx+1:]...)
+		events = append(events, fmt.Sprintf("You obliterate %s for %d dmg! (+%d XP, +%d score)", name, dmg, xp, pts))
 	} else {
 		sfx = append(sfx, "hit")
 		events = append(events, fmt.Sprintf("You whack %s with %s for %d dmg (%d/%d HP). It %s", e.Name, st.Player.WeaponName, dmg, e.HP, e.MaxHP, e.Quip))
@@ -555,7 +681,7 @@ func playerAttack(st *State, idx int, rng *cartridge.RNG, score *int) ([]string,
 	return events, sfx
 }
 
-func handleTileStep(st *State, attributed []cartridge.AttributedCake, rng *cartridge.RNG, score *int) ([]string, []string) {
+func handleTileStep(st *State, attributed []cartridge.AttributedCake, rng *cartridge.RNG, score *int, deltas *stepDeltas) ([]string, []string) {
 	tile := st.Grid[st.Player.Y][st.Player.X]
 	switch tile {
 	case 'C':
@@ -564,6 +690,7 @@ func handleTileStep(st *State, attributed []cartridge.AttributedCake, rng *cartr
 		relic := cartridge.FindAttribution(attributed, "relic")
 		pts := scaleScore(65+st.Expansions.GildedPantry*15, st.ScoreMultiplier)
 		*score += pts
+		deltas.relicsFound++
 		if rng.Intn(2) == 0 && len(st.Player.Inventory) < 6 {
 			item := Item{
 				ID:          fmt.Sprintf("tonic-%d-%d", st.Floor, rng.Intn(999)),
@@ -607,11 +734,37 @@ func handleTileStep(st *State, attributed []cartridge.AttributedCake, rng *cartr
 		tablet := cartridge.LoreTablets[(st.Floor-1+st.LoreFound)%len(cartridge.LoreTablets)]
 		st.LoreFound++
 		st.LastLore = tablet
+		deltas.loreRead++
 		st.Player.XP += 12
 		pts := scaleScore(45, st.ScoreMultiplier)
 		*score += pts
 		st.LastEffects = append(st.LastEffects, FloatingText{X: st.Player.X, Y: st.Player.Y, Text: "LORE!", Color: "#c084fc"})
 		return []string{fmt.Sprintf("LORE TABLET DISCOVERED (+12 XP, +%d score): %s", pts, tablet)}, []string{"shrine"}
+
+	case 'F':
+		if st.Player.Crumbs >= 15 {
+			setTile(st.Grid, st.Player.X, st.Player.Y, '.')
+			st.Player.Crumbs -= 15
+			st.Player.ATK += 2
+			st.Player.DEF++
+			pts := scaleScore(90, st.ScoreMultiplier)
+			*score += pts
+			st.LastEffects = append(st.LastEffects, FloatingText{X: st.Player.X, Y: st.Player.Y, Text: "FORGED!", Color: "#fb923c"})
+			return []string{fmt.Sprintf("RELIC FORGE! You temper %s with 15 crumbs (+2 ATK, +1 DEF, +%d score)!", st.Player.WeaponName, pts)}, []string{"level_up"}
+		}
+		return []string{fmt.Sprintf("Relic Forge ('F'): bring 15 crumbs to temper your gear (+2 ATK, +1 DEF). You have %d crumbs.", st.Player.Crumbs)}, nil
+
+	case 'V':
+		dmg := 3 + st.Floor/2
+		st.Player.HP -= dmg
+		st.LastEffects = append(st.LastEffects, FloatingText{X: st.Player.X, Y: st.Player.Y, Text: fmt.Sprintf("-%d VENT", dmg), Color: "#fb923c"})
+		return []string{fmt.Sprintf("HISS! An 8-bit Oven Vent blasts you for %d HP! (Tip: lure enemies onto vents to scorch them!)", dmg)}, []string{"hit"}
+
+	case '~':
+		dmg := 2
+		st.Player.HP -= dmg
+		st.LastEffects = append(st.LastEffects, FloatingText{X: st.Player.X, Y: st.Player.Y, Text: "STICKY -2", Color: "#f472b6"})
+		return []string{"SQUELCH! You slog through a Frosting Mire (-2 HP)."}, []string{"step"}
 
 	case '^':
 		setTile(st.Grid, st.Player.X, st.Player.Y, '.')
@@ -662,6 +815,11 @@ func stepEnemies(st *State, rng *cartridge.RNG) ([]string, []string) {
 				if isWalkable(st.Grid, c[0], c[1]) && enemyAt(st.Enemies, c[0], c[1]) < 0 && !(c[0] == st.Player.X && c[1] == st.Player.Y) {
 					e.X = c[0]
 					e.Y = c[1]
+					if st.Grid[e.Y][e.X] == 'V' {
+						e.HP -= 6
+						st.LastEffects = append(st.LastEffects, FloatingText{X: e.X, Y: e.Y, Text: "SCORCH -6", Color: "#fb923c"})
+						events = append(events, fmt.Sprintf("An Oven Vent scorches %s for 6 dmg!", e.Name))
+					}
 					break
 				}
 			}
@@ -687,7 +845,6 @@ func generateFloor(floor int, seed int64, player Player, attributed []cartridge.
 		cells[y] = row
 	}
 
-	// Build guaranteed-connected chambers scaled to current CryptSize tier.
 	rooms := []rect{
 		{x: 1, y: 1, w: rng.Range(4, 6), h: rng.Range(4, 5)},
 		{x: w - 7, y: 1, w: rng.Range(4, 6), h: rng.Range(4, 5)},
@@ -739,18 +896,15 @@ func generateFloor(floor int, seed int64, player Player, attributed []cartridge.
 	stairsY := rooms[3].cy()
 	cells[stairsY][stairsX] = '>'
 
-	// Place Cake Shrine, Lore Tablet, and Treasure Chests (scaled by GildedPantry tier!)
 	cells[rooms[2].cy()][rooms[2].cx()] = 'S'
 	cells[rooms[1].cy()][rooms[1].cx()] = 'C'
 	if rooms[4].cx()+1 < w-1 {
 		cells[rooms[4].cy()][rooms[4].cx()+1] = 'C'
 	}
-	// Glowing Lore Tablet in room 0 (near player) or room 4 so players discover lore naturally!
 	lx, ly := rooms[4].cx()-1, rooms[4].cy()
 	if lx > 1 && cells[ly][lx] == '.' {
 		cells[ly][lx] = 'L'
 	}
-	// Extra chests & shrines from GildedPantry expansion
 	for i := 0; i < exp.GildedPantry && 5+i < len(rooms); i++ {
 		rm := rooms[5+i]
 		if i%2 == 0 {
@@ -765,17 +919,32 @@ func generateFloor(floor int, seed int64, player Player, attributed []cartridge.
 	if cells[rooms[4].cy()-1][rooms[4].cx()] == '.' {
 		cells[rooms[4].cy()-1][rooms[4].cx()] = '^'
 	}
+	// v4 interactive features: Relic Forge ('F'), Oven Vent ('V'), Frosting Mire ('~')
+	if rooms[2].cx()+1 < w-1 && cells[rooms[2].cy()][rooms[2].cx()+1] == '.' {
+		cells[rooms[2].cy()][rooms[2].cx()+1] = 'F'
+	}
+	if rooms[4].cy()+1 < h-1 && cells[rooms[4].cy()+1][rooms[4].cx()] == '.' {
+		cells[rooms[4].cy()+1][rooms[4].cx()] = 'V'
+	}
+	if rooms[1].cy()+1 < h-1 && cells[rooms[1].cy()+1][rooms[1].cx()] == '.' {
+		cells[rooms[1].cy()+1][rooms[1].cx()] = '~'
+	}
+	if exp.GildedPantry >= 2 && rooms[3].cx()-1 > 1 && cells[rooms[3].cy()][rooms[3].cx()-1] == '.' {
+		cells[rooms[3].cy()][rooms[3].cx()-1] = 'F'
+	}
 
 	grid := make([]string, h)
+	explored := make([]string, h)
+	zeroRow := strings.Repeat("0", w)
 	for y := 0; y < h; y++ {
 		grid[y] = string(cells[y])
+		explored[y] = zeroRow
 	}
 
 	wing := cartridge.FindAttribution(attributed, "wing_theme")
 	shrine := cartridge.FindAttribution(attributed, "shrine")
 	bossAttr := cartridge.FindAttribution(attributed, "boss")
 
-	// Assemble active enemy rosters based on BakeryHorde expansion tier
 	sweets := append([]enemyTemplate{}, sweetRoster...)
 	demons := append([]enemyTemplate{}, demonRoster...)
 	if exp.BakeryHorde >= 1 {
@@ -862,13 +1031,16 @@ func generateFloor(floor int, seed int64, player Player, attributed []cartridge.
 		}
 	}
 
-	return State{
+	biomeID, biomeTitle := biomeForFloor(floor)
+	st := State{
 		Floor:           floor,
-		FloorTheme:      fmt.Sprintf("Floor %d — %s", floor, wing.Title),
+		Biome:           biomeID,
+		FloorTheme:      fmt.Sprintf("Floor %d · %s — %s", floor, biomeTitle, wing.Title),
 		ShrineName:      shrine.Title,
 		Width:           w,
 		Height:          h,
 		Grid:            grid,
+		Explored:        explored,
 		Player:          player,
 		Enemies:         enemies,
 		BossAlive:       bossAlive,
@@ -879,6 +1051,8 @@ func generateFloor(floor int, seed int64, player Player, attributed []cartridge.
 		ScoreMultiplier: multiplierForTier(exp.GildedPantry),
 		RNGState:        int64(rng.Next() & 0x7fffffffffffffff), // #nosec G115 -- masked positive
 	}
+	revealExplored(&st, 4)
+	return st
 }
 
 func appendBounded(log []string, add []string, limit int) []string {
@@ -904,4 +1078,19 @@ func sign(v int) int {
 		return 1
 	}
 	return 0
+}
+
+func biomeForFloor(floor int) (string, string) {
+	switch {
+	case floor >= 8:
+		return "astral_meringue", "Astral Meringue Abyss"
+	case floor >= 6:
+		return "oven_core", "Molten Oven Core"
+	case floor == 5:
+		return "sourdough", "Sourdough Sanctum"
+	case floor >= 3:
+		return "caramel", "Caramel Catacombs"
+	default:
+		return "sugarstone", "Sugarstone Cellars"
+	}
 }

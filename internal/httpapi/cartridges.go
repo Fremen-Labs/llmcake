@@ -26,14 +26,16 @@ type cartridgeCatalogItem struct {
 }
 
 type cartridgesListJSON struct {
-	Cartridges      []cartridgeCatalogItem         `json:"cartridges"`
-	SlicesEarned    int                            `json:"slices_earned"`
-	DefaultAvatar   cartridge.AvatarSpec           `json:"default_avatar"`
-	AvatarPresets   []cartridge.AvatarSpec         `json:"avatar_presets"`
-	WalletBalance   int                            `json:"wallet_balance"`
-	Expansions      cartridge.DungeonExpansions    `json:"expansions"`
-	ExpansionTracks []cartridge.ExpansionTrackInfo `json:"expansion_tracks"`
-	LoreChapters    []cartridge.LoreChapter        `json:"lore_chapters"`
+	Cartridges         []cartridgeCatalogItem         `json:"cartridges"`
+	SlicesEarned       int                            `json:"slices_earned"`
+	DefaultAvatar      cartridge.AvatarSpec           `json:"default_avatar"`
+	AvatarPresets      []cartridge.AvatarSpec         `json:"avatar_presets"`
+	WalletBalance      int                            `json:"wallet_balance"`
+	Expansions         cartridge.DungeonExpansions    `json:"expansions"`
+	ExpansionTracks    []cartridge.ExpansionTrackInfo `json:"expansion_tracks"`
+	MUDExpansions      cartridge.MUDExpansions        `json:"mud_expansions"`
+	MUDExpansionTracks []cartridge.ExpansionTrackInfo `json:"mud_expansion_tracks"`
+	LoreChapters       []cartridge.LoreChapter        `json:"lore_chapters"`
 }
 
 type unlockResponseJSON struct {
@@ -95,20 +97,23 @@ func (s *Server) cartridgesList(w http.ResponseWriter, r *http.Request) {
 
 	gearSt, _ := gear.Load(s.backend.Home())
 	exp, cartSpent, _ := s.cartridges.Store().GetExpansions()
+	mudExp, _, _ := s.cartridges.Store().GetMUDExpansions()
 	walletBal := slicesEarned - gearSt.Spent - cartSpent
 	if walletBal < 0 {
 		walletBal = 0
 	}
 
 	s.writeJSON(w, http.StatusOK, cartridgesListJSON{
-		Cartridges:      items,
-		SlicesEarned:    slicesEarned,
-		DefaultAvatar:   s.cartridges.Avatars().DefaultAvatar(),
-		AvatarPresets:   s.cartridges.Avatars().Presets(),
-		WalletBalance:   walletBal,
-		Expansions:      exp,
-		ExpansionTracks: cartridge.DescribeExpansions(exp),
-		LoreChapters:    cartridge.LoreChronicle(),
+		Cartridges:         items,
+		SlicesEarned:       slicesEarned,
+		DefaultAvatar:      s.cartridges.Avatars().DefaultAvatar(),
+		AvatarPresets:      s.cartridges.Avatars().Presets(),
+		WalletBalance:      walletBal,
+		Expansions:         exp,
+		ExpansionTracks:    cartridge.DescribeExpansions(exp),
+		MUDExpansions:      mudExp,
+		MUDExpansionTracks: cartridge.DescribeMUDExpansions(mudExp),
+		LoreChapters:       cartridge.LoreChronicle(),
 	}, "")
 }
 
@@ -222,13 +227,14 @@ func (s *Server) cartridgeSessions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	opts := cartridge.StartOptions{
-		SessionID:  sessionID,
-		PlayerName: strings.TrimSpace(req.PlayerName),
-		Avatar:     avatar,
-		Claims:     list.Records,
-		Catalog:    s.backend.Catalog(),
-		NowUnixMs:  time.Now().UnixMilli(),
-		Expansions: func() cartridge.DungeonExpansions { e, _, _ := s.cartridges.Store().GetExpansions(); return e }(),
+		SessionID:     sessionID,
+		PlayerName:    strings.TrimSpace(req.PlayerName),
+		Avatar:        avatar,
+		Claims:        list.Records,
+		Catalog:       s.backend.Catalog(),
+		NowUnixMs:     time.Now().UnixMilli(),
+		Expansions:    func() cartridge.DungeonExpansions { e, _, _ := s.cartridges.Store().GetExpansions(); return e }(),
+		MUDExpansions: func() cartridge.MUDExpansions { e, _, _ := s.cartridges.Store().GetMUDExpansions(); return e }(),
 	}
 	if req.SeedOverride != nil {
 		opts.SeedOverride = *req.SeedOverride
@@ -383,13 +389,15 @@ type expandReq struct {
 }
 
 type expandRespJSON struct {
-	CartridgeID     string                         `json:"cartridge_id"`
-	Upgrade         string                         `json:"upgrade"`
-	Cost            int                            `json:"cost"`
-	WalletBalance   int                            `json:"wallet_balance"`
-	SlicesEarned    int                            `json:"slices_earned"`
-	Expansions      cartridge.DungeonExpansions    `json:"expansions"`
-	ExpansionTracks []cartridge.ExpansionTrackInfo `json:"expansion_tracks"`
+	CartridgeID        string                         `json:"cartridge_id"`
+	Upgrade            string                         `json:"upgrade"`
+	Cost               int                            `json:"cost"`
+	WalletBalance      int                            `json:"wallet_balance"`
+	SlicesEarned       int                            `json:"slices_earned"`
+	Expansions         cartridge.DungeonExpansions    `json:"expansions"`
+	ExpansionTracks    []cartridge.ExpansionTrackInfo `json:"expansion_tracks"`
+	MUDExpansions      cartridge.MUDExpansions        `json:"mud_expansions"`
+	MUDExpansionTracks []cartridge.ExpansionTrackInfo `json:"mud_expansion_tracks"`
 }
 
 func (s *Server) cartridgeExpand(w http.ResponseWriter, r *http.Request) {
@@ -401,8 +409,8 @@ func (s *Server) cartridgeExpand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cartID := r.PathValue("id")
-	if cartID != "dungeon-crawler" {
-		s.writeErr(w, http.StatusNotFound, "not-found", "expansions are currently available for dungeon-crawler")
+	if cartID != "dungeon-crawler" && cartID != "hidden-mud" {
+		s.writeErr(w, http.StatusNotFound, "not-found", "expansions are available for dungeon-crawler and hidden-mud")
 		return
 	}
 
@@ -439,11 +447,23 @@ func (s *Server) cartridgeExpand(w http.ResponseWriter, r *http.Request) {
 		available = 0
 	}
 
-	exp, newCartSpent, cost, err := s.cartridges.Store().UpgradeExpansion(strings.TrimSpace(req.Upgrade), available)
+	var (
+		exp          cartridge.DungeonExpansions
+		mudExp       cartridge.MUDExpansions
+		newCartSpent int
+		cost         int
+	)
+	if cartID == "dungeon-crawler" {
+		exp, newCartSpent, cost, err = s.cartridges.Store().UpgradeExpansion(strings.TrimSpace(req.Upgrade), available)
+		mudExp, _, _ = s.cartridges.Store().GetMUDExpansions()
+	} else {
+		mudExp, newCartSpent, cost, err = s.cartridges.Store().UpgradeMUDExpansion(strings.TrimSpace(req.Upgrade), available)
+		exp, _, _ = s.cartridges.Store().GetExpansions()
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, cartridge.ErrUnknownUpgrade):
-			s.writeErr(w, http.StatusBadRequest, "unknown-upgrade", "upgrade must be crypt_size, bakery_horde, or gilded_pantry")
+			s.writeErr(w, http.StatusBadRequest, "unknown-upgrade", "unknown expansion track for "+cartID)
 		case errors.Is(err, cartridge.ErrMaxTier):
 			s.writeErr(w, http.StatusConflict, "max-tier", "upgrade is already at max tier")
 		case errors.Is(err, cartridge.ErrInsufficient):
@@ -454,17 +474,53 @@ func (s *Server) cartridgeExpand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	_, _ = s.cartridges.Store().RecordStats("Arcade Expansion", func(ps *cartridge.PlayerStats) {
+		ps.ExpansionsBought++
+	})
 	newBal := slicesEarned - gearSt.Spent - newCartSpent
 	if newBal < 0 {
 		newBal = 0
 	}
 	s.writeJSON(w, http.StatusOK, expandRespJSON{
-		CartridgeID:     cartID,
-		Upgrade:         strings.TrimSpace(req.Upgrade),
-		Cost:            cost,
-		WalletBalance:   newBal,
-		SlicesEarned:    slicesEarned,
-		Expansions:      exp,
-		ExpansionTracks: cartridge.DescribeExpansions(exp),
+		CartridgeID:        cartID,
+		Upgrade:            strings.TrimSpace(req.Upgrade),
+		Cost:               cost,
+		WalletBalance:      newBal,
+		SlicesEarned:       slicesEarned,
+		Expansions:         exp,
+		ExpansionTracks:    cartridge.DescribeExpansions(exp),
+		MUDExpansions:      mudExp,
+		MUDExpansionTracks: cartridge.DescribeMUDExpansions(mudExp),
+	}, "")
+}
+
+type awardsResponseJSON struct {
+	Awards        []cartridge.AwardView `json:"awards"`
+	Stats         cartridge.PlayerStats `json:"stats"`
+	UnlockedCount int                   `json:"unlocked_count"`
+	TotalCount    int                   `json:"total_count"`
+}
+
+func (s *Server) cartridgeAwards(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
+		return
+	}
+	views, stats, err := s.cartridges.Store().GetAwards()
+	if err != nil {
+		s.writeErr(w, http.StatusInternalServerError, "internal", "")
+		return
+	}
+	unlocked := 0
+	for _, v := range views {
+		if v.Unlocked {
+			unlocked++
+		}
+	}
+	s.writeJSON(w, http.StatusOK, awardsResponseJSON{
+		Awards:        views,
+		Stats:         stats,
+		UnlockedCount: unlocked,
+		TotalCount:    len(views),
 	}, "")
 }

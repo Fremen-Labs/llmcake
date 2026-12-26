@@ -359,6 +359,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /v1/cartridges/awards:
+    get:
+      summary: List all persistent Cartridge Arcade achievements, unlock progress, and lifetime stats
+      responses:
+        "200":
+          description: Trophy Case awards and cumulative stats
   /v1/cartridges:
     get:
       summary: List playable cartridges, unlock progress, and avatar presets
@@ -393,6 +399,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
   /v1/cartridges/{id}/expand:
+    # Supports both dungeon-crawler (crypt_size, bakery_horde, gilded_pantry)
+    # and hidden-mud (outer_districts, fortress_blueprints, survivor_network) at 3 / 6 / 10 slices per tier.
     post:
       summary: Spend wallet cake slices to permanently expand Sugar Crypt (bigger levels, more baddies, more awards)
       parameters:
