@@ -65,7 +65,7 @@ test('/app/ renders the cake mascot with no runtime errors and hover try-on work
   await expect(dock).toBeVisible()
   await expect(dock).toBeInViewport()
   await expect(dock.locator('.tryon-pill')).toHaveText('Try-On: Strawberry Bomber Jacket')
-  await expect(dock.locator('svg.mascot-svg')).toBeVisible()
+  await expect(dock.getByTestId('agent-avatar')).toBeVisible()
 
   // Leaving the card clears the live preview.
   await page.mouse.move(0, 0)

@@ -29,7 +29,7 @@ export function ShopSection() {
             <p className="mb-3 font-display text-sm font-semibold uppercase tracking-wide text-frosting">
               Agent Wardrobe &amp; Shop
             </p>
-            <h2 className="font-display text-3xl font-bold sm:text-4xl">Dress Up Your Cake</h2>
+            <h2 className="font-display text-3xl font-bold sm:text-4xl">Dress Up Your Agent</h2>
             <p className="mt-3 text-lg font-semibold text-cocoa/80">
               Equip one item per category simultaneously — pants or skirt, tattoo, outfit, desk object, and hobby.
             </p>

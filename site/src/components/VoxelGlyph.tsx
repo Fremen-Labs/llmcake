@@ -105,9 +105,8 @@ const GLYPHS: Record<string, Cell[]> = {
     [9, 12, 3, 1, "#fff7ea"],
   ],
   "studio-headphones": [
-    [4, 3, 8, 2, "#2a1b2e"],
-    [3, 5, 2, 6, "#2ec4ff"],
-    [11, 5, 2, 6, "#2ec4ff"],
+    [2, 4, 2, 8, "#2ec4ff"],
+    [12, 4, 2, 8, "#2ec4ff"],
     [4, 6, 1, 4, "#ff4d8d"],
     [11, 6, 1, 4, "#ff4d8d"],
   ],

@@ -158,9 +158,8 @@ func drawHair(b *strings.Builder, id, hair string) {
 		isoCube(b, 80, 4, 20, 10, 16, "#fffaf3")
 		isoCube(b, 80, 16, 23, 11.5, 5, "#fffaf3")
 	case "studio-headphones":
-		isoCube(b, 52, 34, 6, 3, 14, "#2a6f97")
-		isoCube(b, 108, 34, 6, 3, 14, "#2a6f97")
-		isoCube(b, 80, 12, 26, 13, 4, "#1a1a1a")
+		isoCube(b, 50, 32, 4, 2, 18, "#2ec4ff")
+		isoCube(b, 110, 32, 4, 2, 18, "#2ec4ff")
 	}
 }
 

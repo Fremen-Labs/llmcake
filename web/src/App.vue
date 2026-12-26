@@ -715,7 +715,6 @@ onUnmounted(() => {
         <CakeMascot
           :active-treat-ids="activeTreatIds"
           :celebrate-token="celebrateToken"
-          :equipped-ids="displayEquippedIds"
           :preview-name="previewItem ? previewItem.name : ''"
           :wishlist-name="wishlistTarget ? wishlistTarget.name : ''"
         />
@@ -762,10 +761,21 @@ onUnmounted(() => {
       class="tryon-dock"
       data-testid="tryon-dock"
     >
-      <CakeMascot
-        :active-treat-ids="activeTreatIds"
+      <div
+        class="tryon-pill"
+        data-testid="tryon-pill"
+        role="status"
+      >
+        Try-On: {{ previewItem.name }}
+      </div>
+      <AgentAvatar
+        :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
+        :animations="currentAvatar ? currentAvatar.animations : null"
+        :cache-key="avatarTick"
+        :character="avatarCharacter"
         :equipped-ids="displayEquippedIds"
-        :preview-name="previewItem.name"
+        :gear-items="displayGearItems"
+        :treat-ids="activeTreatIds"
       />
     </aside>
 
@@ -957,7 +967,7 @@ onUnmounted(() => {
           <template v-else>
             <h2>All Gear Owned!</h2>
             <p class="card-sub">
-              Your cake has collected the entire bakery wardrobe.
+              Your agent has collected the entire bakery wardrobe.
             </p>
           </template>
         </article>

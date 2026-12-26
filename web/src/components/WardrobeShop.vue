@@ -75,7 +75,7 @@ function primaryButtonText(item) {
           Agent Wardrobe &amp; Shop
         </p>
         <h2 id="wardrobe-heading">
-          Dress Up Your Cake
+          Dress Up Your Agent
         </h2>
         <p class="tryon-hint">
           Hover or focus any item to try it on live.

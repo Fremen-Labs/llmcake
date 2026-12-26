@@ -14,9 +14,8 @@ function Glyph({ id }: { id: string }) {
     case "studio-headphones":
       return (
         <>
-          <rect x="3" y="3" width="10" height="2" fill="#2a1b2e" />
-          <rect x="2" y="5" width="3" height="7" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="11" y="5" width="3" height="7" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="1" y="4" width="3" height="9" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="12" y="4" width="3" height="9" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
         </>
       );
     case "sparkle-tattoo":

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { useCake } from "@/context/CakeContext";
 
 const QUIPS = [
   "Shipped clean, earned cream.",
   "0 loops detected. Candle stays gold.",
   "Still zero free cake (ADR-0003).",
   "Tests green? Drop flour in the bowl!",
-  "Hover any wardrobe item in /app/ to try it on!",
+  "Hover any wardrobe item in /app/ to try it on the avatar!",
 ];
 
 type CakeMascotProps = {
@@ -33,8 +32,6 @@ function Px({
 }
 
 export function CakeMascot({ compact = false, showBadge = true }: CakeMascotProps) {
-  const { equipped } = useCake();
-  const has = (id: string) => equipped.has(id);
   const [poked, setPoked] = useState(false);
   const [quip, setQuip] = useState("");
   const quipIndex = useRef(0);
@@ -92,7 +89,7 @@ export function CakeMascot({ compact = false, showBadge = true }: CakeMascotProp
         className="h-auto w-full overflow-visible [image-rendering:pixelated]"
         shapeRendering="crispEdges"
         role="img"
-        aria-label="Blocky voxel birthday cake mascot with frosting, a candle, and equipped wardrobe gear"
+        aria-label="Blocky voxel birthday cake mascot with frosting and a candle"
       >
         <g className="animate-twinkle">
           <Px x={4} y={6} w={2} h={2} fill="#ffc82c" />
@@ -107,57 +104,6 @@ export function CakeMascot({ compact = false, showBadge = true }: CakeMascotProp
         <Px x={10} y={33} w={28} h={2} fill="#fff7ea" outline />
         <Px x={10} y={35} w={28} h={1} fill="#2a1b2e" />
 
-        {has("skateboard") && (
-          <g>
-            <Px x={2} y={28} w={10} h={2} fill="#2ec4ff" />
-            <Px x={3} y={29} w={8} h={1} fill="#ff4d8d" />
-            <Px x={3} y={30} w={2} h={2} fill="#ffc82c" />
-            <Px x={9} y={30} w={2} h={2} fill="#ffc82c" />
-          </g>
-        )}
-        {has("bonsai-kit") && (
-          <g>
-            <Px x={3} y={24} w={4} h={3} fill="#2ec4ff" />
-            <Px x={6} y={22} w={4} h={3} fill="#7adfff" />
-            <Px x={6} y={26} w={2} h={4} fill="#6b4423" />
-            <Px x={4} y={30} w={6} h={3} fill="#2ec4ff" />
-          </g>
-        )}
-        {has("electric-guitar") && (
-          <g>
-            <Px x={4} y={16} w={2} h={8} fill="#ffc82c" />
-            <Px x={3} y={15} w={4} h={2} fill="#2a1b2e" />
-            <Px x={2} y={24} w={6} h={5} fill="#ff4d8d" />
-            <Px x={4} y={26} w={2} h={2} fill="#fff7ea" />
-          </g>
-        )}
-
-        {has("desk-plant") && (
-          <g>
-            <Px x={39} y={24} w={3} h={3} fill="#2ec4ff" />
-            <Px x={42} y={23} w={3} h={3} fill="#7adfff" />
-            <Px x={41} y={26} w={2} h={3} fill="#6b4423" />
-            <Px x={39} y={29} w={6} h={4} fill="#ff4d8d" />
-          </g>
-        )}
-        {has("golden-whisk") && (
-          <g>
-            <Px x={41} y={20} w={2} h={10} fill="#ffc82c" />
-            <Px x={39} y={20} w={6} h={1} fill="#ffc82c" />
-            <Px x={38} y={22} w={8} h={1} fill="#ffc82c" />
-            <Px x={39} y={24} w={6} h={1} fill="#ffc82c" />
-          </g>
-        )}
-        {has("arcade-cabinet") && (
-          <g>
-            <Px x={38} y={20} w={8} h={13} fill="#ff4d8d" />
-            <Px x={39} y={21} w={6} h={2} fill="#ffc82c" />
-            <Px x={39} y={24} w={6} h={4} fill="#2ec4ff" />
-            <Px x={40} y={29} w={1} h={1} fill="#ffc82c" />
-            <Px x={43} y={29} w={1} h={1} fill="#fff7ea" />
-          </g>
-        )}
-
         <g className="animate-bob">
           <Px x={12} y={24} w={24} h={9} fill="#ffe0a3" outline />
           <Px x={12} y={24} w={24} h={2} fill="#ff4d8d" />
@@ -165,69 +111,8 @@ export function CakeMascot({ compact = false, showBadge = true }: CakeMascotProp
           <Px x={23} y={28} w={2} h={1} fill="#2ec4ff" />
           <Px x={30} y={27} w={2} h={1} fill="#fff7ea" />
 
-          {has("cargo-pants") && (
-            <g>
-              <Px x={12} y={28} w={24} h={5} fill="#6f7d52" />
-              <Px x={14} y={30} w={4} h={2} fill="#5b6843" />
-              <Px x={30} y={30} w={4} h={2} fill="#5b6843" />
-            </g>
-          )}
-          {has("pleated-skirt") && (
-            <g>
-              <Px x={11} y={28} w={26} h={5} fill="#ff4d8d" />
-              <Px x={14} y={28} w={2} h={5} fill="#fff7ea" />
-              <Px x={20} y={28} w={2} h={5} fill="#2ec4ff" />
-              <Px x={26} y={28} w={2} h={5} fill="#ffc82c" />
-              <Px x={32} y={28} w={2} h={5} fill="#fff7ea" />
-            </g>
-          )}
-          {has("cozy-joggers") && (
-            <g>
-              <Px x={12} y={28} w={24} h={5} fill="#2ec4ff" />
-              <Px x={14} y={32} w={8} h={1} fill="#fff7ea" />
-              <Px x={26} y={32} w={8} h={1} fill="#fff7ea" />
-            </g>
-          )}
-
           <Px x={15} y={16} w={18} h={8} fill="#ffe0a3" outline />
           <Px x={15} y={16} w={18} h={2} fill="#d45b62" />
-
-          {has("cozy-apron") && (
-            <g>
-              <Px x={18} y={20} w={12} h={8} fill="#fff7ea" />
-              <Px x={21} y={23} w={6} h={2} fill="#ffc82c" />
-            </g>
-          )}
-          {has("strawberry-bomber") && (
-            <g>
-              <Px x={14} y={19} w={20} h={7} fill="#ff4d8d" />
-              <Px x={14} y={19} w={3} h={7} fill="#fff7ea" />
-              <Px x={31} y={19} w={3} h={7} fill="#fff7ea" />
-              <Px x={23} y={19} w={2} h={7} fill="#2a1b2e" />
-            </g>
-          )}
-
-          {has("sparkle-tattoo") && (
-            <g>
-              <Px x={17} y={20} w={2} h={2} fill="#ffc82c" />
-              <Px x={16} y={21} w={4} h={1} fill="#ffc82c" />
-            </g>
-          )}
-          {has("pixel-heart-tattoo") && (
-            <g>
-              <Px x={29} y={20} w={2} h={1} fill="#ff4d8d" />
-              <Px x={32} y={20} w={2} h={1} fill="#ff4d8d" />
-              <Px x={29} y={21} w={5} h={2} fill="#ff4d8d" />
-              <Px x={30} y={23} w={3} h={1} fill="#ff4d8d" />
-            </g>
-          )}
-          {has("arcade-sleeve-tattoo") && (
-            <g>
-              <Px x={16} y={20} w={2} h={2} fill="#2ec4ff" />
-              <Px x={30} y={20} w={2} h={2} fill="#ffc82c" />
-              <Px x={31} y={23} w={2} h={1} fill="#ff4d8d" />
-            </g>
-          )}
 
           <Px x={19} y={19} w={2} h={2} fill="#2a1b2e" />
           <Px x={27} y={19} w={2} h={2} fill="#2a1b2e" />
@@ -244,29 +129,13 @@ export function CakeMascot({ compact = false, showBadge = true }: CakeMascotProp
           <Px x={24} y={13} w={1} h={1} fill="#2ec4ff" />
           <Px x={27} y={12} w={1} h={1} fill="#fff7ea" />
 
-          {has("studio-headphones") && (
-            <g>
-              <Px x={16} y={12} w={16} h={2} fill="#2a1b2e" />
-              <Px x={15} y={14} w={3} h={5} fill="#2ec4ff" />
-              <Px x={30} y={14} w={3} h={5} fill="#2ec4ff" />
+          <g>
+            <Px x={23} y={5} w={2} h={4} fill="#2ec4ff" />
+            <g className="animate-flame">
+              <Px x={23} y={2} w={2} h={3} fill="#ffc82c" />
+              <Px x={23} y={3} w={2} h={1} fill="#fff7ea" />
             </g>
-          )}
-          {has("chef-hat") ? (
-            <g>
-              <Px x={18} y={3} w={12} h={5} fill="#fff7ea" />
-              <Px x={16} y={5} w={2} h={3} fill="#fff7ea" />
-              <Px x={30} y={5} w={2} h={3} fill="#fff7ea" />
-              <Px x={18} y={8} w={12} h={2} fill="#f3e6d3" />
-            </g>
-          ) : (
-            <g>
-              <Px x={23} y={5} w={2} h={4} fill="#2ec4ff" />
-              <g className="animate-flame">
-                <Px x={23} y={2} w={2} h={3} fill="#ffc82c" />
-                <Px x={23} y={3} w={2} h={1} fill="#fff7ea" />
-              </g>
-            </g>
-          )}
+          </g>
         </g>
       </svg>
     </div>

@@ -1251,8 +1251,10 @@ fieldset {
   pointer-events: none;
 }
 
-.tryon-dock .mascot-svg {
-  max-width: 200px;
+.tryon-dock .agent-avatar {
+  width: 200px;
+  height: 200px;
+  margin: 0 auto;
 }
 
 .tryon-dock .tryon-pill {
@@ -1267,8 +1269,9 @@ fieldset {
     width: 160px;
   }
 
-  .tryon-dock .mascot-svg {
-    max-width: 140px;
+  .tryon-dock .agent-avatar {
+    width: 140px;
+    height: 140px;
   }
 }
 

@@ -118,44 +118,98 @@ function medianSpan(data: Uint8ClampedArray, w: number, h: number, y0: number, y
   return spans[Math.floor(spans.length / 2)];
 }
 
+function rowWidth(data: Uint8ClampedArray, w: number, y: number) {
+  let minx = w;
+  let maxx = -1;
+  for (let x = 0; x < w; x += 1) {
+    if (data[(y * w + x) * 4 + 3] > 16) {
+      if (x < minx) minx = x;
+      if (x > maxx) maxx = x;
+    }
+  }
+  return maxx < 0 ? 0 : maxx - minx + 1;
+}
+
+function findNeckY(data: Uint8ClampedArray, w: number, h: number, full: { miny: number; maxy: number; minx: number; maxx: number }, bh: number) {
+  const sampleBot = Math.min(full.maxy + 1, full.miny + Math.max(6, Math.round(bh * 0.2)));
+  const coreW = medianSpan(data, w, h, full.miny, sampleBot) || full.maxx - full.minx + 1;
+  const start = full.miny + Math.max(4, Math.round(bh * 0.08));
+  const end = Math.min(full.maxy, full.miny + Math.round(bh * 0.45));
+  let run = 0;
+  for (let y = start; y <= end; y += 1) {
+    if (rowWidth(data, w, y) >= coreW * 1.32) {
+      run += 1;
+      if (run >= 3) return y - 2;
+    } else {
+      run = 0;
+    }
+  }
+  return full.miny + Math.round(bh * 0.22);
+}
+
+function findHipY(data: Uint8ClampedArray, w: number, h: number, full: { miny: number; maxy: number }, bh: number) {
+  const sampleTop = Math.max(full.miny, full.maxy - Math.max(6, Math.round(bh * 0.18)));
+  const legW = medianSpan(data, w, h, sampleTop, full.maxy + 1) || 1;
+  const start = full.maxy - Math.max(4, Math.round(bh * 0.08));
+  const end = full.miny + Math.round(bh * 0.4);
+  let run = 0;
+  for (let y = start; y >= end; y -= 1) {
+    if (rowWidth(data, w, y) >= legW * 1.45) {
+      run += 1;
+      if (run >= 3) return y + 2;
+    } else {
+      run = 0;
+    }
+  }
+  return full.miny + Math.round(bh * 0.62);
+}
+
 export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number): AvatarFit | null {
   const full = bandBox(data, w, h, 0, h);
   if (!full) return null;
   const bh = full.maxy - full.miny + 1;
   const y = (t: number) => full.miny + Math.round(bh * t);
-  const face = bandBox(data, w, h, y(0.16), y(0.42)) || full;
-  const chest = bandBox(data, w, h, y(0.4), y(0.68)) || full;
-  const grip = bandBox(data, w, h, y(0.46), y(0.74)) || chest;
-  const held = rightHand(data, w, h, y(0.3), y(0.78), chest.maxx + 1);
-  const base = bandBox(data, w, h, y(0.74), full.maxy + 1) || full;
-  const faceW = medianSpan(data, w, h, y(0.16), y(0.42)) || face.maxx - face.minx + 1;
-  const chestW = medianSpan(data, w, h, y(0.4), y(0.68)) || chest.maxx - chest.minx + 1;
-  const baseW = medianSpan(data, w, h, y(0.74), full.maxy + 1) || base.maxx - base.minx + 1;
-  const legsW = medianSpan(data, w, h, y(0.78), full.maxy + 1) || baseW;
-  const garmentW = Math.max(28, Math.min(Math.max(legsW * 1.45, bh * 0.28), bh * 0.36));
-  const clothingTop = full.miny + Math.round(bh * 0.3);
+  const neckY = findNeckY(data, w, h, full, bh);
+  const hipY = Math.max(neckY + 8, findHipY(data, w, h, full, bh));
+  const head = bandBox(data, w, h, full.miny, neckY) || full;
+  const chest = bandBox(data, w, h, neckY, hipY) || full;
+  const chestBand = bandBox(data, w, h, y(0.4), y(0.68)) || full;
+  const grip = bandBox(data, w, h, y(0.46), y(0.74)) || chestBand;
+  const held = rightHand(data, w, h, y(0.3), y(0.78), chestBand.maxx + 1);
+  const headW = medianSpan(data, w, h, full.miny, neckY) || head.maxx - head.minx + 1;
+  const chestW = medianSpan(data, w, h, y(0.4), y(0.68)) || chestBand.maxx - chestBand.minx + 1;
+  const legsW = medianSpan(data, w, h, hipY, full.maxy + 1) || headW;
+  const legsWOld = medianSpan(data, w, h, y(0.78), full.maxy + 1) || legsW;
+  const headH = Math.max(8, neckY - full.miny);
+  const torsoH = Math.max(12, hipY - neckY);
+  const garmentW = Math.max(28, Math.min(Math.max(legsW * 1.55, headW * 1.05), bh * 0.4));
+  const bottomsW = Math.max(28, Math.min(Math.max(legsWOld * 1.45, bh * 0.28), bh * 0.36));
   const bottomsTop = full.miny + Math.round(bh * 0.54);
+  const hatH = Math.max(10, Math.round(Math.max(headH * 0.72, headW * 0.7)));
+  const phonesH = Math.max(10, Math.round(Math.max(headW * 0.46, headH * 0.36)));
   return {
     head: {
-      top: pct(Math.max(0, full.miny - 6)),
-      left: pct(boxCX(full)),
-      width: pct(Math.max(22, faceW * 1.22)),
+      top: pct(full.miny - Math.round(hatH * 0.64)),
+      left: pct(boxCX(head)),
+      width: pct(Math.max(18, Math.round(headW * 1.12))),
+      height: pct(hatH),
     },
     eyewear: {
-      top: pct(face.miny),
-      left: pct(boxCX(face)),
-      width: pct(Math.max(20, faceW * 1.05)),
+      top: pct(full.miny + Math.round(headH * 0.46)),
+      left: pct(boxCX(head)),
+      width: pct(Math.max(18, Math.round(headW * 2.08))),
+      height: pct(phonesH),
     },
     neck: {
-      top: pct(full.miny + Math.round(bh * 0.34)),
+      top: pct(neckY),
       left: pct(boxCX(chest)),
-      width: pct(Math.max(20, Math.min(chestW * 1.7, bh * 0.46))),
+      width: pct(Math.max(18, Math.min(Math.round(headW * 1.15), Math.round(bh * 0.36)))),
     },
     clothing: {
-      top: pct(clothingTop),
-      left: pct(boxCX(full)),
+      top: pct(neckY),
+      left: pct(boxCX(head)),
       width: pct(garmentW),
-      height: pct(Math.round(bh * 0.28)),
+      height: pct(torsoH),
     },
     hand: {
       top: pct(held ? held.y : grip.miny + (grip.maxy - grip.miny) * 0.08),
@@ -166,7 +220,7 @@ export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number):
     feet: {
       top: pct(bottomsTop),
       left: pct(boxCX(full)),
-      width: pct(garmentW),
+      width: pct(bottomsW),
       height: pct(Math.max(24, full.maxy - bottomsTop - Math.round(bh * 0.02))),
     },
   };
@@ -269,6 +323,7 @@ export function overlayStyle(
   const ox = (row.offsetX || 0) + (nudge.x || 0);
   const oy = (row.offsetY || 0) + (nudge.y || 0);
   const scale = row.scale || 1;
+  const garment = Boolean(TOP_SKUS[sku] || BOTTOM_SKUS[sku]);
   const parts: string[] = [];
   if (fitted?.grip) parts.push("translate(-72%, 0)");
   else if (anchor.transform) parts.push(anchor.transform);
@@ -281,8 +336,8 @@ export function overlayStyle(
     left: anchor.left,
     right: fitted ? undefined : anchor.right,
     width: anchor.width,
-    height: fitted?.height || "auto",
-    aspectRatio: fitted?.height ? "auto" : undefined,
+    height: garment && fitted?.height ? fitted.height : "auto",
+    aspectRatio: garment && fitted?.height ? "auto" : undefined,
     transform: parts.join(" ") || undefined,
   };
 }
@@ -313,10 +368,14 @@ const HAND_GRIPS: Record<string, { x: number; y: number }> = {
 
 const TOP_SKUS: Record<string, true> = { "cozy-apron": true, "strawberry-bomber": true };
 const BOTTOM_SKUS: Record<string, true> = { "cargo-pants": true, "pleated-skirt": true, "cozy-joggers": true };
+const HEAD_SKUS: Record<string, true> = { "chef-hat": true };
+const EYE_SKUS: Record<string, true> = { "studio-headphones": true };
 const GARMENT_CANVAS = 32;
 const GARMENT_CONTENT: Record<string, { x: number; y: number; w: number; h: number }> = {
+  "chef-hat": { x: 6, y: 6, w: 20, h: 16 },
+  "studio-headphones": { x: 1, y: 9, w: 30, h: 11 },
   "cozy-apron": { x: 6, y: 4, w: 20, h: 24 },
-  "strawberry-bomber": { x: 10, y: 8, w: 12, h: 18 },
+  "strawberry-bomber": { x: 4, y: 8, w: 24, h: 18 },
   "cargo-pants": { x: 6, y: 8, w: 20, h: 20 },
   "pleated-skirt": { x: 4, y: 8, w: 24, h: 20 },
   "cozy-joggers": { x: 6, y: 8, w: 20, h: 18 },
@@ -328,6 +387,8 @@ function pctNum(value?: string) {
 
 function fitForSku(sku: string, slot: string, fit?: AvatarFit | null) {
   if (!fit) return null;
+  if (HEAD_SKUS[sku] && fit.head) return fit.head;
+  if (EYE_SKUS[sku] && fit.eyewear) return fit.eyewear;
   if (TOP_SKUS[sku] && fit.clothing) return fit.clothing;
   if (BOTTOM_SKUS[sku] && fit.feet) return fit.feet;
   return slot ? fit[slot as OverlaySlot] ?? null : null;
@@ -358,10 +419,10 @@ export function pngOverlayStyle(
   const fitted = fitForSku(sku, slot, fit);
   const anchor = fitted || SLOT_ANCHORS[slot as OverlaySlot] || {};
   const nudge = offsets && offsets[slot] ? offsets[slot] : { x: 0, y: 0 };
-  const garment = Boolean(TOP_SKUS[sku] || BOTTOM_SKUS[sku]);
-  const ox = (garment ? 0 : item.offset_x || 0) + (nudge.x || 0);
-  const oy = (garment ? 0 : item.offset_y || 0) + (nudge.y || 0);
-  const scale = garment ? 1 : item.scale || 1;
+  const mapped = Boolean(GARMENT_CONTENT[sku]);
+  const ox = (mapped ? 0 : item.offset_x || 0) + (nudge.x || 0);
+  const oy = (mapped ? 0 : item.offset_y || 0) + (nudge.y || 0);
+  const scale = mapped ? 1 : item.scale || 1;
   const rot = item.rotation_deg || 0;
   const grip = slot === "hand" ? HAND_GRIPS[sku] || { x: 50, y: 82 } : null;
   const parts: string[] = [];
@@ -374,7 +435,7 @@ export function pngOverlayStyle(
   const style: Record<string, string | undefined> = { transform: parts.join(" ") || undefined };
   if (grip) style.transformOrigin = `${grip.x}% ${grip.y}%`;
   if (fitted) {
-    const box = garment ? garmentBoxStyle(sku, fitted) : null;
+    const box = mapped ? garmentBoxStyle(sku, fitted) : null;
     style.top = box?.top || fitted.top || "auto";
     style.bottom = box ? "auto" : fitted.bottom || "auto";
     style.left = fitted.left;
