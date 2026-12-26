@@ -82,10 +82,10 @@ jobs:
         run: |
           npm ci --prefix web --ignore-scripts
           npm ci --prefix site --ignore-scripts
-      - name: Install Trivy 0.68.1 & Gitleaks 8.24.2
+      - name: Install Trivy 0.77.0 & Gitleaks 8.24.2
         run: |
           mkdir -p "$PWD/.tools"
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/v0.68.1/contrib/install.sh | sh -s -- -b "$PWD/.tools" v0.68.1
+          curl -sfL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz | tar -xz -C "$PWD/.tools" trivy
           curl -sfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.2/gitleaks_8.24.2_linux_x64.tar.gz | tar -xz -C "$PWD/.tools" gitleaks
           echo "$PWD/.tools" >> "$GITHUB_PATH"
       - name: Run hard-fail security harness
@@ -96,10 +96,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Trivy 0.68.1
+      - name: Install Trivy 0.77.0
         run: |
           mkdir -p "$PWD/.tools"
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/v0.68.1/contrib/install.sh | sh -s -- -b "$PWD/.tools" v0.68.1
+          curl -sfL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz | tar -xz -C "$PWD/.tools" trivy
           echo "$PWD/.tools" >> "$GITHUB_PATH"
       - name: Build container image
         run: docker build -t llmcake:ci .
