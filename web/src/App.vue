@@ -1,12 +1,28 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import CakeDex from './components/CakeDex.vue'
 import CakeGallery from './components/CakeGallery.vue'
+import CakeMascot from './components/CakeMascot.vue'
 import ClaimForm from './components/ClaimForm.vue'
 import ClaimLog from './components/ClaimLog.vue'
 import ClaimResult from './components/ClaimResult.vue'
-import { getCakes, getClaims, postClaim } from './adapters/api.js'
+import WardrobeShop from './components/WardrobeShop.vue'
+import {
+  getBalance,
+  getBowl,
+  getCakes,
+  getClaims,
+  getGear,
+  postBowlBake,
+  postBowlIngredient,
+  postClaim,
+  postGear,
+  postTreat,
+  postWishlist,
+} from './adapters/api.js'
 import { unverifiedCount } from './domain/claims.js'
 import { readQuery, writeQuery } from './domain/query.js'
+import { exportMascotCard } from './domain/exportMascot.js'
 import { FALLBACK, sentenceForReason } from './domain/reasons.js'
 
 const feedbackPending = ref(false)
@@ -22,12 +38,128 @@ const cakes = ref([])
 const cakesLoading = ref(true)
 const cakesError = ref('')
 
+const balanceInfo = ref({
+  slices: 0,
+  spent: 0,
+  balance: 0,
+  slices_per_cake: 7,
+  full_cakes: 0,
+  cake_progress: 0,
+  baker_rank: 1,
+  baker_rank_title: 'Crumb Rookie',
+  next_rank_slices: 5,
+  streak_days: 0,
+  best_streak_days: 0,
+})
+
+const bowlInfo = ref({
+  ingredients: [],
+  counts: { flour: 0, sugar_eggs: 0, frosting: 0 },
+  points: 0,
+  bake_threshold: 3,
+  ready_to_bake: false,
+  golden_candle: false,
+  slice_quality: 'light',
+})
+
+const selectedGate = ref('tests-green')
+const efficientWork = ref(false)
+const bowlBusy = ref(false)
+const bowlNotice = ref('')
+
+const gates = [
+  { id: 'tests-green', label: 'tests-green' },
+  { id: 'pr-merged', label: 'pr-merged' },
+  { id: 'schema-ok', label: 'schema-ok' },
+  { id: 'thumbs-up', label: 'thumbs-up' },
+]
+
+const gearItems = ref([])
+const treats = ref([])
+const wishlistId = ref('')
+const gearBusyId = ref('')
+const treatBusyId = ref('')
+const shopNotice = ref('')
+const previewItem = ref(null)
+const celebrateToken = ref(0)
+const shuffleBusy = ref(false)
+const liveToast = ref('')
+let liveToastTimer = null
+let eventSource = null
+let lastLocalAwardAt = 0
+
 const query = ref(readQuery())
 
 let alive = true
 let claimsGen = 0
 let cakesGen = 0
 let claimsLoaded = false
+
+const ownedItems = computed(() =>
+  gearItems.value.filter((item) => item.owned),
+)
+
+const equippedItems = computed(() =>
+  gearItems.value.filter((item) => item.equipped),
+)
+
+const displayEquippedIds = computed(() => {
+  const preview = previewItem.value
+  if (!preview) {
+    return equippedItems.value.map((item) => item.id)
+  }
+  const merged = equippedItems.value
+    .filter((item) => item.category !== preview.category)
+    .map((item) => item.id)
+  merged.push(preview.id)
+  return merged
+})
+
+const activeTreatIds = computed(() =>
+  treats.value.filter((tr) => tr.active).map((tr) => tr.id),
+)
+
+const wishlistTarget = computed(() => {
+  const unowned = gearItems.value.filter((item) => !item.owned)
+  if (unowned.length === 0) return null
+  if (wishlistId.value) {
+    const pinned = unowned.find((item) => item.id === wishlistId.value)
+    if (pinned) return pinned
+  }
+  return unowned[0]
+})
+
+const wishlistPercent = computed(() => {
+  const target = wishlistTarget.value
+  if (!target || target.price <= 0) return 100
+  return Math.min(100, Math.round((balanceInfo.value.balance / target.price) * 100))
+})
+
+const wishlistRemaining = computed(() => {
+  const target = wishlistTarget.value
+  if (!target) return 0
+  return Math.max(0, target.price - balanceInfo.value.balance)
+})
+
+const mixingSlots = computed(() => {
+  const total = balanceInfo.value.slices_per_cake || 7
+  const filled = balanceInfo.value.cake_progress || 0
+  return Array.from({ length: total }, (_, idx) => idx < filled)
+})
+
+async function loadEconomy() {
+  try {
+    const [bal, gear, bowl] = await Promise.all([getBalance(), getGear(), getBowl()])
+    if (!alive) return
+    balanceInfo.value = bal
+    gearItems.value = gear.items
+    wishlistId.value = gear.wishlistId
+    treats.value = gear.treats
+    bowlInfo.value = bowl
+  } catch {
+    // Keep bench usable even if economy fails temporarily.
+  }
+}
 
 async function loadClaims() {
   const gen = ++claimsGen
@@ -91,12 +223,119 @@ async function onGive(feedback) {
   if (outcome.awarded) {
     result.value = { kind: 'awarded', claim: outcome.claim }
     clearToken.value += 1
+    lastLocalAwardAt = Date.now()
+    celebrateToken.value += 1
     feedbackPending.value = false
-    await loadClaims()
+    await Promise.all([loadClaims(), loadEconomy()])
     return
   }
   result.value = refusalFrom(outcome)
   feedbackPending.value = false
+}
+
+async function onAddIngredient(tier) {
+  if (bowlBusy.value) return
+  bowlBusy.value = true
+  bowlNotice.value = ''
+  const outcome = await postBowlIngredient({
+    tier,
+    gate: selectedGate.value,
+    verified: true,
+    efficient: efficientWork.value,
+    looped: false,
+  })
+  if (!alive) return
+  bowlBusy.value = false
+  if (!outcome.ok || !outcome.bowl) {
+    bowlNotice.value = outcome.reason || 'Could not add ingredient right now.'
+    return
+  }
+  bowlInfo.value = outcome.bowl
+  const label = tier === 'light' ? 'Flour (+1)' : tier === 'medium' ? 'Sugar & Eggs (+2)' : 'Frosting & Candle (+3)'
+  bowlNotice.value = `Dropped ${label} via ${selectedGate.value}!`
+}
+
+async function onBakeBowl() {
+  if (bowlBusy.value || !bowlInfo.value.ready_to_bake) return
+  bowlBusy.value = true
+  bowlNotice.value = ''
+  const outcome = await postBowlBake()
+  if (!alive) return
+  bowlBusy.value = false
+  if (!outcome.ok || !outcome.data) {
+    bowlNotice.value = outcome.reason || 'Need at least 3 ingredient points to bake.'
+    return
+  }
+  bowlInfo.value = outcome.data.bowl
+  balanceInfo.value = outcome.data.balance
+  lastLocalAwardAt = Date.now()
+  celebrateToken.value += 1
+  bowlNotice.value = `Baked a ${outcome.data.slice_quality} slice of ${outcome.data.claim.cake_name}!`
+  await loadClaims()
+}
+
+async function onGearAction(item) {
+  if (gearBusyId.value) return
+  gearBusyId.value = item.id
+  shopNotice.value = ''
+  const nextEquip = item.owned ? !item.equipped : true
+  const outcome = await postGear(item.id, nextEquip)
+  if (!alive) return
+  gearBusyId.value = ''
+  if (!outcome.ok) {
+    if (outcome.error === 'rank-locked') {
+      shopNotice.value = outcome.reason || `Requires Baker Rank ${item.min_rank}.`
+    } else if (outcome.error === 'insufficient') {
+      shopNotice.value = 'Not enough slices yet — keep shipping clean work!'
+    } else {
+      shopNotice.value = 'Could not update gear right now. Try again.'
+    }
+    return
+  }
+  if (!item.owned) {
+    celebrateToken.value += 1
+  }
+  shopNotice.value = item.owned
+    ? (nextEquip ? `Equipped ${item.name}!` : `Unequipped ${item.name}.`)
+    : `Unlocked and equipped ${item.name}!`
+  await loadEconomy()
+}
+
+async function onActivateTreat(treat) {
+  if (treatBusyId.value) return
+  treatBusyId.value = treat.id
+  shopNotice.value = ''
+  const outcome = await postTreat(treat.id)
+  if (!alive) return
+  treatBusyId.value = ''
+  if (!outcome.ok) {
+    if (outcome.error === 'insufficient-slices') {
+      shopNotice.value = `Need ${treat.price} ${treat.price === 1 ? 'slice' : 'slices'} for ${treat.name}.`
+    } else {
+      shopNotice.value = 'Could not activate treat right now.'
+    }
+    return
+  }
+  celebrateToken.value += 1
+  shopNotice.value = `Activated ${treat.name}! (${outcome.treat.remaining_hours}h remaining)`
+  await loadEconomy()
+}
+
+async function onPinWishlist(itemId) {
+  const outcome = await postWishlist(itemId)
+  if (!alive) return
+  if (outcome.ok) {
+    wishlistId.value = outcome.wishlistId
+    shopNotice.value = outcome.wishlistId ? 'Pinned to your wishlist!' : 'Wishlist pin cleared.'
+  }
+}
+
+const heroStage = ref(null)
+const heroVisible = ref(true)
+let heroObserver = null
+
+function onPreviewItem(item) {
+  previewItem.value = item || null
 }
 
 function onQuery(next) {
@@ -108,13 +347,134 @@ function onPopState() {
   query.value = readQuery()
 }
 
+function showLiveToast(message) {
+  liveToast.value = message
+  if (liveToastTimer !== null) globalThis.clearTimeout(liveToastTimer)
+  liveToastTimer = globalThis.setTimeout(() => {
+    liveToast.value = ''
+    liveToastTimer = null
+  }, 4000)
+}
+
+function connectEvents() {
+  if (typeof globalThis.EventSource !== 'function') return
+  try {
+    eventSource = new globalThis.EventSource('/v1/events')
+    eventSource.addEventListener('update', (evt) => {
+      if (!alive) return
+      let payload
+      try {
+        payload = JSON.parse(evt.data || '{}')
+      } catch {
+        payload = {}
+      }
+      loadEconomy()
+      if (payload.kind === 'claim' || payload.kind === 'bowl') {
+        loadClaims()
+      }
+      const isRecentLocal = Date.now() - lastLocalAwardAt < 1800
+      if (payload.cake_name && !isRecentLocal) {
+        celebrateToken.value += 1
+        showLiveToast(`+1 Slice · ${payload.cake_name}!`)
+      }
+    })
+  } catch {
+    // Gracefully stay silent if SSE is unavailable.
+  }
+}
+
+async function onSaveMascotCard() {
+  const svgEl = heroStage.value ? heroStage.value.querySelector('svg.mascot-svg') : null
+  if (!svgEl) return
+  const ok = await exportMascotCard({
+    svgEl,
+    rank: balanceInfo.value.baker_rank,
+    rankTitle: balanceInfo.value.baker_rank_title,
+    slices: balanceInfo.value.slices,
+    fullCakes: balanceInfo.value.full_cakes,
+    streakDays: balanceInfo.value.streak_days || 0,
+    equippedNames: equippedItems.value.map((it) => it.name),
+  })
+  if (ok && alive) {
+    showLiveToast('Saved Mascot Card!')
+  }
+}
+
+async function onShuffleLook() {
+  if (shuffleBusy.value || ownedItems.value.length < 2) return
+  shuffleBusy.value = true
+  try {
+    const byCat = new Map()
+    for (const item of ownedItems.value) {
+      const cat = item.category || 'other'
+      if (!byCat.has(cat)) byCat.set(cat, [])
+      byCat.get(cat).push(item)
+    }
+    const currentSet = new Set(equippedItems.value.map((it) => it.id))
+    let chosenSet = new Set()
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const nextSet = new Set()
+      for (const items of byCat.values()) {
+        // Either pick one owned item in this category or leave it empty.
+        const idx = Math.floor(Math.random() * (items.length + 1))
+        if (idx < items.length) nextSet.add(items[idx].id)
+      }
+      if (nextSet.size === 0) {
+        const fallback = ownedItems.value[Math.floor(Math.random() * ownedItems.value.length)]
+        nextSet.add(fallback.id)
+      }
+      const same = nextSet.size === currentSet.size
+        && Array.from(nextSet).every((id) => currentSet.has(id))
+      chosenSet = nextSet
+      if (!same) break
+    }
+
+    const toUnequip = equippedItems.value.filter((it) => !chosenSet.has(it.id))
+    const toEquip = ownedItems.value.filter((it) => chosenSet.has(it.id) && !it.equipped)
+    for (const it of toUnequip) {
+      await postGear(it.id, false)
+    }
+    for (const it of toEquip) {
+      await postGear(it.id, true)
+    }
+    if (!alive) return
+    await loadEconomy()
+    celebrateToken.value += 1
+    showLiveToast('Shuffled mascot look!')
+  } finally {
+    if (alive) shuffleBusy.value = false
+  }
+}
+
 onMounted(() => {
+  if (heroStage.value && typeof globalThis.IntersectionObserver === 'function') {
+    heroObserver = new globalThis.IntersectionObserver((entries) => {
+      heroVisible.value = entries.some((entry) => entry.isIntersecting)
+    }, { threshold: 0.35 })
+    heroObserver.observe(heroStage.value)
+  }
+
   globalThis.addEventListener('popstate', onPopState)
+  loadEconomy()
   loadClaims()
   loadCakes()
+  connectEvents()
 })
 
 onUnmounted(() => {
+  if (heroObserver) {
+    heroObserver.disconnect()
+    heroObserver = null
+  }
+  if (eventSource) {
+    eventSource.close()
+    eventSource = null
+  }
+  if (liveToastTimer !== null) {
+    globalThis.clearTimeout(liveToastTimer)
+    liveToastTimer = null
+  }
+
   alive = false
   globalThis.removeEventListener('popstate', onPopState)
 })
@@ -122,12 +482,380 @@ onUnmounted(() => {
 
 <template>
   <main>
+    <div
+      v-if="liveToast"
+      aria-live="polite"
+      class="live-toast"
+      data-testid="live-toast"
+      role="status"
+    >
+      {{ liveToast }}
+    </div>
     <header class="intro">
-      <h1>llmcake</h1>
-      <p class="lede">
-        Bots get cake based on positive feedback.
-      </p>
+      <div class="intro-top">
+        <a
+          class="top-nav"
+          href="/"
+        >← Bakery Home</a>
+        <div class="status-pills">
+          <span class="pill pill-rank">
+            Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+          </span>
+          <span class="pill pill-wallet">
+            {{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}
+            · {{ balanceInfo.full_cakes }} {{ balanceInfo.full_cakes === 1 ? 'Full Cake' : 'Full Cakes' }}
+          </span>
+          <span
+            v-if="balanceInfo.streak_days > 0"
+            :title="`Best streak: ${balanceInfo.best_streak_days || balanceInfo.streak_days}d`"
+            class="pill pill-streak"
+            data-testid="streak-pill"
+          >
+            {{ balanceInfo.streak_days }}d streak
+          </span>
+        </div>
+      </div>
+
+      <section
+        ref="heroStage"
+        aria-label="Cake mascot stage"
+        class="hero-stage"
+      >
+        <div class="hero-copy">
+          <h1>llmcake</h1>
+          <p class="lede">
+            Bots get cake based on positive feedback and verified work.
+          </p>
+          <p class="rank-sub">
+            <template v-if="balanceInfo.next_rank_slices > 0">
+              {{ balanceInfo.slices }} / {{ balanceInfo.next_rank_slices }} lifetime slices toward Rank {{ balanceInfo.baker_rank + 1 }}
+            </template>
+            <template v-else>
+              Max Baker Rank unlocked ({{ balanceInfo.slices }} lifetime slices)
+            </template>
+          </p>
+          <ul
+            aria-label="Currently equipped wardrobe"
+            class="equipped-chips"
+          >
+            <li
+              v-if="equippedItems.length === 0"
+              class="equipped-chip muted"
+            >
+              Hover any shop item below to try it on!
+            </li>
+            <li
+              v-for="item in equippedItems"
+              :key="item.id"
+              class="equipped-chip"
+            >
+              {{ item.name }}
+            </li>
+          </ul>
+          <div class="hero-actions">
+            <button
+              class="arcade-btn btn-secondary btn-sm"
+              data-testid="save-mascot-btn"
+              type="button"
+              @click="onSaveMascotCard"
+            >
+              Save Mascot Card
+            </button>
+            <button
+              v-if="ownedItems.length >= 2"
+              :disabled="shuffleBusy"
+              class="arcade-btn btn-cyan btn-sm"
+              data-testid="shuffle-look-btn"
+              type="button"
+              @click="onShuffleLook"
+            >
+              {{ shuffleBusy ? 'Shuffling…' : 'Shuffle Look' }}
+            </button>
+          </div>
+        </div>
+        <CakeMascot
+          :active-treat-ids="activeTreatIds"
+          :celebrate-token="celebrateToken"
+          :equipped-ids="displayEquippedIds"
+          :preview-name="previewItem ? previewItem.name : ''"
+          :wishlist-name="wishlistTarget ? wishlistTarget.name : ''"
+        />
+      </section>
     </header>
+
+    <aside
+      v-if="previewItem && !heroVisible"
+      aria-hidden="true"
+      class="tryon-dock"
+      data-testid="tryon-dock"
+    >
+      <CakeMascot
+        :active-treat-ids="activeTreatIds"
+        :equipped-ids="displayEquippedIds"
+        :preview-name="previewItem.name"
+      />
+    </aside>
+
+    <section
+      aria-label="Mixing bowl and pinned wishlist"
+      class="progress-grid"
+    >
+      <article class="arcade-card bowl-card">
+        <div class="card-head">
+          <p class="eyebrow">
+            Mixing Bowl · Weekly Rollup
+          </p>
+          <span class="badge-gold">
+            {{ balanceInfo.cake_progress }}/{{ balanceInfo.slices_per_cake }} slices
+          </span>
+        </div>
+        <h2>Next Full Cake</h2>
+        <p class="card-sub">
+          Every {{ balanceInfo.slices_per_cake }} slices bake into 1 Full Cake.
+          You have baked <strong>{{ balanceInfo.full_cakes }}</strong> so far.
+        </p>
+        <div
+          aria-label="Seven slice progress toward next full cake"
+          class="slice-slots"
+        >
+          <span
+            v-for="(filled, idx) in mixingSlots"
+            :key="idx"
+            :class="['slice-pip', { filled }]"
+          >
+            {{ idx + 1 }}
+          </span>
+        </div>
+
+        <div class="bowl-divider" />
+
+        <div class="card-head">
+          <p class="eyebrow">
+            Verified-Work Ingredients
+          </p>
+          <span :class="['badge-quality', { gold: bowlInfo.golden_candle }]">
+            {{ bowlInfo.golden_candle ? 'Golden Candle · ' : '' }}{{ bowlInfo.points }}/{{ bowlInfo.bake_threshold }} pts ({{ bowlInfo.slice_quality }})
+          </span>
+        </div>
+
+        <div class="ingredient-counters">
+          <span class="ing-pill">Flour: <strong>{{ bowlInfo.counts.flour }}</strong></span>
+          <span class="ing-pill">Sugar &amp; Eggs: <strong>{{ bowlInfo.counts.sugar_eggs }}</strong></span>
+          <span class="ing-pill">Frosting: <strong>{{ bowlInfo.counts.frosting }}</strong></span>
+        </div>
+
+        <div class="gate-row">
+          <span class="gate-label">Gate:</span>
+          <button
+            v-for="g in gates"
+            :key="g.id"
+            :class="['gate-pill', { active: selectedGate === g.id }]"
+            type="button"
+            @click="selectedGate = g.id"
+          >
+            {{ g.label }}
+          </button>
+          <button
+            :aria-pressed="efficientWork"
+            :class="['gate-pill gate-gold', { active: efficientWork }]"
+            type="button"
+            @click="efficientWork = !efficientWork"
+          >
+            {{ efficientWork ? '★ Efficient' : '☆ Efficient' }}
+          </button>
+        </div>
+
+        <div class="bowl-actions">
+          <button
+            :disabled="bowlBusy"
+            class="arcade-btn btn-secondary btn-sm"
+            type="button"
+            @click="onAddIngredient('light')"
+          >
+            + Flour (1pt)
+          </button>
+          <button
+            :disabled="bowlBusy"
+            class="arcade-btn btn-cyan btn-sm"
+            type="button"
+            @click="onAddIngredient('medium')"
+          >
+            + Sugar &amp; Eggs (2pt)
+          </button>
+          <button
+            :disabled="bowlBusy"
+            class="arcade-btn btn-gold btn-sm"
+            type="button"
+            @click="onAddIngredient('complex')"
+          >
+            + Frosting &amp; Candle (3pt)
+          </button>
+          <button
+            :class="['arcade-btn btn-sm', bowlInfo.ready_to_bake ? 'btn-primary' : 'btn-muted']"
+            :disabled="bowlBusy || !bowlInfo.ready_to_bake"
+            type="button"
+            @click="onBakeBowl"
+          >
+            Bake Slice!
+          </button>
+        </div>
+
+        <p
+          v-if="bowlNotice"
+          class="bowl-notice"
+          role="status"
+        >
+          {{ bowlNotice }}
+        </p>
+      </article>
+
+      <article class="arcade-card wishlist-card">
+        <div class="card-head">
+          <p class="eyebrow">
+            Pinned Wishlist
+          </p>
+          <button
+            v-if="wishlistId"
+            class="link-btn"
+            type="button"
+            @click="onPinWishlist('')"
+          >
+            Unpin
+          </button>
+        </div>
+
+        <template v-if="wishlistTarget">
+          <h2>{{ wishlistTarget.name }}</h2>
+          <p class="card-sub">
+            <strong>{{ Math.min(balanceInfo.balance, wishlistTarget.price) }}/{{ wishlistTarget.price }} slices</strong>
+            <template v-if="wishlistRemaining > 0">
+              — {{ wishlistRemaining }} {{ wishlistRemaining === 1 ? 'slice' : 'slices' }} left
+            </template>
+            <template v-else-if="balanceInfo.baker_rank < wishlistTarget.min_rank">
+              — Ready once you hit Rank {{ wishlistTarget.min_rank }}!
+            </template>
+            <template v-else>
+              — Ready to unlock!
+            </template>
+          </p>
+          <div
+            :aria-valuenow="wishlistPercent"
+            aria-valuemax="100"
+            aria-valuemin="0"
+            class="meter-track"
+            role="progressbar"
+          >
+            <div
+              :style="{ width: `${wishlistPercent}%` }"
+              class="meter-fill"
+            />
+          </div>
+          <div class="wishlist-foot">
+            <span
+              v-if="balanceInfo.baker_rank < wishlistTarget.min_rank"
+              class="rank-chip"
+            >
+              Requires Rank {{ wishlistTarget.min_rank }}
+            </span>
+            <span
+              v-else
+              class="rank-chip unlocked"
+            >
+              Rank {{ wishlistTarget.min_rank }} Unlocked
+            </span>
+            <button
+              v-if="wishlistRemaining === 0 && balanceInfo.baker_rank >= wishlistTarget.min_rank"
+              class="arcade-btn btn-primary btn-sm"
+              type="button"
+              @click="onGearAction(wishlistTarget)"
+            >
+              Unlock Now
+            </button>
+          </div>
+        </template>
+
+        <template v-else>
+          <h2>All Gear Owned!</h2>
+          <p class="card-sub">
+            Your cake has collected the entire bakery wardrobe.
+          </p>
+        </template>
+      </article>
+    </section>
+
+    <p
+      v-if="shopNotice"
+      class="shop-notice"
+      role="status"
+    >
+      {{ shopNotice }}
+    </p>
+
+    <WardrobeShop
+      :baker-rank="balanceInfo.baker_rank"
+      :balance="balanceInfo.balance"
+      :busy-id="gearBusyId"
+      :items="gearItems"
+      :wishlist-id="wishlistId"
+      @action="onGearAction"
+      @pin="onPinWishlist"
+      @preview="onPreviewItem"
+    />
+
+    <section
+      v-if="treats.length > 0"
+      aria-labelledby="treats-heading"
+      class="arcade-section treats-section"
+    >
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">
+            Cake Sinks · Optional Perks
+          </p>
+          <h2 id="treats-heading">
+            Bakery Upkeep &amp; Treats
+          </h2>
+        </div>
+      </div>
+      <div class="treats-grid">
+        <article
+          v-for="tr in treats"
+          :key="tr.id"
+          :class="['treat-card', { active: tr.active }]"
+        >
+          <div class="shop-card-top">
+            <strong class="treat-name">{{ tr.name }}</strong>
+            <span
+              v-if="tr.active"
+              class="state-pill state-equipped"
+            >
+              Active · {{ tr.remaining_hours }}h left
+            </span>
+            <span
+              v-else
+              class="rank-chip"
+            >
+              {{ tr.duration_hours >= 24 ? `${Math.round(tr.duration_hours / 24)}d` : `${tr.duration_hours}h` }}
+            </span>
+          </div>
+          <p class="shop-card-blurb">
+            {{ tr.blurb }}
+          </p>
+          <div class="treat-foot">
+            <strong class="shop-price">{{ tr.price }} {{ tr.price === 1 ? 'slice' : 'slices' }}</strong>
+            <button
+              :class="['arcade-btn btn-sm', balanceInfo.balance >= tr.price ? 'btn-gold' : 'btn-muted']"
+              :disabled="treatBusyId === tr.id || balanceInfo.balance < tr.price"
+              type="button"
+              @click="onActivateTreat(tr)"
+            >
+              {{ treatBusyId === tr.id ? 'Working…' : (tr.active ? 'Extend' : 'Activate') }}
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <ClaimForm
       :clear-token="clearToken"
       :pending="feedbackPending"
@@ -145,6 +873,11 @@ onUnmounted(() => {
       :error="claimsError"
       :loading="claimsLoading"
       :unverified="unverified"
+    />
+    <CakeDex
+      :cakes="cakes"
+      :claims="claims"
+      :loading="cakesLoading"
     />
     <CakeGallery
       :cakes="cakes"

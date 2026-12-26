@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"sync"
 	"syscall"
 	"time"
 
@@ -21,15 +22,37 @@ var ErrUnknown = errors.New("gear: unknown")
 // ErrInsufficient means the install does not have enough awarded slices.
 var ErrInsufficient = errors.New("gear: insufficient")
 
+// ErrRankLocked means the install's Baker Rank is below the item's min_rank.
+var ErrRankLocked = errors.New("gear: rank locked")
+
 // ErrInvalid is a request that cannot be applied.
 var ErrInvalid = errors.New("gear: invalid")
 
 // ErrBusy is a lock that was not acquired.
 var ErrBusy = errors.New("gear busy")
 
+// RankLockedError carries the required and current Baker Ranks when an item is locked.
+type RankLockedError struct {
+	RequiredRank int
+	CurrentRank  int
+}
+
+func (e *RankLockedError) Error() string {
+	return fmt.Sprintf("requires Baker Rank %d (%s)", e.RequiredRank, RankTitle(e.RequiredRank))
+}
+
+func (e *RankLockedError) Unwrap() error { return ErrRankLocked }
+
+// applyMu serializes concurrent in-process gear mutations so balance checks
+// and writes cannot race across goroutines before hitting flock.
+var applyMu sync.Mutex
+
 type fileDoc struct {
-	V    int   `json:"v"`
-	Buys []buy `json:"buys"`
+	V           int              `json:"v"`
+	Buys        []buy            `json:"buys"`
+	WishlistID  string           `json:"wishlist_id,omitempty"`
+	Treats      map[string]int64 `json:"treats,omitempty"`
+	TreatSpends int              `json:"treat_spends,omitempty"`
 }
 
 type buy struct {
@@ -40,9 +63,11 @@ type buy struct {
 
 // State is the collapsed shop for one install.
 type State struct {
-	Owned    map[string]bool
-	Equipped map[string]bool
-	Spent    int
+	Owned      map[string]bool
+	Equipped   map[string]bool
+	Spent      int
+	WishlistID string
+	Treats     map[string]int64
 }
 
 // Load reads gear.json. A missing file is an empty shop.
@@ -66,8 +91,16 @@ func Load(home string) (State, error) {
 	return collapse(doc), nil
 }
 
-// Apply purchases or toggles equip. slices is the award count. The catalog price is used.
+// Apply purchases or toggles equip. slices is the lifetime award count.
 func Apply(ctx context.Context, home, id string, equip bool, slices int) (State, error) {
+	return ApplyWithCounter(ctx, home, id, equip, func() (int, error) {
+		return slices, nil
+	})
+}
+
+// ApplyWithCounter purchases or toggles equip while computing the awarded slice
+// count inside the exclusive lock so concurrent purchases cannot overspend.
+func ApplyWithCounter(ctx context.Context, home, id string, equip bool, countSlices func() (int, error)) (State, error) {
 	if err := ctx.Err(); err != nil {
 		return State{}, fmt.Errorf("gear: %w", err)
 	}
@@ -78,6 +111,121 @@ func Apply(ctx context.Context, home, id string, equip bool, slices int) (State,
 	if home == "" {
 		return State{}, fmt.Errorf("gear: empty home")
 	}
+	if countSlices == nil {
+		return State{}, fmt.Errorf("gear: nil slice counter")
+	}
+
+	return withLockedDoc(ctx, home, func(doc *fileDoc) error {
+		st := collapse(*doc)
+		owned := st.Owned[id]
+		if !owned {
+			if !equip {
+				return fmt.Errorf("%w", ErrInvalid)
+			}
+			slices, err := countSlices()
+			if err != nil {
+				return err
+			}
+			rank, _, _ := BakerRankFor(slices)
+			if rank < item.MinRank {
+				return &RankLockedError{RequiredRank: item.MinRank, CurrentRank: rank}
+			}
+			if slices-st.Spent < item.Price {
+				return fmt.Errorf("%w", ErrInsufficient)
+			}
+			doc.Buys = append(doc.Buys, buy{ID: id, Price: item.Price, Equipped: true})
+			if doc.WishlistID == id {
+				doc.WishlistID = ""
+			}
+		} else {
+			doc.Buys = append(doc.Buys, buy{ID: id, Price: 0, Equipped: equip})
+		}
+		return nil
+	})
+}
+
+// SetWishlist pins an item id to the wishlist, or clears the pin when itemID is empty.
+func SetWishlist(ctx context.Context, home, itemID string) (State, error) {
+	if err := ctx.Err(); err != nil {
+		return State{}, fmt.Errorf("gear: %w", err)
+	}
+	if itemID != "" {
+		if _, err := Lookup(itemID); err != nil {
+			return State{}, fmt.Errorf("%w", ErrUnknown)
+		}
+	}
+	if home == "" {
+		return State{}, fmt.Errorf("gear: empty home")
+	}
+	return withLockedDoc(ctx, home, func(doc *fileDoc) error {
+		doc.WishlistID = itemID
+		return nil
+	})
+}
+
+// ApplyTreat activates or extends a timed bakery treat using a fixed slice count.
+func ApplyTreat(ctx context.Context, home, treatID string, now time.Time, slices int) (State, Treat, error) {
+	return ApplyTreatWithCounter(ctx, home, treatID, now, func() (int, error) {
+		return slices, nil
+	})
+}
+
+// ApplyTreatWithCounter atomically spends slices for a bakery treat inside the exclusive lock.
+func ApplyTreatWithCounter(ctx context.Context, home, treatID string, now time.Time, countSlices func() (int, error)) (State, Treat, error) {
+	if err := ctx.Err(); err != nil {
+		return State{}, Treat{}, fmt.Errorf("gear: %w", err)
+	}
+	tr, err := LookupTreat(treatID)
+	if err != nil {
+		return State{}, Treat{}, fmt.Errorf("%w", ErrUnknown)
+	}
+	if home == "" {
+		return State{}, Treat{}, fmt.Errorf("gear: empty home")
+	}
+	if countSlices == nil {
+		return State{}, Treat{}, fmt.Errorf("gear: nil slice counter")
+	}
+	if now.IsZero() {
+		now = time.Now()
+	}
+	nowMs := now.UnixMilli()
+	durMs := int64(tr.DurationHours) * int64(time.Hour/time.Millisecond)
+
+	st, err := withLockedDoc(ctx, home, func(doc *fileDoc) error {
+		st := collapse(*doc)
+		slices, err := countSlices()
+		if err != nil {
+			return err
+		}
+		if slices-st.Spent < tr.Price {
+			return fmt.Errorf("%w", ErrInsufficient)
+		}
+		if doc.Treats == nil {
+			doc.Treats = map[string]int64{}
+		}
+		base := nowMs
+		if cur := doc.Treats[treatID]; cur > base {
+			base = cur
+		}
+		doc.Treats[treatID] = base + durMs
+		doc.TreatSpends += tr.Price
+		return nil
+	})
+	if err != nil {
+		return State{}, Treat{}, err
+	}
+	for _, one := range DecorateTreats(st, now) {
+		if one.ID == treatID {
+			return st, one, nil
+		}
+	}
+	return st, tr, nil
+}
+
+func withLockedDoc(ctx context.Context, home string, mutate func(doc *fileDoc) error) (State, error) {
+	applyMu.Lock()
+	defer applyMu.Unlock()
+
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return State{}, fmt.Errorf("gear: home: %w", err)
 	}
@@ -103,18 +251,8 @@ func Apply(ctx context.Context, home, id string, equip bool, slices int) (State,
 	if err != nil {
 		return State{}, err
 	}
-	st := collapse(doc)
-	owned := st.Owned[id]
-	if !owned {
-		if !equip {
-			return State{}, fmt.Errorf("%w", ErrInvalid)
-		}
-		if slices-st.Spent < item.Price {
-			return State{}, fmt.Errorf("%w", ErrInsufficient)
-		}
-		doc.Buys = append(doc.Buys, buy{ID: id, Price: item.Price, Equipped: true})
-	} else {
-		doc.Buys = append(doc.Buys, buy{ID: id, Price: 0, Equipped: equip})
+	if err := mutate(&doc); err != nil {
+		return State{}, err
 	}
 	doc.V = 1
 	body, err := jsonx.Encode(doc)
@@ -138,7 +276,7 @@ func Apply(ctx context.Context, home, id string, equip bool, slices int) (State,
 }
 
 func emptyState() State {
-	return State{Owned: map[string]bool{}, Equipped: map[string]bool{}}
+	return State{Owned: map[string]bool{}, Equipped: map[string]bool{}, Treats: map[string]int64{}}
 }
 
 func readDoc(root *os.Root) (fileDoc, error) {
@@ -157,10 +295,9 @@ func readDoc(root *os.Root) (fileDoc, error) {
 	if len(bytes.TrimSpace(body)) == 0 {
 		return fileDoc{V: 1}, nil
 	}
-	dec := json.NewDecoder(bytes.NewReader(body))
-	dec.DisallowUnknownFields()
+	// Tolerate unknown fields from older gear.json schemas without failing load.
 	var doc fileDoc
-	if err := dec.Decode(&doc); err != nil {
+	if err := json.Unmarshal(body, &doc); err != nil {
 		return fileDoc{}, fmt.Errorf("gear: decode: %w", err)
 	}
 	return doc, nil
@@ -169,8 +306,10 @@ func readDoc(root *os.Root) (fileDoc, error) {
 func collapse(doc fileDoc) State {
 	st := emptyState()
 	first := map[string]int{}
+	equippedByCategory := map[string]string{}
 	for _, b := range doc.Buys {
-		if _, err := Lookup(b.ID); err != nil {
+		it, err := Lookup(b.ID)
+		if err != nil {
 			continue
 		}
 		if _, ok := first[b.ID]; !ok {
@@ -178,7 +317,31 @@ func collapse(doc fileDoc) State {
 			st.Spent += b.Price
 		}
 		st.Owned[b.ID] = true
-		st.Equipped[b.ID] = b.Equipped
+		if b.Equipped {
+			if prev, ok := equippedByCategory[it.Category]; ok && prev != b.ID {
+				st.Equipped[prev] = false
+			}
+			equippedByCategory[it.Category] = b.ID
+			st.Equipped[b.ID] = true
+		} else {
+			if equippedByCategory[it.Category] == b.ID {
+				delete(equippedByCategory, it.Category)
+			}
+			st.Equipped[b.ID] = false
+		}
+	}
+	if doc.WishlistID != "" {
+		if _, err := Lookup(doc.WishlistID); err == nil {
+			st.WishlistID = doc.WishlistID
+		}
+	}
+	if doc.TreatSpends > 0 {
+		st.Spent += doc.TreatSpends
+	}
+	for id, exp := range doc.Treats {
+		if _, err := LookupTreat(id); err == nil && exp > 0 {
+			st.Treats[id] = exp
+		}
 	}
 	return st
 }

@@ -10,6 +10,13 @@ services:
       - ./docker-data:/data
     ports:
       - "127.0.0.1:8787:8787"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
     healthcheck:
       test: ["CMD", "/llmcake", "health"]
       interval: 10s

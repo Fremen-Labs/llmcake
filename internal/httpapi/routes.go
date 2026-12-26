@@ -49,8 +49,15 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/v1/cakes/{id}", s.cakeByID)
 	s.mux.HandleFunc("/v1/balance", s.balance)
 	s.mux.HandleFunc("/v1/gear", s.gear)
+	s.mux.HandleFunc("/v1/gear/buy", s.gearBuy)
+	s.mux.HandleFunc("/v1/gear/wishlist", s.gearWishlist)
+	s.mux.HandleFunc("/v1/gear/treat", s.gearTreat)
+	s.mux.HandleFunc("/v1/bowl", s.bowlGet)
+	s.mux.HandleFunc("/v1/bowl/ingredients", s.bowlAddIngredient)
+	s.mux.HandleFunc("/v1/bowl/bake", s.bowlBake)
 	s.mux.HandleFunc("/v1/gear/{id}", s.gearByID)
 	s.mux.HandleFunc("/v1/feed", s.feed)
+	s.mux.HandleFunc("/v1/events", s.events)
 	s.mux.HandleFunc("/v1/health", s.health)
 	s.mux.HandleFunc("/v1", s.missingV1)
 	s.mux.HandleFunc("/v1/", s.missingV1)
@@ -69,6 +76,9 @@ func (s *Server) claims(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) postClaim(w http.ResponseWriter, r *http.Request) {
+	if !s.checkWriteCSRF(w, r) {
+		return
+	}
 	select {
 	case s.sem <- struct{}{}:
 		defer func() { <-s.sem }()
@@ -99,6 +109,7 @@ func (s *Server) postClaim(w http.ResponseWriter, r *http.Request) {
 		s.claimErr(w, err)
 		return
 	}
+	s.broker.publish(liveEvent{Kind: "claim", CakeName: res.CakeName})
 	s.writeJSON(w, http.StatusCreated, claimFromResult(res), "")
 }
 

@@ -25,7 +25,7 @@ func TestUsage(t *testing.T) {
 	if code := run(context.Background(), nil, strings.NewReader(""), &out, &err); code != 1 {
 		t.Fatalf("exit %d", code)
 	}
-	if !strings.Contains(err.String(), "usage: llmcake [--home DIR] <claim|serve|mcp|health|version>") {
+	if !strings.Contains(err.String(), "usage: llmcake [--home DIR] <claim|serve|mcp|hook|health|version>") {
 		t.Fatalf("stderr %q", err.String())
 	}
 	if out.Len() != 0 {

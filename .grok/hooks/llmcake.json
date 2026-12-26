@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/jonathandoughty/clients/fremenlabs/mentat/llmcake/llmcake/bin/llmcake hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

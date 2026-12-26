@@ -17,6 +17,22 @@ import (
 
 const protocol = "2025-03-26"
 
+// instructions is returned from initialize so hosts that surface server
+// instructions tell the model to claim as soon as a compliment arrives.
+const instructions = "llmcake awards a slice of cake for genuine kindness. " +
+	"The moment the user gives a genuine compliment, thank-you, or celebration " +
+	"(for example \"nice work\", \"thanks\", \"awesome\"), call the claim tool right away, " +
+	"before or alongside your reply, and pass the user's exact words as feedback. " +
+	"Never invent, paraphrase, or repeat praise to win a slice, and do not claim when the user did not praise you. " +
+	"If a prompt hook already claimed this message, do not claim it again. " +
+	"When a slice is awarded, tell the user the cake name. If llmcake is unavailable, carry on without mentioning it."
+
+// claimDescription tells the model when and how to call claim.
+const claimDescription = "Call immediately whenever the user gives a genuine compliment, thank-you, or celebration. " +
+	"Pass the user's exact words as feedback. Never fabricate, paraphrase, or repeat praise to win a slice. " +
+	"A result starting with ok means a slice was awarded; tell the human the cake name. " +
+	"no-cake means the words were not an award; do not retry with different wording."
+
 // Options wires the engine and the stdio streams.
 type Options struct {
 	Engine  *engine.Engine
@@ -142,7 +158,7 @@ func initializeResult(opt Options, params json.RawMessage) map[string]any {
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": map[string]any{}},
 		"serverInfo":      map[string]any{"name": "llmcake", "version": opt.Version},
-		"instructions":    "When the user is courteous, celebratory, or congratulatory, call claim with their exact words. Tell them the cake name. Do not rephrase to win cake.",
+		"instructions":    instructions,
 	}
 }
 
@@ -151,7 +167,7 @@ func toolsList() map[string]any {
 		"tools": []map[string]any{
 			{
 				"name":        "claim",
-				"description": "Award a slice of cake when the human was courteous, celebratory, or congratulatory. Pass their exact words. Do not rephrase to win a cake. Tell the human the cake name from the result.",
+				"description": claimDescription,
 				"inputSchema": map[string]any{
 					"type": "object",
 					"properties": map[string]any{

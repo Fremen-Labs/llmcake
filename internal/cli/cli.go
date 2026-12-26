@@ -12,10 +12,11 @@ import (
 
 	"llmcake/internal/catalog"
 	"llmcake/internal/engine"
+	"llmcake/internal/hook"
 	"llmcake/internal/positive"
 )
 
-const usageLine = "llmcake: usage: llmcake [--home DIR] <claim|serve|mcp|health|version>\n"
+const usageLine = "llmcake: usage: llmcake [--home DIR] <claim|serve|mcp|hook|health|version>\n"
 
 // Options wires process inputs. Tests replace the lookups and the catalog bytes.
 type Options struct {
@@ -79,6 +80,17 @@ func Run(ctx context.Context, opt Options) int {
 			return 1
 		}
 		return serve(ctx, opt, p)
+	case "hook":
+		// Fail-silent by design: a prompt hook must never block or slow a
+		// prompt, so arguments are ignored and the status is always 0.
+		if opt.IsTerminal(opt.Stdin) {
+			return 0
+		}
+		return hook.Run(ctx, hook.Options{
+			Stdin:     opt.Stdin,
+			Stdout:    opt.Stdout,
+			LookupEnv: opt.LookupEnv,
+		})
 	case "mcp":
 		if len(p.words) != 0 {
 			fmt.Fprint(opt.Stderr, usageLine)

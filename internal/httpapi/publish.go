@@ -13,6 +13,9 @@ import (
 )
 
 func (s *Server) postCake(w http.ResponseWriter, r *http.Request) {
+	if !s.checkWriteCSRF(w, r) {
+		return
+	}
 	select {
 	case s.sem <- struct{}{}:
 		defer func() { <-s.sem }()
@@ -71,6 +74,10 @@ func (s *Server) postCake(w http.ResponseWriter, r *http.Request) {
 	if err := catalog.SaveCustom(s.backend.Home(), cake); err != nil {
 		if errors.Is(err, catalog.ErrExists) {
 			s.writeErr(w, http.StatusConflict, "exists", "")
+			return
+		}
+		if errors.Is(err, catalog.ErrLimit) {
+			s.writeErr(w, http.StatusConflict, "limit-reached", "")
 			return
 		}
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")

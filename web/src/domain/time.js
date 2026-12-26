@@ -34,3 +34,13 @@ export function isoTime(ms) {
   if (Number.isNaN(date.getTime())) return ''
   return date.toISOString()
 }
+
+export function localTime(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return ''
+  const date = new Date(ms)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
+}

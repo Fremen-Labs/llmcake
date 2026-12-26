@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "/Users/jonathandoughty/clients/fremenlabs/mentat/llmcake/llmcake/bin/llmcake hook",
+        "timeout": 5
+      }
+    ]
+  }
+}

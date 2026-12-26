@@ -63,3 +63,162 @@ export async function getCakes() {
   if (!body || !Array.isArray(body.cakes)) throw new Error('cakes failed')
   return body.cakes
 }
+
+export async function getBalance() {
+  const response = await globalThis.fetch('/v1/balance', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error('balance failed')
+  const body = await readJson(response)
+  if (!body || typeof body.balance !== 'number') throw new Error('balance failed')
+  return body
+}
+
+export async function getGear() {
+  const response = await globalThis.fetch('/v1/gear', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error('gear failed')
+  const body = await readJson(response)
+  if (!body || !Array.isArray(body.items)) throw new Error('gear failed')
+  return {
+    items: body.items,
+    wishlistId: typeof body.wishlist_id === 'string' ? body.wishlist_id : '',
+    treats: Array.isArray(body.treats) ? body.treats : [],
+  }
+}
+
+export async function postGear(id, equip) {
+  let response
+  try {
+    response = await globalThis.fetch(`/v1/gear/${encodeURIComponent(id)}`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ equip }),
+    })
+  } catch {
+    return { ok: false, error: 'network', reason: '' }
+  }
+  const body = await readJson(response)
+  if (response.ok) {
+    return { ok: true, error: '', reason: '', item: body }
+  }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'failed',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+  }
+}
+
+export async function postWishlist(itemId) {
+  let response
+  try {
+    response = await globalThis.fetch('/v1/gear/wishlist', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ item_id: itemId }),
+    })
+  } catch {
+    return { ok: false, wishlistId: '' }
+  }
+  const body = await readJson(response)
+  if (!response.ok) return { ok: false, wishlistId: '' }
+  return {
+    ok: true,
+    wishlistId: body && typeof body.wishlist_id === 'string' ? body.wishlist_id : '',
+  }
+}
+
+export async function getBowl() {
+  const response = await globalThis.fetch('/v1/bowl', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error('bowl failed')
+  const body = await readJson(response)
+  if (!body || typeof body.points !== 'number') throw new Error('bowl failed')
+  return body
+}
+
+export async function postBowlIngredient(payload) {
+  let response
+  try {
+    response = await globalThis.fetch('/v1/bowl/ingredients', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+  } catch {
+    return { ok: false, error: 'network', reason: '', bowl: null }
+  }
+  const body = await readJson(response)
+  if (response.ok) {
+    return { ok: true, error: '', reason: '', bowl: body }
+  }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'failed',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+    bowl: null,
+  }
+}
+
+export async function postBowlBake() {
+  let response
+  try {
+    response = await globalThis.fetch('/v1/bowl/bake', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    })
+  } catch {
+    return { ok: false, error: 'network', reason: '', data: null }
+  }
+  const body = await readJson(response)
+  if (response.ok) {
+    return { ok: true, error: '', reason: '', data: body }
+  }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'failed',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+    data: null,
+  }
+}
+
+export async function postTreat(treatId) {
+  let response
+  try {
+    response = await globalThis.fetch('/v1/gear/treat', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ treat_id: treatId }),
+    })
+  } catch {
+    return { ok: false, error: 'network', reason: '', treat: null }
+  }
+  const body = await readJson(response)
+  if (response.ok) {
+    return { ok: true, error: '', reason: '', treat: body }
+  }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'failed',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+    treat: null,
+  }
+}

@@ -36,6 +36,10 @@ A line starting with ok and exit code 0 means you got cake. Tell the user the ca
 Exit code 2 means no cake. Do not rephrase just to win a cake.
 ```
 
+## Automatic slice claims
+
+To have compliments claim a slice automatically once the app is up, run `make install-hooks`. It builds `bin/llmcake` and wires a fail-silent prompt hook for Claude Code (`~/.claude/settings.json`), Cursor (`.cursor/hooks.json` and `.cursor/rules/llmcake.mdc`), and Grok Build (`.grok/hooks/llmcake.json`), and hooks MCP in this checkout. `sh scripts/install-hooks.sh --dry-run` previews the changes. `llmcake hook` reads the prompt from stdin, posts it to `127.0.0.1:8787`, prints one line only when a slice is awarded, and always exits 0. Any other agent can follow [skills/llmcake/SKILL.md](skills/llmcake/SKILL.md). Details are in [docs/how-to/auto-claim.md](docs/how-to/auto-claim.md).
+
 The local ledger stores the normalized feedback in the clear, because that text is the claim, and stores nothing else. Do not put secrets in the praise.
 
 `make build` compiles the binary and hooks MCP in this checkout (`.mcp.json`, `.cursor/mcp.json`). Restart the agent session after the first build. `llmcake claim` still prints one line and exits 0 when cake is awarded. Exit 2 means no cake. See [docs/how-to/connect-mcp.md](docs/how-to/connect-mcp.md). Agents that cannot spawn a process can `POST /v1/claims` on `127.0.0.1:8787` with `{"feedback":"..."}`. `make verify-fast` lints the tree and runs the security scans.

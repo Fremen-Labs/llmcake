@@ -398,7 +398,7 @@ func TestOversizedPostCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	smuggle := "GET /v1/health HTTP/1.1\r\nHost: " + u.Host + "\r\n\r\n"
-	req := "POST /v1/claims HTTP/1.1\r\nHost: " + u.Host + "\r\nContent-Length: 8192\r\nConnection: keep-alive\r\n\r\n" +
+	req := "POST /v1/claims HTTP/1.1\r\nHost: " + u.Host + "\r\nContent-Type: application/json\r\nContent-Length: 8192\r\nConnection: keep-alive\r\n\r\n" +
 		strings.Repeat("a", 4096) + smuggle
 	if _, err := io.WriteString(conn, req); err != nil {
 		t.Fatal(err)

@@ -103,13 +103,32 @@ func (e *Engine) Claim(ctx context.Context, raw string) (Result, error) {
 	if reason = e.lex.Match(norm); reason != "" {
 		return Result{}, &NoCakeError{Reason: string(reason)}
 	}
+	return e.appendAward(ctx, norm)
+}
+
+// AwardVerifiedBake awards one cake slice from a verified Mixing Bowl bake.
+func (e *Engine) AwardVerifiedBake(ctx context.Context, quality string, points int, golden bool) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, fmt.Errorf("claim: %w", err)
+	}
+	if quality == "" {
+		quality = "solid"
+	}
+	note := fmt.Sprintf("verified bake: %s slice (%d pts)", quality, points)
+	if golden {
+		note = fmt.Sprintf("verified bake: %s slice (%d pts, golden candle)", quality, points)
+	}
+	return e.appendAward(ctx, note)
+}
+
+func (e *Engine) appendAward(ctx context.Context, feedback string) (Result, error) {
 	var out Result
 	_, err := ledger.Append(ctx, e.home, func(install []byte, seq uint64) (ledger.Record, error) {
 		ms := e.now().UnixMilli()
 		if ms < 0 {
 			ms = 0
 		}
-		digest, hexID, err := id.Compute(install, seq, uint64(ms), norm)
+		digest, hexID, err := id.Compute(install, seq, uint64(ms), feedback)
 		if err != nil {
 			return ledger.Record{}, fmt.Errorf("claim: id: %w", err)
 		}
@@ -129,7 +148,7 @@ func (e *Engine) Claim(ctx context.Context, raw string) (Result, error) {
 			Origin:        cake.Origin,
 			Seq:           seq,
 			CreatedUnixMs: ms,
-			FeedbackNorm:  norm,
+			FeedbackNorm:  feedback,
 		}
 		return ledger.Record{
 			V:             1,
@@ -137,7 +156,7 @@ func (e *Engine) Claim(ctx context.Context, raw string) (Result, error) {
 			InstallID:     hex.EncodeToString(install),
 			Seq:           seq,
 			CreatedUnixMs: ms,
-			Feedback:      norm,
+			Feedback:      feedback,
 			CakeID:        cake.ID,
 			CakeName:      cake.Name,
 			Size:          size,

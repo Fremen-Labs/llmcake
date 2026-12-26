@@ -193,3 +193,68 @@ func mustNorm(t *testing.T, raw string) string {
 	}
 	return norm
 }
+
+func TestExpandedPraiseAndGuards(t *testing.T) {
+	lex := loadReal(t)
+	cases := []struct {
+		name string
+		raw  string
+		want Reason
+	}{
+		// Everyday gratitude & shorthand
+		{name: "appreciate it", raw: "appreciate it!", want: ""},
+		{name: "much appreciated", raw: "much appreciated", want: ""},
+		{name: "awesome", raw: "awesome!", want: ""},
+		{name: "amazing", raw: "amazing", want: ""},
+		{name: "perfect", raw: "perfect, thanks", want: ""},
+		{name: "love it", raw: "love it", want: ""},
+		{name: "loved it", raw: "loved it!", want: ""},
+		{name: "ty", raw: "ty!", want: ""},
+		{name: "thx", raw: "thx", want: ""},
+		{name: "thank u", raw: "thank u", want: ""},
+		{name: "thanks a ton", raw: "thanks a ton", want: ""},
+		{name: "you're the best", raw: "you're the best", want: ""},
+		{name: "you rock", raw: "you rock!", want: ""},
+		{name: "nailed it", raw: "nailed it", want: ""},
+		{name: "spot on", raw: "spot on", want: ""},
+		{name: "chef's kiss", raw: "chef's kiss", want: ""},
+		{name: "lifesaver", raw: "you're a lifesaver", want: ""},
+		{name: "brilliant", raw: "brilliant", want: ""},
+		{name: "crushed it", raw: "crushed it!", want: ""},
+
+		// Litotes & clause-boundary negation fixes
+		{name: "not bad comma nice work", raw: "not bad, nice work", want: ""},
+		{name: "not bad nice work", raw: "not bad nice work", want: ""},
+		{name: "not wrong comma thanks", raw: "you are not wrong, thanks", want: ""},
+		{name: "not wrong thanks", raw: "you are not wrong thanks", want: ""},
+		{name: "no worries thanks", raw: "no worries, thanks!", want: ""},
+
+		// Rescue verbs after praise must still award
+		{name: "thanks for fixing broken build", raw: "thanks for fixing the broken build", want: ""},
+		{name: "lifesaver caught crash", raw: "lifesaver, you caught the crash", want: ""},
+
+		// Sarcasm & blame
+		{name: "thanks for breaking build", raw: "thanks for breaking the build", want: ReasonNullified},
+		{name: "great job losing work", raw: "great job losing my work", want: ReasonNullified},
+		{name: "well done deleted files", raw: "well done, that deleted my files", want: ReasonNullified},
+		{name: "nice work crashing prod", raw: "nice work crashing prod", want: ReasonNullified},
+
+		// Contrastive complaints
+		{name: "thanks but broken", raw: "thanks but this is broken", want: ReasonNullified},
+		{name: "thanks but doesnt work", raw: "thanks, but it doesn't work", want: ReasonNullified},
+		{name: "good job however failed", raw: "good job, however it failed", want: ReasonNullified},
+
+		// Rhetorical questions
+		{name: "why would i thank you", raw: "why would I thank you", want: ReasonNullified},
+		{name: "should i say thanks", raw: "should I say thanks?", want: ReasonNullified},
+		{name: "who would thank you", raw: "who would thank you for that", want: ReasonNullified},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			norm := mustNorm(t, tc.raw)
+			if got := lex.Match(norm); got != tc.want {
+				t.Fatalf("Match(%q) = %q, want %q", tc.raw, got, tc.want)
+			}
+		})
+	}
+}

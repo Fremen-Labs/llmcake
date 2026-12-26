@@ -2,48 +2,223 @@ package positive
 
 import "strings"
 
-const punctTrim = ".,!?;:'\"()[]{}"
+const (
+	punctTrim   = ".,!?;:'\"()[]{}"
+	clausePunct = ",;.!?"
+)
+
+type tokenInfo struct {
+	text       string
+	endsClause bool
+}
+
+// litotesPairs are benign negated-negative idioms ("not bad", "not wrong",
+// "no worries") whose leading negate token modifies the immediately following
+// word rather than a subsequent praise phrase.
+var litotesPairs = map[[2]string]struct{}{
+	{"not", "bad"}:       {},
+	{"not", "wrong"}:     {},
+	{"not", "shabby"}:    {},
+	{"not", "half"}:      {},
+	{"no", "worries"}:    {},
+	{"no", "problem"}:    {},
+	{"no", "doubt"}:      {},
+	{"nothing", "wrong"}: {},
+}
+
+// rhetoricalFrames are contiguous token prefixes/spans that turn gratitude into
+// a rhetorical question rather than genuine praise.
+var rhetoricalFrames = [][]string{
+	{"why", "would", "i", "thank"},
+	{"why", "should", "i", "thank"},
+	{"who", "would", "thank"},
+	{"should", "i", "say", "thanks"},
+	{"should", "i", "say", "thank"},
+	{"should", "i", "thank"},
+	{"am", "i", "supposed", "to", "thank"},
+	{"am", "i", "supposed", "to", "say", "thanks"},
+	{"do", "i", "have", "to", "thank"},
+	{"do", "i", "have", "to", "say", "thanks"},
+}
+
+// blameVerbs are destructive/failure actions that indicate sarcasm when they
+// appear after a praise phrase without an intervening rescue/fix verb.
+var blameVerbs = map[string]struct{}{
+	"breaking":   {},
+	"broke":      {},
+	"losing":     {},
+	"lost":       {},
+	"deleting":   {},
+	"deleted":    {},
+	"destroying": {},
+	"destroyed":  {},
+	"ruining":    {},
+	"ruined":     {},
+	"wiping":     {},
+	"wiped":      {},
+	"crashing":   {},
+	"crashed":    {},
+	"corrupting": {},
+	"corrupted":  {},
+	"wrecking":   {},
+	"wrecked":    {},
+	"nuking":     {},
+	"nuked":      {},
+	"failing":    {},
+	"failed":     {},
+}
+
+// rescueVerbs indicate the bot fixed or prevented a problem rather than causing it.
+var rescueVerbs = map[string]struct{}{
+	"fixing":     {},
+	"fixed":      {},
+	"solving":    {},
+	"solved":     {},
+	"preventing": {},
+	"prevented":  {},
+	"catching":   {},
+	"caught":     {},
+	"avoiding":   {},
+	"avoided":    {},
+	"recovering": {},
+	"recovered":  {},
+	"restoring":  {},
+	"restored":   {},
+	"debugging":  {},
+	"debugged":   {},
+	"finding":    {},
+	"found":      {},
+	"spotting":   {},
+	"spotted":    {},
+	"stopping":   {},
+	"stopped":    {},
+	"resolving":  {},
+	"resolved":   {},
+	"undoing":    {},
+	"undid":      {},
+	"saving":     {},
+	"saved":      {},
+}
+
+// contrastWords introduce a contrasting clause that may carry a complaint.
+var contrastWords = map[string]struct{}{
+	"but":      {},
+	"however":  {},
+	"though":   {},
+	"although": {},
+	"yet":      {},
+}
+
+// defectWords are clear complaints in a contrasting clause ("thanks but this is broken").
+var defectWords = map[string]struct{}{
+	"broken":   {},
+	"fails":    {},
+	"failing":  {},
+	"failed":   {},
+	"buggy":    {},
+	"useless":  {},
+	"worse":    {},
+	"crashed":  {},
+	"crashing": {},
+	"garbage":  {},
+	"trash":    {},
+	"terrible": {},
+	"awful":    {},
+	"horrible": {},
+	"sucks":    {},
+	"unusable": {},
+}
+
+var defectBigrams = [][2]string{
+	{"doesn't", "work"},
+	{"doesnt", "work"},
+	{"not", "working"},
+	{"doesn't", "build"},
+	{"doesnt", "build"},
+	{"not", "fixed"},
+	{"still", "wrong"},
+}
 
 // Tokens splits feedback_norm on ASCII spaces and trims leading and trailing punctuation.
 // An interior apostrophe is kept. Empty tokens are dropped.
 func Tokens(norm string) []string {
+	infos := tokenize(norm)
+	if len(infos) == 0 {
+		return nil
+	}
+	out := make([]string, len(infos))
+	for i, info := range infos {
+		out[i] = info.text
+	}
+	return out
+}
+
+func tokenize(norm string) []tokenInfo {
 	if norm == "" {
 		return nil
 	}
 	parts := strings.Split(norm, " ")
-	out := make([]string, 0, len(parts))
+	out := make([]tokenInfo, 0, len(parts))
 	for _, p := range parts {
-		p = strings.Trim(p, punctTrim)
-		if p != "" {
-			out = append(out, p)
+		endsClause := hasTrailingClausePunct(p)
+		trimmed := strings.Trim(p, punctTrim)
+		if trimmed != "" {
+			out = append(out, tokenInfo{text: trimmed, endsClause: endsClause})
 		}
 	}
 	return out
 }
 
+func hasTrailingClausePunct(raw string) bool {
+	trimmedQuotes := strings.TrimRight(raw, "'\"()[]{}")
+	if trimmedQuotes == "" {
+		return false
+	}
+	last := trimmedQuotes[len(trimmedQuotes)-1]
+	return strings.IndexByte(clausePunct, last) >= 0
+}
+
 // Match applies the lexicon. A nullify phrase must be a suffix of the tokens.
-// An accept phrase must be a contiguous token span. The span is negated when
-// either of the two tokens immediately before its first token is a negate token.
+// Rhetorical gratitude, sarcastic blame, and contrastive complaints are also
+// nullified. An accept phrase must be a contiguous token span. The span is
+// negated when either of the two tokens immediately before its first token is
+// a negate token in the same clause (excluding benign litotes like "not bad").
 // Any unnegated accept span awards. The empty reason means award.
 func (l *Lexicon) Match(norm string) Reason {
 	if l == nil {
 		return ReasonNoPhrase
 	}
-	tokens := Tokens(norm)
+	infos := tokenize(norm)
+	tokens := make([]string, len(infos))
+	for i, info := range infos {
+		tokens[i] = info.text
+	}
 	for _, phrase := range l.nullify {
 		if isSuffix(tokens, phrase) {
 			return ReasonNullified
 		}
 	}
+	if isRhetorical(tokens) || hasContrastiveComplaint(tokens) {
+		return ReasonNullified
+	}
 	matched := false
+	sarcastic := false
 	for i := range l.accept {
 		phrase := l.accept[i].tokens
 		for _, start := range spanStarts(tokens, phrase) {
 			matched = true
-			if !negatedAt(tokens, start, l.negate) {
-				return ""
+			if negatedAt(infos, start, l.negate) {
+				continue
 			}
+			if hasSarcasticBlame(tokens, start+len(phrase)) {
+				sarcastic = true
+				continue
+			}
+			return ""
 		}
+	}
+	if sarcastic {
+		return ReasonNullified
 	}
 	if matched {
 		return ReasonNegated
@@ -84,14 +259,86 @@ func spanStarts(tokens, phrase []string) []int {
 	return starts
 }
 
-func negatedAt(tokens []string, start int, negate map[string]struct{}) bool {
+func negatedAt(infos []tokenInfo, start int, negate map[string]struct{}) bool {
 	from := start - 2
 	if from < 0 {
 		from = 0
 	}
-	for i := from; i < start; i++ {
-		if _, ok := negate[tokens[i]]; ok {
+	for i := start - 1; i >= from; i-- {
+		if infos[i].endsClause {
+			return false
+		}
+		if _, ok := negate[infos[i].text]; !ok {
+			continue
+		}
+		if i+1 < start {
+			if _, benign := litotesPairs[[2]string{infos[i].text, infos[i+1].text}]; benign {
+				continue
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func isRhetorical(tokens []string) bool {
+	for _, frame := range rhetoricalFrames {
+		if len(spanStarts(tokens, frame)) > 0 {
 			return true
+		}
+	}
+	return false
+}
+
+func hasSarcasticBlame(tokens []string, after int) bool {
+	end := after + 5
+	if end > len(tokens) {
+		end = len(tokens)
+	}
+	for i := after; i < end; i++ {
+		if _, rescue := rescueVerbs[tokens[i]]; rescue {
+			return false
+		}
+		if _, blame := blameVerbs[tokens[i]]; blame {
+			return true
+		}
+	}
+	return false
+}
+
+func hasDefect(rest []string) bool {
+	for j, w := range rest {
+		if _, defect := defectWords[w]; defect {
+			return true
+		}
+		if j+1 < len(rest) {
+			pair := [2]string{w, rest[j+1]}
+			for _, bg := range defectBigrams {
+				if pair == bg {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func hasContrastiveComplaint(tokens []string) bool {
+	for i, tok := range tokens {
+		if _, ok := contrastWords[tok]; ok {
+			if hasDefect(tokens[i+1:]) {
+				return true
+			}
+			continue
+		}
+		// Conditional sarcasm: "looks great if you like broken builds"
+		if tok == "if" && i+2 < len(tokens) && tokens[i+1] == "you" {
+			switch tokens[i+2] {
+			case "like", "love", "enjoy", "want":
+				if hasDefect(tokens[i+3:]) {
+					return true
+				}
+			}
 		}
 	}
 	return false

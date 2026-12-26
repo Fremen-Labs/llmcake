@@ -16,6 +16,12 @@ import (
 // ErrExists means this install already has that cake id.
 var ErrExists = errors.New("catalog: exists")
 
+// ErrLimit means this install has reached MaxCustomCakes.
+var ErrLimit = errors.New("catalog: limit reached")
+
+// MaxCustomCakes caps custom cakes stored per install.
+const MaxCustomCakes = 128
+
 const customDir = "custom-cakes"
 
 // SaveCustom writes one cake under home. The id must be new in that directory.
@@ -33,6 +39,13 @@ func SaveCustom(home string, c Cake) error {
 	defer root.Close()
 	if err := root.Mkdir(customDir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("catalog: custom dir: %w", err)
+	}
+	count, err := countCustom(root)
+	if err != nil {
+		return err
+	}
+	if count >= MaxCustomCakes {
+		return fmt.Errorf("catalog: limit %d: %w", MaxCustomCakes, ErrLimit)
 	}
 	body, err := jsonx.Encode(c)
 	if err != nil {
@@ -53,6 +66,28 @@ func SaveCustom(home string, c Cake) error {
 		return fmt.Errorf("catalog: cake %q: %w", c.ID, errors.Join(werr, cerr))
 	}
 	return nil
+}
+
+func countCustom(root *os.Root) (int, error) {
+	dir, err := root.Open(customDir)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("catalog: custom dir: %w", err)
+	}
+	defer dir.Close()
+	entries, err := dir.ReadDir(0)
+	if err != nil {
+		return 0, fmt.Errorf("catalog: custom dir: %w", err)
+	}
+	n := 0
+	for _, ent := range entries {
+		if !ent.IsDir() && strings.HasSuffix(ent.Name(), ".json") {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // WriteCustomSVG stores the rendered sticker next to the cake record.

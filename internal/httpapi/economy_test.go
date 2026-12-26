@@ -5,23 +5,41 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 )
 
-func TestBalanceEqualsAwards(t *testing.T) {
+func TestBalanceEqualsAwardsAndProgression(t *testing.T) {
 	eng := stubEngine(t)
 	ts := httptest.NewServer(New(eng, "", ioDiscard()).Handler())
 	t.Cleanup(ts.Close)
 	zero := getJSON(t, ts.URL+"/v1/balance")
-	if zero.StatusCode != 200 || !bytes.Contains(zero.Body, []byte(`"slices":0`)) || !bytes.Contains(zero.Body, []byte(`"balance":0`)) {
+	if zero.StatusCode != 200 || !bytes.Contains(zero.Body, []byte(`"slices":0`)) || !bytes.Contains(zero.Body, []byte(`"baker_rank":1`)) {
 		t.Fatalf("empty %d %s", zero.StatusCode, zero.Body)
 	}
-	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
-		t.Fatal("award")
+	for i := 0; i < 6; i++ {
+		if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
+			t.Fatalf("award %d", i)
+		}
 	}
 	got := getJSON(t, ts.URL+"/v1/balance")
-	if got.StatusCode != 200 || !bytes.Contains(got.Body, []byte(`"slices":1`)) || !bytes.Contains(got.Body, []byte(`"balance":1`)) {
-		t.Fatalf("after award %s", got.Body)
+	var bal balanceJSON
+	if err := json.Unmarshal(got.Body, &bal); err != nil {
+		t.Fatal(err)
+	}
+	if bal.Slices != 6 || bal.Balance != 6 || bal.SlicesPerCake != 7 || bal.FullCakes != 0 || bal.CakeProgress != 6 || bal.BakerRank != 2 || bal.BakerRankTitle != "Sous Whisk" || bal.NextRankSlices != 14 {
+		t.Fatalf("unexpected progression: %+v", bal)
+	}
+	// 7th slice rolls over to 1 Full Cake
+	if post(t, ts.URL, `{"feedback":"awesome work"}`).StatusCode != 201 {
+		t.Fatal("7th award")
+	}
+	got = getJSON(t, ts.URL+"/v1/balance")
+	if err := json.Unmarshal(got.Body, &bal); err != nil {
+		t.Fatal(err)
+	}
+	if bal.FullCakes != 1 || bal.CakeProgress != 0 {
+		t.Fatalf("expected 1 full cake, got %+v", bal)
 	}
 }
 
@@ -42,7 +60,7 @@ func TestUnkindDoesNotChangeBalance(t *testing.T) {
 	}
 }
 
-func TestEquipSpendsDoesNotChangeCake(t *testing.T) {
+func TestEquipSpendsAndRankLock(t *testing.T) {
 	eng := stubEngine(t)
 	ts := httptest.NewServer(New(eng, "", ioDiscard()).Handler())
 	t.Cleanup(ts.Close)
@@ -54,21 +72,25 @@ func TestEquipSpendsDoesNotChangeCake(t *testing.T) {
 	if err := json.Unmarshal(first.Body, &claim); err != nil {
 		t.Fatal(err)
 	}
-	poor := postPath(t, ts.URL+"/v1/gear/rainbow-glaze", `{"equip":true}`)
+	// cozy-apron costs 2 slices; balance is 1
+	poor := postPath(t, ts.URL+"/v1/gear/cozy-apron", `{"equip":true}`)
 	if poor.StatusCode != 422 || !bytes.Contains(poor.Body, []byte(`"insufficient"`)) {
 		t.Fatalf("poor %d %s", poor.StatusCode, poor.Body)
 	}
-	for i := 0; i < 74; i++ {
-		if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
-			t.Fatalf("award %d", i)
-		}
+	// cargo-pants requires Rank 2; with 1 slice (Rank 1) returns 409 rank-locked
+	locked := postPath(t, ts.URL+"/v1/gear/buy", `{"item_id":"cargo-pants"}`)
+	if locked.StatusCode != 409 || !bytes.Contains(locked.Body, []byte(`"rank-locked"`)) {
+		t.Fatalf("locked %d %s", locked.StatusCode, locked.Body)
 	}
-	bought := postPath(t, ts.URL+"/v1/gear/rainbow-glaze", `{"equip":true}`)
+	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
+		t.Fatal("second award")
+	}
+	bought := postPath(t, ts.URL+"/v1/gear/cozy-apron", `{"equip":true}`)
 	if bought.StatusCode != 201 {
 		t.Fatalf("buy %d %s", bought.StatusCode, bought.Body)
 	}
 	bal := getJSON(t, ts.URL+"/v1/balance")
-	if !bytes.Contains(bal.Body, []byte(`"spent":75`)) {
+	if !bytes.Contains(bal.Body, []byte(`"spent":2`)) {
 		t.Fatalf("spent %s", bal.Body)
 	}
 	again := post(t, ts.URL, `{"feedback":"congratulations"}`)
@@ -84,6 +106,66 @@ func TestEquipSpendsDoesNotChangeCake(t *testing.T) {
 	}
 	if second.CakeID == "" || second.Size == "" {
 		t.Fatalf("award shape %+v", second)
+	}
+}
+
+func TestGearWishlistRoundTrip(t *testing.T) {
+	eng := stubEngine(t)
+	ts := httptest.NewServer(New(eng, "", ioDiscard()).Handler())
+	t.Cleanup(ts.Close)
+
+	set := postPath(t, ts.URL+"/v1/gear/wishlist", `{"item_id":"strawberry-bomber"}`)
+	if set.StatusCode != 200 || !bytes.Contains(set.Body, []byte(`"wishlist_id":"strawberry-bomber"`)) {
+		t.Fatalf("set wishlist %d %s", set.StatusCode, set.Body)
+	}
+	list := getJSON(t, ts.URL+"/v1/gear")
+	if list.StatusCode != 200 || !bytes.Contains(list.Body, []byte(`"wishlist_id":"strawberry-bomber"`)) {
+		t.Fatalf("get gear %d %s", list.StatusCode, list.Body)
+	}
+	bad := postPath(t, ts.URL+"/v1/gear/wishlist", `{"item_id":"nope"}`)
+	if bad.StatusCode != 404 {
+		t.Fatalf("unknown wishlist %d %s", bad.StatusCode, bad.Body)
+	}
+	cleared := postPath(t, ts.URL+"/v1/gear/wishlist", `{"item_id":""}`)
+	if cleared.StatusCode != 200 || !bytes.Contains(cleared.Body, []byte(`"wishlist_id":""`)) {
+		t.Fatalf("clear wishlist %d %s", cleared.StatusCode, cleared.Body)
+	}
+}
+
+func TestGearConcurrentPurchaseCannotOverspend(t *testing.T) {
+	eng := stubEngine(t)
+	ts := httptest.NewServer(New(eng, "", ioDiscard()).Handler())
+	t.Cleanup(ts.Close)
+	for i := 0; i < 3; i++ {
+		if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
+			t.Fatalf("award %d", i)
+		}
+	}
+	// Balance is 3: desk-plant (3) and cozy-apron (2) cannot both be purchased.
+	targets := []string{"desk-plant", "cozy-apron", "desk-plant", "cozy-apron", "sparkle-tattoo"}
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for _, id := range targets {
+		wg.Add(1)
+		go func(itemID string) {
+			defer wg.Done()
+			<-start
+			resp := postPath(t, ts.URL+"/v1/gear/"+itemID, `{"equip":true}`)
+			if resp.StatusCode != 201 && resp.StatusCode != 422 {
+				t.Errorf("item %s unexpected status %d %s", itemID, resp.StatusCode, resp.Body)
+			}
+		}(id)
+	}
+	close(start)
+	wg.Wait()
+
+	balResp := getJSON(t, ts.URL+"/v1/balance")
+	var bal balanceJSON
+	if err := json.Unmarshal(balResp.Body, &bal); err != nil {
+		t.Fatal(err)
+	}
+	if bal.Spent > bal.Slices {
+		t.Fatalf("overspent: spent %d > slices %d", bal.Spent, bal.Slices)
 	}
 }
 

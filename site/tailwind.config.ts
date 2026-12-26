@@ -17,8 +17,31 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Fredoka", "Nunito", "system-ui", "sans-serif"],
-        sans: ["Nunito", "system-ui", "sans-serif"],
+        display: [
+          "ui-rounded",
+          '"SF Pro Rounded"',
+          '"Hiragino Maru Gothic ProN"',
+          "Quicksand",
+          '"Trebuchet MS"',
+          "system-ui",
+          "sans-serif",
+        ],
+        sans: [
+          '"SF Pro Text"',
+          "system-ui",
+          "-apple-system",
+          '"Segoe UI"',
+          "Roboto",
+          "sans-serif",
+        ],
+        mono: [
+          "ui-monospace",
+          '"SF Mono"',
+          "Menlo",
+          "Monaco",
+          "Consolas",
+          "monospace",
+        ],
       },
       colors: {
         cream: "#FFF7EA",

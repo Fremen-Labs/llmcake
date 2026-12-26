@@ -27,3 +27,5 @@ Use your own `docker-data` path. `LLMCAKE_HOME` is the same setting as for `llmc
 The server exposes one tool, `claim`. Pass the human's exact words. Tell them the cake name from the result. Do not rephrase to win a cake.
 
 Bots that cannot use MCP still run `llmcake claim "their words"`.
+
+The `initialize` result includes instructions, and the `claim` tool description says the same: call `claim` immediately whenever the user gives a genuine compliment, thank-you, or celebration, and pass their exact words. For prompt hooks that claim without relying on the model, see [Claim slices automatically](auto-claim.md).

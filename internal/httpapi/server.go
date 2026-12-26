@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"llmcake/internal/catalog"
@@ -44,8 +47,10 @@ type Server struct {
 	webDir  string
 	webOK   bool
 	sem     chan struct{}
+	logMu   sync.Mutex
 	log     io.Writer
 	mux     *http.ServeMux
+	broker  *eventBroker
 }
 
 // New builds the routes. A missing web directory does not disable /v1.
@@ -60,6 +65,7 @@ func New(b Backend, webDir string, logw io.Writer) *Server {
 		sem:     make(chan struct{}, maxPosts),
 		log:     logw,
 		mux:     http.NewServeMux(),
+		broker:  newEventBroker(),
 	}
 	s.routes()
 	return s
@@ -100,6 +106,57 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 // loopbackHost is the DNS-rebinding check. A browser that rebinds an attacker
 // name onto 127.0.0.1 still sends that name in Host. Only exact loopback names
 // are served. The raw value is not logged and not copied into the response.
+
+// checkWriteCSRF enforces JSON Content-Type, Sec-Fetch-Site, and loopback Origin
+// on state-changing POST endpoints so cross-site HTML forms cannot forge writes.
+func (s *Server) checkWriteCSRF(w http.ResponseWriter, r *http.Request) bool {
+	ct := strings.TrimSpace(r.Header.Get("Content-Type"))
+	if ct == "" {
+		if r.ContentLength > maxBodyBytes {
+			w.Header().Set("Connection", "close")
+		}
+		s.writeErr(w, http.StatusUnsupportedMediaType, "unsupported-media-type", "")
+		return false
+	}
+	mediaType, _, err := mime.ParseMediaType(ct)
+	if err != nil || mediaType != "application/json" {
+		s.writeErr(w, http.StatusUnsupportedMediaType, "unsupported-media-type", "")
+		return false
+	}
+	if sfs := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))); sfs != "" {
+		switch sfs {
+		case "same-origin", "same-site", "none":
+		default:
+			s.writeErr(w, http.StatusForbidden, "forbidden", "")
+			return false
+		}
+	}
+	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+		if !allowedLoopbackOrigin(origin) {
+			s.writeErr(w, http.StatusForbidden, "forbidden", "")
+			return false
+		}
+	}
+	return true
+}
+
+func allowedLoopbackOrigin(origin string) bool {
+	u, err := url.Parse(origin)
+	if err != nil || u.User != nil || u.Host == "" {
+		return false
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return false
+	}
+	if u.Path != "" && u.Path != "/" {
+		return false
+	}
+	if u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	return loopbackHost(u.Host)
+}
+
 func loopbackHost(hostport string) bool {
 	if hostport == "" {
 		return false
@@ -131,7 +188,9 @@ func (s *Server) writeLog(start time.Time, r *http.Request, cw *capture) {
 		line += " reason=" + cw.reason
 	}
 	line += "\n"
+	s.logMu.Lock()
 	_, _ = s.log.Write([]byte(line))
+	s.logMu.Unlock()
 }
 
 func routePath(pattern string) string {
@@ -224,6 +283,12 @@ func (c *capture) Write(p []byte) (int, error) {
 }
 
 func (c *capture) Unwrap() http.ResponseWriter { return c.ResponseWriter }
+
+func (c *capture) Flush() {
+	if fl, ok := c.ResponseWriter.(http.Flusher); ok {
+		fl.Flush()
+	}
+}
 
 func underlyingWriter(w http.ResponseWriter) http.ResponseWriter {
 	for range 8 {

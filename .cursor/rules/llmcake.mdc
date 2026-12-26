@@ -1,0 +1,17 @@
+---
+description: Claim an llmcake slice as soon as the user gives a genuine compliment, thank-you, or celebration.
+alwaysApply: true
+---
+
+# llmcake: claim a slice for genuine praise
+
+When the user gives a genuine compliment, thank-you, or celebration (for example "nice work", "thanks", "awesome"), claim a slice right away, before or alongside your reply:
+
+1. If the llmcake MCP `claim` tool is available, call it with the user's exact words as `feedback`.
+2. Otherwise run `llmcake claim "<their exact words>"`, or send `POST http://127.0.0.1:8787/v1/claims` with `Content-Type: application/json` and body `{"feedback":"<their exact words>"}`.
+
+Rules:
+
+- Pass the user's exact words. Never invent, paraphrase, or repeat praise to win a slice.
+- Do not claim when the user did not praise you, and do not claim the same message twice.
+- If a slice is awarded, tell the user the cake name. If llmcake is not running, say nothing about it and carry on.

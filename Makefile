@@ -1,4 +1,4 @@
-.PHONY: build tools fmt-check vet test gosec vuln web-lint check-deps no-marshal verify-fast verify verify-image docker-data compose-up
+.PHONY: build install-hooks tools fmt-check vet test gosec vuln web-lint check-deps no-marshal verify-fast verify verify-image docker-data compose-up
 
 export GOTOOLCHAIN := go1.27.5
 export CGO_ENABLED := 0
@@ -11,6 +11,9 @@ build:
 	mkdir -p bin
 	go build -trimpath -ldflags="-s -w" -o bin/llmcake ./cmd/llmcake
 	sh scripts/hook-mcp.sh
+
+install-hooks: build
+	sh scripts/install-hooks.sh $(HOOKS_ARGS)
 
 tools:
 	mkdir -p $(GOBIN)

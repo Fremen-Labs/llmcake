@@ -10,14 +10,23 @@ The server binds loopback unless `LLMCAKE_BIND` names an exact opt-in host. Requ
 | `POST /v1/cakes` | Add one cake type. See [Add a cake type](../how-to/add-a-cake-type.md). |
 | `GET /v1/cakes/{id}` | One cake. |
 | `GET /v1/cakes/{id}/svg` | Local SVG. No cake name in the markup. |
-| `GET /v1/balance` | Awarded slices minus gear spend. |
-| `GET /v1/gear` | Shop items with owned and equipped flags. |
-| `POST /v1/gear/{id}` | Body `{"equip":true\|false}`. 201 on purchase or toggle. 422 if the install cannot pay. |
+| `GET /v1/balance` | Awarded slices, spend, balance, weekly Full Cake rollup (`slices_per_cake`, `full_cakes`, `cake_progress`), Baker Rank progression (`baker_rank`, `baker_rank_title`, `next_rank_slices`), and forgiving daily bake streaks (`streak_days`, `best_streak_days`). |
+| `GET /v1/gear` | Categorized 16-item wardrobe catalog (`category`, `rarity`, `min_rank`, `price`/`cost`, `owned`, `equipped`), `wishlist_id`, and optional timed `treats` (Bakery Sinks). One item may be equipped per category. |
+| `POST /v1/gear/{id}` | Body `{"equip":true|false}`. 201 on purchase or toggle. 409 `rank-locked` if Baker Rank is below `min_rank`. 422 `insufficient` if the install cannot pay. |
+| `POST /v1/gear/buy` | Body `{"item_id":"..."}`. Purchases and equips an item (same status codes and CSRF checks as `POST /v1/gear/{id}`). |
+| `POST /v1/gear/wishlist` | Body `{"item_id":"..."}` (empty string clears pin). 200 returns `{"wishlist_id":"..."}`. |
+| `POST /v1/gear/treat` | Body `{"treat_id":"frosting-refill"|"studio-tab"|"hobby-club"}`. 201 activates or extends a timed Bakery Treat (Cake Sink) using an atomic slice balance check. 402 `insufficient-slices` if balance is too low. |
+| `GET /v1/bowl` | Current verified-work Mixing Bowl: `ingredients`, `counts` (`flour`, `sugar_eggs`, `frosting`), `points`, `bake_threshold` (`3`), `ready_to_bake`, `golden_candle`, and predicted `slice_quality` (`light`, `solid`, `gold-frosted`). |
+| `POST /v1/bowl/ingredients` | Body `{"tier":"light"|"medium"|"complex","gate":"tests-green","verified":true,"efficient":false,"looped":false,"note":"..."}`. 201 adds verified ingredients (capped at 32 entries). 422 `unverified` if `verified` is false; 422 `runaway-loop` if `looped` is true. |
+| `POST /v1/bowl/bake` | Bakes the Mixing Bowl once `points >= 3`: atomically awards 1 real cake slice into the ledger, resets the bowl, and returns 201 with `claim`, `slice_quality`, `points`, `golden_candle`, `balance`, and `bowl`. 409 `bowl-not-ready` if under threshold. |
 | `GET /v1/feed` | The local claim log. Same body as `GET /v1/claims`. |
+| `GET /v1/events` | Server-Sent Events (`text/event-stream`) live feed. Emits `event: update` with `{"kind":"claim"|"bowl"|"gear"|"treat","cake_name":...}` on mutations and `: ping` keepalives every 25s (capped at 32 subscribers). |
 | `GET /v1/health` | `{"ok":true}`. |
 | `GET /` | Front page. |
-| `GET /app/` | Claim bench. |
+| `GET /app/` | Claim bench and living cake wardrobe. |
 
 Refusal tokens include `empty`, `too-long`, `no-positive-phrase`, `negated`, `nullified`, `invalid-characters`, and `not-kind`. The bench maps those tokens to sentences. Unknown failures use "The cake did not go through. Try again."
 
-The front page reads balance, gear, and feed from these routes. A failed fetch does not invent a balance.
+All write `POST` endpoints enforce `Content-Type: application/json`, `Sec-Fetch-Site` (rejecting `cross-site` with 403), and loopback `Origin` checks.
+
+The front page and `/app/` read balance, gear, and feed from these routes. A failed fetch does not invent a balance.

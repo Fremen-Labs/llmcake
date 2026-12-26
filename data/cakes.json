@@ -1766,27 +1766,6 @@
       "source": "https://en.wikipedia.org/wiki/List_of_cakes"
     },
     {
-      "id": "erotic-cake",
-      "name": "Erotic cake",
-      "origin": "Various",
-      "region": "multiple",
-      "description": "A novelty adult party cake sculpted or iced to suggest the human figure.",
-      "shape": "round",
-      "layers": 1,
-      "base": "sponge",
-      "filling": "none",
-      "frosting": "fondant",
-      "topping": "none",
-      "garnish": "none",
-      "colors": {
-        "crumb": "#f5e1a9",
-        "frosting": "#fdf7ec",
-        "filling": "#f1cf7c",
-        "accent": "#e0b45d"
-      },
-      "source": "https://en.wikipedia.org/wiki/List_of_cakes"
-    },
-    {
       "id": "esterhazy-torte",
       "name": "Esterházy torte",
       "origin": "Hungary",
@@ -2478,6 +2457,27 @@
         "accent": "#c78738"
       },
       "source": "https://en.wikipedia.org/wiki/List_of_cakes"
+    },
+    {
+      "id": "key-lime-cake",
+      "name": "Key lime cake",
+      "origin": "United States",
+      "region": "americas",
+      "description": "A bright Floridian citrus layer cake infused with tart key lime juice and finished with sweet lime buttercream.",
+      "shape": "round",
+      "layers": 3,
+      "base": "sponge",
+      "filling": "custard",
+      "frosting": "buttercream",
+      "topping": "fruit",
+      "garnish": "meringue",
+      "colors": {
+        "crumb": "#e8eeae",
+        "frosting": "#f7fce8",
+        "filling": "#c7df75",
+        "accent": "#5f8c2e"
+      },
+      "source": "https://en.wikipedia.org/wiki/Key_lime_pie"
     },
     {
       "id": "khanom-bodin",
@@ -4139,27 +4139,6 @@
       "source": "https://en.wikipedia.org/wiki/List_of_cakes"
     },
     {
-      "id": "robert-e-lee-cake",
-      "name": "Robert E. Lee cake",
-      "origin": "United States",
-      "region": "americas",
-      "description": "A historic American citrus layer cake with lemon filling and a soft white frosting.",
-      "shape": "round",
-      "layers": 3,
-      "base": "sponge",
-      "filling": "custard",
-      "frosting": "buttercream",
-      "topping": "none",
-      "garnish": "none",
-      "colors": {
-        "crumb": "#f7e5a8",
-        "frosting": "#fff6ec",
-        "filling": "#f0cf7c",
-        "accent": "#e0b05b"
-      },
-      "source": "https://en.wikipedia.org/wiki/List_of_cakes"
-    },
-    {
       "id": "rock-cake",
       "name": "Rock cake",
       "origin": "United Kingdom",
@@ -4788,6 +4767,27 @@
         "accent": "#e0ae57"
       },
       "source": "https://en.wikipedia.org/wiki/List_of_cakes"
+    },
+    {
+      "id": "tiramisu",
+      "name": "Tiramisu",
+      "origin": "Italy",
+      "region": "europe",
+      "description": "An Italian espresso-soaked ladyfinger cake layered with whipped mascarpone cream and dusted with cocoa.",
+      "shape": "square",
+      "layers": 3,
+      "base": "sponge",
+      "filling": "cream",
+      "frosting": "whipped-cream",
+      "topping": "chocolate",
+      "garnish": "sugar-dust",
+      "colors": {
+        "crumb": "#d8b48a",
+        "frosting": "#f7efe2",
+        "filling": "#efe3cc",
+        "accent": "#4b2c20"
+      },
+      "source": "https://en.wikipedia.org/wiki/Tiramisu"
     },
     {
       "id": "tokyo-banana",

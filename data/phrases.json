@@ -700,6 +700,218 @@
     {
       "phrase": "hats off",
       "kind": "congratulatory"
+    },
+    {
+      "phrase": "appreciate it",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "appreciate you",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "appreciate that",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "ty",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thx",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank u",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks mate",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks friend",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "lifesaver",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "you're a lifesaver",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "you are a lifesaver",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "you saved me",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "saved my day",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "saved the day",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "awesome",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "amazing",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "perfect",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love it",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "loved it",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love this",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "chef's kiss",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "chefs kiss",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "brilliant",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "you're the best",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you are the best",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you rock",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "nailed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "spot on",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "crushed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you crushed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "killed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you killed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "stellar work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "stellar job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "top notch",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "clean work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "solid work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "legendary",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "pretty cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "so cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "super cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "very cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "really cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "this is cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "looks great",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "looks awesome",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "looks amazing",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "hell yeah",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "big fan",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "so clean",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "super clean",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "good stuff",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "clutch",
+      "kind": "celebratory"
     }
   ],
   "negate": [

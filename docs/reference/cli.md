@@ -15,12 +15,15 @@ The binary is `llmcake`. Exit codes:
 ```text
 llmcake [--home DIR] claim "their words"
 llmcake [--home DIR] mcp
+llmcake hook
 llmcake [--home DIR] serve [--web DIR]
 llmcake health
 llmcake version
 ```
 
 `--home` may sit before or after the command. It is never the feedback. `LLMCAKE_HOME` is the home when `--home` is omitted.
+
+`hook` reads one prompt from stdin, as plain text or as a JSON hook payload, and claims it through the local HTTP service. It always exits 0 and prints one line only when a slice is awarded. See [Claim slices automatically](../how-to/auto-claim.md).
 
 `serve` defaults to `127.0.0.1:8787`. `LLMCAKE_BIND` overrides it. An empty host is rejected. `health` dials loopback only.
 

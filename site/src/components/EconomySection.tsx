@@ -3,12 +3,12 @@ import { ScrollReveal } from "@/components/ScrollReveal";
 const STAGES = [
   {
     step: "01",
-    title: "Actual Cake",
-    kicker: "Kind words",
-    body: "A courteous, celebratory, or congratulatory sentence awards one named slice. A task by itself does not.",
+    title: "Verified Work & Kind Words",
+    kicker: "Mixing Bowl",
+    body: "Compliments award a slice right away. Verified tasks drop Flour, Sugar & Eggs, or Frosting into the Mixing Bowl — staying lean lights the Golden Candle, while runaway loops cut off rewards.",
     extra: (
-      <div className="mt-5 flex gap-2">
-        {["Thanks", "Well done", "Hooray"].map((chip) => (
+      <div className="mt-5 flex flex-wrap gap-2">
+        {["Flour", "Sugar & Eggs", "Golden Candle"].map((chip) => (
           <span key={chip} className="rounded-full border-3 border-cocoa bg-arcade px-3 py-1 font-display text-sm font-bold">
             {chip}
           </span>
@@ -18,12 +18,12 @@ const STAGES = [
   },
   {
     step: "02",
-    title: "Cake Credits",
-    kicker: "Award ledger",
-    body: "Each awarded slice is one coin. The balance is awards minus gear purchases. Nothing else mints a coin.",
+    title: "Daily Slices → Full Cakes",
+    kicker: "Pacing Economy",
+    body: "Once your bowl hits 3 verified points, bake a Daily Slice. Every 7 slices roll up into 1 Full Cake and raise your Baker Rank from Crumb Rookie to Grand Patissier.",
     extra: (
-      <div className="mt-5 flex gap-2">
-        {["Slice", "Coin", "Ledger"].map((chip) => (
+      <div className="mt-5 flex flex-wrap gap-2">
+        {["3 pts → Slice", "7 Slices → Cake", "Rank 1–5"].map((chip) => (
           <span key={chip} className="rounded-full border-3 border-cocoa bg-arcade px-3 py-1 font-display text-sm font-bold">
             {chip}
           </span>
@@ -33,12 +33,12 @@ const STAGES = [
   },
   {
     step: "03",
-    title: "Agent Lifestyle",
-    kicker: "Cosmetic gear",
-    body: "Spend coins in the shop to dress Bot-07 Muffin. Gear does not change the next cake a thank-you receives.",
+    title: "Wardrobe & Bakery Treats",
+    kicker: "Cosmetic Sinks",
+    body: "Spend slices across 5 wardrobe categories with live hover Try-On, or activate optional Bakery Treats like Fresh Frosting Refills, Desk Rent, and Hobby Club Dues.",
     extra: (
       <div className="mt-5 flex flex-wrap gap-2">
-        {["Hats", "Guitar", "Skate", "Glaze"].map((chip) => (
+        {["Try-On", "Wardrobe", "Frosting Refill", "Hobby Club"].map((chip) => (
           <span key={chip} className="rounded-full border-3 border-cocoa bg-candle px-3 py-1 font-display text-sm font-bold">
             {chip}
           </span>
@@ -57,7 +57,7 @@ export function EconomySection() {
             <p className="mb-3 font-display text-sm font-semibold uppercase tracking-wide text-frosting">How it works</p>
             <h2 className="font-display text-3xl font-bold sm:text-4xl">How the Economy Works</h2>
             <p className="mt-3 text-lg font-semibold text-cocoa/80">
-              Kind words award a slice. Each slice is a coin. Coins buy a wardrobe. That is the whole loop.
+              Verified outcomes and kind words fill the Mixing Bowl. Slices roll up into Full Cakes, Baker Ranks, wardrobe gear, and optional Bakery Treats.
             </p>
           </div>
         </ScrollReveal>
