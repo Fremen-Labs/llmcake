@@ -173,8 +173,21 @@ export type AvatarAnimations = {
 };
 
 export type AvatarAnchorNudge = {
+  dx?: number;
+  dy?: number;
+  scale?: number;
   x?: number;
   y?: number;
+};
+
+export type AvatarBounds = {
+  min_x: number;
+  max_x: number;
+  min_y: number;
+  max_y: number;
+  width_ratio: number;
+  height_ratio: number;
+  center_x: number;
 };
 
 export type AvatarCharacter = {
@@ -182,6 +195,8 @@ export type AvatarCharacter = {
   display_name: string;
   animations?: AvatarAnimations;
   anchor_offsets?: Record<string, AvatarAnchorNudge>;
+  bounds?: AvatarBounds;
+  bounds_source?: string;
 };
 
 export async function getAvatarOptions(): Promise<{

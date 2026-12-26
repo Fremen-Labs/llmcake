@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { AvatarAnimations, AvatarClip } from "@/adapters/api";
-import { measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc, type AnchorNudge, type AvatarFit, type GearOverlayItem } from "@/assets/gear/catalog";
+import { boundsOK, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc, type AnchorNudge, type AvatarFit, type GearOverlayItem, type SilhouetteBounds } from "@/assets/gear/catalog";
 import { GearLayers } from "@/components/GearLayers";
 
 type SpriteClip = "idle" | "wave" | "celebrate" | "floss" | "shuffle" | "victory";
@@ -58,6 +58,8 @@ export function AgentAvatar({
   equippedIds = [],
   treatIds = [],
   anchorOffsets = null,
+  bounds = null,
+  boundsSource = "",
   gearItems = [],
 }: {
   character: string;
@@ -69,11 +71,14 @@ export function AgentAvatar({
   equippedIds?: string[];
   treatIds?: string[];
   anchorOffsets?: Record<string, AnchorNudge> | null;
+  bounds?: SilhouetteBounds | null;
+  boundsSource?: string;
   gearItems?: GearOverlayItem[];
 }) {
   const [clip, setClip] = useState<ClipName>("idle");
   const [playKey, setPlayKey] = useState(0);
   const [fit, setFit] = useState<AvatarFit | null>(null);
+  const [baseline, setBaseline] = useState<AvatarFit | null>(null);
   const [failedGear, setFailedGear] = useState<Record<string, boolean>>({});
   const pngGear = gearItems.filter((row) => row && row.url && (row.anchor || row.slot) && !failedGear[row.url]);
   const pngSkipIds = pngGear.map((row) => row.sku).filter((sku): sku is string => Boolean(sku));
@@ -158,13 +163,22 @@ export function AgentAvatar({
 
   useEffect(() => {
     let alive = true;
+    if (boundsOK(bounds)) {
+      const next = { ...bounds, bounds_source: boundsSource || "idle-median" };
+      setBaseline(next);
+      setFit((cur) => cur || next);
+      return;
+    }
     void measureAvatarFit(portraitSrc(character, cacheKey)).then((next) => {
-      if (alive) setFit(next);
+      if (!alive) return;
+      const fallback = next ? { ...next, bounds_source: "runtime-frame0" } : null;
+      setBaseline(fallback);
+      setFit((cur) => cur || fallback);
     });
     return () => {
       alive = false;
     };
-  }, [character, cacheKey]);
+  }, [character, cacheKey, bounds, boundsSource]);
 
   useEffect(() => {
     let alive = true;
@@ -178,6 +192,7 @@ export function AgentAvatar({
       if (!alive || !next || !next.length) return;
       frameFits.current = next;
       fitStarted.current = performance.now();
+      if (reducedMotion()) return;
       if (next[0]) setFit(next[0]);
     });
     return () => {
@@ -187,12 +202,16 @@ export function AgentAvatar({
 
   useEffect(() => {
     fitStarted.current = performance.now();
+    if (reducedMotion()) {
+      if (baseline) setFit(baseline);
+      return;
+    }
     const tick = (now: number) => {
       fitRaf.current = null;
       const fits = frameFits.current;
       if (fits && fits.length) {
         if (reducedMotion()) {
-          if (fits[0]) setFit(fits[0]);
+          setFit((cur) => baseline || cur);
           return;
         }
         const frames = spec?.frames || fits.length;
@@ -211,7 +230,7 @@ export function AgentAvatar({
         fitRaf.current = null;
       }
     };
-  }, [playKey, clip, spec, animations]);
+  }, [playKey, clip, spec, animations, baseline]);
 
   useEffect(() => {
     if (!celebrateToken) return;
@@ -267,14 +286,14 @@ export function AgentAvatar({
         data-testid="agent-avatar"
       >
         <div className="agent-avatar-motion">
-          <GearLayers clip="idle" equippedIds={equippedIds} fit={fit} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} />
+          <GearLayers clip="idle" equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} />
           {pngGear.map((row) => (
             <img
               key={row.url}
               alt=""
               className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}`}
               src={row.url}
-              style={pngOverlayStyle(row, anchorOffsets, fit)}
+              style={pngOverlayStyle(row, anchorOffsets, fit, baseline)}
               onError={() => setFailedGear((cur) => ({ ...cur, [row.url as string]: true }))}
             />
           ))}
@@ -310,14 +329,14 @@ export function AgentAvatar({
         key={`${character}-${clip}-${playKey}`}
         className={`agent-avatar-motion${isCssMove(animations, clip) ? ` agent-avatar-move-${clip}` : ""}`}
       >
-        <GearLayers clip={clip} equippedIds={equippedIds} fit={fit} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} />
+        <GearLayers clip={clip} equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} />
         {pngGear.map((row) => (
           <img
             key={row.url}
             alt=""
             className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}`}
             src={row.url}
-            style={pngOverlayStyle(row, anchorOffsets, fit)}
+            style={pngOverlayStyle(row, anchorOffsets, fit, baseline)}
             onError={() => setFailedGear((cur) => ({ ...cur, [row.url as string]: true }))}
           />
         ))}

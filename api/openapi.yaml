@@ -906,6 +906,27 @@ components:
             $ref: "#/components/schemas/AvatarClip"
         anchor_offsets:
           type: object
+        bounds:
+          $ref: "#/components/schemas/AvatarBounds"
+        bounds_source:
+          type: string
+    AvatarBounds:
+      type: object
+      properties:
+        min_x:
+          type: number
+        max_x:
+          type: number
+        min_y:
+          type: number
+        max_y:
+          type: number
+        width_ratio:
+          type: number
+        height_ratio:
+          type: number
+        center_x:
+          type: number
     AvatarState:
       type: object
       properties:
@@ -922,6 +943,10 @@ components:
             $ref: "#/components/schemas/AvatarClip"
         anchor_offsets:
           type: object
+        bounds:
+          $ref: "#/components/schemas/AvatarBounds"
+        bounds_source:
+          type: string
         ledger:
           type: object
           properties:

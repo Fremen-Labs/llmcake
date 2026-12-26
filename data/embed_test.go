@@ -14,7 +14,7 @@ func TestAvatarPortraitsEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chars) < 180 {
+	if len(chars) != 187 {
 		t.Fatalf("character count %d", len(chars))
 	}
 	seen := map[string]bool{}
@@ -35,6 +35,9 @@ func TestAvatarPortraitsEmbedded(t *testing.T) {
 		}
 		if c.Animations == nil {
 			t.Fatalf("%s missing animations", c.ID)
+		}
+		if c.Bounds == nil || !BoundsOK(*c.Bounds) || c.BoundsSource != "idle-median" {
+			t.Fatalf("%s bounds %+v %q", c.ID, c.Bounds, c.BoundsSource)
 		}
 		for _, clip := range []string{"idle", "wave", "celebrate", "floss", "shuffle", "victory"} {
 			meta, ok := c.Animations[clip]

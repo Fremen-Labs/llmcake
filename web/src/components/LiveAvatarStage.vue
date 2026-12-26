@@ -289,6 +289,8 @@ onUnmounted(() => {
       <AgentAvatar
         :anchor-offsets="state.anchor_offsets"
         :animations="state.animations"
+        :bounds="state.bounds"
+        :bounds-source="state.bounds_source"
         :cache-key="cacheKey"
         :celebrate-token="celebrateToken"
         :character="state.character.id"

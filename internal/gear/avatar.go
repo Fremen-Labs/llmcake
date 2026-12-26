@@ -116,6 +116,8 @@ type AvatarCharacter struct {
 	DisplayName   string                            `json:"display_name"`
 	Animations    map[string]data.AvatarClip        `json:"animations,omitempty"`
 	AnchorOffsets map[string]data.AvatarAnchorNudge `json:"anchor_offsets,omitempty"`
+	Bounds        *data.AvatarBounds                `json:"bounds,omitempty"`
+	BoundsSource  string                            `json:"bounds_source,omitempty"`
 }
 
 // CatalogItem is shop metadata with no ownership state.
@@ -240,7 +242,7 @@ func characterChoices() []AvatarCharacter {
 	}
 	out := make([]AvatarCharacter, 0, len(chars))
 	for _, c := range chars {
-		out = append(out, AvatarCharacter{ID: c.ID, DisplayName: c.DisplayName, Animations: c.Animations, AnchorOffsets: c.AnchorOffsets})
+		out = append(out, AvatarCharacter{ID: c.ID, DisplayName: c.DisplayName, Animations: c.Animations, AnchorOffsets: c.AnchorOffsets, Bounds: c.Bounds, BoundsSource: c.BoundsSource})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out

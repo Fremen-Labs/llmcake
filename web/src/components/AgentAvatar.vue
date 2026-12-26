@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
+import { boundsOK, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
 import GearLayers from './GearLayers.vue'
 
 const props = defineProps({
@@ -17,6 +17,8 @@ const props = defineProps({
   equippedIds: { type: Array, default: () => [] },
   treatIds: { type: Array, default: () => [] },
   anchorOffsets: { type: Object, default: null },
+  bounds: { type: Object, default: null },
+  boundsSource: { type: String, default: '' },
   gearItems: { type: Array, default: () => [] },
 })
 
@@ -41,6 +43,7 @@ const shadowClips = { hop: true, bounce: true, dance: true, victory: true }
 const clip = ref('idle')
 const playKey = ref(0)
 const fit = ref(null)
+const baseline = ref(null)
 const hovering = ref(false)
 const failedGear = ref({})
 let hoverTimer = null
@@ -119,11 +122,11 @@ function clipLoops() {
 }
 
 function applyFrameFit(now) {
-  if (!frameFits || !frameFits.length) return
   if (reducedMotion()) {
-    fit.value = frameFits[0] || fit.value
+    fit.value = baseline.value || fit.value
     return
   }
+  if (!frameFits || !frameFits.length) return
   const frames = (spec.value && spec.value.frames) || frameFits.length
   const duration = (spec.value && spec.value.duration_ms) || 900
   const i = spriteFrameIndex(now - fitStarted, duration, frames, clipLoops())
@@ -288,9 +291,16 @@ watch(
 )
 
 watch(
-  () => [props.character, props.cacheKey],
+  () => [props.character, props.cacheKey, props.bounds, props.boundsSource],
   async () => {
-    fit.value = await measureAvatarFit(portraitSrc(props.character, props.cacheKey))
+    if (boundsOK(props.bounds)) {
+      baseline.value = { ...props.bounds, bounds_source: props.boundsSource || 'idle-median' }
+      if (!fit.value) fit.value = baseline.value
+      return
+    }
+    const live = await measureAvatarFit(portraitSrc(props.character, props.cacheKey))
+    baseline.value = live ? { ...live, bounds_source: 'runtime-frame0' } : null
+    if (!fit.value) fit.value = baseline.value
   },
   { immediate: true },
 )
@@ -360,6 +370,7 @@ watch(
       <GearLayers
         :clip="clip"
         :equipped-ids="equippedIds"
+        :baseline="baseline"
         :fit="fit"
         :offsets="anchorOffsets"
         :skip-ids="pngSkipIds"
@@ -372,7 +383,7 @@ watch(
         class="agent-avatar-gear"
         :class="`agent-avatar-gear-${gearSlot(row)}`"
         :src="row.url"
-        :style="pngOverlayStyle(row, anchorOffsets, fit)"
+        :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
         @error="hideGear(row.url)"
       >
       <div class="agent-avatar-viewport">
@@ -394,6 +405,7 @@ watch(
       <GearLayers
         clip="idle"
         :equipped-ids="equippedIds"
+        :baseline="baseline"
         :fit="fit"
         :offsets="anchorOffsets"
         :skip-ids="pngSkipIds"
@@ -406,7 +418,7 @@ watch(
         class="agent-avatar-gear"
         :class="`agent-avatar-gear-${gearSlot(row)}`"
         :src="row.url"
-        :style="pngOverlayStyle(row, anchorOffsets, fit)"
+        :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
         @error="hideGear(row.url)"
       >
       <img

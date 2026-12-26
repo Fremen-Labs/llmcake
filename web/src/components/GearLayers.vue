@@ -23,6 +23,10 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  baseline: {
+    type: Object,
+    default: null,
+  },
   skipIds: {
     type: Array,
     default: () => [],
@@ -34,7 +38,7 @@ const worn = computed(() =>
     .map((id) => ({
       id,
       meta: gearOverlays[id],
-      style: overlayStyle(id, props.offsets, props.fit),
+      style: overlayStyle(id, props.offsets, props.fit, props.baseline),
       cells: gearGlyphs[id] || [],
     }))
     .filter((row) => row.meta && row.style && !props.skipIds.includes(row.id)),

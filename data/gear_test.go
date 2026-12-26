@@ -2,6 +2,7 @@ package data
 
 import (
 	"bytes"
+	"math"
 	"testing"
 )
 
@@ -49,6 +50,73 @@ func TestGearLibraryEmbedded(t *testing.T) {
 	}
 	if !foundPickaxe {
 		t.Fatal("missing pickaxe shop listing")
+	}
+}
+
+func TestGearSlotsAndOffsetDefaults(t *testing.T) {
+	if OverlaySlotOK("aura") || OverlaySlotOK("fx") || OverlaySlotOK("hair") {
+		t.Fatal("non-wearable slot accepted")
+	}
+	for _, slot := range OverlaySlots {
+		if !OverlaySlotOK(slot) {
+			t.Fatalf("wearable slot %s", slot)
+		}
+	}
+	bad := GearItem{SKU: "chef-hat", Label: "Chef Hat", Slot: "aura", File: "aura/chef-hat.png", License: "CC0-1.0", Source: "test"}
+	if err := validateGearItem(bad); err == nil {
+		t.Fatal("aura slot")
+	}
+	it := GearItem{SKU: "chef-hat", Label: "Chef Hat", Slot: "head", File: "head/chef-hat.png", License: "CC0-1.0", Source: "test"}
+	if err := validateGearItem(it); err != nil {
+		t.Fatal(err)
+	}
+	if it.OffsetX != 0 || it.OffsetY != 0 || it.RotationDeg != 0 {
+		t.Fatalf("offset defaults %+v", it)
+	}
+	if it.Scale != 0 {
+		t.Fatalf("raw scale %+v", it)
+	}
+}
+
+func TestBoundsRejectInvalid(t *testing.T) {
+	ok := AvatarBounds{MinX: 10, MaxX: 20, MinY: 10, MaxY: 20, WidthRatio: 0.1, HeightRatio: 0.1, CenterX: 15}
+	if !BoundsOK(ok) {
+		t.Fatal("valid bounds")
+	}
+	nan := ok
+	nan.MinX = math.NaN()
+	if BoundsOK(nan) {
+		t.Fatal("nan")
+	}
+	inf := ok
+	inf.MaxX = math.Inf(1)
+	if BoundsOK(inf) {
+		t.Fatal("inf")
+	}
+	neg := ok
+	neg.WidthRatio = -0.1
+	if BoundsOK(neg) {
+		t.Fatal("negative")
+	}
+	zero := ok
+	zero.HeightRatio = 0
+	if BoundsOK(zero) {
+		t.Fatal("zero")
+	}
+}
+
+func TestAnchorNudgeDefaultsAndPrecedence(t *testing.T) {
+	dx, dy, scale := ResolveAnchorNudge(AvatarAnchorNudge{})
+	if dx != 0 || dy != 0 || scale != 1 {
+		t.Fatalf("defaults %v %v %v", dx, dy, scale)
+	}
+	dx, dy, scale = ResolveAnchorNudge(AvatarAnchorNudge{X: 3, Y: 4})
+	if dx != 3 || dy != 4 || scale != 1 {
+		t.Fatalf("legacy %v %v %v", dx, dy, scale)
+	}
+	dx, dy, scale = ResolveAnchorNudge(AvatarAnchorNudge{DX: 1, DY: 2, Scale: 1.1, X: 9, Y: 8})
+	if dx != 1 || dy != 2 || scale != 1.1 {
+		t.Fatalf("precedence %v %v %v", dx, dy, scale)
 	}
 }
 

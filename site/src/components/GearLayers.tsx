@@ -143,6 +143,7 @@ export function GearLayers({
   clip,
   offsets,
   fit,
+  baseline,
   skipIds = [],
 }: {
   equippedIds: string[];
@@ -150,6 +151,7 @@ export function GearLayers({
   clip: string;
   offsets?: Record<string, AnchorNudge> | null;
   fit?: AvatarFit | null;
+  baseline?: AvatarFit | null;
   skipIds?: string[];
 }) {
   const showFx = clip === "celebrate" || clip === "victory" || treatIds.length > 0;
@@ -164,7 +166,7 @@ export function GearLayers({
         {equippedIds.map((id) => {
           if (skipIds.includes(id)) return null;
           const meta = gearOverlays[id];
-          const style = overlayStyle(id, offsets, fit);
+          const style = overlayStyle(id, offsets, fit, baseline);
           if (!meta || !style) return null;
           return (
             <svg

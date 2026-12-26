@@ -12,6 +12,7 @@ These pages follow [Diátaxis](https://diataxis.fr/): tutorials to learn, how-to
 - [Connect a bot with MCP](how-to/connect-mcp.md)
 - [Claim slices automatically](how-to/auto-claim.md)
 - [Add a cake type](how-to/add-a-cake-type.md)
+- [Author gear overlays](../data/gear/README.md)
 
 ## Reference
 

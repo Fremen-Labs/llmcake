@@ -721,6 +721,8 @@ onUnmounted(() => {
         <AgentAvatar
           :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
           :animations="currentAvatar ? currentAvatar.animations : null"
+          :bounds="currentAvatar ? currentAvatar.bounds : null"
+          :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
           :cache-key="avatarTick"
           :celebrate-token="celebrateToken"
           :character="avatarCharacter"
@@ -771,6 +773,8 @@ onUnmounted(() => {
       <AgentAvatar
         :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
         :animations="currentAvatar ? currentAvatar.animations : null"
+        :bounds="currentAvatar ? currentAvatar.bounds : null"
+        :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
         :cache-key="avatarTick"
         :character="avatarCharacter"
         :equipped-ids="displayEquippedIds"

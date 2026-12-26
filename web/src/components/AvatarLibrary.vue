@@ -42,7 +42,10 @@ const previewId = ref('')
           <AgentAvatar
             v-if="previewId === row.id && row.animations"
             :animations="row.animations"
+            :anchor-offsets="row.anchor_offsets"
             auto-play
+            :bounds="row.bounds"
+            :bounds-source="row.bounds_source"
             :character="row.id"
             cycle-on-hover
           />

@@ -65,7 +65,7 @@ func TestAvatarOptionsOmitUnowned(t *testing.T) {
 	if len(opt.Items["bottoms"]) != 0 {
 		t.Fatalf("unowned bottoms: %+v", opt.Items["bottoms"])
 	}
-	if len(opt.Characters) < 180 {
+	if len(opt.Characters) != 187 {
 		t.Fatalf("characters %+v", opt.Characters)
 	}
 	found := map[string]bool{}
@@ -86,6 +86,9 @@ func TestAvatarOptionsOmitUnowned(t *testing.T) {
 		}
 		if c.Animations["floss"].Frames != 16 || !c.Animations["floss"].Loop || c.Animations["floss"].DurationMS != 1280 || c.Animations["shuffle"].Frames != 12 || c.Animations["victory"].Frames != 10 || c.Animations["victory"].Loop {
 			t.Fatalf("aesthetica emotes %+v", c.Animations)
+		}
+		if c.Bounds == nil || c.BoundsSource != "idle-median" {
+			t.Fatalf("aesthetica bounds %+v %q", c.Bounds, c.BoundsSource)
 		}
 	}
 }
@@ -128,7 +131,7 @@ func TestAvatarPNGEachManifestCharacter(t *testing.T) {
 		t.Fatal(err)
 	}
 	optResp.Body.Close()
-	if len(opt.Characters) < 180 {
+	if len(opt.Characters) != 187 {
 		t.Fatalf("characters %+v", opt.Characters)
 	}
 	for _, c := range opt.Characters {
@@ -288,6 +291,12 @@ func TestAvatarStateAndSpritePNG(t *testing.T) {
 	}
 	if first.Animations["idle"].Frames != 8 {
 		t.Fatalf("animations %+v", first.Animations)
+	}
+	if first.Bounds == nil || first.BoundsSource != "idle-median" {
+		t.Fatalf("bounds %+v %q", first.Bounds, first.BoundsSource)
+	}
+	if resp.Header.Get("X-Content-Type-Options") != "nosniff" || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("state headers %+v", resp.Header)
 	}
 
 	sprite, err := http.Get(ts.URL + "/v1/avatar/sprite.png?action=idle")

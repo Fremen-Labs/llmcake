@@ -52,6 +52,8 @@ type avatarStateJSON struct {
 	Character     avatarStateCharacter              `json:"character"`
 	Animations    map[string]data.AvatarClip        `json:"animations,omitempty"`
 	AnchorOffsets map[string]data.AvatarAnchorNudge `json:"anchor_offsets,omitempty"`
+	Bounds        *data.AvatarBounds                `json:"bounds,omitempty"`
+	BoundsSource  string                            `json:"bounds_source,omitempty"`
 	Ledger        avatarStateLedger                 `json:"ledger"`
 	ActiveTreats  []avatarStateTreat                `json:"active_treats"`
 	EquippedItems map[string]avatarStateChip        `json:"equipped_items"`
@@ -111,12 +113,16 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 	char := avatarStateCharacter{ID: av.Character, DisplayName: sanitizeDisplayName(av.Character)}
 	var anims map[string]data.AvatarClip
 	var offsets map[string]data.AvatarAnchorNudge
+	var bounds *data.AvatarBounds
+	var boundsSource string
 	if chars, err := data.AvatarCharacters(); err == nil {
 		for _, c := range chars {
 			if c.ID == av.Character {
 				char.DisplayName = sanitizeDisplayName(c.DisplayName)
 				anims = c.Animations
 				offsets = c.AnchorOffsets
+				bounds = c.Bounds
+				boundsSource = c.BoundsSource
 				break
 			}
 		}
@@ -158,6 +164,8 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 		Character:     char,
 		Animations:    anims,
 		AnchorOffsets: offsets,
+		Bounds:        bounds,
+		BoundsSource:  boundsSource,
 		Ledger: avatarStateLedger{
 			LifetimeSlices: bal.Slices,
 			BalanceSlices:  bal.Balance,

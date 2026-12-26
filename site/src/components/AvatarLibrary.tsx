@@ -50,7 +50,10 @@ export function AvatarLibrary() {
                 {previewId === row.id && row.animations ? (
                   <AgentAvatar
                     animations={row.animations}
+                    anchorOffsets={row.anchor_offsets}
                     autoCycle
+                    bounds={row.bounds}
+                    boundsSource={row.bounds_source}
                     cacheKey={0}
                     celebrateToken={0}
                     character={row.id}

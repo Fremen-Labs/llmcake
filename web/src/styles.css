@@ -1539,6 +1539,7 @@ fieldset {
   aspect-ratio: 1 / 1;
   overflow: visible;
   image-rendering: pixelated;
+  filter: drop-shadow(1px 0 0 #1f1b18);
 }
 
 .agent-avatar-gear {
@@ -1548,20 +1549,23 @@ fieldset {
   height: auto;
   pointer-events: none;
   image-rendering: pixelated;
+  filter: drop-shadow(1px 0 0 #1f1b18);
 }
 
 .agent-avatar-gear-head {
-  top: 4%;
+  top: 10%;
   left: 50%;
   width: 38%;
   transform: translate(-50%, 0);
+  transform-origin: bottom center;
 }
 
 .agent-avatar-gear-eyewear {
-  top: 26%;
+  top: 28%;
   left: 50%;
   width: 34%;
   transform: translate(-50%, 0);
+  transform-origin: center center;
 }
 
 .agent-avatar-gear-neck {
@@ -1569,21 +1573,24 @@ fieldset {
   left: 50%;
   width: 28%;
   transform: translate(-50%, 0);
-  z-index: 3;
+  transform-origin: top center;
+  z-index: 2;
 }
 
 .agent-avatar-gear-hand {
-  top: 56%;
-  right: 10%;
+  top: 58%;
+  left: 78%;
   width: 30%;
+  transform: translate(-20%, -80%);
+  transform-origin: 20% 80%;
 }
 
 .agent-avatar-gear-feet {
-  top: 54%;
+  top: 92%;
   left: 50%;
-  width: 30%;
-  height: 40%;
+  width: 42%;
   transform: translate(-50%, 0);
+  transform-origin: bottom center;
 }
 
 .gear-aura {
@@ -1631,6 +1638,7 @@ fieldset {
 
 .agent-avatar-motion {
   position: relative;
+  overflow: visible;
   transform-origin: bottom center;
 }
 

@@ -54,6 +54,8 @@ export function AgentPreview() {
           <AgentAvatar
             anchorOffsets={currentAvatar?.anchor_offsets}
             animations={currentAvatar?.animations}
+            bounds={currentAvatar?.bounds}
+            boundsSource={currentAvatar?.bounds_source}
             cacheKey={avatarKey}
             celebrateToken={confettiKey}
             character={avatarCharacter}

@@ -34,9 +34,24 @@ type AvatarClip struct {
 }
 
 // AvatarAnchorNudge is an optional percent offset for one overlay slot.
+// dx/dy win when present; x/y remain as a legacy percent alias.
 type AvatarAnchorNudge struct {
-	X float64 `json:"x"`
-	Y float64 `json:"y"`
+	DX    float64 `json:"dx,omitempty"`
+	DY    float64 `json:"dy,omitempty"`
+	Scale float64 `json:"scale,omitempty"`
+	X     float64 `json:"x,omitempty"`
+	Y     float64 `json:"y,omitempty"`
+}
+
+// AvatarBounds is the median idle-strip alpha box in 256x256 cell pixels.
+type AvatarBounds struct {
+	MinX        float64 `json:"min_x"`
+	MaxX        float64 `json:"max_x"`
+	MinY        float64 `json:"min_y"`
+	MaxY        float64 `json:"max_y"`
+	WidthRatio  float64 `json:"width_ratio"`
+	HeightRatio float64 `json:"height_ratio"`
+	CenterX     float64 `json:"center_x"`
 }
 
 // AvatarCharacter is one vendored CC0 portrait.
@@ -47,6 +62,8 @@ type AvatarCharacter struct {
 	License       string                       `json:"license"`
 	Animations    map[string]AvatarClip        `json:"animations,omitempty"`
 	AnchorOffsets map[string]AvatarAnchorNudge `json:"anchor_offsets,omitempty"`
+	Bounds        *AvatarBounds                `json:"bounds,omitempty"`
+	BoundsSource  string                       `json:"bounds_source,omitempty"`
 }
 
 type avatarManifestDoc struct {
@@ -81,6 +98,12 @@ func loadAvatars() {
 		if len(doc.Characters) == 0 {
 			avatarErr = fmt.Errorf("data: avatar manifest is empty")
 			return
+		}
+		for _, c := range doc.Characters {
+			if c.Bounds != nil && !BoundsOK(*c.Bounds) {
+				avatarErr = fmt.Errorf("data: avatar bounds %q", c.ID)
+				return
+			}
 		}
 		avatarList = doc.Characters
 	})
