@@ -1,5 +1,6 @@
 /bin/
 /.tools/
+/dist/
 /docker-data/
 /web/node_modules/
 /web/dist/

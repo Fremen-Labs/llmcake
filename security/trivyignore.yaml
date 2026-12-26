@@ -1,0 +1,10 @@
+# Trivy ignore policy for llmcake.
+#
+# Governance:
+# - Every suppression MUST include the exact vulnerability/misconfig ID,
+#   a concrete technical justification, an owner, and an expiration date (expired_at).
+# - CRITICAL and HIGH findings fail CI and Release pipelines by default.
+# - Keep this list empty unless an upstream fix is unavailable and risk is accepted.
+vulnerabilities: []
+misconfigurations: []
+secrets: []

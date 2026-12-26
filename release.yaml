@@ -1,0 +1,118 @@
+schemaVersion: v1
+project:
+  name: llmcake
+  owner: fremenlabs
+  repo:
+    provider: generic
+    url: https://github.com/Fremen-Labs/llmcake
+    defaultBranch: main
+    branch: main
+  releaseFlowRepo:
+    provider: generic
+    url: https://github.com/Fremen-Labs/llmcake
+    defaultBranch: main
+    branch: main
+versioning:
+  model: semver
+  tagPrefix: v
+  sourceOfTruth: release-flow
+  allowManualLevelOnMaster: true
+  releaseLevels: {}
+registry:
+  type: ghcr
+  host: ghcr.io/fremen-labs
+  auth:
+    method: ""
+    reference: ""
+services:
+  - name: llmcake
+    type: directory
+    image: ""
+    platforms: []
+    path: .
+    dockerfile: Dockerfile
+    build:
+      args: {}
+      labels: {}
+    publish:
+      enabled: false
+      tags: []
+    security:
+      sbom:
+        enabled: true
+        format: cyclonedx-json
+        outputPath: security/sbom/{{.Service}}-{{.Version}}.cdx.json.zst
+      scan:
+        enabled: true
+        tool: trivy
+        severityFail:
+          - CRITICAL
+          - HIGH
+        ignoreFile: security/trivyignore.yaml
+        outputPath: security/scans/{{.Service}}-{{.Version}}.trivy.json.zst
+        reportStorage:
+          type: ""
+          git:
+            url: ""
+            branch: ""
+            path: ""
+      compression:
+        enabled: true
+        algorithm: zstd
+        level: 3
+manifest:
+  enabled: true
+  latestPath: manifests/release-manifest.yaml
+  versionedPath: manifests/releases/release-{{.Version}}.yaml
+  include:
+    git: true
+    appCommit: true
+    security: true
+    signatures: true
+signing:
+  git:
+    enabled: true
+    method: gpg
+    keyIdEnv: GPG_KEY_ID
+    passphraseEnv: GPG_PASSPHRASE
+    privateKeyEnv: GPG_PRIVATE_KEY
+    allowedFingerprints: []
+  images:
+    enabled: true
+    method: cosign
+    keyProvider: ""
+    keyRef: ""
+    tlogUpload: false
+    annotations: {}
+secrets:
+  provider: azure-keyvault
+  vaultName: fremen-vault
+notes:
+  internal:
+    sourceDir: .release/entries/unreleased
+    outputPath: dist/RELEASE_REPORT.md
+  external:
+    sourceDir: .release/entries/unreleased
+    outputPath: dist/RELEASE_NOTES.md
+  changelog:
+    mode: conventional
+    conventionalCommits: true
+policy:
+  enabled: true
+  gates:
+    requireSignedGitTag: true
+    requireSignedImages: false
+    requireSignedArtifacts: false
+    requireSbom: true
+    requireScan: true
+    failOnSeverities:
+      - CRITICAL
+      - HIGH
+  exceptions:
+    active: []
+promotion:
+  enabled: false
+  environments: []
+prep:
+  enabled: false
+  commands: []

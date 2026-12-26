@@ -22,4 +22,5 @@ RUN go build -trimpath -ldflags="-s -w" -o /llmcake ./cmd/llmcake
 FROM scratch
 COPY --from=build /llmcake /llmcake
 COPY --from=web /src/web/dist /web
+USER 65532:65532
 ENTRYPOINT ["/llmcake"]

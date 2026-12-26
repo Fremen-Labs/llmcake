@@ -1,0 +1,359 @@
+name: Release via ReleaseFlow
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Semver bump level for ReleaseFlow"
+        type: choice
+        required: true
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+          - prerelease
+      dry_run:
+        description: "Dry run (run all security/test gates, preview bump & internal/external release notes without pushing tags or publishing)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llmcake-release
+  cancel-in-progress: false
+
+env:
+  GO_VERSION: "1.27.5"
+  NODE_VERSION: "24"
+  TRIVY_VERSION: "0.68.1"
+  GITLEAKS_VERSION: "8.24.2"
+  SYFT_VERSION: "1.21.0"
+
+jobs:
+  # ===========================================================================
+  # Gate 1: Robust Security Harness (Hard Fail on CRITICAL & HIGH)
+  # ===========================================================================
+  security-harness:
+    name: "1. Security Harness (CRITICAL/HIGH Hard Fail)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            site/package-lock.json
+      - name: Install frontend dependencies for audit
+        run: |
+          npm ci --prefix web --ignore-scripts
+          npm ci --prefix site --ignore-scripts
+      - name: Install pinned Trivy & Gitleaks
+        run: |
+          mkdir -p "$PWD/.tools"
+          curl -sfL "https://raw.githubusercontent.com/aquasecurity/trivy/v${TRIVY_VERSION}/contrib/install.sh" | sh -s -- -b "$PWD/.tools" "v${TRIVY_VERSION}"
+          curl -sfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C "$PWD/.tools" gitleaks
+          echo "$PWD/.tools" >> "$GITHUB_PATH"
+      - name: Run full security harness
+        run: bash scripts/security-audit.sh --require-all-tools
+
+  # ===========================================================================
+  # Gate 2: Comprehensive Test Suite (Hard Fail on Any Failure)
+  # ===========================================================================
+  test-suite:
+    name: "2. Comprehensive Test Suite (Go Race + Web + Playwright E2E)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            site/package-lock.json
+      - name: Go format, vet, dependency & marshal gates
+        run: make fmt-check vet no-marshal check-deps
+      - name: Go full race test suite
+        run: go test -race -count=1 -timeout 120s ./...
+      - name: Install web & site dependencies
+        run: |
+          npm ci --prefix web --ignore-scripts
+          npm ci --prefix site --ignore-scripts
+      - name: Lint web (Vue) & site (React/TS)
+        run: |
+          npm --prefix web run lint
+          npm --prefix site run lint
+      - name: Assemble web bundle & build Go binary
+        run: |
+          sh scripts/assemble-web.sh
+          make build
+      - name: Playwright Chromium E2E test suite
+        run: |
+          cd web
+          npm exec -- playwright install --with-deps chromium
+          npm exec -- playwright test --project=chromium
+
+  # ===========================================================================
+  # Gate 3: Container Build, Health Smoke Test & Image Security Scan
+  # ===========================================================================
+  container-gate:
+    name: "3. Container Build, Health Smoke & Trivy Image Scan"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Trivy
+        run: |
+          mkdir -p "$PWD/.tools"
+          curl -sfL "https://raw.githubusercontent.com/aquasecurity/trivy/v${TRIVY_VERSION}/contrib/install.sh" | sh -s -- -b "$PWD/.tools" "v${TRIVY_VERSION}"
+          echo "$PWD/.tools" >> "$GITHUB_PATH"
+      - name: Build Docker image
+        run: docker build -t llmcake:release-gate .
+      - name: Container health smoke test
+        run: |
+          set -euo pipefail
+          cid=$(docker run -d --rm             --cap-drop=ALL             --security-opt=no-new-privileges:true             --read-only             --tmpfs /tmp             --tmpfs /data:uid=65532,gid=65532,mode=0700             -e LLMCAKE_BIND=0.0.0.0:8787             -e LLMCAKE_HOME=/data             llmcake:release-gate serve --web /web)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 20); do
+            if docker exec "$cid" /llmcake health; then
+              echo "Container health check passed on attempt $i"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          docker logs "$cid" || true
+          exit 1
+      - name: Trivy container image scan (hard fail CRITICAL & HIGH)
+        run: |
+          trivy image             --severity CRITICAL,HIGH             --scanners vuln,secret,misconfig             --skip-version-check             --ignorefile security/trivyignore.yaml             --exit-code 1             llmcake:release-gate
+
+  # ===========================================================================
+  # Stage 4: ReleaseFlow (rflow) Bump, Sign, Tag, SBOM, Scan & Build Artifacts
+  # ===========================================================================
+  releaseflow-bump-sign-tag:
+    name: "4. ReleaseFlow Bump, GPG Sign, Tag & Build"
+    needs: [security-harness, test-suite, container-gate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    outputs:
+      version: ${{ steps.rflow.outputs.version }}
+      tag: ${{ steps.rflow.outputs.tag }}
+      prev_tag: ${{ steps.rflow.outputs.prev_tag }}
+      commit_sha: ${{ steps.rflow.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            site/package-lock.json
+
+      - name: Install ReleaseFlow (rflow), Syft & Trivy
+        env:
+          RFLOW_ADO_PAT: ${{ secrets.RFLOW_ADO_PAT }}
+          RFLOW_INSTALL_DIR: ${{ github.workspace }}/.tools
+        run: |
+          mkdir -p "$PWD/.tools"
+          bash scripts/install-rflow.sh
+          curl -sSfL "https://raw.githubusercontent.com/anchore/syft/v${SYFT_VERSION}/install.sh" | sh -s -- -b "$PWD/.tools" "v${SYFT_VERSION}"
+          curl -sfL "https://raw.githubusercontent.com/aquasecurity/trivy/v${TRIVY_VERSION}/contrib/install.sh" | sh -s -- -b "$PWD/.tools" "v${TRIVY_VERSION}"
+          echo "$PWD/.tools" >> "$GITHUB_PATH"
+
+      - name: Configure Git & GPG Signing Key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          set -euo pipefail
+          git config user.name "Fremen Labs ReleaseFlow Bot"
+          git config user.email "releaseflow@fremenlabs.com"
+
+          if [ "${{ inputs.dry_run }}" != "true" ]; then
+            if [ -z "$GPG_PRIVATE_KEY" ] || [ -z "$GPG_KEY_ID" ]; then
+              echo "ERROR: GPG_PRIVATE_KEY and GPG_KEY_ID secrets are required for signed releases." >&2
+              exit 1
+            fi
+          fi
+
+          if [ -n "$GPG_PRIVATE_KEY" ] && [ -n "$GPG_KEY_ID" ]; then
+            mkdir -p ~/.gnupg
+            chmod 700 ~/.gnupg
+            printf '%s\n' "use-agent" "pinentry-mode loopback" >> ~/.gnupg/gpg.conf
+            printf '%s\n' "allow-loopback-pinentry" >> ~/.gnupg/gpg-agent.conf
+            gpgconf --kill gpg-agent || true
+            printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+            git config user.signingkey "$GPG_KEY_ID"
+            git config commit.gpgsign true
+            git config tag.gpgSign true
+            git config gpg.program gpg
+            echo "GPG signing configured for key $GPG_KEY_ID"
+          fi
+
+      - name: ReleaseFlow Bump, Sign, Tag, Manifest, SBOM & Scan
+        id: rflow
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          AZURE_KEYVAULT_NAME: ${{ vars.AZURE_KEYVAULT_NAME }}
+        run: |
+          set -euo pipefail
+          PREV_TAG=$(git tag --list 'v*' --sort=-v:refname | head -n 1 || true)
+          echo "prev_tag=${PREV_TAG}" >> "$GITHUB_OUTPUT"
+
+          BUMP_LEVEL="${{ inputs.bump }}"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "=== DRY RUN: rflow version bump ${BUMP_LEVEL} --dry-run ==="
+            rflow version bump "$BUMP_LEVEL" --config release.yaml --dry-run
+            VERSION=$(tr -d '[:space:]' < .version)
+          else
+            echo "=== PRODUCTION: rflow version bump ${BUMP_LEVEL} (signed commit & signed tag) ==="
+            bump_args=(version bump "$BUMP_LEVEL" --config release.yaml --branch main)
+            if [ -n "${AZURE_KEYVAULT_NAME:-}" ]; then
+              bump_args+=(--kv "$AZURE_KEYVAULT_NAME")
+            fi
+            rflow "${bump_args[@]}"
+            VERSION=$(tr -d '[:space:]' < .version)
+            TAG="v${VERSION}"
+            # Ensure annotated GPG-signed tag exists on HEAD if rflow bumped .version without pushing tag
+            if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+              if [ -n "${GPG_PASSPHRASE:-}" ]; then
+                printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --local-user "$GPG_KEY_ID" --sign --armor <<< "unlock" >/dev/null
+              fi
+              git tag -s "$TAG" -m "Release ${TAG} (via ReleaseFlow)"
+              git push origin "$TAG"
+            fi
+            # Verify signed tag before proceeding
+            git tag -v "$TAG"
+          fi
+
+          TAG="v${VERSION}"
+          COMMIT_SHA=$(git rev-parse HEAD)
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=${COMMIT_SHA}" >> "$GITHUB_OUTPUT"
+
+          echo "=== Generating ReleaseFlow Manifest ==="
+          rflow manifest generate             --config release.yaml             --app-dir .             --version "$VERSION"             --fail-on-severity CRITICAL,HIGH
+
+          echo "=== Generating CycloneDX SBOM ==="
+          rflow sbom generate             --config release.yaml             --manifest manifests/release-manifest.yaml             --app-dir .
+
+          echo "=== Running ReleaseFlow Vulnerability Scan Gate (CRITICAL,HIGH) ==="
+          rflow scan images             --config release.yaml             --manifest manifests/release-manifest.yaml             --app-dir .             --fail-on CRITICAL,HIGH
+
+      - name: Assemble Web Bundle & Cross-Compile Release Binaries
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          npm ci --prefix web --ignore-scripts
+          npm ci --prefix site --ignore-scripts
+          sh scripts/assemble-web.sh
+          bash scripts/build-release-artifacts.sh "${{ steps.rflow.outputs.version }}"
+
+      - name: Upload Release Artifacts & Evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-bundle-v${{ steps.rflow.outputs.version }}
+          if-no-files-found: error
+          path: |
+            dist/
+            manifests/
+            security/sbom/
+            security/scans/
+            .tools/rflow
+
+  # ===========================================================================
+  # Stage 5: Beautiful Internal & External Release Notes + GitHub Release
+  # ===========================================================================
+  release-notes-and-publish:
+    name: "5. Internal & External Release Notes + Publish"
+    needs: [security-harness, test-suite, container-gate, releaseflow-bump-sign-tag]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.releaseflow-bump-sign-tag.outputs.commit_sha }}
+
+      - name: Download Release Bundle & Evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-bundle-v${{ needs.releaseflow-bump-sign-tag.outputs.version }}
+
+      - name: Restore rflow binary to PATH
+        run: |
+          chmod +x .tools/rflow
+          echo "$PWD/.tools" >> "$GITHUB_PATH"
+          .tools/rflow version
+
+      - name: Generate Beautiful External & Internal Release Notes
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          RFLOW_AI_PROVIDER: ${{ vars.RFLOW_AI_PROVIDER || 'gemini' }}
+        run: |
+          args=(
+            --version "${{ needs.releaseflow-bump-sign-tag.outputs.version }}"
+            --prev-tag "${{ needs.releaseflow-bump-sign-tag.outputs.prev_tag }}"
+            --out-dir dist
+          )
+          if [ -n "${GEMINI_API_KEY:-}" ]; then
+            args+=(--ai)
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          bash scripts/render-release-notes.sh "${args[@]}"
+          cat dist/RELEASE_REPORT.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Internal & External Release Notes Artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-notes-v${{ needs.releaseflow-bump-sign-tag.outputs.version }}
+          if-no-files-found: error
+          path: |
+            dist/RELEASE_NOTES.md
+            dist/RELEASE_REPORT.md
+
+      - name: Publish GitHub Release (External Notes + Binaries + Supply-Chain Evidence)
+        if: ${{ inputs.dry_run != true }}
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: ${{ needs.releaseflow-bump-sign-tag.outputs.tag }}
+          name: "llmcake ${{ needs.releaseflow-bump-sign-tag.outputs.tag }}"
+          body_path: dist/RELEASE_NOTES.md
+          prerelease: ${{ inputs.bump == 'prerelease' }}
+          files: |
+            dist/llmcake_*
+            dist/SHA256SUMS.txt
+            dist/SHA256SUMS.txt.asc
+            manifests/releases/release-${{ needs.releaseflow-bump-sign-tag.outputs.version }}.yaml
+            security/sbom/*.zst
+            security/scans/*.zst

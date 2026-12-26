@@ -8,8 +8,28 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
+  test-go:
+    name: Go checks & race tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: Go format, vet, dependency & marshal gates
+        run: make fmt-check vet no-marshal check-deps
+      - name: Go race test suite
+        run: go test -race -count=1 -timeout 120s ./...
+      - name: Build binary
+        run: make build
+
+  test-web-e2e:
+    name: Web & site lint, build, Playwright E2E
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -20,20 +40,83 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: install web dependencies
-        working-directory: web
-        run: npm ci --ignore-scripts
-      - name: verify-fast
-        run: make verify-fast
+          cache-dependency-path: |
+            web/package-lock.json
+            site/package-lock.json
+      - name: Install web & site dependencies
+        run: |
+          npm ci --prefix web --ignore-scripts
+          npm ci --prefix site --ignore-scripts
+      - name: Lint web & site
+        run: |
+          npm --prefix web run lint
+          npm --prefix site run lint
+      - name: Assemble web bundle & build Go binary
+        run: |
+          sh scripts/assemble-web.sh
+          make build
+      - name: Install Playwright Chromium & run E2E suite
+        run: |
+          cd web
+          npm exec -- playwright install --with-deps chromium
+          npm exec -- playwright test --project=chromium
 
-  image:
+  security-harness:
+    name: Security harness (hard fail CRITICAL & HIGH)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: install trivy 0.68.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            site/package-lock.json
+      - name: Install frontend lockfiles for audit
         run: |
+          npm ci --prefix web --ignore-scripts
+          npm ci --prefix site --ignore-scripts
+      - name: Install Trivy 0.68.1 & Gitleaks 8.24.2
+        run: |
+          mkdir -p "$PWD/.tools"
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/v0.68.1/contrib/install.sh | sh -s -- -b "$PWD/.tools" v0.68.1
+          curl -sfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.2/gitleaks_8.24.2_linux_x64.tar.gz | tar -xz -C "$PWD/.tools" gitleaks
+          echo "$PWD/.tools" >> "$GITHUB_PATH"
+      - name: Run hard-fail security harness
+        run: bash scripts/security-audit.sh --require-all-tools
+
+  container-verify:
+    name: Docker build, health smoke & Trivy image scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Trivy 0.68.1
+        run: |
+          mkdir -p "$PWD/.tools"
           curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/v0.68.1/contrib/install.sh | sh -s -- -b "$PWD/.tools" v0.68.1
           echo "$PWD/.tools" >> "$GITHUB_PATH"
-      - name: build and scan
-        run: make verify-image
+      - name: Build container image
+        run: docker build -t llmcake:ci .
+      - name: Container health smoke test
+        run: |
+          set -euo pipefail
+          cid=$(docker run -d --rm             --cap-drop=ALL             --security-opt=no-new-privileges:true             --read-only             --tmpfs /tmp             --tmpfs /data:uid=65532,gid=65532,mode=0700             -e LLMCAKE_BIND=0.0.0.0:8787             -e LLMCAKE_HOME=/data             llmcake:ci serve --web /web)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 20); do
+            if docker exec "$cid" /llmcake health; then
+              echo "Container health check passed on attempt $i"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          docker logs "$cid" || true
+          exit 1
+      - name: Scan container image (hard fail CRITICAL & HIGH)
+        run: |
+          trivy image             --severity CRITICAL,HIGH             --scanners vuln,secret,misconfig             --skip-version-check             --ignorefile security/trivyignore.yaml             --exit-code 1             llmcake:ci
