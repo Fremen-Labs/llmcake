@@ -9,6 +9,7 @@ import CakeMascot from './components/CakeMascot.vue'
 import ClaimForm from './components/ClaimForm.vue'
 import ClaimLog from './components/ClaimLog.vue'
 import ClaimResult from './components/ClaimResult.vue'
+import CartridgeArcade from './components/CartridgeArcade.vue'
 import WardrobeShop from './components/WardrobeShop.vue'
 import {
   getBalance,
@@ -93,6 +94,7 @@ const previewItem = ref(null)
 const celebrateToken = ref(0)
 const shuffleBusy = ref(false)
 const liveToast = ref('')
+const showArcade = ref(false)
 let liveToastTimer = null
 let eventSource = null
 let lastLocalAwardAt = 0
@@ -607,6 +609,14 @@ onUnmounted(() => {
           href="/app/avatar"
         >Live avatar</a>
         <div class="status-pills">
+          <button
+            class="arcade-btn btn-sm"
+            data-testid="open-arcade-btn"
+            type="button"
+            @click="showArcade = !showArcade"
+          >
+            {{ showArcade ? '🍰 Bakery Bench' : '🕹️ Cartridge Arcade' }}
+          </button>
           <span class="pill pill-rank">
             Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
           </span>
@@ -735,295 +745,303 @@ onUnmounted(() => {
       />
     </aside>
 
-    <section
-      aria-label="Mixing bowl and pinned wishlist"
-      class="progress-grid"
-    >
-      <article class="arcade-card bowl-card">
-        <div class="card-head">
-          <p class="eyebrow">
-            Mixing Bowl · Weekly Rollup
-          </p>
-          <span class="badge-gold">
-            {{ balanceInfo.cake_progress }}/{{ balanceInfo.slices_per_cake }} slices
-          </span>
-        </div>
-        <h2>Next Full Cake</h2>
-        <p class="card-sub">
-          Every {{ balanceInfo.slices_per_cake }} slices bake into 1 Full Cake.
-          You have baked <strong>{{ balanceInfo.full_cakes }}</strong> so far.
-        </p>
-        <div
-          aria-label="Seven slice progress toward next full cake"
-          class="slice-slots"
-        >
-          <span
-            v-for="(filled, idx) in mixingSlots"
-            :key="idx"
-            :class="['slice-pip', { filled }]"
-          >
-            {{ idx + 1 }}
-          </span>
-        </div>
+    <CartridgeArcade
+      v-if="showArcade"
+      @balance-changed="loadBalance"
+      @close="showArcade = false"
+    />
 
-        <div class="bowl-divider" />
-
-        <div class="card-head">
-          <p class="eyebrow">
-            Verified-Work Ingredients
-          </p>
-          <span :class="['badge-quality', { gold: bowlInfo.golden_candle }]">
-            {{ bowlInfo.golden_candle ? 'Golden Candle · ' : '' }}{{ bowlInfo.points }}/{{ bowlInfo.bake_threshold }} pts ({{ bowlInfo.slice_quality }})
-          </span>
-        </div>
-
-        <div class="ingredient-counters">
-          <span class="ing-pill">Flour: <strong>{{ bowlInfo.counts.flour }}</strong></span>
-          <span class="ing-pill">Sugar &amp; Eggs: <strong>{{ bowlInfo.counts.sugar_eggs }}</strong></span>
-          <span class="ing-pill">Frosting: <strong>{{ bowlInfo.counts.frosting }}</strong></span>
-        </div>
-
-        <div class="gate-row">
-          <span class="gate-label">Gate:</span>
-          <button
-            v-for="g in gates"
-            :key="g.id"
-            :class="['gate-pill', { active: selectedGate === g.id }]"
-            type="button"
-            @click="selectedGate = g.id"
-          >
-            {{ g.label }}
-          </button>
-          <button
-            :aria-pressed="efficientWork"
-            :class="['gate-pill gate-gold', { active: efficientWork }]"
-            type="button"
-            @click="efficientWork = !efficientWork"
-          >
-            {{ efficientWork ? '★ Efficient' : '☆ Efficient' }}
-          </button>
-        </div>
-
-        <div class="bowl-actions">
-          <button
-            :disabled="bowlBusy"
-            class="arcade-btn btn-secondary btn-sm"
-            type="button"
-            @click="onAddIngredient('light')"
-          >
-            + Flour (1pt)
-          </button>
-          <button
-            :disabled="bowlBusy"
-            class="arcade-btn btn-cyan btn-sm"
-            type="button"
-            @click="onAddIngredient('medium')"
-          >
-            + Sugar &amp; Eggs (2pt)
-          </button>
-          <button
-            :disabled="bowlBusy"
-            class="arcade-btn btn-gold btn-sm"
-            type="button"
-            @click="onAddIngredient('complex')"
-          >
-            + Frosting &amp; Candle (3pt)
-          </button>
-          <button
-            :class="['arcade-btn btn-sm', bowlInfo.ready_to_bake ? 'btn-primary' : 'btn-muted']"
-            :disabled="bowlBusy || !bowlInfo.ready_to_bake"
-            type="button"
-            @click="onBakeBowl"
-          >
-            Bake Slice!
-          </button>
-        </div>
-
-        <p
-          v-if="bowlNotice"
-          class="bowl-notice"
-          role="status"
-        >
-          {{ bowlNotice }}
-        </p>
-      </article>
-
-      <article class="arcade-card wishlist-card">
-        <div class="card-head">
-          <p class="eyebrow">
-            Pinned Wishlist
-          </p>
-          <button
-            v-if="wishlistId"
-            class="link-btn"
-            type="button"
-            @click="onPinWishlist('')"
-          >
-            Unpin
-          </button>
-        </div>
-
-        <template v-if="wishlistTarget">
-          <h2>{{ wishlistTarget.name }}</h2>
+    <template v-else>
+      <section
+        aria-label="Mixing bowl and pinned wishlist"
+        class="progress-grid"
+      >
+        <article class="arcade-card bowl-card">
+          <div class="card-head">
+            <p class="eyebrow">
+              Mixing Bowl · Weekly Rollup
+            </p>
+            <span class="badge-gold">
+              {{ balanceInfo.cake_progress }}/{{ balanceInfo.slices_per_cake }} slices
+            </span>
+          </div>
+          <h2>Next Full Cake</h2>
           <p class="card-sub">
-            <strong>{{ Math.min(balanceInfo.balance, wishlistTarget.price) }}/{{ wishlistTarget.price }} slices</strong>
-            <template v-if="wishlistRemaining > 0">
-              — {{ wishlistRemaining }} {{ wishlistRemaining === 1 ? 'slice' : 'slices' }} left
-            </template>
-            <template v-else-if="balanceInfo.baker_rank < wishlistTarget.min_rank">
-              — Ready once you hit Rank {{ wishlistTarget.min_rank }}!
-            </template>
-            <template v-else>
-              — Ready to unlock!
-            </template>
+            Every {{ balanceInfo.slices_per_cake }} slices bake into 1 Full Cake.
+            You have baked <strong>{{ balanceInfo.full_cakes }}</strong> so far.
           </p>
           <div
-            :aria-valuenow="wishlistPercent"
-            aria-valuemax="100"
-            aria-valuemin="0"
-            class="meter-track"
-            role="progressbar"
+            aria-label="Seven slice progress toward next full cake"
+            class="slice-slots"
           >
-            <div
-              :style="{ width: `${wishlistPercent}%` }"
-              class="meter-fill"
-            />
+            <span
+              v-for="(filled, idx) in mixingSlots"
+              :key="idx"
+              :class="['slice-pip', { filled }]"
+            >
+              {{ idx + 1 }}
+            </span>
           </div>
-          <div class="wishlist-foot">
-            <span
-              v-if="balanceInfo.baker_rank < wishlistTarget.min_rank"
-              class="rank-chip"
-            >
-              Requires Rank {{ wishlistTarget.min_rank }}
+
+          <div class="bowl-divider" />
+
+          <div class="card-head">
+            <p class="eyebrow">
+              Verified-Work Ingredients
+            </p>
+            <span :class="['badge-quality', { gold: bowlInfo.golden_candle }]">
+              {{ bowlInfo.golden_candle ? 'Golden Candle · ' : '' }}{{ bowlInfo.points }}/{{ bowlInfo.bake_threshold }} pts ({{ bowlInfo.slice_quality }})
             </span>
-            <span
-              v-else
-              class="rank-chip unlocked"
-            >
-              Rank {{ wishlistTarget.min_rank }} Unlocked
-            </span>
+          </div>
+
+          <div class="ingredient-counters">
+            <span class="ing-pill">Flour: <strong>{{ bowlInfo.counts.flour }}</strong></span>
+            <span class="ing-pill">Sugar &amp; Eggs: <strong>{{ bowlInfo.counts.sugar_eggs }}</strong></span>
+            <span class="ing-pill">Frosting: <strong>{{ bowlInfo.counts.frosting }}</strong></span>
+          </div>
+
+          <div class="gate-row">
+            <span class="gate-label">Gate:</span>
             <button
-              v-if="wishlistRemaining === 0 && balanceInfo.baker_rank >= wishlistTarget.min_rank"
-              class="arcade-btn btn-primary btn-sm"
+              v-for="g in gates"
+              :key="g.id"
+              :class="['gate-pill', { active: selectedGate === g.id }]"
               type="button"
-              @click="onGearAction(wishlistTarget)"
+              @click="selectedGate = g.id"
             >
-              Unlock Now
+              {{ g.label }}
+            </button>
+            <button
+              :aria-pressed="efficientWork"
+              :class="['gate-pill gate-gold', { active: efficientWork }]"
+              type="button"
+              @click="efficientWork = !efficientWork"
+            >
+              {{ efficientWork ? '★ Efficient' : '☆ Efficient' }}
             </button>
           </div>
-        </template>
 
-        <template v-else>
-          <h2>All Gear Owned!</h2>
-          <p class="card-sub">
-            Your cake has collected the entire bakery wardrobe.
-          </p>
-        </template>
-      </article>
-    </section>
-
-    <p
-      v-if="shopNotice"
-      class="shop-notice"
-      role="status"
-    >
-      {{ shopNotice }}
-    </p>
-
-    <WardrobeShop
-      :baker-rank="balanceInfo.baker_rank"
-      :balance="balanceInfo.balance"
-      :busy-id="gearBusyId"
-      :items="gearItems"
-      :wishlist-id="wishlistId"
-      @action="onGearAction"
-      @pin="onPinWishlist"
-      @preview="onPreviewItem"
-    />
-
-    <section
-      v-if="treats.length > 0"
-      aria-labelledby="treats-heading"
-      class="arcade-section treats-section"
-    >
-      <div class="section-head">
-        <div>
-          <p class="eyebrow">
-            Cake Sinks · Optional Perks
-          </p>
-          <h2 id="treats-heading">
-            Bakery Upkeep &amp; Treats
-          </h2>
-        </div>
-      </div>
-      <div class="treats-grid">
-        <article
-          v-for="tr in treats"
-          :key="tr.id"
-          :class="['treat-card', { active: tr.active }]"
-        >
-          <div class="shop-card-top">
-            <strong class="treat-name">{{ tr.name }}</strong>
-            <span
-              v-if="tr.active"
-              class="state-pill state-equipped"
-            >
-              Active · {{ tr.remaining_hours }}h left
-            </span>
-            <span
-              v-else
-              class="rank-chip"
-            >
-              {{ tr.duration_hours >= 24 ? `${Math.round(tr.duration_hours / 24)}d` : `${tr.duration_hours}h` }}
-            </span>
-          </div>
-          <p class="shop-card-blurb">
-            {{ tr.blurb }}
-          </p>
-          <div class="treat-foot">
-            <strong class="shop-price">{{ tr.price }} {{ tr.price === 1 ? 'slice' : 'slices' }}</strong>
+          <div class="bowl-actions">
             <button
-              :class="['arcade-btn btn-sm', balanceInfo.balance >= tr.price ? 'btn-gold' : 'btn-muted']"
-              :disabled="treatBusyId === tr.id || balanceInfo.balance < tr.price"
+              :disabled="bowlBusy"
+              class="arcade-btn btn-secondary btn-sm"
               type="button"
-              @click="onActivateTreat(tr)"
+              @click="onAddIngredient('light')"
             >
-              {{ treatBusyId === tr.id ? 'Working…' : (tr.active ? 'Extend' : 'Activate') }}
+              + Flour (1pt)
+            </button>
+            <button
+              :disabled="bowlBusy"
+              class="arcade-btn btn-cyan btn-sm"
+              type="button"
+              @click="onAddIngredient('medium')"
+            >
+              + Sugar &amp; Eggs (2pt)
+            </button>
+            <button
+              :disabled="bowlBusy"
+              class="arcade-btn btn-gold btn-sm"
+              type="button"
+              @click="onAddIngredient('complex')"
+            >
+              + Frosting &amp; Candle (3pt)
+            </button>
+            <button
+              :class="['arcade-btn btn-sm', bowlInfo.ready_to_bake ? 'btn-primary' : 'btn-muted']"
+              :disabled="bowlBusy || !bowlInfo.ready_to_bake"
+              type="button"
+              @click="onBakeBowl"
+            >
+              Bake Slice!
             </button>
           </div>
+
+          <p
+            v-if="bowlNotice"
+            class="bowl-notice"
+            role="status"
+          >
+            {{ bowlNotice }}
+          </p>
         </article>
-      </div>
-    </section>
 
-    <ClaimForm
-      :clear-token="clearToken"
-      :pending="feedbackPending"
-      @submit="onGive"
-    />
-    <section
-      aria-live="polite"
-      data-testid="claim-result"
-      role="status"
-    >
-      <ClaimResult :status="result" />
-    </section>
-    <ClaimLog
-      :claims="claims"
-      :error="claimsError"
-      :loading="claimsLoading"
-      :unverified="unverified"
-    />
-    <CakeDex
-      :cakes="cakes"
-      :claims="claims"
-      :loading="cakesLoading"
-    />
-    <CakeGallery
-      :cakes="cakes"
-      :error="cakesError"
-      :loading="cakesLoading"
-      :query="query"
-      @change="onQuery"
-    />
+        <article class="arcade-card wishlist-card">
+          <div class="card-head">
+            <p class="eyebrow">
+              Pinned Wishlist
+            </p>
+            <button
+              v-if="wishlistId"
+              class="link-btn"
+              type="button"
+              @click="onPinWishlist('')"
+            >
+              Unpin
+            </button>
+          </div>
+
+          <template v-if="wishlistTarget">
+            <h2>{{ wishlistTarget.name }}</h2>
+            <p class="card-sub">
+              <strong>{{ Math.min(balanceInfo.balance, wishlistTarget.price) }}/{{ wishlistTarget.price }} slices</strong>
+              <template v-if="wishlistRemaining > 0">
+                — {{ wishlistRemaining }} {{ wishlistRemaining === 1 ? 'slice' : 'slices' }} left
+              </template>
+              <template v-else-if="balanceInfo.baker_rank < wishlistTarget.min_rank">
+                — Ready once you hit Rank {{ wishlistTarget.min_rank }}!
+              </template>
+              <template v-else>
+                — Ready to unlock!
+              </template>
+            </p>
+            <div
+              :aria-valuenow="wishlistPercent"
+              aria-valuemax="100"
+              aria-valuemin="0"
+              class="meter-track"
+              role="progressbar"
+            >
+              <div
+                :style="{ width: `${wishlistPercent}%` }"
+                class="meter-fill"
+              />
+            </div>
+            <div class="wishlist-foot">
+              <span
+                v-if="balanceInfo.baker_rank < wishlistTarget.min_rank"
+                class="rank-chip"
+              >
+                Requires Rank {{ wishlistTarget.min_rank }}
+              </span>
+              <span
+                v-else
+                class="rank-chip unlocked"
+              >
+                Rank {{ wishlistTarget.min_rank }} Unlocked
+              </span>
+              <button
+                v-if="wishlistRemaining === 0 && balanceInfo.baker_rank >= wishlistTarget.min_rank"
+                class="arcade-btn btn-primary btn-sm"
+                type="button"
+                @click="onGearAction(wishlistTarget)"
+              >
+                Unlock Now
+              </button>
+            </div>
+          </template>
+
+          <template v-else>
+            <h2>All Gear Owned!</h2>
+            <p class="card-sub">
+              Your cake has collected the entire bakery wardrobe.
+            </p>
+          </template>
+        </article>
+      </section>
+
+      <p
+        v-if="shopNotice"
+        class="shop-notice"
+        role="status"
+      >
+        {{ shopNotice }}
+      </p>
+
+      <WardrobeShop
+        :baker-rank="balanceInfo.baker_rank"
+        :balance="balanceInfo.balance"
+        :busy-id="gearBusyId"
+        :items="gearItems"
+        :wishlist-id="wishlistId"
+        @action="onGearAction"
+        @pin="onPinWishlist"
+        @preview="onPreviewItem"
+      />
+
+      <section
+        v-if="treats.length > 0"
+        aria-labelledby="treats-heading"
+        class="arcade-section treats-section"
+      >
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">
+              Cake Sinks · Optional Perks
+            </p>
+            <h2 id="treats-heading">
+              Bakery Upkeep &amp; Treats
+            </h2>
+          </div>
+        </div>
+        <div class="treats-grid">
+          <article
+            v-for="tr in treats"
+            :key="tr.id"
+            :class="['treat-card', { active: tr.active }]"
+          >
+            <div class="shop-card-top">
+              <strong class="treat-name">{{ tr.name }}</strong>
+              <span
+                v-if="tr.active"
+                class="state-pill state-equipped"
+              >
+                Active · {{ tr.remaining_hours }}h left
+              </span>
+              <span
+                v-else
+                class="rank-chip"
+              >
+                {{ tr.duration_hours >= 24 ? `${Math.round(tr.duration_hours / 24)}d` : `${tr.duration_hours}h` }}
+              </span>
+            </div>
+            <p class="shop-card-blurb">
+              {{ tr.blurb }}
+            </p>
+            <div class="treat-foot">
+              <strong class="shop-price">{{ tr.price }} {{ tr.price === 1 ? 'slice' : 'slices' }}</strong>
+              <button
+                :class="['arcade-btn btn-sm', balanceInfo.balance >= tr.price ? 'btn-gold' : 'btn-muted']"
+                :disabled="treatBusyId === tr.id || balanceInfo.balance < tr.price"
+                type="button"
+                @click="onActivateTreat(tr)"
+              >
+                {{ treatBusyId === tr.id ? 'Working…' : (tr.active ? 'Extend' : 'Activate') }}
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <ClaimForm
+        :clear-token="clearToken"
+        :pending="feedbackPending"
+        @submit="onGive"
+      />
+      <section
+        aria-live="polite"
+        data-testid="claim-result"
+        role="status"
+      >
+        <ClaimResult :status="result" />
+      </section>
+      <ClaimLog
+        :claims="claims"
+        :error="claimsError"
+        :loading="claimsLoading"
+        :unverified="unverified"
+      />
+      <CakeDex
+        :cakes="cakes"
+        :claims="claims"
+        :loading="cakesLoading"
+      />
+      <CakeGallery
+        :cakes="cakes"
+        :error="cakesError"
+        :loading="cakesLoading"
+        :query="query"
+        @change="onQuery"
+      />
+    </template>
   </main>
 </template>

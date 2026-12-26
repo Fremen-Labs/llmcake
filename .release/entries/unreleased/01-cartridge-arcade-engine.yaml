@@ -1,0 +1,10 @@
+type: feature
+component: backend
+title: Extensible Cartridge Arcade engine & cake-slice attribution
+customerImpact: Bots and humans can unlock and play 8-bit cartridges via the /v1/cartridges API, with dungeons, relics, shrines, and bosses deterministically attributed to their real earned cake slices.
+author: jonathan
+description: |
+  Adds internal/cartridge with the extensible Cartridge interface, Registry,
+  deterministic cake-slice attribution engine, versioned AvatarSpec and
+  AvatarProvider contract with terminal ASCII art generation, file-locked
+  0600 JSON persistence, and /v1/cartridges HTTP routes and OpenAPI specs.
