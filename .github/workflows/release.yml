@@ -260,11 +260,20 @@ jobs:
           echo "=== Generating ReleaseFlow Manifest ==="
           rflow manifest generate             --config release.yaml             --app-dir .             --version "$VERSION"             --fail-on-severity CRITICAL,HIGH
 
-          echo "=== Generating CycloneDX SBOM ==="
+          echo "=== Building Container Image Locally (no registry push) ==="
+          rflow build --config release.yaml --manifest manifests/release-manifest.yaml --app-dir . --push=false
+
+          echo "=== Generating SBOMs (directory + container services) ==="
           rflow sbom generate --config release.yaml --manifest manifests/release-manifest.yaml
 
-          echo "=== Running ReleaseFlow Vulnerability Scan Gate (CRITICAL,HIGH) ==="
+          echo "=== Scanning Directory Service: llmcake (repo / standalone binaries) ==="
+          rflow scan directory --config release.yaml --manifest manifests/release-manifest.yaml
+
+          echo "=== Scanning Container Service: llmcake-container (Docker image) ==="
           rflow scan images --config release.yaml --manifest manifests/release-manifest.yaml
+
+          echo "=== ReleaseFlow Evidence ==="
+          ls -la manifests manifests/releases security/sbom security/scans
 
       - name: Assemble Web Bundle & Cross-Compile Release Binaries
         env:

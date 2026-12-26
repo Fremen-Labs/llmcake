@@ -60,6 +60,43 @@ services:
         enabled: true
         algorithm: zstd
         level: 3
+  # Container image built from the same Dockerfile. Built and scanned locally by
+  # ReleaseFlow (rflow build --push=false); not pushed to GHCR while publish is disabled.
+  - name: llmcake-container
+    type: container
+    image: llmcake
+    platforms: []
+    path: .
+    dockerfile: Dockerfile
+    build:
+      args: {}
+      labels: {}
+    publish:
+      enabled: false
+      tags: []
+    security:
+      sbom:
+        enabled: true
+        format: cyclonedx-json
+        outputPath: security/sbom/{{.Service}}-{{.Version}}.cdx.json.zst
+      scan:
+        enabled: true
+        tool: trivy
+        severityFail:
+          - CRITICAL
+          - HIGH
+        ignoreFile: security/trivyignore.yaml
+        outputPath: security/scans/{{.Service}}-{{.Version}}.trivy.json.zst
+        reportStorage:
+          type: ""
+          git:
+            url: ""
+            branch: ""
+            path: ""
+      compression:
+        enabled: true
+        algorithm: zstd
+        level: 3
 manifest:
   enabled: true
   latestPath: manifests/release-manifest.yaml
