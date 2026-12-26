@@ -1462,3 +1462,420 @@ fieldset {
   display: flex;
   justify-content: center;
 }
+
+.agent-avatar {
+  display: block;
+  width: 10.5rem;
+  height: 10.5rem;
+  margin: 0.75rem auto 0;
+  border: 3px solid var(--border);
+  background: var(--surface);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.agent-avatar-sprite {
+  overflow: visible;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.agent-avatar-motion,
+.agent-avatar-viewport {
+  width: 100%;
+  height: 100%;
+}
+
+.agent-avatar-viewport {
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.agent-avatar-strip {
+  height: 100%;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+
+.agent-avatar-motion {
+  transform-origin: center bottom;
+}
+
+.agent-avatar-move-hop {
+  animation: agent-avatar-hop 800ms ease-in-out both;
+}
+
+.agent-avatar-move-bounce {
+  animation: agent-avatar-bounce 1000ms ease-in-out both;
+}
+
+.agent-avatar-move-sway {
+  animation: agent-avatar-sway 1100ms ease-in-out both;
+}
+
+.agent-avatar-move-nod {
+  animation: agent-avatar-nod 900ms ease-in-out both;
+}
+
+.agent-avatar-move-dance {
+  animation: agent-avatar-dance 1200ms ease-in-out both;
+}
+
+.agent-avatar-move-spin {
+  animation: agent-avatar-spin 900ms ease-in-out both;
+}
+
+.agent-avatar-move-wiggle {
+  animation: agent-avatar-wiggle 800ms ease-in-out both;
+}
+
+.agent-avatar-move-squash {
+  animation: agent-avatar-squash 700ms ease-in-out both;
+}
+
+@keyframes agent-avatar-play {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes agent-avatar-hop {
+  40% {
+    transform: translateY(-12%);
+  }
+}
+
+@keyframes agent-avatar-bounce {
+  25% {
+    transform: translateY(-14%);
+  }
+
+  50% {
+    transform: translateY(0);
+  }
+
+  75% {
+    transform: translateY(-8%);
+  }
+}
+
+@keyframes agent-avatar-sway {
+  25% {
+    transform: rotate(-8deg);
+  }
+
+  75% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes agent-avatar-nod {
+  30% {
+    transform: translateY(6%) rotate(4deg);
+  }
+
+  60% {
+    transform: translateY(0) rotate(-3deg);
+  }
+}
+
+@keyframes agent-avatar-dance {
+  20% {
+    transform: translateY(-8%) rotate(-10deg);
+  }
+
+  40% {
+    transform: translateY(0) rotate(10deg);
+  }
+
+  60% {
+    transform: translateY(-10%) rotate(-8deg);
+  }
+
+  80% {
+    transform: translateY(0) rotate(8deg);
+  }
+}
+
+@keyframes agent-avatar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes agent-avatar-wiggle {
+  20% {
+    transform: rotate(-6deg);
+  }
+
+  40% {
+    transform: rotate(6deg);
+  }
+
+  60% {
+    transform: rotate(-4deg);
+  }
+
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes agent-avatar-squash {
+  35% {
+    transform: scale(1.08, 0.86);
+  }
+
+  70% {
+    transform: scale(0.94, 1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-avatar-strip,
+  .agent-avatar-motion {
+    animation: none !important;
+  }
+}
+
+.avatar-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.75rem auto 0;
+  max-width: 14rem;
+  font-size: 0.85rem;
+}
+
+.avatar-library-link {
+  display: inline-block;
+  margin-top: 0.65rem;
+  font-size: 0.85rem;
+}
+
+main.live-avatar-stage {
+  max-width: 46rem;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+}
+
+.live-avatar-nav {
+  width: 100%;
+  justify-content: center;
+}
+
+.live-avatar-pills {
+  justify-content: center;
+}
+
+.live-avatar-frame {
+  width: min(22rem, 100%);
+  padding: 1.1rem 1.1rem 1rem;
+  border: 3px solid var(--border);
+  border-radius: 1.5rem;
+  background: var(--surface);
+  box-shadow: 5px 5px 0 var(--shadow);
+  text-align: center;
+}
+
+.live-avatar-stage.aura .live-avatar-frame {
+  box-shadow: 5px 5px 0 var(--shadow), 0 0 0 4px var(--accent-gold);
+}
+
+.live-avatar-stage .agent-avatar {
+  width: min(16rem, 70vw);
+  height: min(16rem, 70vw);
+  margin-top: 0;
+  border-radius: 1.1rem;
+  background: var(--surface-alt);
+}
+
+.live-avatar-status {
+  margin: 0;
+  padding: 0.2rem 0.75rem;
+  border: 3px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.85rem;
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.live-avatar-name {
+  margin: 0.75rem 0 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.live-avatar-rank.flash {
+  animation: live-rank-flash 1.2s ease-out;
+}
+
+.live-avatar-toast {
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border: 3px solid var(--border);
+  border-radius: 999px;
+  background: var(--accent-gold);
+  color: #2a1b2e;
+  font-family: var(--font-display);
+  font-weight: 800;
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.live-avatar-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.live-avatar-chips li {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 2.5px solid var(--border);
+  background: var(--surface-alt);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.live-avatar-drawer {
+  width: min(22rem, 100%);
+  padding: 0.9rem 1rem 1rem;
+  border: 3px solid var(--border);
+  border-radius: 1.15rem;
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+
+.live-avatar-drawer summary {
+  font-family: var(--font-display);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.live-avatar-drawer label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.6rem;
+}
+
+.live-avatar-drawer select {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 3px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--surface-alt);
+  color: inherit;
+  font: inherit;
+}
+
+.live-avatar-drawer .top-nav {
+  margin: 0.85rem 0 0;
+}
+
+.live-avatar-minimal {
+  flex-direction: row !important;
+  align-items: center;
+}
+
+.live-avatar-stage.minimal .live-avatar-status,
+.live-avatar-stage.minimal .live-avatar-pills,
+.live-avatar-stage.minimal .live-avatar-name {
+  display: none;
+}
+
+.live-avatar-stage.minimal .live-avatar-frame {
+  padding: 0.75rem;
+}
+
+@keyframes live-rank-flash {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-avatar-rank.flash {
+    animation: none;
+  }
+}
+
+.avatar-library {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.avatar-library-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.avatar-library h1 {
+  margin: 0.35rem 0 0.4rem;
+}
+
+.avatar-library-lead {
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+}
+
+.avatar-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.avatar-library-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.55rem;
+  border: 3px solid var(--border);
+  border-radius: 1.1rem;
+  background: var(--surface);
+  color: inherit;
+  font-family: var(--font-display);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.avatar-library-card.current {
+  outline: 3px solid var(--accent-cyan);
+  background: var(--surface-alt);
+}
+
+.avatar-library-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 0.7rem;
+  background: var(--surface-alt);
+  image-rendering: pixelated;
+}

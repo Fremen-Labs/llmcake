@@ -28,6 +28,9 @@ var ErrRankLocked = errors.New("gear: rank locked")
 // ErrInvalid is a request that cannot be applied.
 var ErrInvalid = errors.New("gear: invalid")
 
+// ErrUnknownCharacter is a character id that is not in the vendored manifest.
+var ErrUnknownCharacter = errors.New("gear: unknown character")
+
 // ErrBusy is a lock that was not acquired.
 var ErrBusy = errors.New("gear busy")
 
@@ -53,6 +56,7 @@ type fileDoc struct {
 	WishlistID  string           `json:"wishlist_id,omitempty"`
 	Treats      map[string]int64 `json:"treats,omitempty"`
 	TreatSpends int              `json:"treat_spends,omitempty"`
+	Avatar      *Avatar          `json:"avatar,omitempty"`
 }
 
 type buy struct {
@@ -68,6 +72,7 @@ type State struct {
 	Spent      int
 	WishlistID string
 	Treats     map[string]int64
+	Avatar     *Avatar
 }
 
 // Load reads gear.json. A missing file is an empty shop.
@@ -88,7 +93,9 @@ func Load(home string) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	return collapse(doc), nil
+	st = collapse(doc)
+	st.Avatar = avatarFromDoc(doc, home, st)
+	return st, nil
 }
 
 // Apply purchases or toggles equip. slices is the lifetime award count.
@@ -140,8 +147,17 @@ func ApplyWithCounter(ctx context.Context, home, id string, equip bool, countSli
 		} else {
 			doc.Buys = append(doc.Buys, buy{ID: id, Price: 0, Equipped: equip})
 		}
+		syncAvatarEquip(doc)
 		return nil
 	})
+}
+
+func syncAvatarEquip(doc *fileDoc) {
+	if doc.Avatar == nil {
+		return
+	}
+	st := collapse(*doc)
+	doc.Avatar.EquippedItems = equippedFromGear(st)
 }
 
 // SetWishlist pins an item id to the wishlist, or clears the pin when itemID is empty.
@@ -272,7 +288,9 @@ func withLockedDoc(ctx context.Context, home string, mutate func(doc *fileDoc) e
 	if err := root.Rename("gear.json.tmp", "gear.json"); err != nil {
 		return State{}, fmt.Errorf("gear: write: %w", err)
 	}
-	return collapse(doc), nil
+	st := collapse(doc)
+	st.Avatar = avatarFromDoc(doc, home, st)
+	return st, nil
 }
 
 func emptyState() State {
@@ -342,6 +360,10 @@ func collapse(doc fileDoc) State {
 		if _, err := LookupTreat(id); err == nil && exp > 0 {
 			st.Treats[id] = exp
 		}
+	}
+	if doc.Avatar != nil {
+		cp := *doc.Avatar
+		st.Avatar = &cp
 	}
 	return st
 }

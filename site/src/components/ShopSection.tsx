@@ -5,7 +5,6 @@ import { useCake } from "@/context/CakeContext";
 import {
   RARITY_STYLES,
   SHOP_CATEGORIES,
-  SHOP_ITEMS,
   rarityLabel,
   type Rarity,
   type ShopCategorySlug,
@@ -16,10 +15,9 @@ export function ShopSection() {
   const { toggleItem, pinWishlist, owned, equipped, wishlistId, balanceInfo, items: apiItems } = useCake();
   const [category, setCategory] = useState<ShopCategorySlug>("all");
 
-  const catalog = apiItems.length > 0 ? apiItems : SHOP_ITEMS;
   const items = useMemo(
-    () => (category === "all" ? catalog : catalog.filter((item) => item.category === category)),
-    [category, catalog],
+    () => (category === "all" ? apiItems : apiItems.filter((item) => item.category === category)),
+    [category, apiItems],
   );
 
   return (

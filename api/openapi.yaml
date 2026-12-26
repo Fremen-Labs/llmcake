@@ -192,6 +192,143 @@ paths:
       responses:
         "200":
           description: Shop items with owned and equipped flags.
+  /v1/gear/catalog:
+    get:
+      responses:
+        "200":
+          description: Shop metadata, avatar slots, and palette with no ownership state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GearCatalog"
+  /v1/avatar/options:
+    get:
+      responses:
+        "200":
+          description: Owned unlocked avatar options for this install.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarOptions"
+  /v1/avatar/state:
+    get:
+      responses:
+        "200":
+          description: Live avatar stage snapshot with character, ledger, treats, equipped chips, and state_hash.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarState"
+  /v1/avatar/events:
+    get:
+      responses:
+        "200":
+          description: Server-Sent Events stream of avatar stage updates.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /v1/avatar.svg:
+    get:
+      responses:
+        "200":
+          description: Current avatar SVG.
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+  /v1/avatar.png:
+    get:
+      responses:
+        "200":
+          description: Current vendored portrait PNG, or SVG if the portrait bytes are missing.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/svg+xml:
+              schema:
+                type: string
+  /v1/avatar/sprite.png:
+    get:
+      parameters:
+        - in: query
+          name: action
+          schema:
+            type: string
+            enum: [idle, wave, celebrate]
+      responses:
+        "200":
+          description: Current character sprite sheet for one action.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Unknown action or missing sprite bytes.
+  /v1/avatar/portraits/{id}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vendored portrait PNG for one manifest character. Does not change the current avatar.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Unknown character or missing portrait bytes.
+  /v1/avatar/sprites/{id}/{clip}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: clip
+          required: true
+          schema:
+            type: string
+            enum: [idle, wave, celebrate, idle.png, wave.png, celebrate.png]
+      responses:
+        "200":
+          description: Offline-baked horizontal sprite sheet for one character clip.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Unknown character, unknown clip, or missing sprite bytes.
+  /v1/avatar:
+    patch:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AvatarPatch"
+      responses:
+        "200":
+          description: Saved avatar loadout.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Avatar"
+        "400":
+          description: Unknown character or unknown JSON key.
+        "422":
+          description: Invalid loadout.
   /v1/gear/{id}:
     post:
       requestBody:
@@ -466,6 +603,22 @@ components:
       properties:
         version:
           type: integer
+    GearCatalog:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GearCatalogItem"
+        slots:
+          type: array
+        palette:
+          $ref: "#/components/schemas/AvatarPalette"
+        slot_items:
+          type: object
+    GearCatalogItem:
+      type: object
+      properties:
         id:
           type: string
         name:
@@ -630,3 +783,157 @@ components:
           type: array
           items:
             type: object
+        price:
+          type: integer
+        cost:
+          type: integer
+        rarity:
+          type: string
+        category:
+          type: string
+        min_rank:
+          type: integer
+        blurb:
+          type: string
+        slot:
+          type: string
+    AvatarPalette:
+      type: object
+      properties:
+        skin:
+          type: array
+        hair:
+          type: array
+        bg:
+          type: array
+    Avatar:
+      type: object
+      properties:
+        style:
+          type: string
+        seed:
+          type: string
+        character:
+          type: string
+        profile_config:
+          $ref: "#/components/schemas/AvatarProfile"
+        equipped_items:
+          $ref: "#/components/schemas/AvatarEquipped"
+    AvatarProfile:
+      type: object
+      properties:
+        skin:
+          type: string
+        hair:
+          type: string
+        bg:
+          type: string
+    AvatarEquipped:
+      type: object
+      properties:
+        hair:
+          type: string
+        neck_tattoo:
+          type: string
+        clothing:
+          type: string
+        held_prop:
+          type: string
+        bottoms:
+          type: string
+    AvatarPatch:
+      type: object
+      properties:
+        style:
+          type: string
+        seed:
+          type: string
+        character:
+          type: string
+        profile_config:
+          $ref: "#/components/schemas/AvatarProfile"
+        equipped_items:
+          $ref: "#/components/schemas/AvatarEquipped"
+    AvatarClip:
+      type: object
+      properties:
+        frames:
+          type: integer
+        frame_width:
+          type: integer
+        frame_height:
+          type: integer
+        duration_ms:
+          type: integer
+        loop:
+          type: boolean
+    AvatarCharacter:
+      type: object
+      properties:
+        id:
+          type: string
+        display_name:
+          type: string
+        animations:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/AvatarClip"
+    AvatarState:
+      type: object
+      properties:
+        character:
+          type: object
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+        animations:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/AvatarClip"
+        ledger:
+          type: object
+          properties:
+            lifetime_slices:
+              type: integer
+            balance_slices:
+              type: integer
+            full_cakes:
+              type: integer
+            baker_rank:
+              type: integer
+            baker_rank_title:
+              type: string
+            last_seq:
+              type: integer
+        active_treats:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              expires_unix_ms:
+                type: integer
+        equipped_items:
+          type: object
+        state_hash:
+          type: string
+    AvatarOptions:
+      type: object
+      properties:
+        slots:
+          type: array
+        items:
+          type: object
+        palette:
+          $ref: "#/components/schemas/AvatarPalette"
+        characters:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvatarCharacter"
+        avatar:
+          $ref: "#/components/schemas/Avatar"

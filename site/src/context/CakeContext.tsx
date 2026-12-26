@@ -11,8 +11,12 @@ import {
   getBalance,
   getFeed,
   getGear,
+  getAvatarOptions,
+  getGearCatalog,
+  patchAvatar,
   postGear,
   postWishlist,
+  type AvatarCharacter,
   type Balance,
   type Claim,
   type GearItem,
@@ -51,6 +55,10 @@ type CakeContextValue = {
   equipped: Set<string>;
   wishlistId: string;
   items: GearItem[];
+  avatarKey: number;
+  avatarCharacters: AvatarCharacter[];
+  avatarCharacter: string;
+  pickCharacter: (id: string) => void;
   feed: FeedEntry[];
   toast: ToastState;
   confettiKey: number;
@@ -79,6 +87,9 @@ export function CakeProvider({ children }: { children: ReactNode }) {
   const [equipped, setEquipped] = useState<Set<string>>(new Set());
   const [wishlistId, setWishlistId] = useState("");
   const [items, setItems] = useState<GearItem[]>([]);
+  const [avatarKey, setAvatarKey] = useState(0);
+  const [avatarCharacters, setAvatarCharacters] = useState<AvatarCharacter[]>([]);
+  const [avatarCharacter, setAvatarCharacter] = useState("");
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<ToastState>({ message: "", visible: false });
   const [confettiKey, setConfettiKey] = useState(0);
@@ -94,9 +105,22 @@ export function CakeProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const [bal, gear, claims] = await Promise.all([getBalance(), getGear(), getFeed()]);
+      try {
+        await getGearCatalog();
+      } catch {
+        // Catalog is metadata only; shop still uses GET /v1/gear items.
+      }
+      try {
+        const options = await getAvatarOptions();
+        setAvatarCharacters(options.characters);
+        setAvatarCharacter(typeof options.avatar.character === "string" ? options.avatar.character : "");
+      } catch {
+        // Portrait picker stays on the last loaded character list.
+      }
       setBalance(bal.balance);
       setBalanceInfo(bal);
       setItems(gear.items);
+      setAvatarKey(Date.now());
       setWishlistId(gear.wishlist_id);
       setOwned(new Set(gear.items.filter((item) => item.owned).map((item) => item.id)));
       setEquipped(new Set(gear.items.filter((item) => item.equipped).map((item) => item.id)));
@@ -167,6 +191,28 @@ export function CakeProvider({ children }: { children: ReactNode }) {
             return;
           }
           await refresh();
+          try {
+            const [catalog, options] = await Promise.all([getGearCatalog(), getAvatarOptions()]);
+            const slotOf: Record<string, string> = {};
+            for (const row of catalog.items) {
+              if (row.slot) slotOf[row.id] = row.slot;
+            }
+            const equippedItems: Record<string, string> = {
+              hair: "",
+              neck_tattoo: "",
+              clothing: "",
+              held_prop: "",
+              bottoms: "",
+            };
+            const gear = await getGear();
+            for (const row of gear.items) {
+              if (row.equipped && slotOf[row.id]) equippedItems[slotOf[row.id]] = row.id;
+            }
+            await patchAvatar({ ...options.avatar, equipped_items: equippedItems });
+            setAvatarKey(Date.now());
+          } catch {
+            // Keep the last saved avatar if the patch fails.
+          }
           showToast(alreadyOwned ? (isEquipped ? "UNEQUIPPED" : "EQUIPPED!") : "UNLOCKED & EQUIPPED!");
           if (!alreadyOwned) setConfettiKey(Date.now());
         })
@@ -174,6 +220,14 @@ export function CakeProvider({ children }: { children: ReactNode }) {
     },
     [busy, equipped, owned, refresh, showToast],
   );
+
+  const pickCharacter = useCallback((id: string) => {
+    void patchAvatar({ character: id }).then((ok) => {
+      if (!ok) return;
+      setAvatarCharacter(id);
+      setAvatarKey(Date.now());
+    });
+  }, []);
 
   const pinWishlist = useCallback(
     (itemId: string) => {
@@ -197,6 +251,10 @@ export function CakeProvider({ children }: { children: ReactNode }) {
       equipped,
       wishlistId,
       items,
+      avatarKey,
+      avatarCharacters,
+      avatarCharacter,
+      pickCharacter,
       feed,
       toast,
       confettiKey,
@@ -207,7 +265,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
           ? `${balance.toLocaleString("en-US")} ${balance === 1 ? "Slice" : "Slices"}`
           : "Cake off-line",
     }),
-    [balance, balanceInfo, online, error, owned, equipped, wishlistId, items, feed, toast, confettiKey, toggleItem, pinWishlist],
+    [balance, balanceInfo, online, error, owned, equipped, wishlistId, items, avatarKey, avatarCharacters, avatarCharacter, pickCharacter, feed, toast, confettiKey, toggleItem, pinWishlist],
   );
 
   return <CakeContext.Provider value={value}>{children}</CakeContext.Provider>;

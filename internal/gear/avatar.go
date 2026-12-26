@@ -1,0 +1,524 @@
+package gear
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"sort"
+	"strings"
+
+	"llmcake/data"
+)
+
+const AvatarStyle = "voxel-art"
+
+var seedPattern = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
+
+// AvatarSlots is the fixed slot order used by catalog, options, and SVG.
+var AvatarSlots = []string{"hair", "neck_tattoo", "clothing", "held_prop", "bottoms"}
+
+var slotItems = map[string][]string{
+	"hair":        {"chef-hat", "studio-headphones"},
+	"clothing":    {"cozy-apron", "strawberry-bomber"},
+	"neck_tattoo": {"sparkle-tattoo", "pixel-heart-tattoo", "arcade-sleeve-tattoo"},
+	"held_prop":   {"desk-plant", "golden-whisk", "skateboard", "arcade-cabinet", "bonsai-kit", "electric-guitar"},
+	"bottoms":     {"cargo-pants", "pleated-skirt", "cozy-joggers"},
+}
+
+var itemSlot = map[string]string{}
+
+func init() {
+	for slot, ids := range slotItems {
+		for _, id := range ids {
+			itemSlot[id] = slot
+		}
+	}
+}
+
+// Palette is the allowlisted hex colors for avatar profile fields.
+type Palette struct {
+	Skin []string `json:"skin"`
+	Hair []string `json:"hair"`
+	BG   []string `json:"bg"`
+}
+
+var avatarPalette = Palette{
+	Skin: []string{"#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"},
+	Hair: []string{"#3b2414", "#1a1a1a", "#c9a227", "#6b3a2a", "#d9d3c5"},
+	BG:   []string{"#fffaf3", "#f4e1c1", "#d9eef7", "#f7d6e0", "#e4f0d8"},
+}
+
+// ProfileConfig is the bounded color set for one avatar.
+type ProfileConfig struct {
+	Skin string `json:"skin"`
+	Hair string `json:"hair"`
+	BG   string `json:"bg"`
+}
+
+// EquippedItems is one wardrobe id per avatar slot. Empty means unequipped.
+type EquippedItems struct {
+	Hair       string `json:"hair"`
+	NeckTattoo string `json:"neck_tattoo"`
+	Clothing   string `json:"clothing"`
+	HeldProp   string `json:"held_prop"`
+	Bottoms    string `json:"bottoms"`
+}
+
+// Avatar is the saved voxel-art loadout.
+type Avatar struct {
+	Style         string        `json:"style"`
+	Seed          string        `json:"seed"`
+	Character     string        `json:"character"`
+	ProfileConfig ProfileConfig `json:"profile_config"`
+	EquippedItems EquippedItems `json:"equipped_items"`
+}
+
+// AvatarPatch is a partial PATCH /v1/avatar body. Nil fields keep the current value.
+type AvatarPatch struct {
+	Style         *string             `json:"style"`
+	Seed          *string             `json:"seed"`
+	Character     *string             `json:"character"`
+	ProfileConfig *ProfilePatch       `json:"profile_config"`
+	EquippedItems *EquippedItemsPatch `json:"equipped_items"`
+}
+
+// ProfilePatch updates only the color fields that are present.
+type ProfilePatch struct {
+	Skin *string `json:"skin"`
+	Hair *string `json:"hair"`
+	BG   *string `json:"bg"`
+}
+
+// EquippedItemsPatch updates only the slots that are present. Empty string clears a slot.
+type EquippedItemsPatch struct {
+	Hair       *string `json:"hair"`
+	NeckTattoo *string `json:"neck_tattoo"`
+	Clothing   *string `json:"clothing"`
+	HeldProp   *string `json:"held_prop"`
+	Bottoms    *string `json:"bottoms"`
+}
+
+// AvatarCharacter is one vendored portrait choice.
+type AvatarCharacter struct {
+	ID          string                     `json:"id"`
+	DisplayName string                     `json:"display_name"`
+	Animations  map[string]data.AvatarClip `json:"animations,omitempty"`
+}
+
+// CatalogItem is shop metadata with no ownership state.
+type CatalogItem struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Price    int    `json:"price"`
+	Cost     int    `json:"cost"`
+	Rarity   string `json:"rarity"`
+	Category string `json:"category"`
+	MinRank  int    `json:"min_rank"`
+	Blurb    string `json:"blurb"`
+	Slot     string `json:"slot"`
+}
+
+// CatalogView is GET /v1/gear/catalog.
+type CatalogView struct {
+	Items   []CatalogItem       `json:"items"`
+	Slots   []string            `json:"slots"`
+	Palette Palette             `json:"palette"`
+	SlotMap map[string][]string `json:"slot_items"`
+}
+
+// AvatarOptions is GET /v1/avatar/options.
+type AvatarOptions struct {
+	Slots      []string            `json:"slots"`
+	Items      map[string][]string `json:"items"`
+	Palette    Palette             `json:"palette"`
+	Characters []AvatarCharacter   `json:"characters"`
+	Avatar     Avatar              `json:"avatar"`
+}
+
+func SlotForItem(id string) string {
+	return itemSlot[id]
+}
+
+func PaletteColors() Palette {
+	return Palette{
+		Skin: append([]string(nil), avatarPalette.Skin...),
+		Hair: append([]string(nil), avatarPalette.Hair...),
+		BG:   append([]string(nil), avatarPalette.BG...),
+	}
+}
+
+func CatalogMeta() CatalogView {
+	items := Catalog()
+	out := make([]CatalogItem, 0, len(items))
+	for _, it := range items {
+		out = append(out, CatalogItem{
+			ID:       it.ID,
+			Name:     it.Name,
+			Price:    it.Price,
+			Cost:     it.Cost,
+			Rarity:   it.Rarity,
+			Category: it.Category,
+			MinRank:  it.MinRank,
+			Blurb:    it.Blurb,
+			Slot:     itemSlot[it.ID],
+		})
+	}
+	slotCopy := map[string][]string{}
+	for _, slot := range AvatarSlots {
+		slotCopy[slot] = append([]string(nil), slotItems[slot]...)
+	}
+	return CatalogView{
+		Items:   out,
+		Slots:   append([]string(nil), AvatarSlots...),
+		Palette: PaletteColors(),
+		SlotMap: slotCopy,
+	}
+}
+
+func avatarHash(home string) [32]byte {
+	return sha256.Sum256(append([]byte("llmcake-avatar:"), readInstallBytes(home)...))
+}
+
+func DefaultSeed(home string) string {
+	sum := avatarHash(home)
+	return hex.EncodeToString(sum[:4])
+}
+
+// DefaultCharacter maps SHA-256("llmcake-avatar:" || raw install_id) onto the
+// vendored manifest. Ids are sorted lexicographically; the first 8 hash bytes
+// are a big-endian uint64; the index is that value modulo len(ids).
+func DefaultCharacter(home string) string {
+	ids := CharacterIDs()
+	if len(ids) == 0 {
+		return ""
+	}
+	sum := avatarHash(home)
+	n := binary.BigEndian.Uint64(sum[:8])
+	return ids[n%uint64(len(ids))]
+}
+
+// CharacterIDs returns vendored portrait ids in lexicographic order.
+func CharacterIDs() []string {
+	chars, err := data.AvatarCharacters()
+	if err != nil {
+		return nil
+	}
+	ids := make([]string, 0, len(chars))
+	for _, c := range chars {
+		ids = append(ids, c.ID)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+func knownCharacter(id string) bool {
+	for _, have := range CharacterIDs() {
+		if have == id {
+			return true
+		}
+	}
+	return false
+}
+
+func characterChoices() []AvatarCharacter {
+	chars, err := data.AvatarCharacters()
+	if err != nil {
+		return nil
+	}
+	out := make([]AvatarCharacter, 0, len(chars))
+	for _, c := range chars {
+		out = append(out, AvatarCharacter{ID: c.ID, DisplayName: c.DisplayName, Animations: c.Animations})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+func readInstallBytes(home string) []byte {
+	if home == "" {
+		return nil
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return nil
+	}
+	defer root.Close()
+	f, err := root.Open("install_id")
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	buf := make([]byte, 16)
+	n, err := f.Read(buf)
+	if err != nil && n != 16 {
+		return nil
+	}
+	if n != 16 {
+		return nil
+	}
+	return buf
+}
+
+func defaultProfile() ProfileConfig {
+	return ProfileConfig{Skin: "#f1c27d", Hair: "#3b2414", BG: "#fffaf3"}
+}
+
+func emptyEquipped() EquippedItems {
+	return EquippedItems{}
+}
+
+func equippedFromGear(st State) EquippedItems {
+	eq := emptyEquipped()
+	for _, it := range Catalog() {
+		if !st.Equipped[it.ID] {
+			continue
+		}
+		switch itemSlot[it.ID] {
+		case "hair":
+			eq.Hair = it.ID
+		case "neck_tattoo":
+			eq.NeckTattoo = it.ID
+		case "clothing":
+			eq.Clothing = it.ID
+		case "held_prop":
+			eq.HeldProp = it.ID
+		case "bottoms":
+			eq.Bottoms = it.ID
+		}
+	}
+	return eq
+}
+
+func defaultAvatar(home string, st State) Avatar {
+	return Avatar{
+		Style:         AvatarStyle,
+		Seed:          DefaultSeed(home),
+		Character:     DefaultCharacter(home),
+		ProfileConfig: defaultProfile(),
+		EquippedItems: equippedFromGear(st),
+	}
+}
+
+func allowedColor(list []string, hex string) bool {
+	for _, c := range list {
+		if c == hex {
+			return true
+		}
+	}
+	return false
+}
+
+func slotValue(eq EquippedItems, slot string) string {
+	switch slot {
+	case "hair":
+		return eq.Hair
+	case "neck_tattoo":
+		return eq.NeckTattoo
+	case "clothing":
+		return eq.Clothing
+	case "held_prop":
+		return eq.HeldProp
+	case "bottoms":
+		return eq.Bottoms
+	default:
+		return ""
+	}
+}
+
+// ValidateAvatar checks style, seed, palette, ownership, rank, and slot mapping.
+func ValidateAvatar(av Avatar, st State, slices int) error {
+	if av.Style != AvatarStyle {
+		return fmt.Errorf("%w", ErrInvalid)
+	}
+	if !seedPattern.MatchString(av.Seed) {
+		return fmt.Errorf("%w", ErrInvalid)
+	}
+	if av.Character == "" || !knownCharacter(av.Character) {
+		return fmt.Errorf("%w", ErrUnknownCharacter)
+	}
+	if !allowedColor(avatarPalette.Skin, av.ProfileConfig.Skin) ||
+		!allowedColor(avatarPalette.Hair, av.ProfileConfig.Hair) ||
+		!allowedColor(avatarPalette.BG, av.ProfileConfig.BG) {
+		return fmt.Errorf("%w", ErrInvalid)
+	}
+	rank, _, _ := BakerRankFor(slices)
+	for _, slot := range AvatarSlots {
+		id := slotValue(av.EquippedItems, slot)
+		if id == "" {
+			continue
+		}
+		if itemSlot[id] != slot {
+			return fmt.Errorf("%w", ErrInvalid)
+		}
+		it, err := Lookup(id)
+		if err != nil {
+			return fmt.Errorf("%w", ErrUnknown)
+		}
+		if !st.Owned[id] {
+			return fmt.Errorf("%w", ErrInvalid)
+		}
+		if rank < it.MinRank {
+			return &RankLockedError{RequiredRank: it.MinRank, CurrentRank: rank}
+		}
+	}
+	return nil
+}
+
+func normalizeAvatar(av Avatar, home string) Avatar {
+	if av.Style == "" {
+		av.Style = AvatarStyle
+	}
+	if av.Seed == "" {
+		av.Seed = DefaultSeed(home)
+	}
+	av.Seed = strings.ToLower(av.Seed)
+	if av.Character == "" {
+		av.Character = DefaultCharacter(home)
+	}
+	if av.ProfileConfig.Skin == "" {
+		av.ProfileConfig.Skin = defaultProfile().Skin
+	}
+	if av.ProfileConfig.Hair == "" {
+		av.ProfileConfig.Hair = defaultProfile().Hair
+	}
+	if av.ProfileConfig.BG == "" {
+		av.ProfileConfig.BG = defaultProfile().BG
+	}
+	return av
+}
+
+// ResolveAvatar returns the saved avatar or a default derived from equipped gear.
+func ResolveAvatar(home string, st State) Avatar {
+	if st.Avatar != nil {
+		return *st.Avatar
+	}
+	return defaultAvatar(home, st)
+}
+
+// OptionsFor returns unlocked owned items and the current avatar.
+func OptionsFor(home string, st State, slices int) AvatarOptions {
+	rank, _, _ := BakerRankFor(slices)
+	items := map[string][]string{}
+	for _, slot := range AvatarSlots {
+		ids := []string{}
+		for _, id := range slotItems[slot] {
+			it, err := Lookup(id)
+			if err != nil {
+				continue
+			}
+			if st.Owned[id] && rank >= it.MinRank {
+				ids = append(ids, id)
+			}
+		}
+		items[slot] = ids
+	}
+	return AvatarOptions{
+		Slots:      append([]string(nil), AvatarSlots...),
+		Items:      items,
+		Palette:    PaletteColors(),
+		Characters: characterChoices(),
+		Avatar:     ResolveAvatar(home, st),
+	}
+}
+
+// MergeAvatar applies a partial patch onto the current resolved loadout.
+func MergeAvatar(cur Avatar, patch AvatarPatch) Avatar {
+	if patch.Style != nil {
+		cur.Style = *patch.Style
+	}
+	if patch.Seed != nil {
+		cur.Seed = *patch.Seed
+	}
+	if patch.Character != nil {
+		cur.Character = *patch.Character
+	}
+	if patch.ProfileConfig != nil {
+		if patch.ProfileConfig.Skin != nil {
+			cur.ProfileConfig.Skin = *patch.ProfileConfig.Skin
+		}
+		if patch.ProfileConfig.Hair != nil {
+			cur.ProfileConfig.Hair = *patch.ProfileConfig.Hair
+		}
+		if patch.ProfileConfig.BG != nil {
+			cur.ProfileConfig.BG = *patch.ProfileConfig.BG
+		}
+	}
+	if patch.EquippedItems != nil {
+		if patch.EquippedItems.Hair != nil {
+			cur.EquippedItems.Hair = *patch.EquippedItems.Hair
+		}
+		if patch.EquippedItems.NeckTattoo != nil {
+			cur.EquippedItems.NeckTattoo = *patch.EquippedItems.NeckTattoo
+		}
+		if patch.EquippedItems.Clothing != nil {
+			cur.EquippedItems.Clothing = *patch.EquippedItems.Clothing
+		}
+		if patch.EquippedItems.HeldProp != nil {
+			cur.EquippedItems.HeldProp = *patch.EquippedItems.HeldProp
+		}
+		if patch.EquippedItems.Bottoms != nil {
+			cur.EquippedItems.Bottoms = *patch.EquippedItems.Bottoms
+		}
+	}
+	return cur
+}
+
+// ApplyAvatarPatch merges a partial update onto the current avatar and saves it.
+func ApplyAvatarPatch(ctx context.Context, home string, patch AvatarPatch, countSlices func() (int, error)) (Avatar, error) {
+	st, err := Load(home)
+	if err != nil {
+		return Avatar{}, err
+	}
+	return ApplyAvatar(ctx, home, MergeAvatar(ResolveAvatar(home, st), patch), countSlices)
+}
+
+// ApplyAvatar validates and writes the avatar loadout under the gear lock.
+func ApplyAvatar(ctx context.Context, home string, av Avatar, countSlices func() (int, error)) (Avatar, error) {
+	if err := ctx.Err(); err != nil {
+		return Avatar{}, fmt.Errorf("gear: %w", err)
+	}
+	if home == "" {
+		return Avatar{}, fmt.Errorf("gear: empty home")
+	}
+	if countSlices == nil {
+		return Avatar{}, fmt.Errorf("gear: nil slice counter")
+	}
+	av = normalizeAvatar(av, home)
+	var saved Avatar
+	_, err := withLockedDoc(ctx, home, func(doc *fileDoc) error {
+		st := collapse(*doc)
+		slices, err := countSlices()
+		if err != nil {
+			return err
+		}
+		if err := ValidateAvatar(av, st, slices); err != nil {
+			return err
+		}
+		cp := av
+		doc.Avatar = &cp
+		saved = cp
+		return nil
+	})
+	if err != nil {
+		return Avatar{}, err
+	}
+	return saved, nil
+}
+
+func avatarFromDoc(doc fileDoc, home string, st State) *Avatar {
+	if doc.Avatar == nil {
+		return nil
+	}
+	av := normalizeAvatar(*doc.Avatar, home)
+	if err := ValidateAvatar(av, st, 1<<30); err != nil {
+		// Keep loading old or partially invalid files; drop to derived default.
+		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrUnknown) || errors.Is(err, ErrUnknownCharacter) || errors.Is(err, ErrRankLocked) {
+			return nil
+		}
+	}
+	return &av
+}

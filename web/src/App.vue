@@ -1,5 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import AgentAvatar from './components/AgentAvatar.vue'
+import AvatarLibrary from './components/AvatarLibrary.vue'
+import LiveAvatarStage from './components/LiveAvatarStage.vue'
 import CakeDex from './components/CakeDex.vue'
 import CakeGallery from './components/CakeGallery.vue'
 import CakeMascot from './components/CakeMascot.vue'
@@ -13,7 +16,10 @@ import {
   getBowl,
   getCakes,
   getClaims,
+  getAvatarOptions,
   getGear,
+  getGearCatalog,
+  patchAvatar,
   postBowlBake,
   postBowlIngredient,
   postClaim,
@@ -75,6 +81,9 @@ const gates = [
   { id: 'thumbs-up', label: 'thumbs-up' },
 ]
 
+const avatarTick = ref(0)
+const avatarCharacters = ref([])
+const avatarCharacter = ref('')
 const gearItems = ref([])
 const treats = ref([])
 const wishlistId = ref('')
@@ -90,7 +99,17 @@ let liveToastTimer = null
 let eventSource = null
 let lastLocalAwardAt = 0
 
+const currentAvatar = computed(() => avatarCharacters.value.find((row) => row.id === avatarCharacter.value) || null)
+
 const query = ref(readQuery())
+const libraryPage = computed(() => {
+  const path = globalThis.location.pathname.replace(/\/$/, '')
+  return path === '/app/avatars'
+})
+const liveAvatarPage = computed(() => {
+  const path = globalThis.location.pathname.replace(/\/$/, '')
+  return path === '/app/avatar'
+})
 
 let alive = true
 let claimsGen = 0
@@ -158,6 +177,19 @@ async function loadEconomy() {
     wishlistId.value = gear.wishlistId
     treats.value = gear.treats
     bowlInfo.value = bowl
+    avatarTick.value += 1
+    try {
+      await getGearCatalog()
+    } catch {
+      // Catalog is metadata; the shop still uses GET /v1/gear.
+    }
+    try {
+      const options = await getAvatarOptions()
+      avatarCharacters.value = Array.isArray(options.characters) ? options.characters : []
+      avatarCharacter.value = options.avatar && typeof options.avatar.character === 'string' ? options.avatar.character : ''
+    } catch {
+      // Portrait picker stays on the last loaded character list.
+    }
   } catch {
     // Keep bench usable even if economy fails temporarily.
   }
@@ -301,6 +333,50 @@ async function onGearAction(item) {
     ? (nextEquip ? `Equipped ${item.name}!` : `Unequipped ${item.name}.`)
     : `Unlocked and equipped ${item.name}!`
   await loadEconomy()
+  await syncAvatarFromGear()
+}
+
+async function syncAvatarFromGear() {
+  try {
+    const [catalog, options] = await Promise.all([getGearCatalog(), getAvatarOptions()])
+    const slotOf = {}
+    for (const item of catalog.items) {
+      if (item.slot) slotOf[item.id] = item.slot
+    }
+    const equipped = {
+      hair: '',
+      neck_tattoo: '',
+      clothing: '',
+      held_prop: '',
+      bottoms: '',
+    }
+    for (const item of gearItems.value) {
+      if (item.equipped && slotOf[item.id]) {
+        equipped[slotOf[item.id]] = item.id
+      }
+    }
+    await patchAvatar({
+      ...options.avatar,
+      equipped_items: equipped,
+    })
+    avatarTick.value += 1
+    if (options.avatar && typeof options.avatar.character === 'string') {
+      avatarCharacter.value = options.avatar.character
+    }
+  } catch {
+    // Avatar stays on the last saved loadout if the patch fails.
+  }
+}
+
+async function onPickCharacter(event) {
+  await pickCharacter(event.target.value)
+}
+
+async function pickCharacter(id) {
+  const outcome = await patchAvatar({ character: id })
+  if (!outcome.ok) return
+  avatarCharacter.value = id
+  avatarTick.value += 1
 }
 
 async function onActivateTreat(treat) {
@@ -441,6 +517,7 @@ async function onShuffleLook() {
     }
     if (!alive) return
     await loadEconomy()
+    await syncAvatarFromGear()
     celebrateToken.value += 1
     showLiveToast('Shuffled mascot look!')
   } finally {
@@ -483,7 +560,29 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main>
+  <main v-if="libraryPage">
+    <div class="intro-top">
+      <a
+        class="top-nav"
+        href="/app/"
+      >← Claim bench</a>
+      <a
+        class="top-nav"
+        href="/"
+      >Bakery Home</a>
+      <a
+        class="top-nav"
+        href="/app/avatar"
+      >Live avatar</a>
+    </div>
+    <AvatarLibrary
+      :characters="avatarCharacters"
+      :current="avatarCharacter"
+      @pick="pickCharacter"
+    />
+  </main>
+  <LiveAvatarStage v-else-if="liveAvatarPage" />
+  <main v-else>
     <div
       v-if="liveToast"
       aria-live="polite"
@@ -499,6 +598,16 @@ onUnmounted(() => {
           class="top-nav"
           href="/"
         >← Bakery Home</a>
+        <a
+          class="top-nav"
+          data-testid="avatar-library-link"
+          href="/app/avatars"
+        >Avatar library</a>
+        <a
+          class="top-nav"
+          data-testid="live-avatar-link"
+          href="/app/avatar"
+        >Live avatar</a>
         <div class="status-pills">
           <button
             class="arcade-btn btn-sm"
@@ -590,6 +699,36 @@ onUnmounted(() => {
           :preview-name="previewItem ? previewItem.name : ''"
           :wishlist-name="wishlistTarget ? wishlistTarget.name : ''"
         />
+        <AgentAvatar
+          :animations="currentAvatar ? currentAvatar.animations : null"
+          :cache-key="avatarTick"
+          :celebrate-token="celebrateToken"
+          :character="avatarCharacter"
+          cycle-on-hover
+        />
+        <label
+          v-if="avatarCharacters.length"
+          class="avatar-picker"
+        >
+          Character
+          <select
+            data-testid="avatar-character"
+            :value="avatarCharacter"
+            @change="onPickCharacter"
+          >
+            <option
+              v-for="row in avatarCharacters"
+              :key="row.id"
+              :value="row.id"
+            >
+              {{ row.display_name }}
+            </option>
+          </select>
+        </label>
+        <a
+          class="avatar-library-link"
+          href="/app/avatars"
+        >Browse avatar library</a>
       </section>
     </header>
 

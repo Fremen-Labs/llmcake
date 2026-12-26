@@ -55,6 +55,21 @@ export async function getBalance(): Promise<Balance> {
   return body as Balance;
 }
 
+export type GearCatalog = {
+  items: Array<GearItem & { slot?: string }>;
+  slots: string[];
+  palette: { skin: string[]; hair: string[]; bg: string[] };
+  slot_items: Record<string, string[]>;
+};
+
+export async function getGearCatalog(): Promise<GearCatalog> {
+  const response = await fetch("/v1/gear/catalog", { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("catalog");
+  const body = await readJson(response);
+  if (!body || !Array.isArray(body.items)) throw new Error("catalog");
+  return body as GearCatalog;
+}
+
 export async function getGear(): Promise<GearResponse> {
   const response = await fetch("/v1/gear", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("gear");
@@ -109,6 +124,47 @@ export async function postWishlist(itemId: string): Promise<{ ok: boolean; wishl
     ok: true,
     wishlist_id: body && typeof body.wishlist_id === "string" ? body.wishlist_id : "",
   };
+}
+
+export type AvatarClip = {
+  frames: number;
+  frame_width: number;
+  frame_height: number;
+  duration_ms: number;
+  loop: boolean;
+};
+
+export type AvatarAnimations = {
+  idle?: AvatarClip;
+  wave?: AvatarClip;
+  celebrate?: AvatarClip;
+};
+
+export type AvatarCharacter = {
+  id: string;
+  display_name: string;
+  animations?: AvatarAnimations;
+};
+
+export async function getAvatarOptions(): Promise<{
+  avatar: Record<string, unknown>;
+  characters: AvatarCharacter[];
+}> {
+  const response = await fetch("/v1/avatar/options", { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("avatar");
+  const body = await readJson(response);
+  if (!body || typeof body.avatar !== "object" || body.avatar === null) throw new Error("avatar");
+  const characters = Array.isArray(body.characters) ? (body.characters as AvatarCharacter[]) : [];
+  return { avatar: body.avatar as Record<string, unknown>, characters };
+}
+
+export async function patchAvatar(avatar: Record<string, unknown>): Promise<boolean> {
+  const response = await fetch("/v1/avatar", {
+    method: "PATCH",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(avatar),
+  });
+  return response.ok;
 }
 
 export async function getFeed(): Promise<Claim[]> {

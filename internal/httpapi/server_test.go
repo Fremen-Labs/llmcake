@@ -22,6 +22,7 @@ import (
 	"llmcake/data"
 	"llmcake/internal/catalog"
 	"llmcake/internal/engine"
+	"llmcake/internal/gear"
 	"llmcake/internal/id"
 	"llmcake/internal/jsonx"
 	"llmcake/internal/ledger"
@@ -312,13 +313,27 @@ func TestOpenAPINames(t *testing.T) {
 		catalog.Cake{},
 		errJSON{},
 		healthJSON{},
+		gear.CatalogView{},
+		gear.Avatar{},
+		gear.AvatarPatch{},
+		gear.AvatarOptions{},
+		gear.AvatarCharacter{},
+		gear.ProfileConfig{},
+		gear.EquippedItems{},
+		gear.Palette{},
+		gear.CatalogItem{},
+		avatarStateJSON{},
+		avatarStateCharacter{},
+		avatarStateLedger{},
+		avatarStateTreat{},
+		avatarStateChip{},
 	)
 	for _, name := range names {
 		if !yamlHasKey(doc, name) {
 			t.Errorf("openapi missing %s", name)
 		}
 	}
-	for _, path := range []string{"/v1/claims:", "/v1/claims/{id}:", "/v1/cakes:", "/v1/cakes/{id}:", "/v1/health:"} {
+	for _, path := range []string{"/v1/claims:", "/v1/claims/{id}:", "/v1/cakes:", "/v1/cakes/{id}:", "/v1/health:", "/v1/gear/catalog:", "/v1/avatar:", "/v1/avatar/options:", "/v1/avatar/state:", "/v1/avatar/events:", "/v1/avatar.svg:", "/v1/avatar.png:", "/v1/avatar/sprite.png:", "/v1/avatar/portraits/{id}:", "/v1/avatar/sprites/{id}/{clip}:"} {
 		if !strings.Contains(doc, path) {
 			t.Errorf("openapi missing %s", path)
 		}

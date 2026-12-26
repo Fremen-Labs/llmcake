@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 
@@ -49,9 +50,19 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/v1/cakes/{id}", s.cakeByID)
 	s.mux.HandleFunc("/v1/balance", s.balance)
 	s.mux.HandleFunc("/v1/gear", s.gear)
+	s.mux.HandleFunc("/v1/gear/catalog", s.gearCatalog)
 	s.mux.HandleFunc("/v1/gear/buy", s.gearBuy)
 	s.mux.HandleFunc("/v1/gear/wishlist", s.gearWishlist)
 	s.mux.HandleFunc("/v1/gear/treat", s.gearTreat)
+	s.mux.HandleFunc("/v1/avatar", s.avatarPatch)
+	s.mux.HandleFunc("/v1/avatar/options", s.avatarOptions)
+	s.mux.HandleFunc("/v1/avatar/state", s.avatarState)
+	s.mux.HandleFunc("/v1/avatar/events", s.avatarEvents)
+	s.mux.HandleFunc("/v1/avatar.svg", s.avatarSVG)
+	s.mux.HandleFunc("/v1/avatar.png", s.avatarPNG)
+	s.mux.HandleFunc("/v1/avatar/sprite.png", s.avatarSpriteCurrent)
+	s.mux.HandleFunc("/v1/avatar/portraits/{id}", s.avatarPortraitByID)
+	s.mux.HandleFunc("/v1/avatar/sprites/{id}/{clip}", s.avatarSprite)
 	s.mux.HandleFunc("/v1/bowl", s.bowlGet)
 	s.mux.HandleFunc("/v1/bowl/ingredients", s.bowlAddIngredient)
 	s.mux.HandleFunc("/v1/bowl/bake", s.bowlBake)
@@ -329,6 +340,22 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 		}
 		http.NotFound(w, r)
 		return
+	}
+	switch r.URL.Path {
+	case "/avatars", "/avatars/":
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeFile(w, r, filepath.Join(s.webDir, "index.html"))
+		return
+	case "/app/avatars", "/app/avatars/":
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeFile(w, r, filepath.Join(s.webDir, "app", "index.html"))
+		return
+	case "/app/avatar", "/app/avatar/":
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeFile(w, r, filepath.Join(s.webDir, "app", "index.html"))
+		return
+	case "/", "/app/", "/app/index.html", "/index.html":
+		w.Header().Set("Cache-Control", "no-store")
 	}
 	http.FileServer(http.Dir(s.webDir)).ServeHTTP(w, r)
 }
