@@ -341,19 +341,14 @@ jobs:
           echo "$PWD/.tools" >> "$GITHUB_PATH"
           .tools/rflow version
 
-      - name: Generate Beautiful External & Internal Release Notes
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          RFLOW_AI_PROVIDER: ${{ vars.RFLOW_AI_PROVIDER || 'gemini' }}
+      # Deterministic notes: authored .release/entries + .release/highlights, no AI.
+      - name: Generate External & Internal Release Notes (authored, deterministic)
         run: |
           args=(
             --version "${{ needs.releaseflow-bump-sign-tag.outputs.version }}"
             --prev-tag "${{ needs.releaseflow-bump-sign-tag.outputs.prev_tag }}"
             --out-dir dist
           )
-          if [ -n "${GEMINI_API_KEY:-}" ]; then
-            args+=(--ai)
-          fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             args+=(--dry-run)
           fi

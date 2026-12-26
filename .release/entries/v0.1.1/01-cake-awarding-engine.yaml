@@ -1,0 +1,8 @@
+type: feature
+component: backend
+title: Cake-awarding engine and CLI
+customerImpact: "Run `llmcake claim \"their words\"` to award a slice when feedback is courteous, celebratory, or congratulatory; refusals exit with code 2 and are never stored."
+author: jonathan
+description: |
+  Zero-dependency Go binary with claim, serve, hook, mcp, health, and version
+  commands. The local ledger stores only the normalized feedback text.

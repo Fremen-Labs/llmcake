@@ -1,0 +1,10 @@
+type: feature
+component: release
+title: Signed multi-platform binaries and Docker image
+customerImpact: Download static binaries for Linux (amd64, arm64), macOS (amd64, arm64), and Windows (amd64), or run the scratch-based Docker image with Docker Compose; verify downloads with the GPG-signed `SHA256SUMS.txt`.
+author: jonathan
+description: |
+  ReleaseFlow pipeline with a hard-fail security harness, race test suite, and
+  container smoke test; GPG-signed version commit, tag, and checksums; SPDX
+  SBOMs and Trivy scan reports for the llmcake directory and llmcake-container
+  services attached to the release.

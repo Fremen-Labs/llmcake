@@ -1,0 +1,7 @@
+type: feature
+component: web
+title: Cel-shaded arcade claim bench
+customerImpact: The claim bench at `/app/` shows awarded slices, the claim log, and a live Server-Sent Events feed that updates as new slices are awarded.
+author: jonathan
+description: |
+  Vue claim bench served alongside the React front page from one Go process.

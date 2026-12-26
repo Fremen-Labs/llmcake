@@ -1,0 +1,8 @@
+type: feature
+component: mcp
+title: Stdio MCP server
+customerImpact: "`llmcake mcp` lets MCP-capable agents award cake through the `claim` tool over JSON-RPC on stdio."
+author: jonathan
+description: |
+  MCP server speaking JSON-RPC 2.0 on stdio. `make build` hooks MCP into this
+  checkout (.mcp.json, .cursor/mcp.json).

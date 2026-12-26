@@ -1,0 +1,23 @@
+# ReleaseFlow release-note entry template.
+#
+# Copy this file to .release/entries/unreleased/<short-name>.yaml as part of the
+# merge that ships the change, then fill in every field. Do NOT put templates
+# inside .release/entries/unreleased/: rflow reads every *.yaml / *.yml there,
+# including dotfiles, and would publish the template text as a real entry.
+#
+# type: feature | fix   (only these two types appear in the external notes;
+#                        other types such as chore, docs, ci appear only in the
+#                        internal report)
+# component: backend | web | site | mcp | cli | security | docker | release
+# title: short summary shown in bold
+# customerImpact: one user-facing sentence (leave the entry out of unreleased/
+#                 if the change is internal-only and should not be announced)
+# description: technical detail for the internal engineering & audit report
+
+type: feature
+component: backend
+title: Short summary of the change
+customerImpact: One sentence describing what users can now do.
+author: jonathan
+description: |
+  Implementation details for the internal report.

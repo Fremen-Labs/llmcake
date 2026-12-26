@@ -1,0 +1,8 @@
+type: feature
+component: web
+title: Cake-Dex, Baker Rank, streaks, Mixing Bowl, and cosmetic gear
+customerImpact: Collect cakes in the Cake-Dex, climb Baker Rank, keep a forgiving daily bake streak, bake verified work in the Mixing Bowl, and spend slices on cosmetic gear.
+author: jonathan
+description: |
+  Balance endpoint reports weekly Full Cake rollup, Baker Rank progression, and
+  streak days. Gear is cosmetic; bowl ingredients must be verified.

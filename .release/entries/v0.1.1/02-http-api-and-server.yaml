@@ -1,0 +1,8 @@
+type: feature
+component: backend
+title: Local HTTP API and web server
+customerImpact: "`llmcake serve` runs the bakery on 127.0.0.1:8787; agents that cannot spawn a process can award cake with `POST /v1/claims` and `{\"feedback\":\"...\"}`."
+author: jonathan
+description: |
+  JSON API for claims, cakes, balance, gear, the Mixing Bowl, and the feed.
+  Write endpoints enforce JSON content type, Sec-Fetch-Site, and loopback Origin checks.

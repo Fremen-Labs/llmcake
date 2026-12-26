@@ -1,0 +1,8 @@
+type: feature
+component: cli
+title: Automatic slice claims from agent hooks
+customerImpact: "`make install-hooks` wires fail-silent prompt hooks for Claude Code, Cursor, and Grok Build, so compliments claim a slice automatically while the app is running."
+author: jonathan
+description: |
+  `llmcake hook` reads one prompt from stdin, posts it to the local service,
+  prints one line only when a slice is awarded, and always exits 0.
