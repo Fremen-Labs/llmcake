@@ -1,4 +1,4 @@
-// Package data embeds the lexicon, cake catalog, and CC0 avatar portraits.
+// Package data embeds the lexicon, cake catalog, CC0 avatar portraits, and gear overlays.
 package data
 
 import (
@@ -21,6 +21,9 @@ var avatarManifest []byte
 //go:embed avatars/*.png avatars/*/*.png
 var avatarPortraits embed.FS
 
+//go:embed gear/manifest.json gear/*/*.png
+var gearFS embed.FS
+
 // AvatarClip is one offline-baked sprite strip.
 type AvatarClip struct {
 	Frames      int  `json:"frames"`
@@ -30,13 +33,20 @@ type AvatarClip struct {
 	Loop        bool `json:"loop"`
 }
 
+// AvatarAnchorNudge is an optional percent offset for one overlay slot.
+type AvatarAnchorNudge struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
 // AvatarCharacter is one vendored CC0 portrait.
 type AvatarCharacter struct {
-	ID          string                `json:"id"`
-	DisplayName string                `json:"display_name"`
-	Source      string                `json:"source"`
-	License     string                `json:"license"`
-	Animations  map[string]AvatarClip `json:"animations,omitempty"`
+	ID            string                       `json:"id"`
+	DisplayName   string                       `json:"display_name"`
+	Source        string                       `json:"source"`
+	License       string                       `json:"license"`
+	Animations    map[string]AvatarClip        `json:"animations,omitempty"`
+	AnchorOffsets map[string]AvatarAnchorNudge `json:"anchor_offsets,omitempty"`
 }
 
 type avatarManifestDoc struct {

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "items": [
+    {"sku": "chef-hat", "label": "Chef Hat", "slot": "head", "file": "head/chef-hat.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "studio-headphones", "label": "Studio Headphones", "slot": "eyewear", "file": "eyewear/studio-headphones.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "sparkle-tattoo", "label": "Tiny Sparkle Tattoo", "slot": "neck", "file": "neck/sparkle-tattoo.png", "license": "CC0-1.0", "source": "llmcake", "scale": 0.85, "offset_x": -22, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "pixel-heart-tattoo", "label": "Pixel Heart Tattoo", "slot": "neck", "file": "neck/pixel-heart-tattoo.png", "license": "CC0-1.0", "source": "llmcake", "scale": 0.85, "offset_x": 22, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "arcade-sleeve-tattoo", "label": "Retro Arcade Sleeve", "slot": "neck", "file": "neck/arcade-sleeve-tattoo.png", "license": "CC0-1.0", "source": "llmcake", "scale": 0.85, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "cozy-apron", "label": "Cozy Apron", "slot": "neck", "file": "neck/cozy-apron.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "strawberry-bomber", "label": "Strawberry Bomber Jacket", "slot": "neck", "file": "neck/strawberry-bomber.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "cargo-pants", "label": "Baggy Skate Cargo Pants", "slot": "feet", "file": "feet/cargo-pants.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "pleated-skirt", "label": "Checkered Pleated Skirt", "slot": "feet", "file": "feet/pleated-skirt.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "cozy-joggers", "label": "Cozy Joggers", "slot": "feet", "file": "feet/cozy-joggers.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "desk-plant", "label": "Potted Desk Plant", "slot": "hand", "file": "hand/desk-plant.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "golden-whisk", "label": "Golden Whisk Trophy", "slot": "hand", "file": "hand/golden-whisk.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "skateboard", "label": "Street Skateboard", "slot": "hand", "file": "hand/skateboard.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.05, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "arcade-cabinet", "label": "Mini Arcade Cabinet", "slot": "hand", "file": "hand/arcade-cabinet.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "bonsai-kit", "label": "Zen Bonsai Kit", "slot": "hand", "file": "hand/bonsai-kit.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "electric-guitar", "label": "Electric Guitar Pack", "slot": "hand", "file": "hand/electric-guitar.png", "license": "CC0-1.0", "source": "llmcake", "scale": 1.05, "offset_x": 0, "offset_y": 0, "rotation_deg": 0},
+    {"sku": "pickaxe_diamond", "label": "Diamond Pickaxe", "slot": "hand", "file": "hand/pickaxe_diamond.png", "license": "CC0-1.0", "source": "kenney", "scale": 1.0, "offset_x": 0, "offset_y": 0, "rotation_deg": -15, "price": 3, "rarity": "common", "category": "hobbies", "min_rank": 1, "blurb": "A diamond pick for bots who mine clean diffs.", "wardrobe_slot": "held_prop"}
+  ]
+}

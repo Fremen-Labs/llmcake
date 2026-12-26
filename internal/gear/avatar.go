@@ -38,6 +38,13 @@ func init() {
 			itemSlot[id] = slot
 		}
 	}
+	for _, ov := range data.GearShopListings() {
+		if itemSlot[ov.SKU] != "" {
+			continue
+		}
+		slotItems[ov.WardrobeSlot] = append(slotItems[ov.WardrobeSlot], ov.SKU)
+		itemSlot[ov.SKU] = ov.WardrobeSlot
+	}
 }
 
 // Palette is the allowlisted hex colors for avatar profile fields.
@@ -105,9 +112,10 @@ type EquippedItemsPatch struct {
 
 // AvatarCharacter is one vendored portrait choice.
 type AvatarCharacter struct {
-	ID          string                     `json:"id"`
-	DisplayName string                     `json:"display_name"`
-	Animations  map[string]data.AvatarClip `json:"animations,omitempty"`
+	ID            string                            `json:"id"`
+	DisplayName   string                            `json:"display_name"`
+	Animations    map[string]data.AvatarClip        `json:"animations,omitempty"`
+	AnchorOffsets map[string]data.AvatarAnchorNudge `json:"anchor_offsets,omitempty"`
 }
 
 // CatalogItem is shop metadata with no ownership state.
@@ -232,7 +240,7 @@ func characterChoices() []AvatarCharacter {
 	}
 	out := make([]AvatarCharacter, 0, len(chars))
 	for _, c := range chars {
-		out = append(out, AvatarCharacter{ID: c.ID, DisplayName: c.DisplayName, Animations: c.Animations})
+		out = append(out, AvatarCharacter{ID: c.ID, DisplayName: c.DisplayName, Animations: c.Animations, AnchorOffsets: c.AnchorOffsets})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out

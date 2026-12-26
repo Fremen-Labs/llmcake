@@ -113,8 +113,10 @@ test('/app/avatar shows the live stage and updates after a claim', async ({ page
     data: { feedback: 'thank you' },
   })
   expect(claim.ok()).toBeTruthy()
-  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'celebrate')
+  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'victory')
   await expect(page.getByTestId('live-avatar-toast')).toBeVisible()
+  await expect(page.getByTestId('live-avatar-emotes')).toBeVisible()
+  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'idle')
 
   await page.locator('.live-avatar-drawer summary').click()
   const picker = page.getByTestId('live-avatar-character')

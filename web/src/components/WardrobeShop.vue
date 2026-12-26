@@ -112,6 +112,12 @@ function primaryButtonText(item) {
         @mouseleave="emit('preview', null)"
       >
         <div class="shop-card-top">
+          <img
+            v-if="item.url"
+            alt=""
+            class="shop-card-icon"
+            :src="item.url"
+          >
           <span :class="['rarity-pill', `rarity-${item.rarity}`]">
             {{ rarityLabel(item.rarity) }}
           </span>

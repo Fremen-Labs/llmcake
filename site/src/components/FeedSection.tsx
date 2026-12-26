@@ -1,4 +1,5 @@
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
 import { bakeryPath } from "@/lib/utils";
 
@@ -20,7 +21,10 @@ export function FeedSection() {
 
         <div className="toy-card relative overflow-hidden bg-white p-5 sm:p-6">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h3 className="font-display text-2xl font-bold">Bakery Scoreboard</h3>
+            <h3 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
+              <VoxelGlyph id="oven" className="h-8 w-8 rounded-[8px] border-[2.5px] border-cocoa" title="Bakery oven" />
+              Bakery Scoreboard
+            </h3>
             <a href={bakeryPath} className="toy-btn bg-candle text-base">
               Give cake
             </a>
@@ -35,7 +39,7 @@ export function FeedSection() {
               {feed.map((entry) => (
                 <li
                   key={entry.id}
-                  className="flex flex-col gap-1 rounded-2xl border-4 border-cocoa bg-cream px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-1 rounded-[14px] border-[2.5px] border-cocoa bg-cream px-4 py-3 shadow-toy-sm sm:flex-row sm:items-center sm:justify-between"
                 >
                   <p className="font-semibold">
                     <span className="font-display font-bold text-frosting">{entry.agent}</span> {entry.action}

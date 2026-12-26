@@ -21,7 +21,7 @@ export function Footer() {
             <a
               key={link.label}
               href={link.href}
-              className="rounded-full border-4 border-cream px-4 py-2 font-display font-semibold hover:bg-frosting"
+              className="rounded-[10px] border-[2.5px] border-cream px-4 py-2 font-display font-semibold hover:bg-frosting"
             >
               {link.label}
             </a>

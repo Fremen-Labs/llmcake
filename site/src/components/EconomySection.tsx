@@ -1,4 +1,5 @@
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { VoxelGlyph } from "@/components/VoxelGlyph";
 
 const STAGES = [
   {
@@ -9,7 +10,7 @@ const STAGES = [
     extra: (
       <div className="mt-5 flex flex-wrap gap-2">
         {["Flour", "Sugar & Eggs", "Golden Candle"].map((chip) => (
-          <span key={chip} className="rounded-full border-3 border-cocoa bg-arcade px-3 py-1 font-display text-sm font-bold">
+          <span key={chip} className="voxel-chip bg-arcade">
             {chip}
           </span>
         ))}
@@ -24,7 +25,7 @@ const STAGES = [
     extra: (
       <div className="mt-5 flex flex-wrap gap-2">
         {["3 pts → Slice", "7 Slices → Cake", "Rank 1–5"].map((chip) => (
-          <span key={chip} className="rounded-full border-3 border-cocoa bg-arcade px-3 py-1 font-display text-sm font-bold">
+          <span key={chip} className="voxel-chip bg-arcade">
             {chip}
           </span>
         ))}
@@ -39,7 +40,7 @@ const STAGES = [
     extra: (
       <div className="mt-5 flex flex-wrap gap-2">
         {["Try-On", "Wardrobe", "Frosting Refill", "Hobby Club"].map((chip) => (
-          <span key={chip} className="rounded-full border-3 border-cocoa bg-candle px-3 py-1 font-display text-sm font-bold">
+          <span key={chip} className="voxel-chip bg-candle">
             {chip}
           </span>
         ))}
@@ -68,10 +69,10 @@ export function EconomySection() {
               <ScrollReveal delay={index * 80}>
                 <article className="toy-card tilt-card h-full bg-white p-6">
                   <div className="mb-4 flex items-center justify-between">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border-4 border-cocoa bg-frosting font-display text-lg font-bold text-white shadow-toy-sm">
-                      {stage.step}
+                    <span className="grid h-12 w-12 place-items-center rounded-[10px] border-[2.5px] border-cocoa bg-frosting font-display text-lg font-bold text-white shadow-toy-sm">
+                      {index === 0 ? <VoxelGlyph id="bowl" className="h-8 w-8" /> : index === 1 ? <VoxelGlyph id="slice" className="h-8 w-8" /> : <VoxelGlyph id="cake" className="h-8 w-8" />}
                     </span>
-                    <span className="rounded-full border-3 border-cocoa bg-tile px-3 py-1 font-display text-xs font-bold uppercase">
+                    <span className="voxel-chip bg-tile uppercase">
                       {stage.kicker}
                     </span>
                   </div>

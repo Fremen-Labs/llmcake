@@ -50,14 +50,21 @@ export default {
         arcade: "#2EC4FF",
         candle: "#FFC82C",
         cocoa: "#2A1B2E",
+        mint: "#7ADFFF",
+        berry: "#FF4D8D",
+        crust: "#FFC82C",
       },
       boxShadow: {
         toy: "4px 4px 0px #2A1B2E",
         "toy-sm": "3px 3px 0px #2A1B2E",
-        "toy-press": "2px 2px 0px #2A1B2E",
+        "toy-press": "1px 1px 0px #2A1B2E",
+        "toy-lift": "6px 6px 0px #2A1B2E",
       },
       borderWidth: {
-        3: "3px",
+        3: "2.5px",
+      },
+      borderRadius: {
+        voxel: "14px",
       },
     },
   },

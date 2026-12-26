@@ -1,9 +1,10 @@
+import { overlaysFromManifest } from "@/assets/gear/catalog";
 import { AgentAvatar } from "@/components/AgentAvatar";
-import { CakeMascot } from "@/components/CakeMascot";
+import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
 
 export function AgentPreview() {
-  const { equipped, balanceInfo, balanceLabel, items, wishlistId, pinWishlist, online, avatarKey, avatarCharacters, avatarCharacter, pickCharacter, confettiKey } = useCake();
+  const { equipped, balanceInfo, balanceLabel, items, gearManifest, wishlistId, pinWishlist, toggleItem, online, avatarKey, avatarCharacters, avatarCharacter, pickCharacter, confettiKey, treatIds } = useCake();
   const currentAvatar = avatarCharacters.find((row) => row.id === avatarCharacter);
   const catalog = items;
   const unowned = catalog.filter((it) => !it.owned);
@@ -11,37 +12,68 @@ export function AgentPreview() {
   const pct = target && target.price > 0 ? Math.min(100, Math.round((balanceInfo.balance / target.price) * 100)) : 100;
   const remaining = target ? Math.max(0, target.price - balanceInfo.balance) : 0;
   const slots = Array.from({ length: balanceInfo.slices_per_cake || 7 }, (_, i) => i < balanceInfo.cake_progress);
+  const equippedIds = [...equipped];
+  const gearItems = overlaysFromManifest(equippedIds, gearManifest);
 
   return (
-    <aside className="toy-card overflow-hidden bg-cream p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <aside className="toy-card w-full overflow-hidden bg-cream p-5 sm:p-6">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-display text-xs font-bold uppercase tracking-wide text-frosting">
-            Rank {balanceInfo.baker_rank} · {balanceInfo.baker_rank_title}
+            Live avatar example
           </p>
-          <h3 className="font-display text-2xl font-bold">Living Cake Mascot</h3>
+          <h3 className="font-display text-2xl font-bold">
+            {currentAvatar?.display_name ?? "Bakery Stage"}
+          </h3>
         </div>
-        <div className="rounded-full border-4 border-cocoa bg-candle px-3 py-1 font-display text-sm font-bold shadow-toy-sm">
-          {balanceLabel}
-        </div>
+        <div className="voxel-chip bg-candle">{balanceLabel}</div>
       </div>
 
-      <div className="mb-4 rounded-[1.4rem] border-4 border-cocoa bg-white p-3">
-        <CakeMascot compact showBadge={false} />
+      <div className="mb-3 flex flex-wrap gap-2">
+        <span className="voxel-chip bg-frosting text-white">
+          Rank {balanceInfo.baker_rank} · {balanceInfo.baker_rank_title}
+        </span>
+        <span className="voxel-chip bg-white">
+          <VoxelGlyph id="slice" className="h-4 w-4" />
+          {balanceInfo.balance} slices
+        </span>
+        <span className="voxel-chip bg-tile">
+          <VoxelGlyph id="cake" className="h-4 w-4" />
+          {balanceInfo.full_cakes} {balanceInfo.full_cakes === 1 ? "cake" : "cakes"}
+        </span>
       </div>
-      {online ? (
-        <div className="mb-4 rounded-[1.4rem] border-4 border-cocoa bg-white p-3">
+
+      <div className="avatar-stage mb-4">
+        <div className="voxel-pedestal" aria-hidden="true">
+          <span className="voxel-pedestal-top" />
+          <span className="voxel-pedestal-front" />
+          <span className="voxel-pedestal-side" />
+        </div>
+        <div className="voxel-contact" aria-hidden="true" />
+        {online && avatarCharacter ? (
           <AgentAvatar
+            anchorOffsets={currentAvatar?.anchor_offsets}
             animations={currentAvatar?.animations}
             cacheKey={avatarKey}
             celebrateToken={confettiKey}
             character={avatarCharacter}
+            className="agent-avatar-sprite mx-auto h-72 w-72 sm:h-80 sm:w-80"
+            equippedIds={equippedIds}
+            gearItems={gearItems}
+            treatIds={treatIds}
           />
+        ) : (
+          <p className="relative z-[1] mb-6 font-display text-sm font-bold">Avatar offline</p>
+        )}
+      </div>
+
+      {online ? (
+        <div className="mb-4">
           {avatarCharacters.length ? (
-            <label className="mt-3 flex flex-col gap-1 text-sm font-bold">
+            <label className="flex flex-col gap-1 text-sm font-bold">
               Character
               <select
-                className="rounded-xl border-4 border-cocoa bg-white px-2 py-1"
+                className="voxel-press rounded-[14px] border-[2.5px] border-cocoa bg-white px-2 py-1 shadow-toy-sm"
                 data-testid="avatar-character"
                 value={avatarCharacter}
                 onChange={(event) => pickCharacter(event.target.value)}
@@ -71,29 +103,30 @@ export function AgentPreview() {
         </div>
       ) : null}
 
-      {/* Mixing Bowl 7-slice meter */}
-      <div className="mb-4 rounded-2xl border-3 border-cocoa bg-white p-3.5">
+      <div className="mb-4 rounded-[14px] border-[2.5px] border-cocoa bg-white p-3.5 shadow-toy-sm">
         <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase">
-          <span className="font-display text-frosting">Mixing Bowl · Next Full Cake</span>
+          <span className="inline-flex items-center gap-1.5 font-display text-frosting">
+            <VoxelGlyph id="bowl" className="h-5 w-5" />
+            Mixing Bowl · Next Full Cake
+          </span>
           <span className="font-display">{balanceInfo.cake_progress}/{balanceInfo.slices_per_cake} slices</span>
         </div>
         <div className="grid grid-cols-7 gap-1.5">
           {slots.map((filled, idx) => (
             <span
               key={idx}
-              className={`grid h-8 place-items-center rounded-lg border-3 border-cocoa font-display text-xs font-bold ${
+              className={`grid h-8 place-items-center rounded-[8px] border-[2.5px] border-cocoa font-display text-xs font-bold ${
                 filled ? "bg-frosting text-white" : "bg-cream text-cocoa/50"
               }`}
             >
-              {idx + 1}
+              {filled ? <VoxelGlyph id="slice" className="h-5 w-5" /> : idx + 1}
             </span>
           ))}
         </div>
       </div>
 
-      {/* Pinned Wishlist */}
       {target && (
-        <div className="mb-4 rounded-2xl border-3 border-cocoa bg-white p-3.5">
+        <div className="mb-4 rounded-[14px] border-[2.5px] border-cocoa bg-white p-3.5 shadow-toy-sm">
           <div className="mb-1 flex items-center justify-between gap-2">
             <span className="font-display text-xs font-bold uppercase text-frosting">Pinned Wishlist</span>
             {wishlistId && (
@@ -106,14 +139,19 @@ export function AgentPreview() {
               </button>
             )}
           </div>
-          <p className="font-display text-base font-bold">{target.name}</p>
-          <p className="mb-2 text-xs font-semibold text-cocoa/75">
-            {Math.min(balanceInfo.balance, target.price)}/{target.price} slices
-            {remaining > 0 ? ` — ${remaining} left` : balanceInfo.baker_rank < target.min_rank ? ` — Needs Rank ${target.min_rank}` : " — Ready!"}
-          </p>
-          <div className="h-4 overflow-hidden rounded-full border-3 border-cocoa bg-cream">
+          <div className="mb-2 flex items-center gap-2">
+            <VoxelGlyph id={target.id} className="h-10 w-10 rounded-[8px] border-[2.5px] border-cocoa" title={target.name} />
+            <div>
+              <p className="font-display text-base font-bold">{target.name}</p>
+              <p className="text-xs font-semibold text-cocoa/75">
+                {Math.min(balanceInfo.balance, target.price)}/{target.price} slices
+                {remaining > 0 ? ` — ${remaining} left` : balanceInfo.baker_rank < target.min_rank ? ` — Needs Rank ${target.min_rank}` : " — Ready!"}
+              </p>
+            </div>
+          </div>
+          <div className="h-4 overflow-hidden rounded-[8px] border-[2.5px] border-cocoa bg-cream">
             <div
-              className="h-full bg-gradient-to-r from-arcade to-frosting transition-all"
+              className="h-full bg-candle"
               style={{ width: `${pct}%` }}
             />
           </div>
@@ -121,14 +159,24 @@ export function AgentPreview() {
       )}
 
       <ul className="flex flex-wrap gap-2">
-        {equipped.size === 0 ? (
-          <li className="rounded-full border-3 border-cocoa bg-tile px-3 py-1 text-xs font-bold">No gear equipped</li>
+        {equippedIds.length === 0 ? (
+          <li className="voxel-chip bg-tile">No gear equipped</li>
         ) : (
-          [...equipped].map((id) => (
-            <li key={id} className="rounded-full border-3 border-cocoa bg-white px-3 py-1 text-xs font-bold">
-              {catalog.find((item) => item.id === id)?.name ?? id}
-            </li>
-          ))
+          equippedIds.map((id) => {
+            const item = catalog.find((row) => row.id === id);
+            return (
+              <li key={id}>
+                <button
+                  type="button"
+                  className="voxel-chip voxel-press bg-white"
+                  onClick={() => item && toggleItem(item)}
+                >
+                  <VoxelGlyph id={id} className="h-4 w-4" />
+                  {item?.name ?? id}
+                </button>
+              </li>
+            );
+          })
         )}
       </ul>
     </aside>

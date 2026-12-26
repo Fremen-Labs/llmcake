@@ -5,6 +5,8 @@ package gear
 import (
 	"fmt"
 	"time"
+
+	"llmcake/data"
 )
 
 // SlicesPerCake is the number of slices that combine into one Full Cake.
@@ -65,6 +67,7 @@ type Item struct {
 	Category string `json:"category"`
 	MinRank  int    `json:"min_rank"`
 	Blurb    string `json:"blurb"`
+	URL      string `json:"url,omitempty"`
 	Owned    bool   `json:"owned"`
 	Equipped bool   `json:"equipped"`
 }
@@ -105,8 +108,32 @@ func init() {
 
 // Catalog returns all shop items with no ownership state.
 func Catalog() []Item {
-	out := make([]Item, len(items))
-	copy(out, items)
+	out := make([]Item, 0, len(items)+4)
+	seen := map[string]bool{}
+	for _, it := range items {
+		if ov, ok := data.GearLookup(it.ID); ok {
+			it.URL = ov.URL
+		}
+		out = append(out, it)
+		seen[it.ID] = true
+	}
+	for _, ov := range data.GearShopListings() {
+		if seen[ov.SKU] {
+			continue
+		}
+		out = append(out, Item{
+			ID:       ov.SKU,
+			Name:     ov.Label,
+			Price:    ov.Price,
+			Cost:     ov.Price,
+			Rarity:   ov.Rarity,
+			Category: ov.Category,
+			MinRank:  ov.MinRank,
+			Blurb:    ov.Blurb,
+			URL:      ov.URL,
+		})
+		seen[ov.SKU] = true
+	}
 	return out
 }
 
@@ -122,11 +149,18 @@ func Decorate(st State) []Item {
 
 // Lookup returns a shop item by id.
 func Lookup(id string) (Item, error) {
-	it, ok := byID[id]
-	if !ok {
-		return Item{}, fmt.Errorf("gear: unknown id %q", id)
+	if it, ok := byID[id]; ok {
+		if ov, found := data.GearLookup(it.ID); found {
+			it.URL = ov.URL
+		}
+		return it, nil
 	}
-	return it, nil
+	for _, it := range Catalog() {
+		if it.ID == id {
+			return it, nil
+		}
+	}
+	return Item{}, fmt.Errorf("gear: unknown id %q", id)
 }
 
 // Treat is one optional recurring bakery sink (timed visual perk).
