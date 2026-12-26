@@ -202,10 +202,24 @@ jobs:
           if [ -n "$GPG_PRIVATE_KEY" ] && [ -n "$GPG_KEY_ID" ]; then
             mkdir -p ~/.gnupg
             chmod 700 ~/.gnupg
-            printf '%s\n' "use-agent" "pinentry-mode loopback" >> ~/.gnupg/gpg.conf
-            printf '%s\n' "allow-loopback-pinentry" >> ~/.gnupg/gpg-agent.conf
-            gpgconf --kill gpg-agent || true
+            # Headless signing: loopback pinentry, never prompt on a tty, and keep the
+            # unlocked key cached in gpg-agent for the rest of this job.
+            printf '%s\n' "use-agent" "batch" "no-tty" "pinentry-mode loopback" > ~/.gnupg/gpg.conf
+            printf '%s\n' "allow-loopback-pinentry" "default-cache-ttl 1800" "max-cache-ttl 1800" > ~/.gnupg/gpg-agent.conf
+            chmod 600 ~/.gnupg/*.conf
+            gpgconf --reload gpg-agent || true
             printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+            # Pre-cache the passphrase in gpg-agent memory so rflow's `git commit -S` /
+            # `git tag -s` and the checksum signature can sign without prompting.
+            # The passphrase travels only through a pipe on fd 3: never argv, never a file,
+            # never stdout/stderr. (A bash here-string is pipe-backed on bash >= 5.1.)
+            if [ -n "${GPG_PASSPHRASE:-}" ]; then
+              if ! printf 'unlock' | gpg --batch --yes --no-tty --pinentry-mode loopback --passphrase-fd 3 --local-user "$GPG_KEY_ID" --clearsign >/dev/null 2>&1 3<<<"$GPG_PASSPHRASE"; then
+                echo "ERROR: could not unlock the GPG signing key (check GPG_PASSPHRASE / GPG_KEY_ID)." >&2
+                exit 1
+              fi
+              echo "GPG signing key unlocked and cached in gpg-agent"
+            fi
             git config user.signingkey "$GPG_KEY_ID"
             git config commit.gpgsign true
             git config tag.gpgSign true
@@ -241,9 +255,7 @@ jobs:
             TAG="v${VERSION}"
             # Ensure annotated GPG-signed tag exists on HEAD if rflow bumped .version without pushing tag
             if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
-              if [ -n "${GPG_PASSPHRASE:-}" ]; then
-                printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --local-user "$GPG_KEY_ID" --sign --armor <<< "unlock" >/dev/null
-              fi
+              # Passphrase is already cached in gpg-agent by the Configure step.
               git tag -s "$TAG" -m "Release ${TAG} (via ReleaseFlow)"
               git push origin "$TAG"
             fi
@@ -296,6 +308,12 @@ jobs:
             security/sbom/
             security/scans/
             .tools/rflow
+
+      - name: Wipe GPG Keyring & Agent Cache
+        if: always()
+        run: |
+          gpgconf --kill gpg-agent || true
+          rm -rf ~/.gnupg
 
   # ===========================================================================
   # Stage 5: Beautiful Internal & External Release Notes + GitHub Release
