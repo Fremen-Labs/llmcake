@@ -9,9 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"llmcake/internal/cartridge"
+	"llmcake/internal/cartridge/dungeon"
+	"llmcake/internal/engine"
 	"llmcake/internal/gear"
 )
 
@@ -47,9 +50,14 @@ type unlockResponseJSON struct {
 
 type startSessionReq struct {
 	PlayerName   string                `json:"player_name,omitempty"`
+	BotID        string                `json:"bot_id,omitempty"`
 	AvatarID     string                `json:"avatar_id,omitempty"`
 	Avatar       *cartridge.AvatarSpec `json:"avatar,omitempty"`
 	SeedOverride *int64                `json:"seed_override,omitempty"`
+	SeedCode     string                `json:"seed_code,omitempty"`
+	Daily        bool                  `json:"daily,omitempty"`
+	Hardcore     bool                  `json:"hardcore,omitempty"`
+	Difficulty   string                `json:"difficulty,omitempty"`
 }
 
 type leaderboardJSON struct {
@@ -227,20 +235,58 @@ func (s *Server) cartridgeSessions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	opts := cartridge.StartOptions{
-		SessionID:     sessionID,
-		PlayerName:    strings.TrimSpace(req.PlayerName),
-		Avatar:        avatar,
-		Claims:        list.Records,
-		Catalog:       s.backend.Catalog(),
-		NowUnixMs:     time.Now().UnixMilli(),
-		Expansions:    func() cartridge.DungeonExpansions { e, _, _ := s.cartridges.Store().GetExpansions(); return e }(),
-		MUDExpansions: func() cartridge.MUDExpansions { e, _, _ := s.cartridges.Store().GetMUDExpansions(); return e }(),
+		SessionID:        sessionID,
+		PlayerName:       strings.TrimSpace(req.PlayerName),
+		BotID:            strings.TrimSpace(req.BotID),
+		Avatar:           avatar,
+		Claims:           list.Records,
+		Catalog:          s.backend.Catalog(),
+		NowUnixMs:        time.Now().UnixMilli(),
+		Expansions:       func() cartridge.DungeonExpansions { e, _, _ := s.cartridges.Store().GetExpansions(); return e }(),
+		MUDExpansions:    func() cartridge.MUDExpansions { e, _, _ := s.cartridges.Store().GetMUDExpansions(); return e }(),
+		HasReleaseCake:   engine.HasMilestoneKind(s.backend.Home(), engine.MilestoneReleaseCake),
+		HasBugSquashTart: engine.HasMilestoneKind(s.backend.Home(), engine.MilestoneBugSquashTart),
+		Hardcore:         req.Hardcore,
+		Difficulty:       strings.TrimSpace(req.Difficulty),
 	}
-	if req.SeedOverride != nil {
+	if req.Daily {
+		day := cartridge.TodayUTC()
+		dSeed, _ := cartridge.DailySeed(cartID, day)
+		opts.SeedOverride = dSeed
+		opts.HasSeed = true
+		opts.IsDaily = true
+		opts.DailyDate = day
+		pKey := opts.BotID
+		if pKey == "" {
+			pKey = opts.PlayerName
+		}
+		if pKey == "" {
+			pKey = "default"
+		}
+		ranked, _ := s.cartridges.Store().ClaimDailyAttempt(day, cartID, pKey)
+		opts.DailyRanked = ranked
+		if ranked {
+			_, _ = s.cartridges.Store().RecordStats("Daily Challenge", func(ps *cartridge.PlayerStats) {
+				ps.DailyRunsCompleted++
+			})
+		}
+	} else if strings.TrimSpace(req.SeedCode) != "" {
+		if parsedSeed, ok := cartridge.ParseSeedCode(req.SeedCode); ok {
+			opts.SeedOverride = parsedSeed
+			opts.HasSeed = true
+		} else {
+			s.writeErr(w, http.StatusBadRequest, "invalid-seed-code", "seed_code must match CRYPT-XXXX-XXXX or CRUMB-XXXX-XXXX")
+			return
+		}
+	} else if req.SeedOverride != nil {
 		opts.SeedOverride = *req.SeedOverride
 		opts.HasSeed = true
 	}
 
+	if cartID == dungeon.CartridgeID && !dungeon.ValidDifficulty(req.Difficulty) {
+		s.writeErr(w, http.StatusBadRequest, "invalid-difficulty", "difficulty must be one of casual, standard, nightmare, burnt_batch")
+		return
+	}
 	sess, err := cart.Start(r.Context(), opts)
 	if err != nil {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
@@ -331,6 +377,16 @@ func (s *Server) cartridgeSessionAction(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if resp.PuzzleCakeGranted {
+		if bEng, ok := s.backend.(interface {
+			AwardPuzzleCake(ctx context.Context, title string) (engine.Result, error)
+		}); ok {
+			if cakeRes, err := bEng.AwardPuzzleCake(r.Context(), resp.PuzzleCakeName); err == nil {
+				resp.PuzzleCakeName = cakeRes.CakeName
+				s.broker.publish(liveEvent{Kind: "claim", CakeName: cakeRes.CakeName})
+			}
+		}
+	}
 	if err := s.cartridges.Store().SaveSession(resp.Session); err != nil {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
@@ -340,17 +396,22 @@ func (s *Server) cartridgeSessionAction(w http.ResponseWriter, r *http.Request) 
 		if len(resp.Session.AttributedCakes) > 0 {
 			sigCake = resp.Session.AttributedCakes[0].CakeName
 		}
-		_ = s.cartridges.Store().RecordScore(cartridge.LeaderboardEntry{
+		entry := cartridge.LeaderboardEntry{
 			ID:             resp.Session.ID,
 			CartridgeID:    resp.Session.CartridgeID,
 			PlayerName:     resp.Session.PlayerName,
+			BotID:          resp.Session.BotID,
 			AvatarID:       resp.Session.Avatar.ID,
 			AvatarName:     resp.Session.Avatar.Name,
 			Score:          resp.Session.Score,
 			Turns:          resp.Session.Turn,
 			SignatureCake:  sigCake,
 			AchievedUnixMs: resp.Session.UpdatedUnixMs,
-		})
+		}
+		_ = s.cartridges.Store().RecordScore(entry)
+		if resp.Session.IsDaily && resp.Session.DailyRanked && resp.Session.DailyDate != "" {
+			_ = s.cartridges.Store().RecordDailyScore(resp.Session.DailyDate, entry)
+		}
 	}
 	s.writeJSON(w, http.StatusOK, resp, "")
 }

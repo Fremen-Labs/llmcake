@@ -5,6 +5,10 @@
 package cartridge
 
 import (
+	"crypto/rand"
+	"encoding/binary"
+	"time"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -71,16 +75,24 @@ type AttributedCake struct {
 
 // StartOptions supplies player context and earned cake history to Cartridge.Start.
 type StartOptions struct {
-	SessionID     string
-	PlayerName    string
-	Avatar        AvatarSpec
-	SeedOverride  int64
-	HasSeed       bool
-	Claims        []ledger.Record
-	Catalog       *catalog.Catalog
-	NowUnixMs     int64
-	Expansions    DungeonExpansions
-	MUDExpansions MUDExpansions
+	SessionID        string
+	PlayerName       string
+	Avatar           AvatarSpec
+	SeedOverride     int64
+	HasSeed          bool
+	Claims           []ledger.Record
+	Catalog          *catalog.Catalog
+	NowUnixMs        int64
+	Expansions       DungeonExpansions
+	MUDExpansions    MUDExpansions
+	BotID            string
+	HasReleaseCake   bool
+	HasBugSquashTart bool
+	IsDaily          bool
+	DailyRanked      bool
+	DailyDate        string
+	Hardcore         bool
+	Difficulty       string
 }
 
 // SessionState is the persisted state of one cartridge run.
@@ -91,7 +103,13 @@ type SessionState struct {
 	Turn            int              `json:"turn"`
 	Score           int              `json:"score"`
 	PlayerName      string           `json:"player_name"`
+	BotID           string           `json:"bot_id,omitempty"`
 	Seed            int64            `json:"seed"`
+	SeedCode        string           `json:"seed_code"`
+	IsDaily         bool             `json:"is_daily,omitempty"`
+	DailyRanked     bool             `json:"daily_ranked,omitempty"`
+	DailyDate       string           `json:"daily_date,omitempty"`
+	Hardcore        bool             `json:"hardcore,omitempty"`
 	Avatar          AvatarSpec       `json:"avatar"`
 	AvatarASCII     []string         `json:"avatar_ascii,omitempty"`
 	AttributedCakes []AttributedCake `json:"attributed_cakes"`
@@ -108,6 +126,7 @@ type ActionRequest struct {
 	Command string `json:"command,omitempty"`
 	Item    string `json:"item,omitempty"`
 	Target  string `json:"target,omitempty"`
+	Answer  string `json:"answer,omitempty"`
 }
 
 // ActionResponse is returned after executing one turn or command.
@@ -118,6 +137,8 @@ type ActionResponse struct {
 	MusicTrack          string       `json:"music_track,omitempty"`
 	Notice              string       `json:"notice,omitempty"`
 	NewlyUnlockedAwards []AwardView  `json:"newly_unlocked_awards,omitempty"`
+	PuzzleCakeGranted   bool         `json:"puzzle_cake_granted,omitempty"`
+	PuzzleCakeName      string       `json:"puzzle_cake_name,omitempty"`
 }
 
 // LeaderboardEntry records a high score for a cartridge run.
@@ -125,6 +146,7 @@ type LeaderboardEntry struct {
 	ID             string `json:"id"`
 	CartridgeID    string `json:"cartridge_id"`
 	PlayerName     string `json:"player_name"`
+	BotID          string `json:"bot_id,omitempty"`
 	AvatarID       string `json:"avatar_id"`
 	AvatarName     string `json:"avatar_name"`
 	Score          int    `json:"score"`
@@ -144,6 +166,18 @@ type Cartridge interface {
 // It is not used for cryptography.
 type RNG struct {
 	state uint64
+}
+
+// CryptoSeed returns a cryptographically random positive int64 run seed.
+func CryptoSeed() int64 {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err == nil {
+		v := int64(binary.LittleEndian.Uint64(buf[:]) & 0x7fffffffffffffff) // #nosec G115 -- masked positive
+		if v > 0 {
+			return v
+		}
+	}
+	return time.Now().UnixNano()
 }
 
 // NewRNG initializes a deterministic generator from seed.
@@ -185,11 +219,12 @@ type DungeonExpansions struct {
 	CryptSize    int `json:"crypt_size"`
 	BakeryHorde  int `json:"bakery_horde"`
 	GildedPantry int `json:"gilded_pantry"`
+	ArcaneVault  int `json:"arcane_vault"`
 }
 
 // TotalTiers returns the sum of all purchased expansion tiers.
 func (e DungeonExpansions) TotalTiers() int {
-	return e.CryptSize + e.BakeryHorde + e.GildedPantry
+	return e.CryptSize + e.BakeryHorde + e.GildedPantry + e.ArcaneVault
 }
 
 // ExpansionTrackInfo describes one upgrade track for the Arcade UI & API.
@@ -224,11 +259,12 @@ type MUDExpansions struct {
 	OuterDistricts     int `json:"outer_districts"`
 	FortressBlueprints int `json:"fortress_blueprints"`
 	SurvivorNetwork    int `json:"survivor_network"`
+	UndergroundTunnels int `json:"underground_tunnels"`
 }
 
 // TotalTiers returns the sum of all purchased Crumb Zero expansion tiers.
 func (e MUDExpansions) TotalTiers() int {
-	return e.OuterDistricts + e.FortressBlueprints + e.SurvivorNetwork
+	return e.OuterDistricts + e.FortressBlueprints + e.SurvivorNetwork + e.UndergroundTunnels
 }
 
 // DescribeMUDExpansions builds the API/UI catalog of the 3 Crumb Zero expansion tracks.
@@ -236,6 +272,7 @@ func DescribeMUDExpansions(e MUDExpansions) []ExpansionTrackInfo {
 	oCost, _ := ExpansionTierCost(e.OuterDistricts)
 	fCost, _ := ExpansionTierCost(e.FortressBlueprints)
 	sCost, _ := ExpansionTierCost(e.SurvivorNetwork)
+	uCost, _ := ExpansionTierCost(e.UndergroundTunnels)
 	return []ExpansionTrackInfo{
 		{
 			ID:          "outer_districts",
@@ -264,6 +301,15 @@ func DescribeMUDExpansions(e MUDExpansions) []ExpansionTrackInfo {
 			NextCost:    sCost,
 			Effect:      []string{"Solo Scavenger", "Supply Drops · +1 Trade", "Allied Scouts · +2 Trade", "Coalition Command · 2× Siege"}[min(3, max(0, e.SurvivorNetwork))],
 		},
+		{
+			ID:          "underground_tunnels",
+			Name:        "Subterranean Vaults",
+			Description: "Unlock multi-level underground & skyline zones (Metro Boilerworks, Bio-Vault, Penthouse Lab) with Legendary caches.",
+			Tier:        e.UndergroundTunnels,
+			MaxTier:     3,
+			NextCost:    uCost,
+			Effect:      []string{"Street Level Only", "+Metro Boilerworks", "+Bio-Containment Vault", "+Skyline Penthouse Lab"}[min(3, max(0, e.UndergroundTunnels))],
+		},
 	}
 }
 
@@ -272,6 +318,7 @@ func DescribeExpansions(e DungeonExpansions) []ExpansionTrackInfo {
 	cCost, _ := ExpansionTierCost(e.CryptSize)
 	hCost, _ := ExpansionTierCost(e.BakeryHorde)
 	gCost, _ := ExpansionTierCost(e.GildedPantry)
+	aCost, _ := ExpansionTierCost(e.ArcaneVault)
 	return []ExpansionTrackInfo{
 		{
 			ID:          "crypt_size",
@@ -280,7 +327,7 @@ func DescribeExpansions(e DungeonExpansions) []ExpansionTrackInfo {
 			Tier:        e.CryptSize,
 			MaxTier:     3,
 			NextCost:    cCost,
-			Effect:      []string{"21×15 · 5 chambers", "25×17 · 6 chambers", "29×19 · 7 chambers", "33×21 · 8 chambers"}[min(3, max(0, e.CryptSize))],
+			Effect:      []string{"21×15 · 5–6 rooms", "27×19 · 7–8 rooms", "35×23 · 9–11 rooms", "43×27 · 12–14 rooms"}[min(3, max(0, e.CryptSize))],
 		},
 		{
 			ID:          "bakery_horde",
@@ -300,5 +347,26 @@ func DescribeExpansions(e DungeonExpansions) []ExpansionTrackInfo {
 			NextCost:    gCost,
 			Effect:      []string{"1.0× score · 2 chests", "1.2× score · +Shrine & Chest", "1.4× score · +ATK Blessing", "1.6× score · Royal Pantry"}[min(3, max(0, e.GildedPantry))],
 		},
+		{
+			ID:          "arcane_vault",
+			Name:        "Arcane Vaults & Mythic Relics",
+			Description: "Supercharge chests with Magic & Legendary weapons/armor and unlock deeper Runic Puzzle Chambers.",
+			Tier:        e.ArcaneVault,
+			MaxTier:     3,
+			NextCost:    aCost,
+			Effect:      []string{"Standard Loot Odds", "+Magic Gear & Runes", "+High Legendary Odds", "Mythic Vault · Guaranteed Magic+"}[min(3, max(0, e.ArcaneVault))],
+		},
 	}
+}
+
+// FloorNote is a Dark Souls-style persistent message left on a Sugar Crypt floor tile.
+type FloorNote struct {
+	ID       string `json:"id"`
+	Floor    int    `json:"floor"`
+	X        int    `json:"x"`
+	Y        int    `json:"y"`
+	Author   string `json:"author"`
+	BotID    string `json:"bot_id,omitempty"`
+	Text     string `json:"text"`
+	AtUnixMs int64  `json:"at_unix_ms"`
 }

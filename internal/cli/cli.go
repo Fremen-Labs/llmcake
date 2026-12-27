@@ -97,6 +97,10 @@ func Run(ctx context.Context, opt Options) int {
 			return 1
 		}
 		return runMCP(ctx, opt, p)
+	case "milestone":
+		return runMilestone(ctx, opt, p)
+	case "hooks":
+		return runHooksInstall(opt, p)
 	default:
 		fmt.Fprintf(opt.Stderr, "llmcake: unknown command %q\n", p.cmd)
 		return 1

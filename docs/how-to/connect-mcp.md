@@ -24,7 +24,7 @@ To point at this machine's Docker ledger instead of the default home:
 
 Use your own `docker-data` path. `LLMCAKE_HOME` is the same setting as for `llmcake claim`.
 
-The server exposes one tool, `claim`. Pass the human's exact words. Tell them the cake name from the result. Do not rephrase to win a cake.
+The server exposes 6 tools: `claim`, `get_status`, `get_awards`, `get_daily_challenge`, `record_milestone`, and `list_bots` (see the [MCP reference](../reference/mcp.md)). For `claim`, pass the human's exact words. Tell them the cake name from the result. Do not rephrase to win a cake.
 
 Bots that cannot use MCP still run `llmcake claim "their words"`.
 

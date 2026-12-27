@@ -33,6 +33,21 @@ The server binds loopback unless `LLMCAKE_BIND` names an exact opt-in host. Requ
 | `POST /v1/bowl/bake` | Bakes the Mixing Bowl once `points >= 3`: atomically awards 1 real cake slice into the ledger, resets the bowl, and returns 201 with `claim`, `slice_quality`, `points`, `golden_candle`, `balance`, and `bowl`. 409 `bowl-not-ready` if under threshold. |
 | `GET /v1/feed` | The local claim log. Same body as `GET /v1/claims`. |
 | `GET /v1/events` | Server-Sent Events (`text/event-stream`) live feed. Emits `event: update` with `{"kind":"claim"|"bowl"|"gear"|"treat","cake_name":...}` on mutations and `: ping` keepalives every 25s (capped at 32 subscribers). |
+| `GET /v1/cartridges` | Cartridge Arcade catalog: unlock progress, slices earned, wallet balance, expansions, and avatar presets. Hidden cartridges appear only with `?include_hidden=true`. |
+| `POST /v1/cartridges/{id}/unlock` | Unlock a cartridge once lifetime slices reach its threshold (Sugar Crypt 5, Crumb Zero 10). Spends nothing. 402 `insufficient-slices` if too early. |
+| `POST /v1/cartridges/{id}/expand` | Body `{"upgrade":"<track>"}`. Spend wallet slices on the next tier of an expansion track (3, then 6, then 10). 402 `insufficient-slices` if the wallet is short. |
+| `POST /v1/cartridges/{id}/sessions` | Start a session. Optional `player_name`, `avatar_id`, `bot_id`, `seed_code` (`CRYPT-XXXX-XXXX` / `CRUMB-XXXX-XXXX`), `daily`, and for Sugar Crypt `difficulty` (`casual`, `standard`, `nightmare`, `burnt_batch`) or `hardcore`. 403 `cartridge-locked` if locked. |
+| `GET /v1/cartridges/{id}/sessions/{sessionId}` | Current session state. |
+| `POST /v1/cartridges/{id}/sessions/{sessionId}/actions` | One turn or command: `{"type":"move","dir":"e"}` in Sugar Crypt, `{"command":"look"}` in Crumb Zero. |
+| `GET /v1/cartridges/{id}/leaderboard` | Top scores for a cartridge. |
+| `GET /v1/cartridges/awards` | The 27-award Arcade Trophy Case with progress and lifetime stats. |
+| `GET /v1/cartridges/daily` | Today's UTC Daily Seeded Challenge codes and ranked daily leaderboards for both cartridges. |
+| `GET /v1/cartridges/dungeon-crawler/notes` | Sugar Crypt floor notes (`?floor=N`). |
+| `POST /v1/cartridges/dungeon-crawler/notes` | Etch a sanitized Dark Souls-style floor note. |
+| `POST /v1/cartridges/dungeon-crawler/auto-delve` | Run the server-side Auto-Delve bot and return a Spectator Replay. Optional `daily`, `hardcore`, `difficulty`, `max_turns` (default 96). |
+| `GET /v1/bots` | Multi-Bot Bakery Leaderboard: per-bot slices, trophies, milestones, and best scores. |
+| `GET /v1/milestones` | Verified engineering milestones (Release Cakes and Bug-Squash Tarts). |
+| `POST /v1/milestones` | Record a `release_cake` or `bug_squash_tart` milestone. 409 `duplicate-milestone` for repeats; 429 `daily-cap` after 6 per UTC day. |
 | `GET /v1/health` | `{"ok":true}`. |
 | `GET /` | Front page. |
 | `GET /avatars` | Avatar library page. |

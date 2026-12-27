@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -72,7 +73,12 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/v1/feed", s.feed)
 	s.mux.HandleFunc("/v1/events", s.events)
 	s.mux.HandleFunc("/v1/cartridges", s.cartridgesList)
+	s.mux.HandleFunc("/v1/bots", s.botsList)
+	s.mux.HandleFunc("/v1/milestones", s.milestones)
 	s.mux.HandleFunc("/v1/cartridges/awards", s.cartridgeAwards)
+	s.mux.HandleFunc("/v1/cartridges/daily", s.cartridgeDaily)
+	s.mux.HandleFunc("/v1/cartridges/dungeon-crawler/notes", s.dungeonFloorNotes)
+	s.mux.HandleFunc("/v1/cartridges/dungeon-crawler/auto-delve", s.dungeonAutoDelve)
 	s.mux.HandleFunc("/v1/cartridges/{id}/unlock", s.cartridgeUnlock)
 	s.mux.HandleFunc("/v1/cartridges/{id}/expand", s.cartridgeExpand)
 	s.mux.HandleFunc("/v1/cartridges/{id}/sessions", s.cartridgeSessions)
@@ -125,7 +131,25 @@ func (s *Server) postClaim(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, status, token, reason)
 		return
 	}
-	res, err := s.backend.Claim(r.Context(), text)
+	var botMeta struct {
+		BotID   string `json:"bot_id"`
+		BotName string `json:"bot_name"`
+	}
+	_ = json.Unmarshal(body, &botMeta)
+	var (
+		res engine.Result
+	)
+	if botMeta.BotID != "" || botMeta.BotName != "" {
+		if bEng, ok := s.backend.(interface {
+			ClaimAsBot(ctx context.Context, feedback, botID, botName string) (engine.Result, error)
+		}); ok {
+			res, err = bEng.ClaimAsBot(r.Context(), text, botMeta.BotID, botMeta.BotName)
+		} else {
+			res, err = s.backend.Claim(r.Context(), text)
+		}
+	} else {
+		res, err = s.backend.Claim(r.Context(), text)
+	}
 	if err != nil {
 		s.claimErr(w, err)
 		return

@@ -10,6 +10,7 @@ import (
 	"os"
 	"sort"
 	"sync"
+	"time"
 
 	"llmcake/internal/jsonx"
 )
@@ -52,6 +53,7 @@ type MUDPresence struct {
 type MUDSafehouse struct {
 	RoomID      string   `json:"room_id"`
 	Owner       string   `json:"owner"`
+	BotID       string   `json:"bot_id,omitempty"`
 	DefenseHP   int      `json:"defense_hp"`
 	MaxDefense  int      `json:"max_defense"`
 	Structures  []string `json:"structures,omitempty"`
@@ -67,16 +69,22 @@ type MUDWorldState struct {
 }
 
 type storeDoc struct {
-	V              int                           `json:"v"`
-	Unlocked       map[string]int64              `json:"unlocked"`
-	Sessions       map[string]SessionState       `json:"sessions"`
-	Leaderboard    map[string][]LeaderboardEntry `json:"leaderboard"`
-	MUDWorld       MUDWorldState                 `json:"mud_world"`
-	Expansions     DungeonExpansions             `json:"expansions"`
-	MUDExpansions  MUDExpansions                 `json:"mud_expansions"`
-	ExpansionSpent int                           `json:"expansion_spent"`
-	Stats          PlayerStats                   `json:"stats"`
-	UnlockedAwards map[string]AwardRecord        `json:"unlocked_awards,omitempty"`
+	V                int                           `json:"v"`
+	Unlocked         map[string]int64              `json:"unlocked"`
+	Sessions         map[string]SessionState       `json:"sessions"`
+	Leaderboard      map[string][]LeaderboardEntry `json:"leaderboard"`
+	MUDWorld         MUDWorldState                 `json:"mud_world"`
+	Expansions       DungeonExpansions             `json:"expansions"`
+	MUDExpansions    MUDExpansions                 `json:"mud_expansions"`
+	ExpansionSpent   int                           `json:"expansion_spent"`
+	Stats            PlayerStats                   `json:"stats"`
+	UnlockedAwards   map[string]AwardRecord        `json:"unlocked_awards,omitempty"`
+	SolvedPuzzles    map[string]int64              `json:"solved_puzzles,omitempty"`
+	PuzzleCakeDay    string                        `json:"puzzle_cake_day,omitempty"`
+	PuzzleCakesToday int                           `json:"puzzle_cakes_today,omitempty"`
+	FloorNotes       map[int][]FloorNote           `json:"floor_notes,omitempty"`
+	DailyAttempts    map[string]bool               `json:"daily_attempts,omitempty"`
+	DailyLeaderboard map[string][]LeaderboardEntry `json:"daily_leaderboard,omitempty"`
 }
 
 // Store persists cartridge unlocks, sessions, leaderboards, and shared MUD state
@@ -95,11 +103,15 @@ func NewStore(home string) *Store {
 
 func emptyDoc() storeDoc {
 	return storeDoc{
-		V:              1,
-		Unlocked:       make(map[string]int64),
-		Sessions:       make(map[string]SessionState),
-		Leaderboard:    make(map[string][]LeaderboardEntry),
-		UnlockedAwards: make(map[string]AwardRecord),
+		V:                1,
+		Unlocked:         make(map[string]int64),
+		Sessions:         make(map[string]SessionState),
+		Leaderboard:      make(map[string][]LeaderboardEntry),
+		UnlockedAwards:   make(map[string]AwardRecord),
+		SolvedPuzzles:    make(map[string]int64),
+		FloorNotes:       make(map[int][]FloorNote),
+		DailyAttempts:    make(map[string]bool),
+		DailyLeaderboard: make(map[string][]LeaderboardEntry),
 		MUDWorld: MUDWorldState{
 			Graffiti:   make(map[string][]MUDGraffiti),
 			Chat:       make(map[string][]MUDChatLine),
@@ -420,6 +432,8 @@ func (s *Store) UpgradeExpansion(track string, availableBalance int) (DungeonExp
 		curTier = &doc.Expansions.BakeryHorde
 	case "gilded_pantry":
 		curTier = &doc.Expansions.GildedPantry
+	case "arcane_vault":
+		curTier = &doc.Expansions.ArcaneVault
 	default:
 		return doc.Expansions, doc.ExpansionSpent, 0, ErrUnknownUpgrade
 	}
@@ -468,6 +482,8 @@ func (s *Store) UpgradeMUDExpansion(track string, availableBalance int) (MUDExpa
 		curTier = &doc.MUDExpansions.FortressBlueprints
 	case "survivor_network":
 		curTier = &doc.MUDExpansions.SurvivorNetwork
+	case "underground_tunnels":
+		curTier = &doc.MUDExpansions.UndergroundTunnels
 	default:
 		return doc.MUDExpansions, doc.ExpansionSpent, 0, ErrUnknownUpgrade
 	}
@@ -505,6 +521,39 @@ func (s *Store) RecordStats(attributedCake string, fn func(st *PlayerStats)) ([]
 	return newly, nil
 }
 
+// TryClaimPuzzleReward atomically marks puzzleID as solved and returns true if
+// this is the first time this unique puzzle was solved AND the player is within
+// the daily puzzle-cake cap (preventing infinite puzzle cake farming).
+func (s *Store) TryClaimPuzzleReward(puzzleID string, maxPerDay int) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return false, err
+	}
+	if doc.SolvedPuzzles == nil {
+		doc.SolvedPuzzles = make(map[string]int64)
+	}
+	if _, already := doc.SolvedPuzzles[puzzleID]; already {
+		return false, nil
+	}
+	now := time.Now()
+	day := now.UTC().Format("2006-01-02")
+	if doc.PuzzleCakeDay != day {
+		doc.PuzzleCakeDay = day
+		doc.PuzzleCakesToday = 0
+	}
+	doc.SolvedPuzzles[puzzleID] = now.UnixMilli()
+	grant := maxPerDay <= 0 || doc.PuzzleCakesToday < maxPerDay
+	if grant {
+		doc.PuzzleCakesToday++
+	}
+	if err := s.saveLocked(doc); err != nil {
+		return false, err
+	}
+	return grant, nil
+}
+
 // GetAwards returns the full Trophy Case view and cumulative stats.
 func (s *Store) GetAwards() ([]AwardView, PlayerStats, error) {
 	s.mu.Lock()
@@ -514,4 +563,131 @@ func (s *Store) GetAwards() ([]AwardView, PlayerStats, error) {
 		return nil, PlayerStats{}, err
 	}
 	return BuildAwardViews(doc.Stats, doc.UnlockedAwards), doc.Stats, nil
+}
+
+// AddFloorNote persists a sanitized Dark Souls-style note on a Sugar Crypt floor (max 12/floor).
+func (s *Store) AddFloorNote(note FloorNote) ([]FloorNote, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return nil, err
+	}
+	if doc.FloorNotes == nil {
+		doc.FloorNotes = make(map[int][]FloorNote)
+	}
+	if note.Floor < 1 {
+		note.Floor = 1
+	}
+	list := append(doc.FloorNotes[note.Floor], note)
+	if len(list) > 12 {
+		list = list[len(list)-12:]
+	}
+	doc.FloorNotes[note.Floor] = list
+	if err := s.saveLocked(doc); err != nil {
+		return nil, err
+	}
+	out := make([]FloorNote, len(list))
+	copy(out, list)
+	return out, nil
+}
+
+// FloorNotes returns all persisted floor notes for a Sugar Crypt floor.
+func (s *Store) FloorNotes(floor int) []FloorNote {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil || doc.FloorNotes == nil {
+		return nil
+	}
+	list := doc.FloorNotes[floor]
+	out := make([]FloorNote, len(list))
+	copy(out, list)
+	return out
+}
+
+// ClaimDailyAttempt enforces 1 official ranked attempt per UTC day per player/bot.
+// Returns true if this run is the official ranked attempt, false if practice-only.
+func (s *Store) ClaimDailyAttempt(dayUTC, cartridgeID, playerKey string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return false, err
+	}
+	if doc.DailyAttempts == nil {
+		doc.DailyAttempts = make(map[string]bool)
+	}
+	key := dayUTC + ":" + cartridgeID + ":" + playerKey
+	if doc.DailyAttempts[key] {
+		return false, nil
+	}
+	doc.DailyAttempts[key] = true
+	if err := s.saveLocked(doc); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// RecordDailyScore updates the official Daily Challenge leaderboard for dayUTC + cartridgeID.
+func (s *Store) RecordDailyScore(dayUTC string, entry LeaderboardEntry) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return err
+	}
+	if doc.DailyLeaderboard == nil {
+		doc.DailyLeaderboard = make(map[string][]LeaderboardEntry)
+	}
+	key := dayUTC + ":" + entry.CartridgeID
+	list := doc.DailyLeaderboard[key]
+	replaced := false
+	for i := range list {
+		if list[i].ID == entry.ID {
+			if entry.Score > list[i].Score {
+				list[i] = entry
+			}
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		list = append(list, entry)
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].Score > list[j].Score })
+	if len(list) > 20 {
+		list = list[:20]
+	}
+	doc.DailyLeaderboard[key] = list
+	return s.saveLocked(doc)
+}
+
+// DailyLeaderboard returns today's ranked Daily Challenge leaderboard for cartridgeID.
+func (s *Store) DailyLeaderboard(dayUTC, cartridgeID string) []LeaderboardEntry {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil || doc.DailyLeaderboard == nil {
+		return []LeaderboardEntry{}
+	}
+	list := doc.DailyLeaderboard[dayUTC+":"+cartridgeID]
+	out := make([]LeaderboardEntry, len(list))
+	copy(out, list)
+	return out
+}
+
+// AllLeaderboardEntries returns a flat snapshot of all recorded cartridge leaderboard rows.
+func (s *Store) AllLeaderboardEntries() []LeaderboardEntry {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return nil
+	}
+	var out []LeaderboardEntry
+	for _, list := range doc.Leaderboard {
+		out = append(out, list...)
+	}
+	return out
 }

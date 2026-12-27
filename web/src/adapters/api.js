@@ -360,6 +360,24 @@ export async function getCartridgeLeaderboard(id) {
   return body && Array.isArray(body.entries) ? body.entries : []
 }
 
+export async function postDungeonAutoDelve(payload = {}) {
+  const response = await globalThis.fetch('/v1/cartridges/dungeon-crawler/auto-delve', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+  const body = await readJson(response)
+  if (response.ok) return { ok: true, replay: body }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'auto-delve-failed',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+  }
+}
+
 export async function postCartridgeExpand(id, upgrade) {
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/expand', {
     method: 'POST',
@@ -385,4 +403,48 @@ export async function getCartridgeAwards() {
   if (!response.ok) return { awards: [], stats: {}, unlocked_count: 0, total_count: 0 }
   const body = await readJson(response)
   return body || { awards: [], stats: {}, unlocked_count: 0, total_count: 0 }
+}
+
+
+export async function getBots() {
+  const response = await globalThis.fetch('/v1/bots', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) return { bots: [], total_bots: 0 }
+  const body = await readJson(response)
+  return body || { bots: [], total_bots: 0 }
+}
+
+export async function getMilestones() {
+  const response = await globalThis.fetch('/v1/milestones', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) return { milestones: [], release_cakes: 0, bug_squash_tarts: 0 }
+  const body = await readJson(response)
+  return body || { milestones: [], release_cakes: 0, bug_squash_tarts: 0 }
+}
+
+export async function getDailyChallenge() {
+  const response = await globalThis.fetch('/v1/cartridges/daily', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) return null
+  return await readJson(response)
+}
+
+export async function postDungeonFloorNote(payload) {
+  const response = await globalThis.fetch('/v1/cartridges/dungeon-crawler/notes', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+  const body = await readJson(response)
+  if (response.ok) return { ok: true, data: body }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'note-failed',
+  }
 }

@@ -27,6 +27,8 @@ type Result struct {
 	Seq           uint64
 	CreatedUnixMs int64
 	FeedbackNorm  string
+	BotID         string
+	BotName       string
 }
 
 // List is a ledger scan. Description and origin are joined by the caller.
@@ -39,11 +41,35 @@ type List struct {
 // NoCakeError is a refusal. It is not an infrastructure failure and it is not persisted.
 type NoCakeError struct {
 	Reason        string
+	Message       string
 	RetryAfterSec int
 }
 
 func (e *NoCakeError) Error() string {
 	return "no-cake: " + e.Reason
+}
+
+// HumanMessage returns a clear, human- and bot-readable explanation of why no slice was awarded.
+func (e *NoCakeError) HumanMessage() string {
+	if e.Message != "" {
+		return e.Message
+	}
+	switch e.Reason {
+	case "empty":
+		return "Feedback is empty; share genuine praise or thanks to claim a cake slice."
+	case "no-positive":
+		return "No congratulatory or appreciative phrase was detected in the feedback."
+	case "cooldown":
+		return fmt.Sprintf("Cake cooldown active: please wait %ds before claiming another slice.", e.RetryAfterSec)
+	case "duplicate":
+		return "Near-duplicate or synonym compliment rejected: a very similar compliment was already rewarded recently."
+	case "low-effort-repeat":
+		return "Short repetitive praise is paced; wait a few minutes or share a specific 4+ word compliment."
+	case "rate-limited":
+		return fmt.Sprintf("Cake rate limit reached; please wait %ds before claiming again.", e.RetryAfterSec)
+	default:
+		return "No cake slice awarded (" + e.Reason + ")."
+	}
 }
 
 // Engine shares one Claim implementation between the CLI and HTTP.
@@ -97,6 +123,11 @@ func (e *Engine) Home() string {
 // Claim normalizes and matches first. A refusal returns before the ledger lock
 // and does not create an install id. Any other error awards nothing.
 func (e *Engine) Claim(ctx context.Context, raw string) (Result, error) {
+	return e.ClaimAsBot(ctx, raw, "", "")
+}
+
+// ClaimAsBot awards a cake slice attributed to an optional bot identity.
+func (e *Engine) ClaimAsBot(ctx context.Context, raw, botID, botName string) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, fmt.Errorf("claim: %w", err)
 	}
@@ -121,7 +152,20 @@ func (e *Engine) Claim(ctx context.Context, raw string) (Result, error) {
 			}
 		}
 	}
-	return e.appendAward(ctx, norm)
+	return e.appendAwardBot(ctx, norm, botID, botName)
+}
+
+// AwardPuzzleCake awards one earned cake slice when a player solves a unique
+// interactive puzzle for the first time (anti-farming enforced by cartridge.Store).
+func (e *Engine) AwardPuzzleCake(ctx context.Context, puzzleTitle string) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, fmt.Errorf("claim: %w", err)
+	}
+	title := puzzleTitle
+	if title == "" {
+		title = "Arcade Cipher"
+	}
+	return e.appendAward(ctx, fmt.Sprintf("puzzle solved: %s", title))
 }
 
 // AwardVerifiedBake awards one cake slice from a verified Mixing Bowl bake.
@@ -140,6 +184,10 @@ func (e *Engine) AwardVerifiedBake(ctx context.Context, quality string, points i
 }
 
 func (e *Engine) appendAward(ctx context.Context, feedback string) (Result, error) {
+	return e.appendAwardBot(ctx, feedback, "", "")
+}
+
+func (e *Engine) appendAwardBot(ctx context.Context, feedback, botID, botName string) (Result, error) {
 	var out Result
 	_, err := ledger.Append(ctx, e.home, func(install []byte, seq uint64) (ledger.Record, error) {
 		ms := e.now().UnixMilli()
@@ -167,6 +215,8 @@ func (e *Engine) appendAward(ctx context.Context, feedback string) (Result, erro
 			Seq:           seq,
 			CreatedUnixMs: ms,
 			FeedbackNorm:  feedback,
+			BotID:         botID,
+			BotName:       botName,
 		}
 		return ledger.Record{
 			V:             1,
@@ -179,6 +229,8 @@ func (e *Engine) appendAward(ctx context.Context, feedback string) (Result, erro
 			CakeName:      cake.Name,
 			Size:          size,
 			CatalogSHA256: e.cat.SHA256,
+			BotID:         botID,
+			BotName:       botName,
 		}, nil
 	})
 	if err != nil {
