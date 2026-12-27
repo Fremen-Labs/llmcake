@@ -34,6 +34,7 @@ export type SlotFit = {
 export type AvatarFit = SilhouetteBounds & {
   head?: SlotFit;
   eyewear?: SlotFit;
+  glasses?: SlotFit;
   neck?: SlotFit;
   clothing?: SlotFit;
   cape?: SlotFit;
@@ -361,6 +362,154 @@ function findShoulderY(data: Uint8ClampedArray, w: number, h: number, full: Box,
   return start;
 }
 
+function pixLum(data: Uint8ClampedArray, i: number) {
+  return 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+}
+
+function findEyes(data: Uint8ClampedArray, w: number, h: number, full: Box, bh: number) {
+  const y0 = full.miny;
+  const y1 = Math.min(h - 1, full.miny + Math.max(16, Math.round(bh * 0.36)));
+  let hminx = w;
+  let hmaxx = -1;
+  const lums: number[] = [];
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3] <= 16) continue;
+      if (x < hminx) hminx = x;
+      if (x > hmaxx) hmaxx = x;
+      lums.push(pixLum(data, i));
+    }
+  }
+  if (hmaxx < 0 || !lums.length) return null;
+  lums.sort((a, b) => a - b);
+  const med = lums[Math.floor(lums.length / 2)];
+  const thresh = Math.min(88, Math.max(48, med * 0.62));
+  const dark = new Set<number>();
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = hminx; x <= hmaxx; x += 1) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3] <= 16) continue;
+      const lum = pixLum(data, i);
+      if (lum > thresh && Math.max(data[i], data[i + 1], data[i + 2]) > thresh + 8) continue;
+      let outline = false;
+      const neigh = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (const [dx, dy] of neigh) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h || data[(ny * w + nx) * 4 + 3] <= 16) {
+          outline = true;
+          break;
+        }
+      }
+      if (!outline) dark.add(y * w + x);
+    }
+  }
+  const seen = new Set<number>();
+  const blobs: { n: number; minx: number; maxx: number; miny: number; maxy: number; cx: number; cy: number }[] = [];
+  for (const start of dark) {
+    if (seen.has(start)) continue;
+    const stack = [start];
+    seen.add(start);
+    const cells: number[] = [];
+    while (stack.length) {
+      const key = stack.pop() as number;
+      cells.push(key);
+      const x = key % w;
+      const y = (key - x) / w;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (!dx && !dy) continue;
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const nk = ny * w + nx;
+          if (dark.has(nk) && !seen.has(nk)) {
+            seen.add(nk);
+            stack.push(nk);
+          }
+        }
+      }
+    }
+    let minx = w;
+    let miny = h;
+    let maxx = -1;
+    let maxy = -1;
+    for (const key of cells) {
+      const x = key % w;
+      const y = (key - x) / w;
+      if (x < minx) minx = x;
+      if (y < miny) miny = y;
+      if (x > maxx) maxx = x;
+      if (y > maxy) maxy = y;
+    }
+    const bw = maxx - minx + 1;
+    const bhgt = maxy - miny + 1;
+    if (cells.length < 4 || cells.length > 90 || bw > 16 || bhgt > 12) continue;
+    blobs.push({
+      n: cells.length,
+      minx,
+      maxx,
+      miny,
+      maxy,
+      cx: (minx + maxx + 1) / 2,
+      cy: (miny + maxy + 1) / 2,
+    });
+  }
+  const cx = (hminx + hmaxx + 1) / 2;
+  const headW = hmaxx - hminx + 1;
+  const maxGap = Math.max(16, headW - 4);
+  const bandH = Math.max(1, y1 - y0);
+  const pairs: { ey: number; gap: number; left: (typeof blobs)[0]; right: (typeof blobs)[0] }[] = [];
+  for (let i = 0; i < blobs.length; i += 1) {
+    for (let j = i + 1; j < blobs.length; j += 1) {
+      const a = blobs[i];
+      const b = blobs[j];
+      const left = a.cx < b.cx ? a : b;
+      const right = a.cx < b.cx ? b : a;
+      if (left.cx >= cx || right.cx <= cx) continue;
+      if (Math.abs(left.cy - right.cy) > 4) continue;
+      if (Math.abs(left.n - right.n) > Math.max(8, 0.9 * Math.max(left.n, right.n))) continue;
+      const gap = right.minx - left.maxx - 1;
+      if (gap < 2 || gap > maxGap) continue;
+      if (left.n + right.n < 8) continue;
+      const ey = Math.round((left.cy + right.cy) / 2);
+      let holes = 0;
+      for (let x = left.maxx + 1; x < right.minx; x += 1) {
+        if (data[(ey * w + x) * 4 + 3] <= 16) holes += 1;
+      }
+      if (holes > 1) continue;
+      if ((ey - y0) / bandH < 0.15 && (left.n < 12 || right.n < 12)) continue;
+      pairs.push({ ey, gap, left, right });
+    }
+  }
+  if (!pairs.length) return null;
+  pairs.sort((a, b) => a.ey - b.ey || a.gap - b.gap);
+  const topY = pairs[0].ey;
+  const same = pairs.filter((pair) => Math.abs(pair.ey - topY) <= 3);
+  same.sort((a, b) => a.gap - b.gap || Math.abs((a.left.cx + a.right.cx) / 2 - cx) - Math.abs((b.left.cx + b.right.cx) / 2 - cx));
+  const pick = same[0];
+  return {
+    minx: pick.left.minx,
+    maxx: pick.right.maxx,
+    miny: Math.min(pick.left.miny, pick.right.miny),
+    maxy: Math.max(pick.left.maxy, pick.right.maxy),
+  };
+}
+
+function glassesFitFromEyes(eyes: { minx: number; maxx: number; miny: number; maxy: number }): SlotFit {
+  const eyeW = eyes.maxx - eyes.minx + 1;
+  const eyeH = eyes.maxy - eyes.miny + 1;
+  const padX = Math.max(3, Math.round(eyeW * 0.18));
+  const padY = Math.max(2, Math.round(eyeH * 0.45));
+  return {
+    top: pct(eyes.miny - padY),
+    left: pct((eyes.minx + eyes.maxx + 1) / 2),
+    width: pct(eyeW + padX * 2),
+    height: pct(eyeH + padY * 2),
+  };
+}
+
 function findHipY(data: Uint8ClampedArray, w: number, h: number, full: Box, bh: number) {
   const sampleTop = Math.max(full.miny, full.maxy - Math.max(6, Math.round(bh * 0.18)));
   const legW = medianSpan(data, w, h, sampleTop, full.maxy + 1) || 1;
@@ -406,8 +555,10 @@ export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number):
   const bottomsTop = full.miny + Math.round(bh * 0.54);
   const hatH = Math.max(10, Math.round(Math.max(headH * 0.72, headW * 0.7)));
   const phonesH = Math.max(10, Math.round(Math.max(headW * 0.46, headH * 0.36)));
+  const eyes = findEyes(data, w, h, full, bh);
   return {
     ...bounds,
+    glasses: eyes ? glassesFitFromEyes(eyes) : undefined,
     head: {
       top: pct(full.miny - Math.round(hatH * 0.64)),
       left: pct(boxCX(head)),
@@ -643,6 +794,7 @@ const HAND_GRIPS: Record<string, { x: number; y: number }> = {
 };
 const HEAD_SKUS: Record<string, true> = { "chef-hat": true, "ball-cap": true, "beanie": true, "bucket-hat": true, "visor": true, "bandana": true, "paper-toque": true, "beret": true, "headband-ears": true, "party-cone": true, "chef-cloche": true, "crown-crumb": true };
 const EYE_SKUS: Record<string, true> = { "studio-headphones": true, "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, "earmuffs": true, "gold-monocle": true, "aviators": true };
+const GLASS_SKUS: Record<string, true> = { "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, aviators: true };
 const TOP_SKUS: Record<string, true> = { "cozy-apron": true, "strawberry-bomber": true, "jean-vest": true, "work-shirt": true, "hoodie": true, "cardigan": true, "baker-coat": true, "overalls-bib": true, "pinafore": true, "raincoat": true, "puffer-vest": true, "varsity-letter": true, "trench-coat": true };
 const VEST_APRON_SKUS: Record<string, true> = { "cozy-apron": true, "jean-vest": true, "puffer-vest": true, "pinafore": true, "overalls-bib": true };
 const COAT_SKUS: Record<string, true> = { "strawberry-bomber": true, "work-shirt": true, "hoodie": true, "cardigan": true, "baker-coat": true, "raincoat": true, "varsity-letter": true, "trench-coat": true };
@@ -712,6 +864,7 @@ function pctNum(value?: string) {
 function fitForSku(sku: string, slot: string, fit?: AvatarFit | null) {
   if (!fit || !fit.head) return null;
   if (HEAD_SKUS[sku] && fit.head) return fit.head;
+  if (GLASS_SKUS[sku] && fit.glasses) return fit.glasses;
   if (EYE_SKUS[sku] && fit.eyewear) return fit.eyewear;
   if (sku === "cape" && fit.cape) return fit.cape;
   if (TOP_SKUS[sku] && fit.clothing) return fit.clothing;
@@ -744,7 +897,7 @@ function garmentBoxStyle(sku: string, fitted: SlotFit) {
   };
 }
 
-const FIT_SLOTS = ["head", "eyewear", "neck", "clothing", "cape", "hand", "feet"] as const;
+const FIT_SLOTS = ["head", "eyewear", "glasses", "neck", "clothing", "cape", "hand", "feet"] as const;
 
 function shiftPct(value: string | undefined, delta: number) {
   if (value == null || value === "") return value;
