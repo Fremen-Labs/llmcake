@@ -32,6 +32,6 @@ Hand left is center-relative: `baseline.center_x_pct + (78 - 50) * widthScale`.
 
 ## Characters
 
-187 vendored characters live in `data/avatars/manifest.json`. Each row stores median idle silhouette `bounds` with `bounds_source: "idle-median"`. Optional `anchor_offsets` use `dx`, `dy`, and `scale`. Legacy `x`/`y` still resolve as percent `dx`/`dy` when `dx`/`dy` are absent.
+186 vendored characters live in `data/avatars/manifest.json`. Each row stores median idle silhouette `bounds` with `bounds_source: "idle-median"`. Optional `anchor_offsets` use `dx`, `dy`, and `scale`. Legacy `x`/`y` still resolve as percent `dx`/`dy` when `dx`/`dy` are absent.
 
 Bake bounds with `go run ./cmd/bake-avatar-bounds`. The bake fails if the manifest count, idle PNG, or decoded box is wrong. Do not edit sprite PNGs as part of that step.

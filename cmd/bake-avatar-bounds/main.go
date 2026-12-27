@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	vendoredCharacters = 187
+	vendoredCharacters = 186
 	avatarRoot         = "data/avatars"
 )
 

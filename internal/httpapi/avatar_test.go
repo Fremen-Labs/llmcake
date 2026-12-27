@@ -65,7 +65,7 @@ func TestAvatarOptionsOmitUnowned(t *testing.T) {
 	if len(opt.Items["bottoms"]) != 0 {
 		t.Fatalf("unowned bottoms: %+v", opt.Items["bottoms"])
 	}
-	if len(opt.Characters) != 187 {
+	if len(opt.Characters) != 186 {
 		t.Fatalf("characters %+v", opt.Characters)
 	}
 	found := map[string]bool{}
@@ -131,7 +131,7 @@ func TestAvatarPNGEachManifestCharacter(t *testing.T) {
 		t.Fatal(err)
 	}
 	optResp.Body.Close()
-	if len(opt.Characters) != 187 {
+	if len(opt.Characters) != 186 {
 		t.Fatalf("characters %+v", opt.Characters)
 	}
 	for _, c := range opt.Characters {

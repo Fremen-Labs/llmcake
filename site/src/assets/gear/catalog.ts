@@ -489,12 +489,30 @@ function findEyes(data: Uint8ClampedArray, w: number, h: number, full: Box, bh: 
   const same = pairs.filter((pair) => Math.abs(pair.ey - topY) <= 3);
   same.sort((a, b) => a.gap - b.gap || Math.abs((a.left.cx + a.right.cx) / 2 - cx) - Math.abs((b.left.cx + b.right.cx) / 2 - cx));
   const pick = same[0];
+  if (!standardEyePair(pick.left, pick.right, pick.gap)) return null;
   return {
     minx: pick.left.minx,
     maxx: pick.right.maxx,
     miny: Math.min(pick.left.miny, pick.right.miny),
     maxy: Math.max(pick.left.maxy, pick.right.maxy),
   };
+}
+
+function standardEyePair(
+  left: { minx: number; maxx: number; miny: number; maxy: number },
+  right: { minx: number; maxx: number; miny: number; maxy: number },
+  gap: number,
+) {
+  const lw = left.maxx - left.minx + 1;
+  const rw = right.maxx - right.minx + 1;
+  const lh = left.maxy - left.miny + 1;
+  const rh = right.maxy - right.miny + 1;
+  if (lw < 2 || lw > 6 || rw < 2 || rw > 6) return false;
+  if (lh < 2 || lh > 6 || rh < 2 || rh > 6) return false;
+  if (Math.abs(lw - rw) > 1 || Math.abs(lh - rh) > 1) return false;
+  if (gap < 8 || gap > 16) return false;
+  const span = right.maxx - left.minx + 1;
+  return span >= 14 && span <= 26;
 }
 
 function glassesFitFromEyes(eyes: { minx: number; maxx: number; miny: number; maxy: number }): SlotFit {
@@ -794,11 +812,13 @@ const HAND_GRIPS: Record<string, { x: number; y: number }> = {
 };
 const HEAD_SKUS: Record<string, true> = { "chef-hat": true, "ball-cap": true, "beanie": true, "bucket-hat": true, "visor": true, "bandana": true, "paper-toque": true, "beret": true, "headband-ears": true, "party-cone": true, "chef-cloche": true, "crown-crumb": true };
 const EYE_SKUS: Record<string, true> = { "studio-headphones": true, "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, "earmuffs": true, "gold-monocle": true, "aviators": true };
-const GLASS_SKUS: Record<string, true> = { "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, aviators: true };
+const GLASS_SKUS: Record<string, true> = { "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, "gold-monocle": true, aviators: true };
 const TOP_SKUS: Record<string, true> = { "cozy-apron": true, "strawberry-bomber": true, "jean-vest": true, "work-shirt": true, "hoodie": true, "cardigan": true, "baker-coat": true, "overalls-bib": true, "pinafore": true, "raincoat": true, "puffer-vest": true, "varsity-letter": true, "trench-coat": true };
 const VEST_APRON_SKUS: Record<string, true> = { "cozy-apron": true, "jean-vest": true, "puffer-vest": true, "pinafore": true, "overalls-bib": true };
 const COAT_SKUS: Record<string, true> = { "strawberry-bomber": true, "work-shirt": true, "hoodie": true, "cardigan": true, "baker-coat": true, "raincoat": true, "varsity-letter": true, "trench-coat": true };
 const BOTTOM_SKUS: Record<string, true> = { "cargo-pants": true, "pleated-skirt": true, "cozy-joggers": true, "apron-skirt": true, "jean-shorts": true, "baker-trousers": true, "track-pants": true, "overall-pants": true, "denim-skirt": true, "tennis-skirt": true, "cargo-shorts": true, "painter-pants": true, "tutu": true, "culottes": true, "skater-skirt": true, "wide-leg-jeans": true, "maxi-skirt": true };
+const TATTOO_SKUS: Record<string, true> = { "sparkle-tattoo": true, "crumb-tattoo": true, "pixel-heart-tattoo": true, "arcade-sleeve-tattoo": true, "sprinkle-mark": true, "star-stamp": true, "whisk-tattoo": true, "controller-tattoo": true, "doughnut-crest": true, "arcade-cuff": true, "rolling-pin-sleeve": true, "frosting-sleeve": true };
+const TATTOO_CHEST = 0.52;
 const GARMENT_CONTENT: Record<string, { x: number; y: number; w: number; h: number }> = {
   "chef-hat": { x: 6, y: 6, w: 20, h: 16 },
   "studio-headphones": { x: 1, y: 9, w: 30, h: 11 },
@@ -827,7 +847,7 @@ const GARMENT_CONTENT: Record<string, { x: number; y: number; w: number; h: numb
   "visor-tint": { x: 3, y: 11, w: 26, h: 7 },
   "heart-frames": { x: 4, y: 10, w: 24, h: 8 },
   "earmuffs": { x: 3, y: 9, w: 26, h: 11 },
-  "gold-monocle": { x: 17, y: 8, w: 10, h: 13 },
+  "gold-monocle": { x: 2, y: 8, w: 28, h: 13 },
   "aviators": { x: 3, y: 11, w: 26, h: 7 },
   "work-shirt": { x: 6, y: 4, w: 20, h: 24 },
   "hoodie": { x: 6, y: 4, w: 20, h: 24 },
@@ -856,9 +876,24 @@ const GARMENT_CONTENT: Record<string, { x: number; y: number; w: number; h: numb
 };
 
 const GARMENT_CANVAS = 32;
+const STRAP_BODY_Y: Record<string, number> = { "overalls-bib": 12, pinafore: 12, "cozy-apron": 10, "jean-vest": 6, "puffer-vest": 10 };
 
 function pctNum(value?: string) {
   return value ? parseFloat(value) : 0;
+}
+
+function tattooFit(fit: AvatarFit): SlotFit | null {
+  const neck = fit.neck;
+  if (!neck) return null;
+  let top = pctNum(neck.top);
+  const glasses = fit.glasses;
+  if (glasses && glasses.top && glasses.height) {
+    const glassesH = pctNum(glasses.height);
+    top = Math.max(top, pctNum(glasses.top) + glassesH + Math.max(6, glassesH));
+  } else if (boundsOK(fit)) {
+    top = Math.max(top, pxToPct(fit.min_y) + fit.height_ratio * 100 * TATTOO_CHEST);
+  }
+  return { ...neck, top: `${top}%` };
 }
 
 function fitForSku(sku: string, slot: string, fit?: AvatarFit | null) {
@@ -869,6 +904,7 @@ function fitForSku(sku: string, slot: string, fit?: AvatarFit | null) {
   if (sku === "cape" && fit.cape) return fit.cape;
   if (TOP_SKUS[sku] && fit.clothing) return fit.clothing;
   if (BOTTOM_SKUS[sku] && fit.feet) return fit.feet;
+  if (TATTOO_SKUS[sku]) return tattooFit(fit);
   const row = slot ? fit[slot as keyof AvatarFit] : null;
   return row && typeof row === "object" && "width" in row ? row : null;
 }
@@ -963,6 +999,15 @@ function fittedOverlayStyle(
     transform: parts.join(" ") || undefined,
   };
   if (grip) style.transformOrigin = `${grip.x}% ${grip.y}%`;
+  const bodyY = STRAP_BODY_Y[sku];
+  if (bodyY && style.height) {
+    const imgTop = pctNum(style.top);
+    const imgH = pctNum(style.height);
+    const clipY = fit && fit.cape && fit.cape.top ? pctNum(fit.cape.top) : (fit && fit.clothing && fit.clothing.top ? pctNum(fit.clothing.top) : 0);
+    const clipInset = imgH && clipY ? ((clipY - imgTop) / imgH) * 100 : 0;
+    const inset = Math.max(0, Math.min((bodyY / GARMENT_CANVAS) * 100, clipInset));
+    if (inset > 0.5) style.clipPath = `inset(${inset}% 0 0 0)`;
+  }
   return style;
 }
 
