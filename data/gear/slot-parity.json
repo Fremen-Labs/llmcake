@@ -1,0 +1,28 @@
+{
+  "baseline": {
+    "min_x": 80,
+    "max_x": 175,
+    "min_y": 40,
+    "max_y": 216,
+    "width_ratio": 0.375,
+    "height_ratio": 0.69140625,
+    "center_x": 128
+  },
+  "current": {
+    "min_x": 82,
+    "max_x": 177,
+    "min_y": 36,
+    "max_y": 214,
+    "width_ratio": 0.375,
+    "height_ratio": 0.69921875,
+    "center_x": 130
+  },
+  "offsets": {
+    "head": { "dx": 0, "dy": 2, "scale": 1, "x": 9, "y": 9 },
+    "hand": { "x": -2, "y": 4 }
+  },
+  "items": {
+    "head": { "slot": "head", "offset_x": 1, "offset_y": -1, "scale": 1, "rotation_deg": 0 },
+    "hand": { "slot": "hand", "offset_x": 0, "offset_y": 0, "scale": 1, "rotation_deg": -15 }
+  }
+}

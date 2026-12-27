@@ -201,6 +201,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GearCatalog"
+  /v1/gear/manifest:
+    get:
+      responses:
+        "200":
+          description: Sanitized local overlay catalog with sku, label, slot, url, scale, and offsets.
+  /v1/gear/{slot}/{filename}:
+    get:
+      responses:
+        "200":
+          description: Embedded overlay PNG with CSP default-src none, nosniff, and no-store.
+        "400":
+          description: Unknown slot, path traversal, or non-png filename.
+        "404":
+          description: Unknown overlay SKU.
   /v1/avatar/options:
     get:
       responses:
@@ -257,17 +271,19 @@ paths:
           name: action
           schema:
             type: string
-            enum: [idle, wave, celebrate]
+            enum: [idle, wave, celebrate, floss, shuffle, victory]
       responses:
         "200":
-          description: Current character sprite sheet for one action.
+          description: Current character sprite sheet for one action. Missing emote bytes fall back to celebrate, then idle.
           content:
             image/png:
               schema:
                 type: string
                 format: binary
+        "400":
+          description: Unknown action.
         "404":
-          description: Unknown action or missing sprite bytes.
+          description: Missing sprite bytes after fallback.
   /v1/avatar/portraits/{id}:
     get:
       parameters:
@@ -299,17 +315,19 @@ paths:
           required: true
           schema:
             type: string
-            enum: [idle, wave, celebrate, idle.png, wave.png, celebrate.png]
+            enum: [idle, wave, celebrate, floss, shuffle, victory, idle.png, wave.png, celebrate.png, floss.png, shuffle.png, victory.png]
       responses:
         "200":
-          description: Offline-baked horizontal sprite sheet for one character clip.
+          description: Offline-baked horizontal sprite sheet for one character clip. Missing emote bytes fall back to celebrate, then idle.
           content:
             image/png:
               schema:
                 type: string
                 format: binary
+        "400":
+          description: Unknown clip.
         "404":
-          description: Unknown character, unknown clip, or missing sprite bytes.
+          description: Unknown character or missing sprite bytes after fallback.
   /v1/avatar:
     patch:
       requestBody:
@@ -1007,6 +1025,29 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/AvatarClip"
+        anchor_offsets:
+          type: object
+        bounds:
+          $ref: "#/components/schemas/AvatarBounds"
+        bounds_source:
+          type: string
+    AvatarBounds:
+      type: object
+      properties:
+        min_x:
+          type: number
+        max_x:
+          type: number
+        min_y:
+          type: number
+        max_y:
+          type: number
+        width_ratio:
+          type: number
+        height_ratio:
+          type: number
+        center_x:
+          type: number
     AvatarState:
       type: object
       properties:
@@ -1021,6 +1062,12 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/AvatarClip"
+        anchor_offsets:
+          type: object
+        bounds:
+          $ref: "#/components/schemas/AvatarBounds"
+        bounds_source:
+          type: string
         ledger:
           type: object
           properties:
@@ -1049,6 +1096,31 @@ components:
                 type: integer
         equipped_items:
           type: object
+          additionalProperties:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              sku:
+                type: string
+              slot:
+                type: string
+              label:
+                type: string
+              url:
+                type: string
+              anchor:
+                type: string
+              scale:
+                type: number
+              offset_x:
+                type: number
+              offset_y:
+                type: number
+              rotation_deg:
+                type: number
         state_hash:
           type: string
     AvatarOptions:

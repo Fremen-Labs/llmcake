@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { AgentPreview } from "@/components/AgentPreview";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
 import {
   RARITY_STYLES,
@@ -28,7 +29,7 @@ export function ShopSection() {
             <p className="mb-3 font-display text-sm font-semibold uppercase tracking-wide text-frosting">
               Agent Wardrobe &amp; Shop
             </p>
-            <h2 className="font-display text-3xl font-bold sm:text-4xl">Dress Up Your Cake</h2>
+            <h2 className="font-display text-3xl font-bold sm:text-4xl">Dress Up Your Agent</h2>
             <p className="mt-3 text-lg font-semibold text-cocoa/80">
               Equip one item per category simultaneously — pants or skirt, tattoo, outfit, desk object, and hobby.
             </p>
@@ -42,7 +43,7 @@ export function ShopSection() {
               type="button"
               onClick={() => setCategory(tab.id)}
               className={cn(
-                "rounded-full border-4 border-cocoa px-4 py-2 font-display text-sm font-bold shadow-toy-sm",
+                "voxel-press rounded-[14px] border-[2.5px] border-cocoa px-4 py-2 font-display text-sm font-bold shadow-toy-sm",
                 category === tab.id ? "bg-frosting text-white" : "bg-white",
               )}
             >
@@ -51,8 +52,11 @@ export function ShopSection() {
           ))}
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <div className="mb-8">
+          <AgentPreview />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => {
               const isEquipped = equipped.has(item.id);
               const isOwned = owned.has(item.id);
@@ -63,33 +67,45 @@ export function ShopSection() {
                 <article
                   key={item.id}
                   className={cn(
-                    "toy-card flex flex-col justify-between p-4 text-left",
+                    "toy-card voxel-press flex flex-col justify-between p-4 text-left",
                     isEquipped ? "bg-candle" : "bg-white",
                     isLocked && "opacity-85",
                   )}
                 >
                   <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          "rounded-full border-3 border-cocoa px-2.5 py-0.5 font-display text-xs font-bold uppercase",
-                          RARITY_STYLES[rarityKey] ?? RARITY_STYLES.common,
+                    <div className="mb-3 flex items-start gap-3">
+                      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[10px] border-[2.5px] border-cocoa bg-cream shadow-toy-sm">
+                        {item.url ? (
+                          <img alt="" className="h-10 w-10 [image-rendering:pixelated]" src={item.url} />
+                        ) : (
+                          <VoxelGlyph id={item.id} className="h-10 w-10" title={item.name} />
                         )}
-                      >
-                        {rarityLabel(item.rarity)}
                       </span>
-                      {(item.min_rank ?? 1) > 1 && (
-                        <span className="rounded-full border-3 border-cocoa bg-cream px-2 py-0.5 font-display text-xs font-bold">
-                          Rank {item.min_rank}+
-                        </span>
-                      )}
+                      <div className="min-w-0">
+                        <div className="mb-2 flex flex-wrap items-center gap-2">
+                          <span
+                            className={cn(
+                              "voxel-chip uppercase",
+                              RARITY_STYLES[rarityKey] ?? RARITY_STYLES.common,
+                            )}
+                          >
+                            {rarityLabel(item.rarity)}
+                          </span>
+                          {(item.min_rank ?? 1) > 1 && (
+                            <span className="voxel-chip bg-cream">
+                              Rank {item.min_rank}+
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-display text-xl font-bold">{item.name}</h3>
+                      </div>
                     </div>
-                    <h3 className="font-display text-xl font-bold">{item.name}</h3>
                     <p className="mt-1 text-sm font-semibold text-cocoa/75">{item.blurb}</p>
                   </div>
 
                   <div className="mt-4 flex items-center justify-between gap-2">
-                    <span className="font-display text-base font-bold">
+                    <span className="inline-flex items-center gap-1.5 font-display text-base font-bold">
+                      <VoxelGlyph id="slice" className="h-5 w-5" />
                       {item.price} {item.price === 1 ? "Slice" : "Slices"}
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -98,7 +114,7 @@ export function ShopSection() {
                           type="button"
                           onClick={() => pinWishlist(isPinned ? "" : item.id)}
                           className={cn(
-                            "rounded-full border-3 border-cocoa px-2.5 py-1 font-display text-xs font-bold",
+                            "voxel-press rounded-[10px] border-[2.5px] border-cocoa px-2.5 py-1 font-display text-xs font-bold shadow-toy-sm",
                             isPinned ? "bg-candle" : "bg-cream",
                           )}
                         >
@@ -109,7 +125,7 @@ export function ShopSection() {
                         type="button"
                         onClick={() => toggleItem(item)}
                         className={cn(
-                          "rounded-full border-3 border-cocoa px-3 py-1 font-display text-xs font-bold",
+                          "voxel-press rounded-[10px] border-[2.5px] border-cocoa px-3 py-1 font-display text-xs font-bold shadow-toy-sm",
                           isEquipped
                             ? "bg-white"
                             : isOwned
@@ -126,8 +142,6 @@ export function ShopSection() {
                 </article>
               );
             })}
-          </div>
-          <AgentPreview />
         </div>
       </div>
     </section>

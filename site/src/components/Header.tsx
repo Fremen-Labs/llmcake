@@ -26,15 +26,15 @@ export function Header() {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-colors ${
-        scrolled ? "border-b-4 border-cocoa bg-cream" : "bg-transparent"
+        scrolled ? "border-b-[2.5px] border-cocoa bg-cream" : "bg-transparent"
       }`}
     >
       <div className="container mx-auto flex h-16 items-center justify-between gap-4 md:h-20">
         <a href="#top" className="flex items-center gap-2">
-          <span className="grid h-10 w-10 place-items-center rounded-xl border-4 border-cocoa bg-frosting font-display text-xl font-bold text-white shadow-toy-sm">
+          <span className="grid h-10 w-10 place-items-center rounded-[10px] border-[2.5px] border-cocoa bg-frosting font-display text-xl font-bold text-white shadow-toy-sm">
             C
           </span>
-          <span className="font-display text-2xl font-bold">LLM Cake</span>
+          <span className="whitespace-nowrap font-display text-2xl font-bold">LLM Cake</span>
         </a>
 
         <nav className="hidden items-center gap-6 md:flex">
@@ -46,7 +46,7 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <span className="rounded-full border-4 border-cocoa bg-candle px-3 py-1 font-display text-sm font-bold shadow-toy-sm">
+          <span className="voxel-chip bg-candle">
             {balanceLabel}
           </span>
           <a href={bakeryPath} className="toy-btn bg-frosting py-2 text-base text-white">
@@ -56,7 +56,7 @@ export function Header() {
 
         <button
           type="button"
-          className="grid h-11 w-11 place-items-center rounded-xl border-4 border-cocoa bg-white shadow-toy-sm md:hidden"
+          className="voxel-press grid h-11 w-11 place-items-center rounded-[10px] border-[2.5px] border-cocoa bg-white shadow-toy-sm md:hidden"
           aria-expanded={open}
           aria-label={open ? "Close menu" : "Open menu"}
           onClick={() => setOpen((value) => !value)}
@@ -66,7 +66,7 @@ export function Header() {
       </div>
 
       {open && (
-        <div className="border-t-4 border-cocoa bg-cream md:hidden">
+        <div className="border-t-[2.5px] border-cocoa bg-cream md:hidden">
           <nav className="container mx-auto flex flex-col gap-3 py-4">
             {NAV_LINKS.map((link) => (
               <a

@@ -6,7 +6,7 @@ export function HeroSection() {
     <section id="top" className="relative overflow-hidden pb-16 pt-28 md:pt-36 lg:pb-24">
       <div className="container mx-auto grid items-center gap-10 md:grid-cols-2 md:gap-12 lg:gap-16">
         <div className="text-center md:text-left">
-          <p className="mb-5 inline-flex rounded-full border-4 border-cocoa bg-white px-4 py-2 font-display text-sm font-semibold shadow-toy-sm">
+          <p className="voxel-chip mb-5 bg-white px-4 py-2 text-sm">
             Kind words for AI agents
           </p>
           <h1 className="mb-5 font-display text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">

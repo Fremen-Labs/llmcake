@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { useCake } from "@/context/CakeContext";
 import { bakeryPath } from "@/lib/utils";
+import { AgentAvatar } from "@/components/AgentAvatar";
 
 export function AvatarLibrary() {
   const { avatarCharacters, avatarCharacter, pickCharacter, online } = useCake();
+  const [previewId, setPreviewId] = useState("");
 
   return (
     <div className="bakery-grid min-h-screen overflow-x-hidden text-cocoa">
-      <header className="border-b-4 border-cocoa bg-cream">
+      <header className="border-b-[2.5px] border-cocoa bg-cream">
         <div className="container mx-auto flex h-16 items-center justify-between gap-4 md:h-20">
           <a href="/" className="font-display text-2xl font-bold">
             LLM Cake
@@ -27,7 +30,7 @@ export function AvatarLibrary() {
         </p>
         <h1 className="font-display text-3xl font-bold sm:text-4xl">Choose a portrait</h1>
         <p className="mt-3 text-lg font-semibold text-cocoa/80">
-          {online ? `${avatarCharacters.length} vendored CC0 characters. Click one to wear it.` : "The bakery API is not reachable."}
+          {online ? `${avatarCharacters.length} vendored CC0 characters. Hover to preview moves, then click one to wear it.` : "The bakery API is not reachable."}
         </p>
         <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {avatarCharacters.map((row) => (
@@ -36,15 +39,33 @@ export function AvatarLibrary() {
                 type="button"
                 data-testid={`avatar-library-${row.id}`}
                 onClick={() => pickCharacter(row.id)}
-                className={`flex w-full flex-col gap-2 rounded-[1.2rem] border-4 border-cocoa bg-white p-3 text-left shadow-toy-sm ${
+                onMouseEnter={() => setPreviewId(row.id)}
+                onMouseLeave={() => setPreviewId("")}
+                onFocus={() => setPreviewId(row.id)}
+                onBlur={() => setPreviewId("")}
+                className={`voxel-press flex w-full flex-col gap-2 overflow-hidden rounded-[14px] border-[2.5px] border-cocoa bg-white p-3 text-left shadow-toy-sm ${
                   row.id === avatarCharacter ? "outline outline-4 outline-arcade" : ""
                 }`}
               >
-                <img
-                  alt={row.display_name}
-                  className="aspect-square w-full object-contain [image-rendering:pixelated]"
-                  src={`/v1/avatar/portraits/${row.id}.png`}
-                />
+                {previewId === row.id && row.animations ? (
+                  <AgentAvatar
+                    animations={row.animations}
+                    anchorOffsets={row.anchor_offsets}
+                    autoCycle
+                    bounds={row.bounds}
+                    boundsSource={row.bounds_source}
+                    cacheKey={0}
+                    celebrateToken={0}
+                    character={row.id}
+                    className="agent-avatar-sprite aspect-square w-full"
+                  />
+                ) : (
+                  <img
+                    alt={row.display_name}
+                    className="aspect-square w-full object-contain [image-rendering:pixelated]"
+                    src={`/v1/avatar/portraits/${row.id}.png`}
+                  />
+                )}
                 <span className="font-display text-sm font-bold">{row.display_name}</span>
               </button>
             </li>

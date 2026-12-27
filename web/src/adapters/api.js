@@ -84,6 +84,16 @@ export async function getGearCatalog() {
   return body
 }
 
+export async function getGearManifest() {
+  const response = await globalThis.fetch('/v1/gear/manifest', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error('manifest failed')
+  const body = await readJson(response)
+  if (!body || !Array.isArray(body.items)) throw new Error('manifest failed')
+  return body
+}
+
 export async function getAvatarState() {
   const response = await globalThis.fetch('/v1/avatar/state', {
     headers: { Accept: 'application/json' },

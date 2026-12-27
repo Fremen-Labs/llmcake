@@ -75,7 +75,7 @@ function primaryButtonText(item) {
           Agent Wardrobe &amp; Shop
         </p>
         <h2 id="wardrobe-heading">
-          Dress Up Your Cake
+          Dress Up Your Agent
         </h2>
         <p class="tryon-hint">
           Hover or focus any item to try it on live.
@@ -112,6 +112,12 @@ function primaryButtonText(item) {
         @mouseleave="emit('preview', null)"
       >
         <div class="shop-card-top">
+          <img
+            v-if="item.url"
+            alt=""
+            class="shop-card-icon"
+            :src="item.url"
+          >
           <span :class="['rarity-pill', `rarity-${item.rarity}`]">
             {{ rarityLabel(item.rarity) }}
           </span>

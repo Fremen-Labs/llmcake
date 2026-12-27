@@ -7,7 +7,7 @@ export function Toast() {
   return (
     <div
       role="status"
-      className="animate-toast-in fixed bottom-6 left-1/2 z-[60] rounded-2xl border-4 border-cocoa bg-candle px-5 py-3 font-display text-xl font-bold shadow-toy"
+      className="animate-toast-in toy-card fixed bottom-6 left-1/2 z-[60] bg-candle px-5 py-3 font-display text-xl font-bold"
     >
       {toast.message}
     </div>

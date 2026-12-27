@@ -13,6 +13,8 @@ import {
   getGear,
   getAvatarOptions,
   getGearCatalog,
+  getGearManifest,
+  type GearManifestItem,
   patchAvatar,
   postGear,
   postWishlist,
@@ -20,6 +22,7 @@ import {
   type Balance,
   type Claim,
   type GearItem,
+  type Treat,
 } from "@/adapters/api";
 
 export type FeedEntry = {
@@ -55,6 +58,8 @@ type CakeContextValue = {
   equipped: Set<string>;
   wishlistId: string;
   items: GearItem[];
+  gearManifest: GearManifestItem[];
+  treatIds: string[];
   avatarKey: number;
   avatarCharacters: AvatarCharacter[];
   avatarCharacter: string;
@@ -87,6 +92,9 @@ export function CakeProvider({ children }: { children: ReactNode }) {
   const [equipped, setEquipped] = useState<Set<string>>(new Set());
   const [wishlistId, setWishlistId] = useState("");
   const [items, setItems] = useState<GearItem[]>([]);
+  const [gearManifest, setGearManifest] = useState<GearManifestItem[]>([]);
+  const [treats, setTreats] = useState<Treat[]>([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [avatarKey, setAvatarKey] = useState(0);
   const [avatarCharacters, setAvatarCharacters] = useState<AvatarCharacter[]>([]);
   const [avatarCharacter, setAvatarCharacter] = useState("");
@@ -111,6 +119,12 @@ export function CakeProvider({ children }: { children: ReactNode }) {
         // Catalog is metadata only; shop still uses GET /v1/gear items.
       }
       try {
+        const manifest = await getGearManifest();
+        setGearManifest(manifest.items);
+      } catch {
+        setGearManifest([]);
+      }
+      try {
         const options = await getAvatarOptions();
         setAvatarCharacters(options.characters);
         setAvatarCharacter(typeof options.avatar.character === "string" ? options.avatar.character : "");
@@ -120,6 +134,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
       setBalance(bal.balance);
       setBalanceInfo(bal);
       setItems(gear.items);
+      setTreats(gear.treats);
       setAvatarKey(Date.now());
       setWishlistId(gear.wishlist_id);
       setOwned(new Set(gear.items.filter((item) => item.owned).map((item) => item.id)));
@@ -137,6 +152,11 @@ export function CakeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const KONAMI = [
@@ -214,7 +234,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
             // Keep the last saved avatar if the patch fails.
           }
           showToast(alreadyOwned ? (isEquipped ? "UNEQUIPPED" : "EQUIPPED!") : "UNLOCKED & EQUIPPED!");
-          if (!alreadyOwned) setConfettiKey(Date.now());
+          setConfettiKey(Date.now());
         })
         .finally(() => setBusy(false));
     },
@@ -251,6 +271,8 @@ export function CakeProvider({ children }: { children: ReactNode }) {
       equipped,
       wishlistId,
       items,
+      gearManifest,
+      treatIds: treats.filter((tr) => tr.active && (!tr.expires_unix_ms || tr.expires_unix_ms > nowMs)).map((tr) => tr.id),
       avatarKey,
       avatarCharacters,
       avatarCharacter,
@@ -265,7 +287,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
           ? `${balance.toLocaleString("en-US")} ${balance === 1 ? "Slice" : "Slices"}`
           : "Cake off-line",
     }),
-    [balance, balanceInfo, online, error, owned, equipped, wishlistId, items, avatarKey, avatarCharacters, avatarCharacter, pickCharacter, feed, toast, confettiKey, toggleItem, pinWishlist],
+    [balance, balanceInfo, online, error, owned, equipped, wishlistId, items, gearManifest, treats, nowMs, avatarKey, avatarCharacters, avatarCharacter, pickCharacter, feed, toast, confettiKey, toggleItem, pinWishlist],
   );
 
   return <CakeContext.Provider value={value}>{children}</CakeContext.Provider>;

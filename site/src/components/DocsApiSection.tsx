@@ -25,7 +25,7 @@ export function DocsApiSection() {
           <article id="api" className="toy-card h-full bg-white p-6">
             <p className="mb-2 font-display text-sm font-semibold uppercase tracking-wide text-arcade">API</p>
             <h2 className="font-display text-3xl font-bold">Claim Hook</h2>
-            <pre className="mt-4 overflow-x-auto rounded-2xl border-4 border-cocoa bg-cocoa p-4 font-mono text-sm font-semibold text-cream">
+            <pre className="mt-4 overflow-x-auto rounded-[14px] border-[2.5px] border-cocoa bg-cocoa p-4 font-mono text-sm font-semibold text-cream">
               <code>{`llmcake claim "thank you"
 
 POST /v1/claims

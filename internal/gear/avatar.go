@@ -23,11 +23,11 @@ var seedPattern = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
 var AvatarSlots = []string{"hair", "neck_tattoo", "clothing", "held_prop", "bottoms"}
 
 var slotItems = map[string][]string{
-	"hair":        {"chef-hat", "studio-headphones"},
-	"clothing":    {"cozy-apron", "strawberry-bomber"},
-	"neck_tattoo": {"sparkle-tattoo", "pixel-heart-tattoo", "arcade-sleeve-tattoo"},
-	"held_prop":   {"desk-plant", "golden-whisk", "skateboard", "arcade-cabinet", "bonsai-kit", "electric-guitar"},
-	"bottoms":     {"cargo-pants", "pleated-skirt", "cozy-joggers"},
+	"hair":        {"chef-hat", "studio-headphones", "ball-cap", "round-glasses", "beanie", "bucket-hat", "visor", "bandana", "paper-toque", "beret", "headband-ears", "party-cone", "chef-cloche", "crown-crumb", "sleep-mask", "pixel-shades", "safety-goggles", "visor-tint", "heart-frames", "earmuffs", "gold-monocle", "aviators"},
+	"clothing":    {"cozy-apron", "strawberry-bomber", "jean-vest", "work-shirt", "hoodie", "cardigan", "baker-coat", "overalls-bib", "pinafore", "raincoat", "puffer-vest", "varsity-letter", "cape", "trench-coat"},
+	"neck_tattoo": {"sparkle-tattoo", "pixel-heart-tattoo", "arcade-sleeve-tattoo", "crumb-tattoo", "sprinkle-mark", "star-stamp", "whisk-tattoo", "controller-tattoo", "doughnut-crest", "arcade-cuff", "rolling-pin-sleeve", "frosting-sleeve"},
+	"held_prop":   {"desk-plant", "golden-whisk", "skateboard", "arcade-cabinet", "bonsai-kit", "electric-guitar", "coffee-mug", "spatula", "recipe-book", "rolling-pin", "timer-egg", "piping-bag", "cartridge", "desk-lamp", "mug-warmer", "floppy-disk", "donut-box", "yarn-ball", "jump-rope", "stylus-pen", "handheld-console", "paint-palette", "ukulele", "fishing-rod", "keytar", "trophy-cup"},
+	"bottoms":     {"cargo-pants", "pleated-skirt", "cozy-joggers", "apron-skirt", "jean-shorts", "baker-trousers", "track-pants", "overall-pants", "denim-skirt", "tennis-skirt", "cargo-shorts", "painter-pants", "tutu", "culottes", "skater-skirt", "wide-leg-jeans", "maxi-skirt"},
 }
 
 var itemSlot = map[string]string{}
@@ -37,6 +37,13 @@ func init() {
 		for _, id := range ids {
 			itemSlot[id] = slot
 		}
+	}
+	for _, ov := range data.GearShopListings() {
+		if itemSlot[ov.SKU] != "" {
+			continue
+		}
+		slotItems[ov.WardrobeSlot] = append(slotItems[ov.WardrobeSlot], ov.SKU)
+		itemSlot[ov.SKU] = ov.WardrobeSlot
 	}
 }
 
@@ -105,9 +112,12 @@ type EquippedItemsPatch struct {
 
 // AvatarCharacter is one vendored portrait choice.
 type AvatarCharacter struct {
-	ID          string                     `json:"id"`
-	DisplayName string                     `json:"display_name"`
-	Animations  map[string]data.AvatarClip `json:"animations,omitempty"`
+	ID            string                            `json:"id"`
+	DisplayName   string                            `json:"display_name"`
+	Animations    map[string]data.AvatarClip        `json:"animations,omitempty"`
+	AnchorOffsets map[string]data.AvatarAnchorNudge `json:"anchor_offsets,omitempty"`
+	Bounds        *data.AvatarBounds                `json:"bounds,omitempty"`
+	BoundsSource  string                            `json:"bounds_source,omitempty"`
 }
 
 // CatalogItem is shop metadata with no ownership state.
@@ -232,7 +242,7 @@ func characterChoices() []AvatarCharacter {
 	}
 	out := make([]AvatarCharacter, 0, len(chars))
 	for _, c := range chars {
-		out = append(out, AvatarCharacter{ID: c.ID, DisplayName: c.DisplayName, Animations: c.Animations})
+		out = append(out, AvatarCharacter{ID: c.ID, DisplayName: c.DisplayName, Animations: c.Animations, AnchorOffsets: c.AnchorOffsets, Bounds: c.Bounds, BoundsSource: c.BoundsSource})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out

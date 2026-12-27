@@ -35,17 +35,29 @@ type avatarStateTreat struct {
 }
 
 type avatarStateChip struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	SKU         string  `json:"sku"`
+	Slot        string  `json:"slot"`
+	Label       string  `json:"label"`
+	URL         string  `json:"url,omitempty"`
+	Anchor      string  `json:"anchor,omitempty"`
+	Scale       float64 `json:"scale,omitempty"`
+	OffsetX     float64 `json:"offset_x,omitempty"`
+	OffsetY     float64 `json:"offset_y,omitempty"`
+	RotationDeg float64 `json:"rotation_deg,omitempty"`
 }
 
 type avatarStateJSON struct {
-	Character     avatarStateCharacter       `json:"character"`
-	Animations    map[string]data.AvatarClip `json:"animations,omitempty"`
-	Ledger        avatarStateLedger          `json:"ledger"`
-	ActiveTreats  []avatarStateTreat         `json:"active_treats"`
-	EquippedItems map[string]avatarStateChip `json:"equipped_items"`
-	StateHash     string                     `json:"state_hash"`
+	Character     avatarStateCharacter              `json:"character"`
+	Animations    map[string]data.AvatarClip        `json:"animations,omitempty"`
+	AnchorOffsets map[string]data.AvatarAnchorNudge `json:"anchor_offsets,omitempty"`
+	Bounds        *data.AvatarBounds                `json:"bounds,omitempty"`
+	BoundsSource  string                            `json:"bounds_source,omitempty"`
+	Ledger        avatarStateLedger                 `json:"ledger"`
+	ActiveTreats  []avatarStateTreat                `json:"active_treats"`
+	EquippedItems map[string]avatarStateChip        `json:"equipped_items"`
+	StateHash     string                            `json:"state_hash"`
 }
 
 func (s *Server) avatarState(w http.ResponseWriter, r *http.Request) {
@@ -74,8 +86,8 @@ func (s *Server) avatarSpriteCurrent(w http.ResponseWriter, r *http.Request) {
 	if clip == "" {
 		clip = "idle"
 	}
-	if clip != "idle" && clip != "wave" && clip != "celebrate" {
-		s.writeErr(w, http.StatusNotFound, "not-found", "")
+	if !knownAvatarClip(clip) {
+		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
 		return
 	}
 	st, err := gear.Load(s.backend.Home())
@@ -84,19 +96,7 @@ func (s *Server) avatarSpriteCurrent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := gear.ResolveAvatar(s.backend.Home(), st).Character
-	body := avatarSpriteBytes(id, clip)
-	if len(body) == 0 {
-		s.writeErr(w, http.StatusNotFound, "not-found", "")
-		return
-	}
-	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
-	if r.Method != http.MethodHead {
-		_, _ = w.Write(body)
-	}
+	s.writeAvatarSprite(w, r, id, clip)
 }
 
 func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
@@ -112,11 +112,17 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 	bal := buildBalance(list.Records, gst.Spent, time.Now())
 	char := avatarStateCharacter{ID: av.Character, DisplayName: sanitizeDisplayName(av.Character)}
 	var anims map[string]data.AvatarClip
+	var offsets map[string]data.AvatarAnchorNudge
+	var bounds *data.AvatarBounds
+	var boundsSource string
 	if chars, err := data.AvatarCharacters(); err == nil {
 		for _, c := range chars {
 			if c.ID == av.Character {
 				char.DisplayName = sanitizeDisplayName(c.DisplayName)
 				anims = c.Animations
+				offsets = c.AnchorOffsets
+				bounds = c.Bounds
+				boundsSource = c.BoundsSource
 				break
 			}
 		}
@@ -132,18 +138,34 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 	equipped := map[string]avatarStateChip{}
 	for _, slot := range gear.AvatarSlots {
 		id := slotValue(av.EquippedItems, slot)
-		chip := avatarStateChip{}
+		chip := avatarStateChip{Slot: slot}
 		if id != "" {
 			chip.ID = id
+			chip.SKU = id
 			if it, err := gear.Lookup(id); err == nil {
 				chip.Name = it.Name
+				chip.Label = it.Name
+			}
+			if ov, ok := data.GearLookup(id); ok {
+				chip.URL = ov.URL
+				chip.Anchor = ov.Slot
+				chip.Scale = ov.Scale
+				chip.OffsetX = ov.OffsetX
+				chip.OffsetY = ov.OffsetY
+				chip.RotationDeg = ov.RotationDeg
+				if chip.Label == "" {
+					chip.Label = ov.Label
+				}
 			}
 		}
 		equipped[slot] = chip
 	}
 	out := avatarStateJSON{
-		Character:  char,
-		Animations: anims,
+		Character:     char,
+		Animations:    anims,
+		AnchorOffsets: offsets,
+		Bounds:        bounds,
+		BoundsSource:  boundsSource,
 		Ledger: avatarStateLedger{
 			LifetimeSlices: bal.Slices,
 			BalanceSlices:  bal.Balance,
