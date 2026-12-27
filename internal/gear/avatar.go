@@ -281,6 +281,13 @@ func emptyEquipped() EquippedItems {
 	return EquippedItems{}
 }
 
+// EquippedItemsFromState maps the gear currently equipped in st onto avatar
+// slots. It is the authoritative wardrobe loadout: the avatar snapshot saved in
+// gear.json can lag behind it (for example after equip rules change).
+func EquippedItemsFromState(st State) EquippedItems {
+	return equippedFromGear(st)
+}
+
 func equippedFromGear(st State) EquippedItems {
 	eq := emptyEquipped()
 	for _, it := range Catalog() {

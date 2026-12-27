@@ -34,12 +34,14 @@ type Options struct {
 }
 
 type parsed struct {
-	home    string
-	homeSet bool
-	web     string
-	webSet  bool
-	cmd     string
-	words   []string
+	home       string
+	homeSet    bool
+	profile    string
+	profileSet bool
+	web        string
+	webSet     bool
+	cmd        string
+	words      []string
 }
 
 // Run executes one invocation. Exit codes are 0 award, 1 usage, 2 no-cake,
@@ -52,6 +54,10 @@ func Run(ctx context.Context, opt Options) int {
 	}
 	if p.webSet && p.cmd != "serve" {
 		fmt.Fprint(opt.Stderr, "llmcake: --web is only valid with serve\n")
+		return 1
+	}
+	if p.profileSet && p.cmd != "mcp" {
+		fmt.Fprint(opt.Stderr, "llmcake: --profile is only valid with mcp\n")
 		return 1
 	}
 	switch p.cmd {
@@ -83,13 +89,23 @@ func Run(ctx context.Context, opt Options) int {
 	case "hook":
 		// Fail-silent by design: a prompt hook must never block or slow a
 		// prompt, so arguments are ignored and the status is always 0.
+		// An explicit --home claims into that directory instead of posting
+		// to the local HTTP service.
 		if opt.IsTerminal(opt.Stdin) {
 			return 0
 		}
+		var local hook.LocalClaim
+		if p.homeSet {
+			home := p.home
+			local = func(ctx context.Context, text string) (string, int, bool, bool) {
+				return opt.claimLocal(ctx, home, text)
+			}
+		}
 		return hook.Run(ctx, hook.Options{
-			Stdin:     opt.Stdin,
-			Stdout:    opt.Stdout,
-			LookupEnv: opt.LookupEnv,
+			Stdin:      opt.Stdin,
+			Stdout:     opt.Stdout,
+			LookupEnv:  opt.LookupEnv,
+			LocalClaim: local,
 		})
 	case "mcp":
 		if len(p.words) != 0 {
@@ -153,6 +169,15 @@ func parseArgs(args []string, stderr io.Writer) (parsed, int) {
 				return parsed{}, 1
 			}
 			p.home, p.homeSet = val, true
+			continue
+		}
+		if a == "--profile" || strings.HasPrefix(a, "--profile=") {
+			val, ok := flagValue(a, "--profile", &i, args)
+			if !ok || val == "" {
+				fmt.Fprint(stderr, "llmcake: --profile needs a value (core or full)\n")
+				return parsed{}, 1
+			}
+			p.profile, p.profileSet = val, true
 			continue
 		}
 		if a == "--web" || strings.HasPrefix(a, "--web=") {

@@ -108,6 +108,14 @@ func Apply(ctx context.Context, home, id string, equip bool, slices int) (State,
 // ApplyWithCounter purchases or toggles equip while computing the awarded slice
 // count inside the exclusive lock so concurrent purchases cannot overspend.
 func ApplyWithCounter(ctx context.Context, home, id string, equip bool, countSlices func() (int, error)) (State, error) {
+	return ApplyWithWalletCounter(ctx, home, id, equip, countSlices, nil)
+}
+
+// ApplyWithWalletCounter is ApplyWithCounter with otherSpent reporting slices
+// already spent outside the gear ledger (for example cartridge expansions).
+// Affordability uses lifetime slices minus gear spend minus otherSpent, while
+// baker rank still uses lifetime slices.
+func ApplyWithWalletCounter(ctx context.Context, home, id string, equip bool, countSlices func() (int, error), otherSpent func() (int, error)) (State, error) {
 	if err := ctx.Err(); err != nil {
 		return State{}, fmt.Errorf("gear: %w", err)
 	}
@@ -137,7 +145,11 @@ func ApplyWithCounter(ctx context.Context, home, id string, equip bool, countSli
 			if rank < item.MinRank {
 				return &RankLockedError{RequiredRank: item.MinRank, CurrentRank: rank}
 			}
-			if slices-st.Spent < item.Price {
+			other, err := readOtherSpent(otherSpent)
+			if err != nil {
+				return err
+			}
+			if slices-st.Spent-other < item.Price {
 				return fmt.Errorf("%w", ErrInsufficient)
 			}
 			doc.Buys = append(doc.Buys, buy{ID: id, Price: item.Price, Equipped: true})
@@ -150,6 +162,21 @@ func ApplyWithCounter(ctx context.Context, home, id string, equip bool, countSli
 		syncAvatarEquip(doc)
 		return nil
 	})
+}
+
+// readOtherSpent returns spend recorded outside the gear ledger, or 0 when nil.
+func readOtherSpent(otherSpent func() (int, error)) (int, error) {
+	if otherSpent == nil {
+		return 0, nil
+	}
+	other, err := otherSpent()
+	if err != nil {
+		return 0, err
+	}
+	if other < 0 {
+		other = 0
+	}
+	return other, nil
 }
 
 func syncAvatarEquip(doc *fileDoc) {
@@ -188,6 +215,12 @@ func ApplyTreat(ctx context.Context, home, treatID string, now time.Time, slices
 
 // ApplyTreatWithCounter atomically spends slices for a bakery treat inside the exclusive lock.
 func ApplyTreatWithCounter(ctx context.Context, home, treatID string, now time.Time, countSlices func() (int, error)) (State, Treat, error) {
+	return ApplyTreatWithWalletCounter(ctx, home, treatID, now, countSlices, nil)
+}
+
+// ApplyTreatWithWalletCounter is ApplyTreatWithCounter with otherSpent reporting
+// slices already spent outside the gear ledger (for example cartridge expansions).
+func ApplyTreatWithWalletCounter(ctx context.Context, home, treatID string, now time.Time, countSlices func() (int, error), otherSpent func() (int, error)) (State, Treat, error) {
 	if err := ctx.Err(); err != nil {
 		return State{}, Treat{}, fmt.Errorf("gear: %w", err)
 	}
@@ -213,7 +246,11 @@ func ApplyTreatWithCounter(ctx context.Context, home, treatID string, now time.T
 		if err != nil {
 			return err
 		}
-		if slices-st.Spent < tr.Price {
+		other, err := readOtherSpent(otherSpent)
+		if err != nil {
+			return err
+		}
+		if slices-st.Spent-other < tr.Price {
 			return fmt.Errorf("%w", ErrInsufficient)
 		}
 		if doc.Treats == nil {
@@ -321,10 +358,20 @@ func readDoc(root *os.Root) (fileDoc, error) {
 	return doc, nil
 }
 
+// equipGroup is the exclusivity key for equipping: one equipped item per avatar
+// slot (hair, clothing, bottoms, neck_tattoo, held_prop). Items without a visual
+// slot fall back to one equipped item per shop category.
+func equipGroup(it Item) string {
+	if slot := SlotForItem(it.ID); slot != "" {
+		return "slot:" + slot
+	}
+	return "category:" + it.Category
+}
+
 func collapse(doc fileDoc) State {
 	st := emptyState()
 	first := map[string]int{}
-	equippedByCategory := map[string]string{}
+	equippedBySlot := map[string]string{}
 	for _, b := range doc.Buys {
 		it, err := Lookup(b.ID)
 		if err != nil {
@@ -335,15 +382,16 @@ func collapse(doc fileDoc) State {
 			st.Spent += b.Price
 		}
 		st.Owned[b.ID] = true
+		group := equipGroup(it)
 		if b.Equipped {
-			if prev, ok := equippedByCategory[it.Category]; ok && prev != b.ID {
+			if prev, ok := equippedBySlot[group]; ok && prev != b.ID {
 				st.Equipped[prev] = false
 			}
-			equippedByCategory[it.Category] = b.ID
+			equippedBySlot[group] = b.ID
 			st.Equipped[b.ID] = true
 		} else {
-			if equippedByCategory[it.Category] == b.ID {
-				delete(equippedByCategory, it.Category)
+			if equippedBySlot[group] == b.ID {
+				delete(equippedBySlot, group)
 			}
 			st.Equipped[b.ID] = false
 		}

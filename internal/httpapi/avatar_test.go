@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -677,5 +678,187 @@ func TestAvatarSpriteFallback(t *testing.T) {
 	}
 	if len(body) < 8 || string(body[:8]) != "\x89PNG\r\n\x1a\n" {
 		t.Fatal("fallback not a png")
+	}
+}
+
+func TestAvatarStateBalanceIncludesExpansionSpend(t *testing.T) {
+	ts := newTestServerWithSlices(t, 12)
+	defer ts.Close()
+
+	expand := func(path, upgrade string) {
+		t.Helper()
+		resp, err := http.Post(ts.URL+path, "application/json", bytes.NewReader([]byte(`{"upgrade":"`+upgrade+`"}`)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("expand %s %s: status %d", path, upgrade, resp.StatusCode)
+		}
+	}
+	expand("/v1/cartridges/dungeon-crawler/expand", "crypt_size")
+	expand("/v1/cartridges/hidden-mud/expand", "underground_tunnels")
+
+	readBalance := func() int {
+		t.Helper()
+		resp, err := http.Get(ts.URL + "/v1/balance")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var b struct {
+			Balance int `json:"balance"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&b); err != nil {
+			t.Fatal(err)
+		}
+		return b.Balance
+	}
+	resp, err := http.Get(ts.URL + "/v1/avatar/state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var st avatarStateJSON
+	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
+		t.Fatal(err)
+	}
+	want := readBalance()
+	if want != 6 {
+		t.Fatalf("wallet after two tier-1 expansions = %d, want 6", want)
+	}
+	if st.Ledger.BalanceSlices != want {
+		t.Fatalf("avatar state balance_slices = %d, want %d (same as /v1/balance)", st.Ledger.BalanceSlices, want)
+	}
+	if st.Ledger.LifetimeSlices != 12 {
+		t.Fatalf("lifetime slices = %d, want 12", st.Ledger.LifetimeSlices)
+	}
+}
+
+func TestGearAndTreatPurchasesRespectExpansionSpend(t *testing.T) {
+	ts := newTestServerWithSlices(t, 8)
+	defer ts.Close()
+
+	post := func(path, body string) int {
+		t.Helper()
+		resp, err := http.Post(ts.URL+path, "application/json", bytes.NewReader([]byte(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+	balance := func() int {
+		t.Helper()
+		resp, err := http.Get(ts.URL + "/v1/balance")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var b struct {
+			Balance int `json:"balance"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&b); err != nil {
+			t.Fatal(err)
+		}
+		return b.Balance
+	}
+
+	// Two tier-1 expansions cost 3 slices each: wallet 8 -> 2.
+	if code := post("/v1/cartridges/dungeon-crawler/expand", `{"upgrade":"crypt_size"}`); code != http.StatusOK {
+		t.Fatalf("expand crypt_size: status %d", code)
+	}
+	if code := post("/v1/cartridges/hidden-mud/expand", `{"upgrade":"underground_tunnels"}`); code != http.StatusOK {
+		t.Fatalf("expand underground_tunnels: status %d", code)
+	}
+	if got := balance(); got != 2 {
+		t.Fatalf("wallet after expansions = %d, want 2", got)
+	}
+
+	// Chef Hat costs 6. Lifetime (8) would cover it, the real wallet (2) cannot.
+	if code := post("/v1/gear/chef-hat", `{"equip":true}`); code != http.StatusUnprocessableEntity {
+		t.Fatalf("chef-hat purchase with wallet 2: status %d, want 422", code)
+	}
+	// Desk Rent costs 2 and fits the wallet exactly.
+	if code := post("/v1/gear/treat", `{"treat_id":"studio-tab"}`); code != http.StatusCreated {
+		t.Fatalf("studio-tab treat with wallet 2: status %d, want 201", code)
+	}
+	if got := balance(); got != 0 {
+		t.Fatalf("wallet after treat = %d, want 0", got)
+	}
+	// Frosting Refill costs 1; lifetime minus gear spend is 6, real wallet is 0.
+	if code := post("/v1/gear/treat", `{"treat_id":"frosting-refill"}`); code != http.StatusPaymentRequired {
+		t.Fatalf("frosting-refill treat with wallet 0: status %d, want 402", code)
+	}
+	if code := post("/v1/gear/buy", `{"item_id":"sparkle-tattoo"}`); code != http.StatusUnprocessableEntity {
+		t.Fatalf("sparkle-tattoo purchase with wallet 0: status %d, want 422", code)
+	}
+	if got := balance(); got != 0 {
+		t.Fatalf("wallet after rejected purchases = %d, want 0", got)
+	}
+}
+
+func TestAvatarStateEquippedItemsFollowGearState(t *testing.T) {
+	home := t.TempDir()
+	eng := realEngine(t, home)
+	cur := time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)
+	eng.SetClock(func() time.Time { return cur })
+	for i := 0; i < 12; i++ {
+		cur = cur.Add(30 * time.Minute)
+		if _, err := eng.Claim(t.Context(), fmt.Sprintf("Excellent work completing task #%d cleanly, thank you!", i+1)); err != nil {
+			t.Fatalf("claim %d: %v", i, err)
+		}
+	}
+	ts := httptest.NewServer(New(eng, "", nil).Handler())
+	defer ts.Close()
+
+	for _, id := range []string{"cozy-apron", "chef-hat"} {
+		resp, err := http.Post(ts.URL+"/v1/gear/"+id, "application/json", bytes.NewReader([]byte(`{"equip":true}`)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("buy %s: status %d", id, resp.StatusCode)
+		}
+	}
+
+	// Simulate a stale cached avatar snapshot in gear.json whose clothing slot
+	// is empty even though the Cozy Apron is equipped in gear state.
+	st, err := gear.Load(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["cozy-apron"] || !st.Equipped["chef-hat"] {
+		t.Fatalf("gear state should keep apron and hat equipped: %+v", st.Equipped)
+	}
+	av := gear.ResolveAvatar(home, st)
+	av.EquippedItems.Clothing = ""
+	if _, err := gear.ApplyAvatar(t.Context(), home, av, func() (int, error) { return 12, nil }); err != nil {
+		t.Fatalf("save stale snapshot: %v", err)
+	}
+	stale, err := gear.Load(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stale.Avatar == nil || stale.Avatar.EquippedItems.Clothing != "" {
+		t.Fatalf("expected stale snapshot with empty clothing: %+v", stale.Avatar)
+	}
+
+	resp, err := http.Get(ts.URL + "/v1/avatar/state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var got avatarStateJSON
+	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"clothing": "cozy-apron", "hair": "chef-hat"}
+	for slot, id := range want {
+		chip := got.EquippedItems[slot]
+		if chip.ID != id || chip.SKU != id || chip.Label == "" {
+			t.Fatalf("slot %s = %+v, want %s from gear state", slot, chip, id)
+		}
 	}
 }

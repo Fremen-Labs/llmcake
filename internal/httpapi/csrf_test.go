@@ -39,6 +39,7 @@ func TestWriteCSRFProtection(t *testing.T) {
 		{name: "bowl-ingredients", method: http.MethodPost, path: "/v1/bowl/ingredients", body: `{"tier":"complex","gate":"tests-green","verified":true}`},
 		{name: "bowl-bake", method: http.MethodPost, path: "/v1/bowl/bake", body: `{}`},
 		{name: "cakes", method: http.MethodPost, path: "/v1/cakes", body: mustEncodeCake(t, "csrf-tart", "CSRF tart")},
+		{name: "bots-shoutouts", method: http.MethodPost, path: "/v1/bots/shoutouts", body: `{"from_bot":"Bimble","to_bot":"Reviewer","message":"Nice catch!"}`},
 		{name: "avatar", method: http.MethodPatch, path: "/v1/avatar", body: `{"style":"voxel-art","seed":"abcd1234","profile_config":{"skin":"#f1c27d","hair":"#3b2414","bg":"#fffaf3"},"equipped_items":{"hair":"","neck_tattoo":"","clothing":"","held_prop":"","bottoms":""}}`},
 	}
 

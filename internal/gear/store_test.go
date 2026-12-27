@@ -189,3 +189,43 @@ func TestApplyConcurrentNoOverspend(t *testing.T) {
 		t.Fatal("expected at least one purchase to succeed")
 	}
 }
+
+func TestEquipOnePerSlotKeepsHatAndApron(t *testing.T) {
+	home := t.TempDir()
+	ctx := context.Background()
+	// Cozy Apron (clothing slot) and Chef Hat (hair slot) share the
+	// outfits_hats shop category but occupy different avatar slots.
+	if _, err := Apply(ctx, home, "cozy-apron", true, 30); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Apply(ctx, home, "chef-hat", true, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["cozy-apron"] || !st.Equipped["chef-hat"] {
+		t.Fatalf("chef-hat and cozy-apron should both stay equipped: %+v", st.Equipped)
+	}
+	// Two hair-slot items replace each other.
+	st, err = Apply(ctx, home, "paper-toque", true, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["paper-toque"] || st.Equipped["chef-hat"] {
+		t.Fatalf("second hair item should replace chef-hat: %+v", st.Equipped)
+	}
+	if !st.Equipped["cozy-apron"] {
+		t.Fatalf("clothing slot should be untouched by hair swap: %+v", st.Equipped)
+	}
+	// Reload from disk gives the same slot-based result.
+	st, err = Load(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["paper-toque"] || st.Equipped["chef-hat"] || !st.Equipped["cozy-apron"] {
+		t.Fatalf("reloaded state lost slot exclusivity: %+v", st.Equipped)
+	}
+	av := ResolveAvatar(home, st)
+	if av.EquippedItems.Hair != "paper-toque" || av.EquippedItems.Clothing != "cozy-apron" {
+		t.Fatalf("avatar slots mismatch: %+v", av.EquippedItems)
+	}
+}

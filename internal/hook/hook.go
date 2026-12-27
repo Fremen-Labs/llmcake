@@ -43,7 +43,15 @@ type Options struct {
 	LookupEnv func(string) string
 	Budget    time.Duration
 	Client    *http.Client
+	// LocalClaim, when set, awards the prompt in a local home directory
+	// instead of posting to the HTTP service. It returns the cake name, the
+	// spendable balance, whether that balance is known, and whether a slice
+	// was awarded.
+	LocalClaim LocalClaim
 }
+
+// LocalClaim awards one prompt without the HTTP service.
+type LocalClaim func(ctx context.Context, text string) (cake string, balance int, balanceOK bool, awarded bool)
 
 // Run reads one prompt from stdin and tries to claim a slice for it.
 // It always returns 0.
@@ -57,6 +65,14 @@ func Run(ctx context.Context, opt Options) int {
 	}
 	text := strings.TrimSpace(Prompt(raw))
 	if text == "" || len(text) > maxFeedback {
+		return 0
+	}
+	if opt.LocalClaim != nil {
+		cake, bal, found, awarded := opt.LocalClaim(ctx, text)
+		if !awarded {
+			return 0
+		}
+		printAward(opt.Stdout, oneLine(cake), bal, found)
 		return 0
 	}
 	env := ""
@@ -81,16 +97,24 @@ func Run(ctx context.Context, opt Options) int {
 	if !ok {
 		return 0
 	}
-	if bal, found := getBalance(ctx, client, base); found {
+	bal, found := getBalance(ctx, client, base)
+	printAward(opt.Stdout, cake, bal, found)
+	return 0
+}
+
+func printAward(w io.Writer, cake string, bal int, found bool) {
+	if cake == "" {
+		return
+	}
+	if found {
 		unit := "slices"
 		if bal == 1 {
 			unit = "slice"
 		}
-		fmt.Fprintf(opt.Stdout, "llmcake: awarded %s (%d %s)\n", cake, bal, unit)
-		return 0
+		fmt.Fprintf(w, "llmcake: awarded %s (%d %s)\n", cake, bal, unit)
+		return
 	}
-	fmt.Fprintf(opt.Stdout, "llmcake: awarded %s\n", cake)
-	return 0
+	fmt.Fprintf(w, "llmcake: awarded %s\n", cake)
 }
 
 // promptKeys are the payload fields hosts use for the submitted prompt, in

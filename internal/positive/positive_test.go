@@ -3,6 +3,7 @@ package positive
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"llmcake/data"
 )
@@ -53,14 +54,17 @@ func TestRefusalReasons(t *testing.T) {
 	if _, got := Normalize(strings.Repeat(" ", 300)); got != ReasonEmpty {
 		t.Fatalf("300 spaces %q", got)
 	}
-	if _, got := Normalize(strings.Repeat(" ", 1025)); got != ReasonTooLong {
+	if _, got := Normalize(strings.Repeat(" ", 1025)); got != ReasonEmpty {
 		t.Fatalf("1025 spaces %q", got)
 	}
-	if _, got := Normalize(strings.Repeat("a", 1024)); got != ReasonTooLong {
-		t.Fatalf("1024 a %q", got)
+	if _, got := Normalize(strings.Repeat("a", 2001)); got != ReasonTooLong {
+		t.Fatalf("2001 a %q", got)
 	}
-	if _, got := Normalize(strings.Repeat("a", 241)); got != ReasonTooLong {
-		t.Fatalf("241 a %q", got)
+	if got, reason := Normalize(strings.Repeat("a", 1024)); reason != "" || utf8.RuneCountInString(got) != 240 {
+		t.Fatalf("1024 a %q %q", got, reason)
+	}
+	if got, reason := Normalize(strings.Repeat("a", 241)); reason != "" || utf8.RuneCountInString(got) != 240 {
+		t.Fatalf("241 a %q %q", got, reason)
 	}
 	if _, got := Normalize(strings.Repeat("a", 240)); got != "" {
 		t.Fatalf("240 a reason %q", got)
@@ -68,11 +72,17 @@ func TestRefusalReasons(t *testing.T) {
 	if got := lex.Match(mustNorm(t, strings.Repeat("a", 240))); got != ReasonNoPhrase {
 		t.Fatalf("240 a match %q", got)
 	}
-	if _, got := Normalize("thank you\n"); got != ReasonInvalid {
-		t.Fatalf("newline %q", got)
+	if got, reason := Normalize("thank you\n"); reason != "" || got != "thank you" {
+		t.Fatalf("newline %q %q", got, reason)
 	}
-	if _, got := Normalize("thank\tyou"); got != ReasonInvalid {
-		t.Fatalf("tab %q", got)
+	if got, reason := Normalize("thank\tyou"); reason != "" || got != "thank you" {
+		t.Fatalf("tab %q %q", got, reason)
+	}
+	if got, reason := Normalize("nice work!\r\nnow please update the module"); reason != "" || got != "nice work! now please update the module" {
+		t.Fatalf("crlf %q %q", got, reason)
+	}
+	if _, got := Normalize("thank \u000byou"); got != ReasonInvalid {
+		t.Fatalf("vtab %q", got)
 	}
 	if _, got := Normalize(string([]byte{0xff})); got != ReasonInvalid {
 		t.Fatalf("utf8 %q", got)
@@ -257,4 +267,35 @@ func TestExpandedPraiseAndGuards(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDetectorAccuracyChanges(t *testing.T) {
+	lex := loadReal(t)
+	check := func(raw string, want Reason) {
+		t.Helper()
+		norm, reason := Normalize(raw)
+		if reason == "" {
+			reason = lex.Match(norm)
+		}
+		if reason != want {
+			t.Fatalf("%q got %q want %q norm %q", raw, reason, want, norm)
+		}
+	}
+	check("Wonderful!", "")
+	check("wonderful", "")
+	check("Nice work!\nNow please update the Terraform module and rerun the plan.", "")
+	check("Nice work!\tplease continue", "")
+	long := "Nice work! Now please update the Terraform module and " + strings.Repeat("then check the next service carefully. ", 12)
+	if utf8.RuneCountInString(long) <= 240 {
+		t.Fatalf("fixture too short: %d", utf8.RuneCountInString(long))
+	}
+	check(long, "")
+	check("Perfect the pipeline python code before merging.", ReasonNoPhrase)
+	check("please perfect this function", ReasonNoPhrase)
+	check("perfect our docs", ReasonNoPhrase)
+	check("perfect!", "")
+	check("That's perfect!", "")
+	check("looks perfect", "")
+	check("perfect, thanks", "")
+	check(strings.Repeat("nice ", 500), ReasonTooLong)
 }
