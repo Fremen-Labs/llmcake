@@ -76,7 +76,7 @@ func TestClaimRoutes(t *testing.T) {
 		{`{"feedback":"hello"}`, 422, "no-positive-phrase"},
 		{`{"feedback":"not thank you"}`, 422, "negated"},
 		{`{"feedback":"thanks for nothing"}`, 422, "nullified"},
-		{`{"feedback":"thank you\n"}`, 422, "invalid-characters"},
+		{`{"feedback":"thank you\u000b"}`, 422, "invalid-characters"},
 	}
 	for _, tc := range cases {
 		got := post(t, ts.URL, tc.body)

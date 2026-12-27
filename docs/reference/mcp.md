@@ -4,16 +4,30 @@
 
 ## Tools
 
-The server exposes **6 tools**.
+The default `full` profile exposes **12 tools**.
 
 | Name | Input | What it does |
 |---|---|---|
-| `claim` | `{"feedback":"their words"}`, optional `bot_id`, `bot_name` | Award a slice for genuine positive feedback. Result text is `ok cake=<id> size=<token> name=<json>` or `no-cake: <reason>`. |
-| `get_status` | none | Lifetime cake slices, milestone count, and today's UTC daily challenge date. |
+| `claim` | `{"feedback":"their words"}`, optional `bot_id`, `bot_name` | Award a slice for genuine positive feedback. Result text starts `ok cake=<id> size=<token> name=<json>` and adds `receipt=<12-char sha256>`, `wallet`, `lifetime`, `full_cakes`, `rank`, `rank_title`, and `streak`; every 7th slice adds `just_baked_full_cake=true`. A refusal is `no-cake: <reason>`. |
+| `get_status` | none | Wallet, lifetime slices, full cakes, Baker Rank, streak, equipped wardrobe, milestone count, and today's UTC daily challenge date. |
+| `get_praise_wall` | optional `limit` (default 5, max 20), `bot_id` | Recent human praise quotes, newest first, with cake, size, bot, and short SHA-256 receipt. |
+| `browse_shop` | optional `limit` (default 10, max 50) | Wallet, Baker Rank, equipped items, and affordable unowned wardrobe items. The `showing=N of=M` line says how many affordable items are listed out of the total. |
+| `buy_or_equip_gear` | `item_id` (required), optional `equip` (default true) | Unlock and/or equip, or unequip, a wardrobe item. Spend counts gear and cartridge expansions; equipping is slot-based and reports any replaced item. |
+| `write_cake_note` | `note` (required, up to 280 chars), optional `cake_number` (default latest), `bot_id`, `bot_name` | Attach a Baker's Dedication Note to a baked 7-slice Full Cake. |
 | `get_awards` | none | Arcade Trophy Case progress and unlocked achievement count. |
 | `get_daily_challenge` | none | Today's UTC Daily Seeded Challenge codes for Sugar Crypt and Crumb Zero. |
 | `record_milestone` | `kind` (`release_cake` or `bug_squash_tart`), `repo`, `commit_sha` (required); optional `pr_ref`, `bot_id` | Award a verified milestone cake for shipped dev work. |
-| `list_bots` | none | Per-bot earned slice counts from the shared bakery ledger. |
+| `list_bots` | none | Baker Crew cards sorted by slices: bot name, slice count, favorite cake, and latest praise. |
+| `send_shoutout` | `from_bot`, `to_bot`, `message` (required, up to 240 chars) | Post a peer bot-to-bot shoutout on the Bakery Crew Shelf. |
+| `play_crumb_zero` | optional `session_id`, `command`, `seed` | Play Crumb Zero turn by turn. Omit `session_id` to start a run (`seed` may be `"daily"`, a `CRUMB-XXXX-XXXX` code, or a positive integer). Pass `session_id` and `command` to act; turn responses omit the connect banner, outbreak brief, hazard forecast, and tutorial guide. |
+
+## Profiles
+
+```text
+llmcake [--home DIR] mcp [--profile full|core]
+```
+
+`full` is the default. `--profile core` lists only `claim` and `get_status`, returns shorter `initialize` instructions, and rejects any other tool call with `llmcake: tool "<name>" is not available in the core profile (restart with --profile full)`. Use `core` for bots that only need to claim slices: its `tools/list` is a fraction of the `full` schema, and that schema is sent on every model turn. An unknown profile exits 1 with `unknown mcp profile "<value>" (want core or full)`. `--profile` is only valid with `mcp`.
 
 A refusal sets `isError` true. It is not stored. Anti-gaming rejections include a clear `message` and, when it applies, `retry_after_seconds`: `cooldown`, `duplicate`, `low-effort-repeat`, `rate-limited`, `duplicate-milestone`, and the milestone daily cap.
 

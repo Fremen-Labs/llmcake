@@ -11,8 +11,12 @@ import ClaimLog from './components/ClaimLog.vue'
 import ClaimResult from './components/ClaimResult.vue'
 import CartridgeArcade from './components/CartridgeArcade.vue'
 import WardrobeShop from './components/WardrobeShop.vue'
+import FeedbackMirror from './components/FeedbackMirror.vue'
 import {
   getBalance,
+  getBots,
+  getCakesGallery,
+  getPraise,
   getBowl,
   getCakes,
   getClaims,
@@ -22,7 +26,6 @@ import {
   getGearManifest,
   patchAvatar,
   postBowlBake,
-  postBowlIngredient,
   postClaim,
   postGear,
   postTreat,
@@ -71,17 +74,19 @@ const bowlInfo = ref({
   slice_quality: 'light',
 })
 
-const selectedGate = ref('tests-green')
-const efficientWork = ref(false)
 const bowlBusy = ref(false)
 const bowlNotice = ref('')
 
-const gates = [
-  { id: 'tests-green', label: 'tests-green' },
-  { id: 'pr-merged', label: 'pr-merged' },
-  { id: 'schema-ok', label: 'schema-ok' },
-  { id: 'thumbs-up', label: 'thumbs-up' },
-]
+const cakesGallery = ref({
+  cakes: [],
+  total_full_cakes: 0,
+  current_cake_progress: 0,
+  slices_per_cake: 7,
+})
+const praiseItems = ref([])
+const praiseTotal = ref(0)
+const crewBots = ref([])
+const crewShoutouts = ref([])
 
 const avatarTick = ref(0)
 const avatarCharacters = ref([])
@@ -92,6 +97,11 @@ const treats = ref([])
 const nowMs = ref(Date.now())
 let treatTimer = null
 const wishlistId = ref('')
+const gearSlotById = ref({})
+const wishlistConfirm = ref(false)
+const treatConfirmId = ref('')
+let wishlistConfirmTimer = null
+let treatConfirmTimer = null
 const gearBusyId = ref('')
 const treatBusyId = ref('')
 const shopNotice = ref('')
@@ -134,8 +144,9 @@ const displayEquippedIds = computed(() => {
   if (!preview) {
     return equippedItems.value.map((item) => item.id)
   }
+  const group = equipGroupOf(preview)
   const merged = equippedItems.value
-    .filter((item) => item.category !== preview.category)
+    .filter((item) => equipGroupOf(item) !== group)
     .map((item) => item.id)
   merged.push(preview.id)
   return merged
@@ -159,6 +170,11 @@ const wishlistTarget = computed(() => {
   return unowned[0]
 })
 
+const wishlistIsPinned = computed(() => {
+  const target = wishlistTarget.value
+  return Boolean(target && wishlistId.value && target.id === wishlistId.value)
+})
+
 const wishlistPercent = computed(() => {
   const target = wishlistTarget.value
   if (!target || target.price <= 0) return 100
@@ -177,6 +193,22 @@ const mixingSlots = computed(() => {
   return Array.from({ length: total }, (_, idx) => idx < filled)
 })
 
+async function loadBalance() {
+  await loadEconomy()
+  loadSocialMirror()
+}
+
+function equipGroupOf(item) {
+  const slot = gearSlotById.value[item.id]
+  return slot ? 'slot:' + slot : 'category:' + item.category
+}
+
+// Item currently worn in the same avatar slot (or category fallback) as item.
+function replacedByEquip(item) {
+  const group = equipGroupOf(item)
+  return gearItems.value.find((other) => other.equipped && other.id !== item.id && equipGroupOf(other) === group) || null
+}
+
 async function loadEconomy() {
   try {
     const [bal, gear, bowl] = await Promise.all([getBalance(), getGear(), getBowl()])
@@ -188,7 +220,12 @@ async function loadEconomy() {
     bowlInfo.value = bowl
     avatarTick.value += 1
     try {
-      await getGearCatalog()
+      const catalog = await getGearCatalog()
+      const slots = {}
+      for (const item of Array.isArray(catalog.items) ? catalog.items : []) {
+        if (item && item.id && item.slot) slots[item.id] = item.slot
+      }
+      gearSlotById.value = slots
     } catch {
       // Catalog is metadata; the shop still uses GET /v1/gear.
     }
@@ -207,6 +244,24 @@ async function loadEconomy() {
     }
   } catch {
     // Keep bench usable even if economy fails temporarily.
+  }
+}
+
+async function loadSocialMirror() {
+  try {
+    const [gal, pr, botsRes] = await Promise.all([
+      getCakesGallery(),
+      getPraise(8),
+      getBots(),
+    ])
+    if (!alive) return
+    cakesGallery.value = gal
+    praiseItems.value = pr.praise || []
+    praiseTotal.value = pr.total || 0
+    crewBots.value = botsRes.bots || []
+    crewShoutouts.value = botsRes.shoutouts || []
+  } catch {
+    // Non-fatal: keep previous social mirror snapshot.
   }
 }
 
@@ -282,28 +337,6 @@ async function onGive(feedback) {
   feedbackPending.value = false
 }
 
-async function onAddIngredient(tier) {
-  if (bowlBusy.value) return
-  bowlBusy.value = true
-  bowlNotice.value = ''
-  const outcome = await postBowlIngredient({
-    tier,
-    gate: selectedGate.value,
-    verified: true,
-    efficient: efficientWork.value,
-    looped: false,
-  })
-  if (!alive) return
-  bowlBusy.value = false
-  if (!outcome.ok || !outcome.bowl) {
-    bowlNotice.value = outcome.reason || 'Could not add ingredient right now.'
-    return
-  }
-  bowlInfo.value = outcome.bowl
-  const label = tier === 'light' ? 'Flour (+1)' : tier === 'medium' ? 'Sugar & Eggs (+2)' : 'Frosting & Candle (+3)'
-  bowlNotice.value = `Dropped ${label} via ${selectedGate.value}!`
-}
-
 async function onBakeBowl() {
   if (bowlBusy.value || !bowlInfo.value.ready_to_bake) return
   bowlBusy.value = true
@@ -328,6 +361,7 @@ async function onGearAction(item) {
   gearBusyId.value = item.id
   shopNotice.value = ''
   const nextEquip = item.owned ? !item.equipped : true
+  const replaced = nextEquip ? replacedByEquip(item) : null
   const outcome = await postGear(item.id, nextEquip)
   if (!alive) return
   gearBusyId.value = ''
@@ -342,9 +376,10 @@ async function onGearAction(item) {
     return
   }
   celebrateToken.value += 1
+  const replacedSuffix = replaced ? ` (replaced ${replaced.name})` : ''
   shopNotice.value = item.owned
-    ? (nextEquip ? `Equipped ${item.name}!` : `Unequipped ${item.name}.`)
-    : `Unlocked and equipped ${item.name}!`
+    ? (nextEquip ? `Equipped ${item.name}${replacedSuffix}.` : `Unequipped ${item.name}.`)
+    : `Unlocked and equipped ${item.name}${replacedSuffix}!`
   await loadEconomy()
   await syncAvatarFromGear()
 }
@@ -390,6 +425,50 @@ async function pickCharacter(id) {
   if (!outcome.ok) return
   avatarCharacter.value = id
   avatarTick.value += 1
+}
+
+function clearTreatConfirm() {
+  treatConfirmId.value = ''
+  if (treatConfirmTimer !== null) {
+    globalThis.clearTimeout(treatConfirmTimer)
+    treatConfirmTimer = null
+  }
+}
+
+function clearWishlistConfirm() {
+  wishlistConfirm.value = false
+  if (wishlistConfirmTimer !== null) {
+    globalThis.clearTimeout(wishlistConfirmTimer)
+    wishlistConfirmTimer = null
+  }
+}
+
+function onWishlistUnlockClick(item) {
+  if (!wishlistConfirm.value) {
+    wishlistConfirm.value = true
+    if (wishlistConfirmTimer !== null) globalThis.clearTimeout(wishlistConfirmTimer)
+    wishlistConfirmTimer = globalThis.setTimeout(() => {
+      wishlistConfirm.value = false
+      wishlistConfirmTimer = null
+    }, 4000)
+    return
+  }
+  clearWishlistConfirm()
+  onGearAction(item)
+}
+
+function onTreatClick(treat) {
+  if (treatConfirmId.value !== treat.id) {
+    clearTreatConfirm()
+    treatConfirmId.value = treat.id
+    treatConfirmTimer = globalThis.setTimeout(() => {
+      treatConfirmId.value = ''
+      treatConfirmTimer = null
+    }, 4000)
+    return
+  }
+  clearTreatConfirm()
+  onActivateTreat(treat)
 }
 
 async function onActivateTreat(treat) {
@@ -462,6 +541,9 @@ function connectEvents() {
       loadEconomy()
       if (payload.kind === 'claim' || payload.kind === 'bowl') {
         loadClaims()
+        loadSocialMirror()
+      } else if (payload.kind === 'cake_note' || payload.kind === 'shoutout') {
+        loadSocialMirror()
       }
       const isRecentLocal = Date.now() - lastLocalAwardAt < 1800
       if (payload.cake_name && !isRecentLocal) {
@@ -497,7 +579,7 @@ async function onShuffleLook() {
   try {
     const byCat = new Map()
     for (const item of ownedItems.value) {
-      const cat = item.category || 'other'
+      const cat = equipGroupOf(item)
       if (!byCat.has(cat)) byCat.set(cat, [])
       byCat.get(cat).push(item)
     }
@@ -548,6 +630,7 @@ onMounted(() => {
 
   globalThis.addEventListener('popstate', onPopState)
   loadEconomy()
+  loadSocialMirror()
   loadClaims()
   loadCakes()
   connectEvents()
@@ -573,6 +656,8 @@ onUnmounted(() => {
     globalThis.clearInterval(treatTimer)
     treatTimer = null
   }
+  clearTreatConfirm()
+  clearWishlistConfirm()
 
   alive = false
   globalThis.removeEventListener('popstate', onPopState)
@@ -712,48 +797,73 @@ onUnmounted(() => {
             </button>
           </div>
         </div>
-        <CakeMascot
-          :active-treat-ids="activeTreatIds"
-          :celebrate-token="celebrateToken"
-          :preview-name="previewItem ? previewItem.name : ''"
-          :wishlist-name="wishlistTarget ? wishlistTarget.name : ''"
-        />
-        <AgentAvatar
-          :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
-          :animations="currentAvatar ? currentAvatar.animations : null"
-          :bounds="currentAvatar ? currentAvatar.bounds : null"
-          :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
-          :cache-key="avatarTick"
-          :celebrate-token="celebrateToken"
-          :character="avatarCharacter"
-          cycle-on-hover
-          :equipped-ids="displayEquippedIds"
-          :gear-items="displayGearItems"
-          :treat-ids="activeTreatIds"
-        />
-        <label
-          v-if="avatarCharacters.length"
-          class="avatar-picker"
-        >
-          Character
-          <select
-            data-testid="avatar-character"
-            :value="avatarCharacter"
-            @change="onPickCharacter"
+        <div class="stage-figures">
+          <div
+            class="stage-figure stage-figure-mascot"
+            data-testid="cake-mascot-figure"
           >
-            <option
-              v-for="row in avatarCharacters"
-              :key="row.id"
-              :value="row.id"
+            <p class="stage-figure-label">
+              Cake Mascot
+            </p>
+            <p class="stage-figure-note">
+              Your wardrobe dresses the Cake Mascot.
+            </p>
+            <CakeMascot
+              :active-treat-ids="activeTreatIds"
+              :celebrate-token="celebrateToken"
+              :equipped-ids="displayEquippedIds"
+              :preview-name="previewItem ? previewItem.name : ''"
+              :wishlist-name="wishlistTarget ? wishlistTarget.name : ''"
+            />
+          </div>
+          <div
+            class="stage-figure stage-figure-character"
+            data-testid="pixel-character-figure"
+          >
+            <p class="stage-figure-label">
+              Pixel Character
+            </p>
+            <p class="stage-figure-note">
+              Profile / Arcade Sprite
+            </p>
+            <AgentAvatar
+              :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
+              :animations="currentAvatar ? currentAvatar.animations : null"
+              :bounds="currentAvatar ? currentAvatar.bounds : null"
+              :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
+              :cache-key="avatarTick"
+              :celebrate-token="celebrateToken"
+              :character="avatarCharacter"
+              cycle-on-hover
+              :equipped-ids="displayEquippedIds"
+              :gear-items="displayGearItems"
+              :treat-ids="activeTreatIds"
+            />
+            <label
+              v-if="avatarCharacters.length"
+              class="avatar-picker"
             >
-              {{ row.display_name }}
-            </option>
-          </select>
-        </label>
-        <a
-          class="avatar-library-link"
-          href="/app/avatars"
-        >Browse avatar library</a>
+              Pixel Character · Profile / Arcade Sprite
+              <select
+                data-testid="avatar-character"
+                :value="avatarCharacter"
+                @change="onPickCharacter"
+              >
+                <option
+                  v-for="row in avatarCharacters"
+                  :key="row.id"
+                  :value="row.id"
+                >
+                  {{ row.display_name }}
+                </option>
+              </select>
+            </label>
+          </div>
+          <a
+            class="avatar-library-link"
+            href="/app/avatars"
+          >Browse avatar library</a>
+        </div>
       </section>
     </header>
 
@@ -797,7 +907,7 @@ onUnmounted(() => {
         <article class="arcade-card bowl-card">
           <div class="card-head">
             <p class="eyebrow">
-              Mixing Bowl · Weekly Rollup
+              Full Cake Counter · Weekly Rollup
             </p>
             <span class="badge-gold">
               {{ balanceInfo.cake_progress }}/{{ balanceInfo.slices_per_cake }} slices
@@ -838,52 +948,26 @@ onUnmounted(() => {
             <span class="ing-pill">Frosting: <strong>{{ bowlInfo.counts.frosting }}</strong></span>
           </div>
 
-          <div class="gate-row">
-            <span class="gate-label">Gate:</span>
-            <button
-              v-for="g in gates"
-              :key="g.id"
-              :class="['gate-pill', { active: selectedGate === g.id }]"
-              type="button"
-              @click="selectedGate = g.id"
-            >
-              {{ g.label }}
-            </button>
-            <button
-              :aria-pressed="efficientWork"
-              :class="['gate-pill gate-gold', { active: efficientWork }]"
-              type="button"
-              @click="efficientWork = !efficientWork"
-            >
-              {{ efficientWork ? '★ Efficient' : '☆ Efficient' }}
-            </button>
-          </div>
+          <p
+            class="card-sub bowl-monitor-note"
+            data-testid="bowl-monitor-note"
+          >
+            Status monitor only. Ingredients are dropped by verified-work hooks and automation
+            (tests green, PR merged, schema checks, thumbs-up), never by clicking in the browser.
+          </p>
+          <details
+            class="bowl-snippet"
+            data-testid="bowl-hook-snippet"
+          >
+            <summary>Verified-gate snippet for hooks / automation</summary>
+            <pre><code>curl -s -X POST http://127.0.0.1:8787/v1/bowl/ingredients \
+  -H 'Content-Type: application/json' \
+  -d '{"tier":"complex","gate":"tests-green","verified":true,"efficient":false,"looped":false}'
+# tier: light (Flour, 1pt) | medium (Sugar &amp; Eggs, 2pt) | complex (Frosting &amp; Candle, 3pt)
+# gate: tests-green | pr-merged | schema-ok | thumbs-up</code></pre>
+          </details>
 
           <div class="bowl-actions">
-            <button
-              :disabled="bowlBusy"
-              class="arcade-btn btn-secondary btn-sm"
-              type="button"
-              @click="onAddIngredient('light')"
-            >
-              + Flour (1pt)
-            </button>
-            <button
-              :disabled="bowlBusy"
-              class="arcade-btn btn-cyan btn-sm"
-              type="button"
-              @click="onAddIngredient('medium')"
-            >
-              + Sugar &amp; Eggs (2pt)
-            </button>
-            <button
-              :disabled="bowlBusy"
-              class="arcade-btn btn-gold btn-sm"
-              type="button"
-              @click="onAddIngredient('complex')"
-            >
-              + Frosting &amp; Candle (3pt)
-            </button>
             <button
               :class="['arcade-btn btn-sm', bowlInfo.ready_to_bake ? 'btn-primary' : 'btn-muted']"
               :disabled="bowlBusy || !bowlInfo.ready_to_bake"
@@ -905,11 +989,14 @@ onUnmounted(() => {
 
         <article class="arcade-card wishlist-card">
           <div class="card-head">
-            <p class="eyebrow">
-              Pinned Wishlist
+            <p
+              class="eyebrow"
+              data-testid="wishlist-eyebrow"
+            >
+              {{ wishlistIsPinned ? 'Pinned Wishlist' : 'Suggested Next Unlock' }}
             </p>
             <button
-              v-if="wishlistId"
+              v-if="wishlistIsPinned"
               class="link-btn"
               type="button"
               @click="onPinWishlist('')"
@@ -961,9 +1048,10 @@ onUnmounted(() => {
                 v-if="wishlistRemaining === 0 && balanceInfo.baker_rank >= wishlistTarget.min_rank"
                 class="arcade-btn btn-primary btn-sm"
                 type="button"
-                @click="onGearAction(wishlistTarget)"
+                @blur="clearWishlistConfirm"
+                @click="onWishlistUnlockClick(wishlistTarget)"
               >
-                Unlock Now
+                {{ wishlistConfirm ? `Confirm · ${wishlistTarget.price} ${wishlistTarget.price === 1 ? 'slice' : 'slices'}` : 'Unlock Now' }}
               </button>
             </div>
           </template>
@@ -986,6 +1074,7 @@ onUnmounted(() => {
       </p>
 
       <WardrobeShop
+        :slot-by-id="gearSlotById"
         :baker-rank="balanceInfo.baker_rank"
         :balance="balanceInfo.balance"
         :busy-id="gearBusyId"
@@ -1041,14 +1130,25 @@ onUnmounted(() => {
                 :class="['arcade-btn btn-sm', balanceInfo.balance >= tr.price ? 'btn-gold' : 'btn-muted']"
                 :disabled="treatBusyId === tr.id || balanceInfo.balance < tr.price"
                 type="button"
-                @click="onActivateTreat(tr)"
+                @blur="treatConfirmId === tr.id && clearTreatConfirm()"
+                @click="onTreatClick(tr)"
               >
-                {{ treatBusyId === tr.id ? 'Working…' : (tr.active ? 'Extend' : 'Activate') }}
+                {{ treatBusyId === tr.id ? 'Working…' : (treatConfirmId === tr.id ? `Confirm · ${tr.price} ${tr.price === 1 ? 'slice' : 'slices'}` : (tr.active ? 'Extend' : 'Activate')) }}
               </button>
             </div>
           </article>
         </div>
       </section>
+
+      <FeedbackMirror
+        :bots="crewBots"
+        :gallery="cakesGallery"
+        :praise="praiseItems"
+        :praise-total="praiseTotal"
+        :shoutouts="crewShoutouts"
+        @refresh="loadSocialMirror"
+        @toast="showLiveToast"
+      />
 
       <ClaimForm
         :clear-token="clearToken"

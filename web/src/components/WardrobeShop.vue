@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 
 const props = defineProps({
   items: {
@@ -21,6 +21,10 @@ const props = defineProps({
   busyId: {
     type: String,
     default: '',
+  },
+  slotById: {
+    type: Object,
+    default: () => ({}),
   },
 })
 
@@ -55,11 +59,59 @@ function canAfford(item) {
   return props.balance >= item.price
 }
 
+const confirmId = ref('')
+let confirmTimer = null
+
+function clearConfirm() {
+  confirmId.value = ''
+  if (confirmTimer !== null) {
+    globalThis.clearTimeout(confirmTimer)
+    confirmTimer = null
+  }
+}
+
+// Two-click purchase: first click arms "Confirm · N slices", second click buys.
+// Equip/unequip of owned items is free and stays single-click.
+function onPrimaryClick(item) {
+  if (item.owned) {
+    emit('action', item)
+    return
+  }
+  if (confirmId.value !== item.id) {
+    clearConfirm()
+    confirmId.value = item.id
+    confirmTimer = globalThis.setTimeout(() => {
+      confirmId.value = ''
+      confirmTimer = null
+    }, 4000)
+    return
+  }
+  clearConfirm()
+  emit('action', item)
+}
+
+function slotLabel(item) {
+  const slot = props.slotById[item.id]
+  const labels = {
+    hair: 'Hat / Hair',
+    clothing: 'Outfit',
+    bottoms: 'Bottoms',
+    neck_tattoo: 'Tattoo',
+    held_prop: 'Held Prop',
+  }
+  return slot && labels[slot] ? labels[slot] : ''
+}
+
+onUnmounted(() => {
+  clearConfirm()
+})
+
 function primaryButtonText(item) {
   if (props.busyId === item.id) return 'Working…'
   if (item.owned) return item.equipped ? 'Unequip' : 'Equip'
   if (isRankLocked(item)) return `Rank ${item.min_rank} Locked`
   if (!canAfford(item)) return `Need ${item.price - props.balance} more`
+  if (confirmId.value === item.id) return `Confirm · ${item.price} ${item.price === 1 ? 'slice' : 'slices'}`
   return `Buy · ${item.price} ${item.price === 1 ? 'slice' : 'slices'}`
 }
 </script>
@@ -75,10 +127,11 @@ function primaryButtonText(item) {
           Agent Wardrobe &amp; Shop
         </p>
         <h2 id="wardrobe-heading">
-          Dress Up Your Agent
+          Dress the Cake Mascot
         </h2>
         <p class="tryon-hint">
-          Hover or focus any item to try it on live.
+          Wardrobe gear is worn by the Cake Mascot. Hover or focus any item to try it on live.
+          One item per slot: a new hat replaces the current hat, but hats and outfits stay on together.
         </p>
       </div>
       <div
@@ -127,6 +180,12 @@ function primaryButtonText(item) {
           >
             Rank {{ item.min_rank }}+
           </span>
+          <span
+            v-if="slotLabel(item)"
+            class="rank-chip slot-chip"
+          >
+            {{ slotLabel(item) }}
+          </span>
         </div>
 
         <h3 class="shop-card-title">
@@ -155,10 +214,12 @@ function primaryButtonText(item) {
               item.owned
                 ? (item.equipped ? 'btn-secondary' : 'btn-cyan')
                 : (isRankLocked(item) || !canAfford(item) ? 'btn-muted' : 'btn-primary'),
+              { 'is-confirm': !item.owned && confirmId === item.id },
             ]"
             :disabled="busyId === item.id || (!item.owned && (isRankLocked(item) || !canAfford(item)))"
             type="button"
-            @click="emit('action', item)"
+            @blur="confirmId === item.id && clearConfirm()"
+            @click="onPrimaryClick(item)"
           >
             {{ primaryButtonText(item) }}
           </button>

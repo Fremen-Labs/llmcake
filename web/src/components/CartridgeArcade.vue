@@ -58,10 +58,58 @@ const cryptDifficulties = [
   { id: 'casual', label: 'Casual', mult: '0.75x' },
   { id: 'standard', label: 'Standard', mult: '1x' },
   { id: 'nightmare', label: 'Nightmare', mult: '1.5x' },
+  { id: 'burnt_batch', label: 'Burnt Batch', mult: '2x' },
 ]
 function cryptDifficultyPayload() {
   return hardcoreEnabled.value ? 'burnt_batch' : cryptDifficulty.value
 }
+function cryptDifficultyActive(id) {
+  if (hardcoreEnabled.value || cryptDifficulty.value === 'burnt_batch') return id === 'burnt_batch'
+  return cryptDifficulty.value === id
+}
+function pickCryptDifficulty(id) {
+  cryptDifficulty.value = id
+  if (id !== 'burnt_batch') hardcoreEnabled.value = false
+}
+
+const expansionToast = ref('')
+let expansionToastTimer = null
+const expandConfirmKey = ref('')
+let expandConfirmTimer = null
+
+function clearExpandConfirm() {
+  expandConfirmKey.value = ''
+  if (expandConfirmTimer !== null) {
+    globalThis.clearTimeout(expandConfirmTimer)
+    expandConfirmTimer = null
+  }
+}
+
+// Two-click confirmation for spending slices on an expansion tier.
+function confirmExpand(key, run) {
+  if (expandConfirmKey.value !== key) {
+    clearExpandConfirm()
+    expandConfirmKey.value = key
+    expandConfirmTimer = globalThis.setTimeout(() => {
+      expandConfirmKey.value = ''
+      expandConfirmTimer = null
+    }, 4000)
+    return
+  }
+  clearExpandConfirm()
+  run()
+}
+
+function showExpansionToast(game, track) {
+  const tier = track && typeof track.tier === 'number' ? track.tier : ''
+  expansionToast.value = `🎉 ${game} expansion unlocked: ${track ? track.name : 'track'}${tier !== '' ? ' · Tier ' + tier : ''}! It applies starting on your next run.`
+  if (expansionToastTimer !== null) globalThis.clearTimeout(expansionToastTimer)
+  expansionToastTimer = globalThis.setTimeout(() => {
+    expansionToast.value = ''
+    expansionToastTimer = null
+  }, 6000)
+}
+
 const activeReplay = ref(null)
 const autoDelveBusy = ref(false)
 
@@ -245,6 +293,8 @@ async function onExpandMud(track) {
     chiptune.playSFX('level_up')
     walletBalance.value = res.data.wallet_balance ?? walletBalance.value
     mudExpansionTracks.value = res.data.mud_expansion_tracks || []
+    showExpansionToast('Crumb Zero', mudExpansionTracks.value.find((t) => t.id === track.id))
+    emit('balance-changed')
     loadAwards()
   loadV6Panels()
   } finally {
@@ -264,6 +314,7 @@ async function onExpandDungeon(track) {
     chiptune.playSFX('level_up')
     walletBalance.value = res.data.wallet_balance
     expansionTracks.value = res.data.expansion_tracks || []
+    showExpansionToast('Sugar Crypt', expansionTracks.value.find((t) => t.id === track.id))
     loadAwards()
     emit('balance-changed')
   } finally {
@@ -404,6 +455,8 @@ onMounted(async () => {
 onUnmounted(() => {
   globalThis.window.removeEventListener('keydown', onGlobalKeyDown)
   chiptune.stopTrack()
+  clearExpandConfirm()
+  if (expansionToastTimer !== null) globalThis.clearTimeout(expansionToastTimer)
 })
 </script>
 
@@ -452,19 +505,13 @@ onUnmounted(() => {
             :key="d.id"
             type="button"
             role="radio"
-            :aria-checked="!hardcoreEnabled && cryptDifficulty === d.id"
-            :class="['crypt-diff-btn', 'diff-' + d.id, { active: !hardcoreEnabled && cryptDifficulty === d.id }]"
+            :aria-checked="cryptDifficultyActive(d.id)"
+            :class="['crypt-diff-btn', 'diff-' + d.id, { active: cryptDifficultyActive(d.id) }]"
             :data-testid="'crypt-difficulty-' + d.id"
-            :disabled="hardcoreEnabled"
-            @click="cryptDifficulty = d.id"
+            @click="pickCryptDifficulty(d.id)"
           >
             {{ d.label }} <small>{{ d.mult }}</small>
           </button>
-          <span
-            v-if="hardcoreEnabled"
-            class="crypt-diff-burnt"
-            data-testid="crypt-difficulty-burnt"
-          >Burnt Batch 2x</span>
         </div>
 
         <button
@@ -495,6 +542,15 @@ onUnmounted(() => {
       data-testid="secret-mud-banner"
     >
       {{ secretToast }}
+    </p>
+    <p
+      v-if="expansionToast"
+      aria-live="polite"
+      class="expansion-toast"
+      data-testid="expansion-toast"
+      role="status"
+    >
+      {{ expansionToast }}
     </p>
     <p
       v-if="error"
@@ -634,7 +690,7 @@ onUnmounted(() => {
             <span class="badge-gold">{{ walletBalance }} slices available</span>
           </div>
           <p class="card-sub">
-            Permanently grow Sugar Crypt with bigger procedural chambers, deadlier Sisyphean baddies, and richer awards. Spending wallet slices never reduces lifetime unlocks or cake attribution.
+            Permanently grow Sugar Crypt with bigger procedural chambers, deadlier Sisyphean baddies, and richer awards. Spending wallet slices never reduces lifetime unlocks or cake attribution. New tiers apply starting on your next run.
           </p>
           <div class="expansion-grid">
             <article
@@ -661,16 +717,23 @@ onUnmounted(() => {
               </p>
               <button
                 :disabled="tr.tier >= tr.max_tier || walletBalance < tr.next_cost || expandBusyId === tr.id"
+                :class="['arcade-btn', 'btn-sm', expandConfirmKey === 'dungeon:' + tr.id ? 'btn-gold is-confirm' : 'btn-secondary']"
                 :data-testid="'expand-btn-' + tr.id"
-                class="arcade-btn btn-secondary btn-sm"
                 type="button"
-                @click="onExpandDungeon(tr)"
+                @blur="expandConfirmKey === 'dungeon:' + tr.id && clearExpandConfirm()"
+                @click="confirmExpand('dungeon:' + tr.id, () => onExpandDungeon(tr))"
               >
                 <template v-if="tr.tier >= tr.max_tier">
                   MAX TIER ({{ tr.max_tier }}/{{ tr.max_tier }})
                 </template>
                 <template v-else-if="expandBusyId === tr.id">
                   Expanding…
+                </template>
+                <template v-else-if="expandConfirmKey === 'dungeon:' + tr.id">
+                  Confirm · {{ tr.next_cost }} {{ tr.next_cost === 1 ? 'slice' : 'slices' }}
+                </template>
+                <template v-else-if="expandConfirmKey === 'mud:' + tr.id">
+                  Confirm · {{ tr.next_cost }} {{ tr.next_cost === 1 ? 'slice' : 'slices' }}
                 </template>
                 <template v-else>
                   Expand → Tier {{ tr.tier + 1 }} ({{ tr.next_cost }} slices)
@@ -691,7 +754,7 @@ onUnmounted(() => {
             <span class="badge-gold">{{ walletBalance }} slices available</span>
           </div>
           <p class="card-sub">
-            Permanently expand The Bakery Below: Crumb Zero with new Outer Districts on the live ASCII map, advanced Fortress Blueprints, and a Survivor Network.
+            Permanently expand The Bakery Below: Crumb Zero with new Outer Districts on the live ASCII map, advanced Fortress Blueprints, and a Survivor Network. New tiers apply starting on your next run.
           </p>
           <div class="expansion-grid">
             <article
@@ -718,16 +781,23 @@ onUnmounted(() => {
               </p>
               <button
                 :disabled="tr.tier >= tr.max_tier || walletBalance < tr.next_cost || expandBusyId === tr.id"
+                :class="['arcade-btn', 'btn-sm', expandConfirmKey === 'mud:' + tr.id ? 'btn-gold is-confirm' : 'btn-secondary']"
                 :data-testid="'mud-expand-btn-' + tr.id"
-                class="arcade-btn btn-secondary btn-sm"
                 type="button"
-                @click="onExpandMud(tr)"
+                @blur="expandConfirmKey === 'mud:' + tr.id && clearExpandConfirm()"
+                @click="confirmExpand('mud:' + tr.id, () => onExpandMud(tr))"
               >
                 <template v-if="tr.tier >= tr.max_tier">
                   MAX TIER ({{ tr.max_tier }}/{{ tr.max_tier }})
                 </template>
                 <template v-else-if="expandBusyId === tr.id">
                   Expanding…
+                </template>
+                <template v-else-if="expandConfirmKey === 'dungeon:' + tr.id">
+                  Confirm · {{ tr.next_cost }} {{ tr.next_cost === 1 ? 'slice' : 'slices' }}
+                </template>
+                <template v-else-if="expandConfirmKey === 'mud:' + tr.id">
+                  Confirm · {{ tr.next_cost }} {{ tr.next_cost === 1 ? 'slice' : 'slices' }}
                 </template>
                 <template v-else>
                   Expand → Tier {{ tr.tier + 1 }} ({{ tr.next_cost }} slices)

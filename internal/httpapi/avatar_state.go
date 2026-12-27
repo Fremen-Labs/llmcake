@@ -109,7 +109,11 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 		return avatarStateJSON{}, err
 	}
 	av := gear.ResolveAvatar(s.backend.Home(), gst)
-	bal := buildBalance(list.Records, gst.Spent, time.Now())
+	cartSpent, err := s.cartridges.Store().ExpansionSpent()
+	if err != nil {
+		return avatarStateJSON{}, err
+	}
+	bal := buildBalance(list.Records, gst.Spent+cartSpent, time.Now())
 	char := avatarStateCharacter{ID: av.Character, DisplayName: sanitizeDisplayName(av.Character)}
 	var anims map[string]data.AvatarClip
 	var offsets map[string]data.AvatarAnchorNudge
@@ -135,9 +139,12 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 		}
 		treats = append(treats, avatarStateTreat{ID: tr.ID, Name: tr.Name, ExpiresUnixMs: tr.ExpiresUnixMs})
 	}
+	worn := gear.EquippedItemsFromState(gst)
 	equipped := map[string]avatarStateChip{}
 	for _, slot := range gear.AvatarSlots {
-		id := slotValue(av.EquippedItems, slot)
+		// Gear state is authoritative; the cached avatar snapshot in gear.json
+		// can hold stale (empty) slots.
+		id := slotValue(worn, slot)
 		chip := avatarStateChip{Slot: slot}
 		if id != "" {
 			chip.ID = id
