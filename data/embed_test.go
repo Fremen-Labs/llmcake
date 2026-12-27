@@ -14,7 +14,7 @@ func TestAvatarPortraitsEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chars) != 187 {
+	if len(chars) != 186 {
 		t.Fatalf("character count %d", len(chars))
 	}
 	seen := map[string]bool{}

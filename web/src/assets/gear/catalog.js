@@ -427,12 +427,26 @@ function findEyes(data, w, h, full, bh) {
   const same = pairs.filter((pair) => Math.abs(pair.ey - topY) <= 3)
   same.sort((a, b) => a.gap - b.gap || Math.abs((a.left.cx + a.right.cx) / 2 - cx) - Math.abs((b.left.cx + b.right.cx) / 2 - cx))
   const pick = same[0]
+  if (!standardEyePair(pick.left, pick.right, pick.gap)) return null
   return {
     minx: pick.left.minx,
     maxx: pick.right.maxx,
     miny: Math.min(pick.left.miny, pick.right.miny),
     maxy: Math.max(pick.left.maxy, pick.right.maxy),
   }
+}
+
+function standardEyePair(left, right, gap) {
+  const lw = left.maxx - left.minx + 1
+  const rw = right.maxx - right.minx + 1
+  const lh = left.maxy - left.miny + 1
+  const rh = right.maxy - right.miny + 1
+  if (lw < 2 || lw > 6 || rw < 2 || rw > 6) return false
+  if (lh < 2 || lh > 6 || rh < 2 || rh > 6) return false
+  if (Math.abs(lw - rw) > 1 || Math.abs(lh - rh) > 1) return false
+  if (gap < 8 || gap > 16) return false
+  const span = right.maxx - left.minx + 1
+  return span >= 14 && span <= 26
 }
 
 function glassesFitFromEyes(eyes) {
@@ -736,6 +750,8 @@ const TOP_SKUS = { 'cozy-apron': true, 'strawberry-bomber': true, 'jean-vest': t
 const VEST_APRON_SKUS = { 'cozy-apron': true, 'jean-vest': true, 'puffer-vest': true, pinafore: true, 'overalls-bib': true }
 const COAT_SKUS = { 'strawberry-bomber': true, 'work-shirt': true, hoodie: true, cardigan: true, 'baker-coat': true, raincoat: true, 'varsity-letter': true, 'trench-coat': true }
 const BOTTOM_SKUS = { 'cargo-pants': true, 'pleated-skirt': true, 'cozy-joggers': true, 'apron-skirt': true, 'jean-shorts': true, 'baker-trousers': true, 'track-pants': true, 'overall-pants': true, 'denim-skirt': true, 'tennis-skirt': true, 'cargo-shorts': true, 'painter-pants': true, 'tutu': true, 'culottes': true, 'skater-skirt': true, 'wide-leg-jeans': true, 'maxi-skirt': true }
+const TATTOO_SKUS = { 'sparkle-tattoo': true, 'crumb-tattoo': true, 'pixel-heart-tattoo': true, 'arcade-sleeve-tattoo': true, 'sprinkle-mark': true, 'star-stamp': true, 'whisk-tattoo': true, 'controller-tattoo': true, 'doughnut-crest': true, 'arcade-cuff': true, 'rolling-pin-sleeve': true, 'frosting-sleeve': true }
+const TATTOO_CHEST = 0.52
 const GARMENT_CONTENT = {
   'chef-hat': { x: 6, y: 6, w: 20, h: 16 },
   'studio-headphones': { x: 1, y: 9, w: 30, h: 11 },
@@ -799,6 +815,20 @@ function pctNum(value) {
   return value ? parseFloat(value) : 0
 }
 
+function tattooFit(fit) {
+  const neck = fit && fit.neck
+  if (!neck) return null
+  let top = pctNum(neck.top)
+  const glasses = fit.glasses
+  if (glasses && glasses.top && glasses.height) {
+    const glassesH = pctNum(glasses.height)
+    top = Math.max(top, pctNum(glasses.top) + glassesH + Math.max(6, glassesH))
+  } else if (boundsOK(fit)) {
+    top = Math.max(top, pxToPct(fit.min_y) + fit.height_ratio * 100 * TATTOO_CHEST)
+  }
+  return { ...neck, top: `${top}%` }
+}
+
 function fitForSku(sku, slot, fit) {
   if (!fit || !fit.head) return null
   if (HEAD_SKUS[sku] && fit.head) return fit.head
@@ -807,6 +837,7 @@ function fitForSku(sku, slot, fit) {
   if (sku === 'cape' && fit.cape) return fit.cape
   if (TOP_SKUS[sku] && fit.clothing) return fit.clothing
   if (BOTTOM_SKUS[sku] && fit.feet) return fit.feet
+  if (TATTOO_SKUS[sku]) return tattooFit(fit)
   return slot && fit[slot] ? fit[slot] : null
 }
 

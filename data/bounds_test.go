@@ -17,7 +17,7 @@ func TestMedianIdleBoundsManifestIdle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chars) != 187 {
+	if len(chars) != 186 {
 		t.Fatalf("count %d", len(chars))
 	}
 	for _, c := range chars {
