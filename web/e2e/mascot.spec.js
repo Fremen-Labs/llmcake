@@ -88,7 +88,7 @@ test('/app/ renders the cake mascot with no runtime errors and hover try-on work
 test('/ renders the landing cake mascot with no runtime errors', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(`${ctx.origin}/`)
-  await expectVisibleMascot(page, 'svg[aria-label^="Living three-tier birthday cake mascot"]')
+  await expectVisibleMascot(page, 'img[alt^="Bouncing voxel birthday cake mascot"]')
   await expect(page.getByTestId('agent-avatar')).toBeVisible()
   await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'idle')
   const siteOptions = await page.request.get(`${ctx.origin}/v1/avatar/options`)
