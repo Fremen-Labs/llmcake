@@ -457,7 +457,7 @@ func buildTown(attributed []cartridge.AttributedCake, exp cartridge.MUDExpansion
 			Description: fmt.Sprintf("Shattered display glass and half-eaten trays of %s cover the floor. An overturned tin of 'ACME RAT POISON (EXP. 1998)' lies beside the mixing bowl.", wing.CakeName),
 			Exits:       map[string]string{"north": "clinic", "east": "hardware", "west": "diner", "down": "subway"},
 			SourceCake:  wing.CakeName,
-			SecretHint:  "A hairline seam runs through the soot-stained brickwork behind the sourdough ovens.",
+			SecretHint:  "A hairline seam runs through the soot-stained brickwork behind the sourdough ovens.", // #nosec G101 -- in-game clue text, not a credential
 			Puzzle: &BuildingPuzzle{
 				ID: "mud-batch-ledger", Title: "Expired Batch Ledger",
 				Prompt: "The rat poison tin reads 'EXP. ____'. Enter the 4-digit expiration year to unlock the baker's safe:",
