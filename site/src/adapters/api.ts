@@ -19,13 +19,22 @@ export type GearItem = {
   category: string;
   min_rank: number;
   blurb: string;
+  url?: string;
   owned: boolean;
   equipped: boolean;
+};
+
+export type Treat = {
+  id: string;
+  name: string;
+  active: boolean;
+  expires_unix_ms?: number;
 };
 
 export type GearResponse = {
   items: GearItem[];
   wishlist_id: string;
+  treats: Treat[];
 };
 
 export type Claim = {
@@ -70,6 +79,25 @@ export async function getGearCatalog(): Promise<GearCatalog> {
   return body as GearCatalog;
 }
 
+export type GearManifestItem = {
+  sku: string;
+  label: string;
+  slot: string;
+  url: string;
+  scale: number;
+  offset_x: number;
+  offset_y: number;
+  rotation_deg: number;
+};
+
+export async function getGearManifest(): Promise<{ version: number; items: GearManifestItem[] }> {
+  const response = await fetch("/v1/gear/manifest", { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("manifest");
+  const body = await readJson(response);
+  if (!body || !Array.isArray(body.items)) throw new Error("manifest");
+  return body as { version: number; items: GearManifestItem[] };
+}
+
 export async function getGear(): Promise<GearResponse> {
   const response = await fetch("/v1/gear", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("gear");
@@ -78,6 +106,7 @@ export async function getGear(): Promise<GearResponse> {
   return {
     items: body.items as GearItem[],
     wishlist_id: typeof body.wishlist_id === "string" ? body.wishlist_id : "",
+    treats: Array.isArray(body.treats) ? (body.treats as Treat[]) : [],
   };
 }
 
@@ -138,12 +167,36 @@ export type AvatarAnimations = {
   idle?: AvatarClip;
   wave?: AvatarClip;
   celebrate?: AvatarClip;
+  floss?: AvatarClip;
+  shuffle?: AvatarClip;
+  victory?: AvatarClip;
+};
+
+export type AvatarAnchorNudge = {
+  dx?: number;
+  dy?: number;
+  scale?: number;
+  x?: number;
+  y?: number;
+};
+
+export type AvatarBounds = {
+  min_x: number;
+  max_x: number;
+  min_y: number;
+  max_y: number;
+  width_ratio: number;
+  height_ratio: number;
+  center_x: number;
 };
 
 export type AvatarCharacter = {
   id: string;
   display_name: string;
   animations?: AvatarAnimations;
+  anchor_offsets?: Record<string, AvatarAnchorNudge>;
+  bounds?: AvatarBounds;
+  bounds_source?: string;
 };
 
 export async function getAvatarOptions(): Promise<{

@@ -65,7 +65,7 @@ func TestAvatarOptionsOmitUnowned(t *testing.T) {
 	if len(opt.Items["bottoms"]) != 0 {
 		t.Fatalf("unowned bottoms: %+v", opt.Items["bottoms"])
 	}
-	if len(opt.Characters) < 180 {
+	if len(opt.Characters) != 187 {
 		t.Fatalf("characters %+v", opt.Characters)
 	}
 	found := map[string]bool{}
@@ -83,6 +83,12 @@ func TestAvatarOptionsOmitUnowned(t *testing.T) {
 		}
 		if c.Animations["idle"].Frames != 8 || !c.Animations["idle"].Loop || c.Animations["celebrate"].Frames != 10 {
 			t.Fatalf("aesthetica animations %+v", c.Animations)
+		}
+		if c.Animations["floss"].Frames != 16 || !c.Animations["floss"].Loop || c.Animations["floss"].DurationMS != 1280 || c.Animations["shuffle"].Frames != 12 || c.Animations["victory"].Frames != 10 || c.Animations["victory"].Loop {
+			t.Fatalf("aesthetica emotes %+v", c.Animations)
+		}
+		if c.Bounds == nil || c.BoundsSource != "idle-median" {
+			t.Fatalf("aesthetica bounds %+v %q", c.Bounds, c.BoundsSource)
 		}
 	}
 }
@@ -125,7 +131,7 @@ func TestAvatarPNGEachManifestCharacter(t *testing.T) {
 		t.Fatal(err)
 	}
 	optResp.Body.Close()
-	if len(opt.Characters) < 180 {
+	if len(opt.Characters) != 187 {
 		t.Fatalf("characters %+v", opt.Characters)
 	}
 	for _, c := range opt.Characters {
@@ -216,6 +222,9 @@ func TestAvatarSpriteByID(t *testing.T) {
 		"/v1/avatar/sprites/aesthetica/idle.png",
 		"/v1/avatar/sprites/amazonas/wave.png",
 		"/v1/avatar/sprites/zombie/celebrate.png",
+		"/v1/avatar/sprites/aesthetica/floss.png",
+		"/v1/avatar/sprites/jimmy/shuffle.png",
+		"/v1/avatar/sprites/zombie/victory.png",
 	} {
 		resp, err := http.Get(ts.URL + path)
 		if err != nil {
@@ -244,7 +253,7 @@ func TestAvatarSpriteByID(t *testing.T) {
 		t.Fatal(err)
 	}
 	missing.Body.Close()
-	if missing.StatusCode != http.StatusNotFound {
+	if missing.StatusCode != http.StatusBadRequest {
 		t.Fatalf("unknown clip %d", missing.StatusCode)
 	}
 	unknown, err := http.Get(ts.URL + "/v1/avatar/sprites/not-a-character/idle.png")
@@ -283,6 +292,12 @@ func TestAvatarStateAndSpritePNG(t *testing.T) {
 	if first.Animations["idle"].Frames != 8 {
 		t.Fatalf("animations %+v", first.Animations)
 	}
+	if first.Bounds == nil || first.BoundsSource != "idle-median" {
+		t.Fatalf("bounds %+v %q", first.Bounds, first.BoundsSource)
+	}
+	if resp.Header.Get("X-Content-Type-Options") != "nosniff" || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("state headers %+v", resp.Header)
+	}
 
 	sprite, err := http.Get(ts.URL + "/v1/avatar/sprite.png?action=idle")
 	if err != nil {
@@ -298,6 +313,31 @@ func TestAvatarStateAndSpritePNG(t *testing.T) {
 	}
 	if len(png) < 8 || string(png[:8]) != "\x89PNG\r\n\x1a\n" {
 		t.Fatal("sprite not a png")
+	}
+
+	floss, err := http.Get(ts.URL + "/v1/avatar/sprite.png?action=floss")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flossPNG, _ := io.ReadAll(floss.Body)
+	floss.Body.Close()
+	if floss.StatusCode != 200 || floss.Header.Get("Content-Type") != "image/png" {
+		t.Fatalf("floss %d %s", floss.StatusCode, floss.Header.Get("Content-Type"))
+	}
+	if floss.Header.Get("Content-Security-Policy") != "default-src 'none'" || floss.Header.Get("X-Content-Type-Options") != "nosniff" || floss.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("floss headers %+v", floss.Header)
+	}
+	if len(flossPNG) < 8 || string(flossPNG[:8]) != "\x89PNG\r\n\x1a\n" {
+		t.Fatal("floss not a png")
+	}
+
+	badAction, err := http.Get(ts.URL + "/v1/avatar/sprite.png?action=dance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	badAction.Body.Close()
+	if badAction.StatusCode != http.StatusBadRequest {
+		t.Fatalf("unknown action %d", badAction.StatusCode)
 	}
 
 	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
@@ -340,6 +380,28 @@ func TestAvatarStateAndSpritePNG(t *testing.T) {
 	afterPatch.Body.Close()
 	if patched.Character.ID != "aesthetica" || patched.StateHash == claimed.StateHash {
 		t.Fatalf("patch state %+v", patched)
+	}
+
+	buy, err := http.Post(ts.URL+"/v1/gear/sparkle-tattoo", "application/json", strings.NewReader(`{"equip":true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	buy.Body.Close()
+	if buy.StatusCode != 201 {
+		t.Fatalf("buy %d", buy.StatusCode)
+	}
+	afterGear, err := http.Get(ts.URL + "/v1/avatar/state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var worn avatarStateJSON
+	if err := json.NewDecoder(afterGear.Body).Decode(&worn); err != nil {
+		t.Fatal(err)
+	}
+	afterGear.Body.Close()
+	chip := worn.EquippedItems["neck_tattoo"]
+	if chip.SKU != "sparkle-tattoo" || chip.Slot != "neck_tattoo" || chip.Label == "" || chip.ID != "sparkle-tattoo" {
+		t.Fatalf("equipped %+v", worn.EquippedItems)
 	}
 }
 
@@ -586,5 +648,34 @@ func TestAvatarPatchCSRF(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("got %d want 403", resp.StatusCode)
+	}
+}
+
+func TestAvatarSpriteFallback(t *testing.T) {
+	orig := avatarSpriteBytes
+	avatarSpriteBytes = func(id, clip string) []byte {
+		if clip == "floss" {
+			return nil
+		}
+		return orig(id, clip)
+	}
+	t.Cleanup(func() { avatarSpriteBytes = orig })
+
+	ts := httptest.NewServer(New(stubEngine(t), "", ioDiscard()).Handler())
+	t.Cleanup(ts.Close)
+	resp, err := http.Get(ts.URL + "/v1/avatar/sprite.png?action=floss")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "image/png" {
+		t.Fatalf("fallback %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	if resp.Header.Get("Content-Security-Policy") != "default-src 'none'" || resp.Header.Get("X-Content-Type-Options") != "nosniff" || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("fallback headers %+v", resp.Header)
+	}
+	if len(body) < 8 || string(body[:8]) != "\x89PNG\r\n\x1a\n" {
+		t.Fatal("fallback not a png")
 	}
 }

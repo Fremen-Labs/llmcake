@@ -79,23 +79,15 @@ func (s *Server) avatarSprite(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	clip := strings.TrimSuffix(r.PathValue("clip"), ".png")
-	if !knownPortrait(id) || (clip != "idle" && clip != "wave" && clip != "celebrate") {
+	if !knownAvatarClip(clip) {
+		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
+		return
+	}
+	if !knownPortrait(id) {
 		s.writeErr(w, http.StatusNotFound, "not-found", "")
 		return
 	}
-	body := avatarSpriteBytes(id, clip)
-	if len(body) == 0 {
-		s.writeErr(w, http.StatusNotFound, "not-found", "")
-		return
-	}
-	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
-	if r.Method != http.MethodHead {
-		_, _ = w.Write(body)
-	}
+	s.writeAvatarSprite(w, r, id, clip)
 }
 
 func (s *Server) avatarPortraitByID(w http.ResponseWriter, r *http.Request) {
@@ -120,6 +112,43 @@ func (s *Server) avatarPortraitByID(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(body)
+	}
+}
+
+func knownAvatarClip(clip string) bool {
+	switch clip {
+	case "idle", "wave", "celebrate", "floss", "shuffle", "victory":
+		return true
+	default:
+		return false
+	}
+}
+
+func spriteBytesWithFallback(id, clip string) []byte {
+	if body := avatarSpriteBytes(id, clip); len(body) > 0 {
+		return body
+	}
+	if clip != "celebrate" {
+		if body := avatarSpriteBytes(id, "celebrate"); len(body) > 0 {
+			return body
+		}
+	}
+	return avatarSpriteBytes(id, "idle")
+}
+
+func (s *Server) writeAvatarSprite(w http.ResponseWriter, r *http.Request, id, clip string) {
+	body := spriteBytesWithFallback(id, clip)
+	if len(body) == 0 {
+		s.writeErr(w, http.StatusNotFound, "not-found", "")
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body) // #nosec G705 -- PNG bytes come from the embedded CC0 catalog
 	}
 }
 

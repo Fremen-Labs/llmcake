@@ -14,7 +14,7 @@ func TestAvatarPortraitsEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chars) < 180 {
+	if len(chars) != 187 {
 		t.Fatalf("character count %d", len(chars))
 	}
 	seen := map[string]bool{}
@@ -36,7 +36,10 @@ func TestAvatarPortraitsEmbedded(t *testing.T) {
 		if c.Animations == nil {
 			t.Fatalf("%s missing animations", c.ID)
 		}
-		for _, clip := range []string{"idle", "wave", "celebrate"} {
+		if c.Bounds == nil || !BoundsOK(*c.Bounds) || c.BoundsSource != "idle-median" {
+			t.Fatalf("%s bounds %+v %q", c.ID, c.Bounds, c.BoundsSource)
+		}
+		for _, clip := range []string{"idle", "wave", "celebrate", "floss", "shuffle", "victory"} {
 			meta, ok := c.Animations[clip]
 			if !ok || meta.Frames < 8 || meta.FrameWidth != 256 || meta.FrameHeight != 256 || meta.DurationMS <= 0 {
 				t.Fatalf("%s %s %+v", c.ID, clip, meta)
@@ -67,7 +70,7 @@ func TestAvatarPortraitsEmbedded(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(clips) != 3 {
+			if len(clips) != 6 {
 				t.Fatalf("%s sprite files %d", name, len(clips))
 			}
 			dirs++

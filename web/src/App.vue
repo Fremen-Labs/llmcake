@@ -19,6 +19,7 @@ import {
   getAvatarOptions,
   getGear,
   getGearCatalog,
+  getGearManifest,
   patchAvatar,
   postBowlBake,
   postBowlIngredient,
@@ -27,6 +28,7 @@ import {
   postTreat,
   postWishlist,
 } from './adapters/api.js'
+import { overlaysFromManifest } from './assets/gear/catalog.js'
 import { unverifiedCount } from './domain/claims.js'
 import { readQuery, writeQuery } from './domain/query.js'
 import { exportMascotCard } from './domain/exportMascot.js'
@@ -85,7 +87,10 @@ const avatarTick = ref(0)
 const avatarCharacters = ref([])
 const avatarCharacter = ref('')
 const gearItems = ref([])
+const gearManifest = ref([])
 const treats = ref([])
+const nowMs = ref(Date.now())
+let treatTimer = null
 const wishlistId = ref('')
 const gearBusyId = ref('')
 const treatBusyId = ref('')
@@ -136,8 +141,12 @@ const displayEquippedIds = computed(() => {
   return merged
 })
 
+const displayGearItems = computed(() => overlaysFromManifest(displayEquippedIds.value, gearManifest.value))
+
 const activeTreatIds = computed(() =>
-  treats.value.filter((tr) => tr.active).map((tr) => tr.id),
+  treats.value
+    .filter((tr) => tr.active && (!tr.expires_unix_ms || tr.expires_unix_ms > nowMs.value))
+    .map((tr) => tr.id),
 )
 
 const wishlistTarget = computed(() => {
@@ -182,6 +191,12 @@ async function loadEconomy() {
       await getGearCatalog()
     } catch {
       // Catalog is metadata; the shop still uses GET /v1/gear.
+    }
+    try {
+      const manifest = await getGearManifest()
+      gearManifest.value = Array.isArray(manifest.items) ? manifest.items : []
+    } catch {
+      gearManifest.value = []
     }
     try {
       const options = await getAvatarOptions()
@@ -326,9 +341,7 @@ async function onGearAction(item) {
     }
     return
   }
-  if (!item.owned) {
-    celebrateToken.value += 1
-  }
+  celebrateToken.value += 1
   shopNotice.value = item.owned
     ? (nextEquip ? `Equipped ${item.name}!` : `Unequipped ${item.name}.`)
     : `Unlocked and equipped ${item.name}!`
@@ -538,6 +551,9 @@ onMounted(() => {
   loadClaims()
   loadCakes()
   connectEvents()
+  treatTimer = globalThis.setInterval(() => {
+    nowMs.value = Date.now()
+  }, 1000)
 })
 
 onUnmounted(() => {
@@ -552,6 +568,10 @@ onUnmounted(() => {
   if (liveToastTimer !== null) {
     globalThis.clearTimeout(liveToastTimer)
     liveToastTimer = null
+  }
+  if (treatTimer !== null) {
+    globalThis.clearInterval(treatTimer)
+    treatTimer = null
   }
 
   alive = false
@@ -695,16 +715,21 @@ onUnmounted(() => {
         <CakeMascot
           :active-treat-ids="activeTreatIds"
           :celebrate-token="celebrateToken"
-          :equipped-ids="displayEquippedIds"
           :preview-name="previewItem ? previewItem.name : ''"
           :wishlist-name="wishlistTarget ? wishlistTarget.name : ''"
         />
         <AgentAvatar
+          :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
           :animations="currentAvatar ? currentAvatar.animations : null"
+          :bounds="currentAvatar ? currentAvatar.bounds : null"
+          :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
           :cache-key="avatarTick"
           :celebrate-token="celebrateToken"
           :character="avatarCharacter"
           cycle-on-hover
+          :equipped-ids="displayEquippedIds"
+          :gear-items="displayGearItems"
+          :treat-ids="activeTreatIds"
         />
         <label
           v-if="avatarCharacters.length"
@@ -738,10 +763,23 @@ onUnmounted(() => {
       class="tryon-dock"
       data-testid="tryon-dock"
     >
-      <CakeMascot
-        :active-treat-ids="activeTreatIds"
+      <div
+        class="tryon-pill"
+        data-testid="tryon-pill"
+        role="status"
+      >
+        Try-On: {{ previewItem.name }}
+      </div>
+      <AgentAvatar
+        :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
+        :animations="currentAvatar ? currentAvatar.animations : null"
+        :bounds="currentAvatar ? currentAvatar.bounds : null"
+        :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
+        :cache-key="avatarTick"
+        :character="avatarCharacter"
         :equipped-ids="displayEquippedIds"
-        :preview-name="previewItem.name"
+        :gear-items="displayGearItems"
+        :treat-ids="activeTreatIds"
       />
     </aside>
 
@@ -933,7 +971,7 @@ onUnmounted(() => {
           <template v-else>
             <h2>All Gear Owned!</h2>
             <p class="card-sub">
-              Your cake has collected the entire bakery wardrobe.
+              Your agent has collected the entire bakery wardrobe.
             </p>
           </template>
         </article>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AgentAvatar from './AgentAvatar.vue'
+import { equippedIdsFromState, overlaysFromState } from '../assets/gear/catalog.js'
 import { getAvatarOptions, getAvatarState, patchAvatar } from '../adapters/api.js'
 
 const state = ref(null)
@@ -29,7 +30,10 @@ let lastHash = ''
 let lastSeq = 0
 let lastCharacter = ''
 let lastRank = 0
+let lastGear = ''
 let seenState = false
+let treatTimer = null
+const nowMs = ref(Date.now())
 
 const chips = computed(() => {
   const items = state.value && state.value.equipped_items ? state.value.equipped_items : {}
@@ -40,9 +44,12 @@ const chips = computed(() => {
 
 const treats = computed(() => {
   const rows = state.value && Array.isArray(state.value.active_treats) ? state.value.active_treats : []
-  const now = Date.now()
-  return rows.filter((row) => !row.expires_unix_ms || row.expires_unix_ms > now)
+  return rows.filter((row) => !row.expires_unix_ms || row.expires_unix_ms > nowMs.value)
 })
+
+const equippedIds = computed(() => equippedIdsFromState(state.value && state.value.equipped_items))
+const gearItems = computed(() => overlaysFromState(state.value && state.value.equipped_items))
+const treatIds = computed(() => treats.value.map((row) => row.id))
 
 const aura = computed(() => treats.value.length > 0)
 
@@ -73,10 +80,15 @@ function applyState(next) {
   if (seenState && seq < lastSeq) return
   const earned = seenState && seq > lastSeq
   const switched = seenState && lastCharacter && character && character !== lastCharacter
+  const gearKey = JSON.stringify(next.equipped_items || {})
+  const geared = seenState && lastGear && gearKey !== lastGear
   if (earned) {
     celebrateToken.value += 1
     showToast('Slice earned')
     holdRandomUntil = Date.now() + 2400
+  } else if (geared) {
+    celebrateToken.value += 1
+    holdRandomUntil = Date.now() + 1800
   } else if (switched) {
     waveToken.value += 1
     holdRandomUntil = Date.now() + 1800
@@ -86,6 +98,7 @@ function applyState(next) {
   lastSeq = seq
   lastCharacter = character
   lastRank = rank
+  lastGear = gearKey
   seenState = true
   state.value = next
   cacheKey.value += 1
@@ -160,6 +173,12 @@ function onAvatarHover(over) {
   hoveringAvatar = Boolean(over)
 }
 
+function playEmote(clip) {
+  clipRequest.value = clip
+  clipToken.value += 1
+  holdRandomUntil = Date.now() + 1800
+}
+
 function reducedMotion() {
   return typeof globalThis.matchMedia === 'function'
     && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -173,7 +192,11 @@ function scheduleRandomClip() {
     randomTimer = null
     if (!alive) return
     if (!hoveringAvatar && Date.now() >= holdRandomUntil && !toast.value) {
-      const clips = ['idle', 'wave', 'celebrate', 'hop', 'bounce', 'sway', 'nod', 'dance', 'spin', 'wiggle', 'squash']
+      const anims = state.value && state.value.animations ? state.value.animations : {}
+      const emotes = ['floss', 'shuffle', 'victory', 'wave', 'celebrate'].filter((clip) => anims[clip])
+      const clips = emotes.length
+        ? emotes.concat(['idle', 'hop', 'bounce', 'sway', 'nod', 'dance', 'spin', 'wiggle', 'squash'])
+        : ['idle', 'wave', 'celebrate', 'hop', 'bounce', 'sway', 'nod', 'dance', 'spin', 'wiggle', 'squash']
       clipRequest.value = clips[Math.floor(Math.random() * clips.length)]
       clipToken.value += 1
     }
@@ -187,6 +210,9 @@ onMounted(async () => {
   await Promise.all([refresh(), loadCharacters()])
   connectEvents()
   scheduleRandomClip()
+  treatTimer = globalThis.setInterval(() => {
+    nowMs.value = Date.now()
+  }, 1000)
 })
 
 onUnmounted(() => {
@@ -196,6 +222,7 @@ onUnmounted(() => {
   if (toastTimer !== null) globalThis.clearTimeout(toastTimer)
   if (rankTimer !== null) globalThis.clearTimeout(rankTimer)
   if (randomTimer !== null) globalThis.clearTimeout(randomTimer)
+  if (treatTimer !== null) globalThis.clearInterval(treatTimer)
 })
 </script>
 
@@ -260,7 +287,10 @@ onUnmounted(() => {
       class="live-avatar-frame"
     >
       <AgentAvatar
+        :anchor-offsets="state.anchor_offsets"
         :animations="state.animations"
+        :bounds="state.bounds"
+        :bounds-source="state.bounds_source"
         :cache-key="cacheKey"
         :celebrate-token="celebrateToken"
         :character="state.character.id"
@@ -268,12 +298,49 @@ onUnmounted(() => {
         :clip-token="clipToken"
         current-sprite
         cycle-on-hover
+        :equipped-ids="equippedIds"
+        :gear-items="gearItems"
+        :treat-ids="treatIds"
         :wave-token="waveToken"
         @hover="onAvatarHover"
       />
       <p class="live-avatar-name">
         {{ state.character.display_name }}
       </p>
+      <div
+        v-if="!minimal"
+        class="live-avatar-emotes"
+        data-testid="live-avatar-emotes"
+      >
+        <button
+          type="button"
+          data-testid="emote-wave"
+          @click="playEmote('wave')"
+        >
+          Wave
+        </button>
+        <button
+          type="button"
+          data-testid="emote-floss"
+          @click="playEmote('floss')"
+        >
+          Floss
+        </button>
+        <button
+          type="button"
+          data-testid="emote-shuffle"
+          @click="playEmote('shuffle')"
+        >
+          Shuffle
+        </button>
+        <button
+          type="button"
+          data-testid="emote-victory"
+          @click="playEmote('victory')"
+        >
+          Victory
+        </button>
+      </div>
     </div>
     <ul
       v-if="!minimal && chips.length"
@@ -284,7 +351,7 @@ onUnmounted(() => {
         v-for="chip in chips"
         :key="chip.slot"
       >
-        {{ chip.name || chip.id }}
+        {{ chip.label || chip.name || chip.sku || chip.id }}
       </li>
     </ul>
     <details
