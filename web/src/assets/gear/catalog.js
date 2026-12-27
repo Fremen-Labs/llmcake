@@ -731,7 +731,7 @@ const HAND_GRIPS = {
 }
 const HEAD_SKUS = { 'chef-hat': true, 'ball-cap': true, 'beanie': true, 'bucket-hat': true, 'visor': true, 'bandana': true, 'paper-toque': true, 'beret': true, 'headband-ears': true, 'party-cone': true, 'chef-cloche': true, 'crown-crumb': true }
 const EYE_SKUS = { 'studio-headphones': true, 'round-glasses': true, 'sleep-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'visor-tint': true, 'heart-frames': true, 'earmuffs': true, 'gold-monocle': true, 'aviators': true }
-const GLASS_SKUS = { 'round-glasses': true, 'sleep-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'visor-tint': true, 'heart-frames': true, aviators: true }
+const GLASS_SKUS = { 'round-glasses': true, 'sleep-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'visor-tint': true, 'heart-frames': true, 'gold-monocle': true, aviators: true }
 const TOP_SKUS = { 'cozy-apron': true, 'strawberry-bomber': true, 'jean-vest': true, 'work-shirt': true, 'hoodie': true, 'cardigan': true, 'baker-coat': true, 'overalls-bib': true, 'pinafore': true, 'raincoat': true, 'puffer-vest': true, 'varsity-letter': true, 'trench-coat': true }
 const VEST_APRON_SKUS = { 'cozy-apron': true, 'jean-vest': true, 'puffer-vest': true, pinafore: true, 'overalls-bib': true }
 const COAT_SKUS = { 'strawberry-bomber': true, 'work-shirt': true, hoodie: true, cardigan: true, 'baker-coat': true, raincoat: true, 'varsity-letter': true, 'trench-coat': true }
@@ -764,7 +764,7 @@ const GARMENT_CONTENT = {
   'visor-tint': { x: 3, y: 11, w: 26, h: 7 },
   'heart-frames': { x: 4, y: 10, w: 24, h: 8 },
   earmuffs: { x: 3, y: 9, w: 26, h: 11 },
-  'gold-monocle': { x: 17, y: 8, w: 10, h: 13 },
+  'gold-monocle': { x: 2, y: 8, w: 28, h: 13 },
   aviators: { x: 3, y: 11, w: 26, h: 7 },
   'work-shirt': { x: 6, y: 4, w: 20, h: 24 },
   hoodie: { x: 6, y: 4, w: 20, h: 24 },
@@ -793,6 +793,7 @@ const GARMENT_CONTENT = {
 }
 
 const GARMENT_CANVAS = 32
+const STRAP_BODY_Y = { 'overalls-bib': 12, pinafore: 12, 'cozy-apron': 10, 'jean-vest': 6, 'puffer-vest': 10 }
 
 function pctNum(value) {
   return value ? parseFloat(value) : 0
@@ -895,6 +896,15 @@ function fittedOverlayStyle(item, offsets, fit) {
     transform: parts.join(' ') || undefined,
   }
   if (grip) style.transformOrigin = `${grip.x}% ${grip.y}%`
+  const bodyY = STRAP_BODY_Y[sku]
+  if (bodyY && style.height) {
+    const imgTop = pctNum(style.top)
+    const imgH = pctNum(style.height)
+    const clipY = fit && fit.cape && fit.cape.top ? pctNum(fit.cape.top) : (fit && fit.clothing && fit.clothing.top ? pctNum(fit.clothing.top) : 0)
+    const clipInset = imgH && clipY ? ((clipY - imgTop) / imgH) * 100 : 0
+    const inset = Math.max(0, Math.min((bodyY / GARMENT_CANVAS) * 100, clipInset))
+    if (inset > 0.5) style.clipPath = `inset(${inset}% 0 0 0)`
+  }
   return style
 }
 
