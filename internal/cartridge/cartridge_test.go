@@ -208,8 +208,8 @@ func TestDungeonExpansionsScaleGridAndHorde(t *testing.T) {
 	if err := json.Unmarshal(sess.State, &st); err != nil {
 		t.Fatalf("decode state: %v", err)
 	}
-	if st.Width != 29 || st.Height != 19 {
-		t.Fatalf("expected 29x19 grid for CryptSize=2, got %dx%d", st.Width, st.Height)
+	if st.Width != 35 || st.Height != 23 {
+		t.Fatalf("expected 35x23 grid for CryptSize=2, got %dx%d", st.Width, st.Height)
 	}
 	if st.ScoreMultiplier < 1.39 {
 		t.Fatalf("expected 1.4x score multiplier for GildedPantry=2, got %v", st.ScoreMultiplier)

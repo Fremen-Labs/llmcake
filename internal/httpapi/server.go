@@ -209,8 +209,10 @@ func routePath(pattern string) string {
 }
 
 type errJSON struct {
-	Error  string `json:"error"`
-	Reason string `json:"reason,omitempty"`
+	Error             string `json:"error"`
+	Reason            string `json:"reason,omitempty"`
+	Message           string `json:"message,omitempty"`
+	RetryAfterSeconds int    `json:"retry_after_seconds,omitempty"`
 }
 
 type healthJSON struct {
@@ -248,17 +250,26 @@ func (s *Server) writeErr(w http.ResponseWriter, status int, token, reason strin
 	s.writeJSON(w, status, errJSON{Error: token, Reason: reason}, reason)
 }
 
+func (s *Server) writeErrDetail(w http.ResponseWriter, status int, token, reason, message string, retryAfterSec int) {
+	if retryAfterSec > 0 {
+		w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfterSec))
+	}
+	s.writeJSON(w, status, errJSON{
+		Error:             token,
+		Reason:            reason,
+		Message:           message,
+		RetryAfterSeconds: retryAfterSec,
+	}, reason)
+}
+
 func (s *Server) claimErr(w http.ResponseWriter, err error) {
 	var nc *engine.NoCakeError
 	if errors.As(err, &nc) {
-		if nc.RetryAfterSec > 0 {
-			w.Header().Set("Retry-After", fmt.Sprintf("%d", nc.RetryAfterSec))
-		}
+		status := http.StatusUnprocessableEntity
 		if nc.Reason == "cooldown" || nc.Reason == "rate-limited" {
-			s.writeErr(w, http.StatusTooManyRequests, "no-cake", nc.Reason)
-			return
+			status = http.StatusTooManyRequests
 		}
-		s.writeErr(w, http.StatusUnprocessableEntity, "no-cake", nc.Reason)
+		s.writeErrDetail(w, status, "no-cake", nc.Reason, nc.HumanMessage(), nc.RetryAfterSec)
 		return
 	}
 	if errors.Is(err, ledger.ErrBusy) {

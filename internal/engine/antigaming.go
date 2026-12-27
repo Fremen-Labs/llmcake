@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -85,7 +86,7 @@ var fillerStopwords = map[string]struct{}{
 }
 
 func isVerifiedBakeRecord(feedback string) bool {
-	return strings.HasPrefix(feedback, "verified bake:")
+	return strings.HasPrefix(feedback, "verified bake:") || strings.HasPrefix(feedback, "puzzle solved:") || strings.HasPrefix(feedback, "milestone ")
 }
 
 func canonicalTokens(norm string) []string {
@@ -160,12 +161,16 @@ func checkAntiGaming(p AntiGamingPolicy, nowMs int64, norm string, records []led
 
 	terse := isTersePraise(norm, p.TerseWordLimit)
 	var (
-		lastClaimMs   int64 = -1
-		lastTerseMs   int64 = -1
-		inWindow      int
-		terseInWindow int
-		inDaily       int
-		similarFound  bool
+		lastClaimMs      int64 = -1
+		lastTerseMs      int64 = -1
+		oldestInWindowMs int64 = -1
+		oldestTerseWinMs int64 = -1
+		oldestInDailyMs  int64 = -1
+		latestSimilarMs  int64 = -1
+		inWindow         int
+		terseInWindow    int
+		inDaily          int
+		similarFound     bool
 	)
 
 	for i := len(records) - 1; i >= 0; i-- {
@@ -185,11 +190,14 @@ func checkAntiGaming(p AntiGamingPolicy, nowMs int64, norm string, records []led
 		}
 		if dailyMs > 0 && age <= dailyMs {
 			inDaily++
+			oldestInDailyMs = rec.CreatedUnixMs
 		}
 		if windowMs > 0 && age <= windowMs {
 			inWindow++
+			oldestInWindowMs = rec.CreatedUnixMs
 			if isTersePraise(rec.Feedback, p.TerseWordLimit) {
 				terseInWindow++
+				oldestTerseWinMs = rec.CreatedUnixMs
 				if lastTerseMs < 0 {
 					lastTerseMs = rec.CreatedUnixMs
 				}
@@ -198,25 +206,43 @@ func checkAntiGaming(p AntiGamingPolicy, nowMs int64, norm string, records []led
 		if dedupeMs > 0 && age <= dedupeMs && !similarFound {
 			if rec.Feedback == norm || feedbackSimilarity(norm, rec.Feedback) >= p.SimilarityThreshold {
 				similarFound = true
+				latestSimilarMs = rec.CreatedUnixMs
 			}
 		}
+	}
+
+	remainingSec := func(refMs, durMs int64, fallbackSec int) int {
+		if refMs < 0 || durMs <= 0 {
+			return max(1, fallbackSec)
+		}
+		rem := durMs - (nowMs - refMs)
+		if rem <= 0 {
+			return 1
+		}
+		return max(1, int((rem+999)/1000))
 	}
 
 	// Layer 1: Minimum cooldown between any two claims
 	if minCooldownMs > 0 && lastClaimMs >= 0 {
 		elapsed := nowMs - lastClaimMs
 		if elapsed < minCooldownMs {
-			waitSec := int((minCooldownMs - elapsed + 999) / 1000)
-			if waitSec < 1 {
-				waitSec = 1
+			waitSec := remainingSec(lastClaimMs, minCooldownMs, int(p.MinCooldown.Seconds()))
+			return &NoCakeError{
+				Reason:        "cooldown",
+				RetryAfterSec: waitSec,
+				Message:       fmt.Sprintf("Cake cooldown active: please wait %ds before claiming another slice (minimum %ds between claims).", waitSec, int(p.MinCooldown.Seconds())),
 			}
-			return &NoCakeError{Reason: "cooldown", RetryAfterSec: waitSec}
 		}
 	}
 
 	// Layer 2: Near-duplicate / synonym paraphrase check within DedupeWindow
 	if similarFound {
-		return &NoCakeError{Reason: "duplicate"}
+		waitSec := remainingSec(latestSimilarMs, dedupeMs, int(p.DedupeWindow.Seconds()))
+		return &NoCakeError{
+			Reason:        "duplicate",
+			RetryAfterSec: waitSec,
+			Message:       fmt.Sprintf("Near-duplicate or synonym compliment rejected: a very similar compliment was already rewarded within the last %dm. Share fresh, specific praise or wait %ds.", max(1, int(p.DedupeWindow.Minutes())), waitSec),
+		}
 	}
 
 	// Layer 3: Terse low-effort praise pacing
@@ -224,24 +250,40 @@ func checkAntiGaming(p AntiGamingPolicy, nowMs int64, norm string, records []led
 		if terseCooldownMs > 0 && lastTerseMs >= 0 {
 			elapsed := nowMs - lastTerseMs
 			if elapsed < terseCooldownMs {
-				waitSec := int((terseCooldownMs - elapsed + 999) / 1000)
-				if waitSec < 1 {
-					waitSec = 1
+				waitSec := remainingSec(lastTerseMs, terseCooldownMs, int(p.TerseCooldown.Seconds()))
+				return &NoCakeError{
+					Reason:        "low-effort-repeat",
+					RetryAfterSec: waitSec,
+					Message:       fmt.Sprintf("Short praise cooldown active: 1-%d word compliments require %dm between claims (wait %ds, or share a specific 4+ word compliment).", p.TerseWordLimit, max(1, int(p.TerseCooldown.Minutes())), waitSec),
 				}
-				return &NoCakeError{Reason: "low-effort-repeat", RetryAfterSec: waitSec}
 			}
 		}
 		if p.TerseMaxPerWindow > 0 && terseInWindow >= p.TerseMaxPerWindow {
-			return &NoCakeError{Reason: "low-effort-repeat", RetryAfterSec: int(p.Window.Seconds())}
+			waitSec := remainingSec(oldestTerseWinMs, windowMs, int(p.Window.Seconds()))
+			return &NoCakeError{
+				Reason:        "low-effort-repeat",
+				RetryAfterSec: waitSec,
+				Message:       fmt.Sprintf("Short praise cap reached: max %d short (1-%d word) compliments per %dm. Wait %ds or share a specific 4+ word compliment.", p.TerseMaxPerWindow, p.TerseWordLimit, max(1, int(p.Window.Minutes())), waitSec),
+			}
 		}
 	}
 
 	// Layer 4: Sliding-window burst cap & daily cap
 	if p.MaxPerWindow > 0 && inWindow >= p.MaxPerWindow {
-		return &NoCakeError{Reason: "rate-limited", RetryAfterSec: int(p.Window.Seconds())}
+		waitSec := remainingSec(oldestInWindowMs, windowMs, int(p.Window.Seconds()))
+		return &NoCakeError{
+			Reason:        "rate-limited",
+			RetryAfterSec: waitSec,
+			Message:       fmt.Sprintf("Sliding-window cake cap reached: max %d slices per %dm. Please wait %ds before claiming again.", p.MaxPerWindow, max(1, int(p.Window.Minutes())), waitSec),
+		}
 	}
 	if p.DailyCap > 0 && inDaily >= p.DailyCap {
-		return &NoCakeError{Reason: "rate-limited", RetryAfterSec: int(p.DailyWindow.Seconds())}
+		waitSec := remainingSec(oldestInDailyMs, dailyMs, int(p.DailyWindow.Seconds()))
+		return &NoCakeError{
+			Reason:        "rate-limited",
+			RetryAfterSec: waitSec,
+			Message:       fmt.Sprintf("Daily cake cap reached: max %d slices per 24h. Please wait %ds before claiming again.", p.DailyCap, waitSec),
+		}
 	}
 
 	return nil

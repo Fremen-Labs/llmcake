@@ -2,6 +2,11 @@
 
 These pages follow [Diátaxis](https://diataxis.fr/): tutorials to learn, how-to guides to do a task, reference for the contract, and explanation for why the product is shaped this way.
 
+## Games
+
+- [Sugar Crypt: The Official Baker's Strategy Guide](SUGAR_CRYPT.md): the full manual for the main game.
+- [Cartridge Arcade](CARTRIDGE_ARCADE.md): unlocking games, expansions, Daily Runs, Seed Codes, AutoDelve, awards, the jukebox, and Crumb Zero.
+
 ## Tutorials
 
 - [Claim a slice](tutorials/claim-a-slice.md)

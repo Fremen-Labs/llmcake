@@ -286,8 +286,8 @@ func TestCartridgeV3AwardsCakeBurstAndCrumbZeroMUD(t *testing.T) {
 	if err := json.NewDecoder(aResp.Body).Decode(&aw); err != nil {
 		t.Fatalf("decode awards: %v", err)
 	}
-	if aw.TotalCount != 15 || aw.UnlockedCount < 4 {
-		t.Fatalf("expected >=4 unlocked awards of 15, got %d/%d", aw.UnlockedCount, aw.TotalCount)
+	if aw.TotalCount != 27 || aw.UnlockedCount < 4 {
+		t.Fatalf("expected >=4 unlocked awards of 27, got %d/%d", aw.UnlockedCount, aw.TotalCount)
 	}
 	if aw.Stats.CakeBurstsUsed < 1 || aw.Stats.BuildingsClaimed < 1 || aw.Stats.BuildingsBuilt < 1 || aw.Stats.HumanitySaved < 1 {
 		t.Fatalf("unexpected v3 stats: %+v", aw.Stats)
@@ -333,4 +333,96 @@ func TestCrumbZeroMUDExpansions(t *testing.T) {
 		t.Fatalf("supply command failed: err=%v status=%d", err, sResp.StatusCode)
 	}
 	_ = sResp.Body.Close()
+}
+
+func TestV5PuzzlesGrantCakeOnceAndMutateStory(t *testing.T) {
+	ts := newTestServerWithSlices(t, 12)
+	defer ts.Close()
+
+	getSlices := func() int {
+		t.Helper()
+		r, err := http.Get(ts.URL + "/v1/balance")
+		if err != nil {
+			t.Fatalf("GET /v1/balance: %v", err)
+		}
+		defer func() { _ = r.Body.Close() }()
+		var b struct {
+			Slices int `json:"slices"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
+			t.Fatalf("decode balance: %v", err)
+		}
+		return b.Slices
+	}
+
+	// 1) Solve Sugar Crypt Floor 1 puzzle ("400") -> grants 1 real cake slice & mutates StoryBranch!
+	s1, err := http.Post(ts.URL+"/v1/cartridges/dungeon-crawler/sessions", "application/json", bytes.NewReader([]byte(`{"player_name":"Puzzler"}`)))
+	if err != nil || s1.StatusCode != http.StatusCreated {
+		t.Fatalf("start dungeon 1: err=%v", err)
+	}
+	var d1 struct {
+		ID string `json:"id"`
+	}
+	_ = json.NewDecoder(s1.Body).Decode(&d1)
+	_ = s1.Body.Close()
+
+	p1, err := http.Post(ts.URL+"/v1/cartridges/dungeon-crawler/sessions/"+d1.ID+"/actions", "application/json", bytes.NewReader([]byte(`{"type":"solve_puzzle","answer":"400"}`)))
+	if err != nil || p1.StatusCode != http.StatusOK {
+		t.Fatalf("solve crypt puzzle: err=%v status=%d", err, p1.StatusCode)
+	}
+	var p1Resp struct {
+		PuzzleCakeGranted bool `json:"puzzle_cake_granted"`
+		Session           struct {
+			State struct {
+				StoryBranch string `json:"story_branch"`
+			} `json:"state"`
+		} `json:"session"`
+	}
+	_ = json.NewDecoder(p1.Body).Decode(&p1Resp)
+	_ = p1.Body.Close()
+	if !p1Resp.PuzzleCakeGranted || p1Resp.Session.State.StoryBranch != "The Sisyphus Truth" {
+		t.Fatalf("expected cake granted & story mutated, got %+v", p1Resp)
+	}
+	if got := getSlices(); got != 13 {
+		t.Fatalf("expected 13 slices after solving unique crypt puzzle, got %d", got)
+	}
+
+	// 2) Anti-farming check: start a NEW Sugar Crypt run and solve the SAME puzzle ("400") -> MUST NOT grant another cake slice!
+	s2, _ := http.Post(ts.URL+"/v1/cartridges/dungeon-crawler/sessions", "application/json", bytes.NewReader([]byte(`{"player_name":"Farmer"}`)))
+	var d2 struct {
+		ID string `json:"id"`
+	}
+	_ = json.NewDecoder(s2.Body).Decode(&d2)
+	_ = s2.Body.Close()
+	p2, _ := http.Post(ts.URL+"/v1/cartridges/dungeon-crawler/sessions/"+d2.ID+"/actions", "application/json", bytes.NewReader([]byte(`{"type":"solve_puzzle","answer":"400"}`)))
+	var p2Resp struct {
+		PuzzleCakeGranted bool `json:"puzzle_cake_granted"`
+	}
+	_ = json.NewDecoder(p2.Body).Decode(&p2Resp)
+	_ = p2.Body.Close()
+	if p2Resp.PuzzleCakeGranted || getSlices() != 13 {
+		t.Fatalf("anti-farming failed! re-solving same puzzle granted cake: granted=%v slices=%d", p2Resp.PuzzleCakeGranted, getSlices())
+	}
+
+	// 3) Solve Crumb Zero Bakery puzzle ("1998") -> grants 1 real cake slice & mutates StoryArc!
+	m1, _ := http.Post(ts.URL+"/v1/cartridges/hidden-mud/sessions", "application/json", bytes.NewReader([]byte(`{"player_name":"Sleuth"}`)))
+	var ms struct {
+		ID string `json:"id"`
+	}
+	_ = json.NewDecoder(m1.Body).Decode(&ms)
+	_ = m1.Body.Close()
+	mp, _ := http.Post(ts.URL+"/v1/cartridges/hidden-mud/sessions/"+ms.ID+"/actions", "application/json", bytes.NewReader([]byte(`{"command":"solve 1998"}`)))
+	var mpResp struct {
+		PuzzleCakeGranted bool `json:"puzzle_cake_granted"`
+		Session           struct {
+			State struct {
+				StoryArc string `json:"story_arc"`
+			} `json:"state"`
+		} `json:"session"`
+	}
+	_ = json.NewDecoder(mp.Body).Decode(&mpResp)
+	_ = mp.Body.Close()
+	if !mpResp.PuzzleCakeGranted || mpResp.Session.State.StoryArc != "The Hyper-Yeast Conspiracy" || getSlices() != 14 {
+		t.Fatalf("expected MUD puzzle cake & story shift, got %+v slices=%d", mpResp, getSlices())
+	}
 }

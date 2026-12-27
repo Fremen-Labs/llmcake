@@ -47,7 +47,7 @@ func TestToolsListAndClaim(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[1]), &listed); err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Result.Tools) != 1 || listed.Result.Tools[0].Name != "claim" {
+	if len(listed.Result.Tools) != 6 || listed.Result.Tools[0].Name != "claim" {
 		t.Fatalf("tools %+v", listed.Result.Tools)
 	}
 	var awarded struct {
@@ -104,4 +104,35 @@ func testEngine(t *testing.T) *engine.Engine {
 		t.Fatal(err)
 	}
 	return eng
+}
+
+func TestExtendedMCPTools(t *testing.T) {
+	eng := testEngine(t)
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"claim","arguments":{"feedback":"Awesome job!","bot_id":"bimble","bot_name":"Bimble"}}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"record_milestone","arguments":{"kind":"release_cake","repo":"llmcake","commit_sha":"deadbeef","pr_ref":"#42","bot_id":"bimble"}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_status","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_awards","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_daily_challenge","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"list_bots","arguments":{}}}`,
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	if err := Serve(context.Background(), Options{Engine: eng, Stdin: strings.NewReader(in), Stdout: &out, Version: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 6 {
+		t.Fatalf("expected 6 JSON-RPC responses, got %d", len(lines))
+	}
+	for i, line := range lines {
+		var resp struct {
+			Result toolResult `json:"result"`
+		}
+		if err := json.Unmarshal([]byte(line), &resp); err != nil {
+			t.Fatalf("line %d decode: %v", i, err)
+		}
+		if resp.Result.IsError {
+			t.Fatalf("tool call %d returned error: %+v", i+1, resp.Result)
+		}
+	}
 }

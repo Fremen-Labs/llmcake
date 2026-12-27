@@ -1,15 +1,21 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
+  getBots,
   getCartridgeAwards,
+  getDailyChallenge,
+  getMilestones,
   getCartridgeLeaderboard,
   getCartridges,
   postCartridgeExpand,
   postCartridgeSession,
   postCartridgeUnlock,
+  postDungeonAutoDelve,
 } from '../adapters/api.js'
 import { chiptune } from '../audio/chiptune.js'
+import AutoDelveSpectator from './AutoDelveSpectator.vue'
 import BakeryMudTerminal from './BakeryMudTerminal.vue'
+import ChiptuneJukebox from './ChiptuneJukebox.vue'
 import LoreCodexModal from './LoreCodexModal.vue'
 import SugarCryptGame from './SugarCryptGame.vue'
 
@@ -38,11 +44,26 @@ const awardsUnlocked = ref(0)
 const awardsTotal = ref(0)
 const leaderboardCartridgeId = ref('dungeon-crawler')
 const busyId = ref('')
+const botsList = ref([])
+const milestonesData = ref({ milestones: [], release_cakes: 0, bug_squash_tarts: 0 })
+const dailyData = ref(null)
+const seedCodeInput = ref('')
 const expandBusyId = ref('')
 
-const muted = ref(false)
-const volume = ref(0.25)
 const previewCanvasRef = ref(null)
+const hardcoreUnlocked = ref(false)
+const hardcoreEnabled = ref(false)
+const cryptDifficulty = ref('standard')
+const cryptDifficulties = [
+  { id: 'casual', label: 'Casual', mult: '0.75x' },
+  { id: 'standard', label: 'Standard', mult: '1x' },
+  { id: 'nightmare', label: 'Nightmare', mult: '1.5x' },
+]
+function cryptDifficultyPayload() {
+  return hardcoreEnabled.value ? 'burnt_batch' : cryptDifficulty.value
+}
+const activeReplay = ref(null)
+const autoDelveBusy = ref(false)
 
 let typedBuffer = ''
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']
@@ -127,6 +148,62 @@ async function loadCatalog() {
   }
 }
 
+async function loadV6Panels() {
+  try {
+    const [b, m, d] = await Promise.all([getBots(), getMilestones(), getDailyChallenge()])
+    botsList.value = Array.isArray(b?.bots) ? b.bots : []
+    milestonesData.value = m || { milestones: [], release_cakes: 0, bug_squash_tarts: 0 }
+    dailyData.value = d || null
+  } catch {
+    // non-fatal
+  }
+}
+
+async function onLaunchDaily(cartId) {
+  busyId.value = cartId + '-daily'
+  error.value = ''
+  try {
+    const res = await postCartridgeSession(cartId, {
+      player_name: playerName.value.trim() || 'Bimble',
+      avatar_id: selectedAvatarId.value,
+      daily: true,
+      ...(cartId === 'dungeon-crawler' ? { difficulty: cryptDifficultyPayload(), hardcore: hardcoreEnabled.value } : {}),
+    })
+    if (!res.ok) {
+      error.value = res.reason || 'Could not start daily challenge.'
+      return
+    }
+    chiptune.playSFX('cartridge_insert')
+    activeSession.value = res.session
+    loadV6Panels()
+  } finally {
+    busyId.value = ''
+  }
+}
+
+async function onLaunchSeedCode() {
+  const code = seedCodeInput.value.trim().toUpperCase()
+  if (!code) return
+  const cartId = code.startsWith('CRUMB-') ? 'hidden-mud' : 'dungeon-crawler'
+  busyId.value = 'seed'
+  error.value = ''
+  try {
+    const res = await postCartridgeSession(cartId, {
+      player_name: playerName.value.trim() || 'Bimble',
+      avatar_id: selectedAvatarId.value,
+      seed_code: code,
+    })
+    if (!res.ok) {
+      error.value = res.reason || 'Invalid seed code. Use CRYPT-XXXX-XXXX or CRUMB-XXXX-XXXX.'
+      return
+    }
+    chiptune.playSFX('cartridge_insert')
+    activeSession.value = res.session
+  } finally {
+    busyId.value = ''
+  }
+}
+
 async function loadAwards() {
   const data = await getCartridgeAwards()
   awards.value = data.awards || []
@@ -169,6 +246,7 @@ async function onExpandMud(track) {
     walletBalance.value = res.data.wallet_balance ?? walletBalance.value
     mudExpansionTracks.value = res.data.mud_expansion_tracks || []
     loadAwards()
+  loadV6Panels()
   } finally {
     expandBusyId.value = ''
   }
@@ -197,10 +275,17 @@ async function onInsertCartridge(cartId) {
   busyId.value = cartId
   error.value = ''
   try {
-    const res = await postCartridgeSession(cartId, {
+    const payload = {
       player_name: playerName.value.trim() || 'Bimble',
       avatar_id: selectedAvatarId.value,
-    })
+    }
+    if (cartId === 'dungeon-crawler' && hardcoreEnabled.value) {
+      payload.hardcore = true
+    }
+    if (cartId === 'dungeon-crawler') {
+      payload.difficulty = cryptDifficultyPayload()
+    }
+    const res = await postCartridgeSession(cartId, payload)
     if (!res.ok) {
       error.value = res.reason || 'Could not start cartridge session.'
       return
@@ -226,17 +311,39 @@ async function revealHiddenMud(triggerLabel) {
   await loadCatalog()
 }
 
-function onToggleMute() {
-  muted.value = !muted.value
-  chiptune.setMuted(muted.value)
-  if (!muted.value && !activeSession.value) {
-    chiptune.startTrack('lobby')
-  }
+function unlockHardcoreMode(codeLabel) {
+  hardcoreUnlocked.value = true
+  hardcoreEnabled.value = true
+  chiptune.playSFX('award')
+  chiptune.selectTrack('burnt_batch')
+  secretToast.value = '🔥 90s CHEAT DETECTED (' + codeLabel + '): BURNT BATCH HARDCORE MODE UNLOCKED — Permadeath, Cursed Sweets (+35% HP/+25% ATK), 2× Score & 2 Mythic Awards!'
 }
 
-function onVolumeChange(e) {
-  volume.value = Number(e.target.value)
-  chiptune.setVolume(volume.value)
+async function onLaunchAutoDelve(opts = {}) {
+  autoDelveBusy.value = true
+  error.value = ''
+  try {
+    const res = await postDungeonAutoDelve({
+      player_name: playerName.value.trim() || 'Bimble',
+      bot_id: (playerName.value.trim() || 'bimble').toLowerCase().replace(/\s+/g, '-'),
+      avatar_id: selectedAvatarId.value,
+      daily: Boolean(opts.daily),
+      hardcore: typeof opts.hardcore === 'boolean' ? opts.hardcore : hardcoreEnabled.value,
+      difficulty: (typeof opts.hardcore === 'boolean' ? opts.hardcore : hardcoreEnabled.value) ? 'burnt_batch' : cryptDifficulty.value,
+      max_turns: 96,
+    })
+    if (!res.ok) {
+      error.value = res.reason || 'Could not run Bot Auto-Delve.'
+      return
+    }
+    activeSession.value = null
+    activeReplay.value = res.replay
+    chiptune.playSFX('cartridge_insert')
+    chiptune.selectTrack(res.replay.hardcore ? 'burnt_batch' : 'sugar_crypt')
+    loadAwards()
+  } finally {
+    autoDelveBusy.value = false
+  }
 }
 
 function onExitGame() {
@@ -276,6 +383,12 @@ function onGlobalKeyDown(e) {
     } else if (typedBuffer.endsWith('mud')) {
       typedBuffer = ''
       revealHiddenMud('MUD')
+    } else if (typedBuffer.endsWith('iddqd')) {
+      typedBuffer = ''
+      unlockHardcoreMode('IDDQD')
+    } else if (typedBuffer.endsWith('idkfa')) {
+      typedBuffer = ''
+      unlockHardcoreMode('IDKFA')
     }
   }
 }
@@ -283,7 +396,7 @@ function onGlobalKeyDown(e) {
 watch(selectedAvatar, () => drawAvatarPreview(), { flush: 'post' })
 
 onMounted(async () => {
-  await loadCatalog()
+  await Promise.all([loadCatalog(), loadV6Panels()])
   drawAvatarPreview()
   globalThis.window.addEventListener('keydown', onGlobalKeyDown)
 })
@@ -327,25 +440,44 @@ onUnmounted(() => {
           📜 Lore [L]
         </button>
 
-        <button
-          class="arcade-btn btn-secondary btn-sm"
-          data-testid="audio-mute-btn"
-          type="button"
-          @click="onToggleMute"
+        <div
+          class="crypt-difficulty"
+          role="radiogroup"
+          aria-label="Sugar Crypt difficulty"
+          data-testid="crypt-difficulty-selector"
         >
-          {{ muted ? '🔇 Muted' : '🔊 8-Bit Synth' }}
+          <span class="crypt-difficulty-label">CRYPT DIFFICULTY</span>
+          <button
+            v-for="d in cryptDifficulties"
+            :key="d.id"
+            type="button"
+            role="radio"
+            :aria-checked="!hardcoreEnabled && cryptDifficulty === d.id"
+            :class="['crypt-diff-btn', 'diff-' + d.id, { active: !hardcoreEnabled && cryptDifficulty === d.id }]"
+            :data-testid="'crypt-difficulty-' + d.id"
+            :disabled="hardcoreEnabled"
+            @click="cryptDifficulty = d.id"
+          >
+            {{ d.label }} <small>{{ d.mult }}</small>
+          </button>
+          <span
+            v-if="hardcoreEnabled"
+            class="crypt-diff-burnt"
+            data-testid="crypt-difficulty-burnt"
+          >Burnt Batch 2x</span>
+        </div>
+
+        <button
+          v-if="hardcoreUnlocked"
+          :class="['arcade-btn btn-sm', hardcoreEnabled ? 'btn-crimson' : 'btn-secondary']"
+          data-testid="hardcore-toggle-pill"
+          type="button"
+          @click="hardcoreEnabled = !hardcoreEnabled"
+        >
+          🔥 Burnt Batch: {{ hardcoreEnabled ? 'ON (2×)' : 'OFF' }}
         </button>
 
-        <input
-          :value="volume"
-          aria-label="8-bit synthesizer volume"
-          class="vol-slider"
-          max="1"
-          min="0"
-          step="0.05"
-          type="range"
-          @input="onVolumeChange"
-        >
+        <ChiptuneJukebox />
 
         <button
           class="arcade-btn btn-cyan btn-sm"
@@ -379,7 +511,17 @@ onUnmounted(() => {
       @exit="onExitGame"
       @open-lore="showLoreModal = true"
       @restart="onInsertCartridge('dungeon-crawler')"
+      @unlock-hardcore="unlockHardcoreMode($event)"
+      @watch-auto-delve="onLaunchAutoDelve({ daily: false })"
       @update:session="onSessionUpdate"
+    />
+
+    <AutoDelveSpectator
+      v-else-if="activeReplay"
+      :busy="autoDelveBusy"
+      :replay="activeReplay"
+      @close="activeReplay = null; chiptune.selectTrack('bakery_chill')"
+      @run-again="onLaunchAutoDelve($event)"
     />
 
     <BakeryMudTerminal
@@ -458,6 +600,16 @@ onUnmounted(() => {
                   @click="onUnlock(cart)"
                 >
                   {{ cart.slices_needed > 0 ? 'Need ' + cart.slices_needed + ' more slices' : 'Unlock Cartridge (' + cart.unlock_slices + ' slices)' }}
+                </button>
+                <button
+                  v-if="cart.id === 'dungeon-crawler' && cart.unlocked"
+                  :disabled="autoDelveBusy"
+                  class="arcade-btn btn-gold btn-sm"
+                  data-testid="watch-auto-delve-btn"
+                  type="button"
+                  @click="onLaunchAutoDelve({ daily: true })"
+                >
+                  {{ autoDelveBusy ? 'Simulating…' : '📺 Watch Bot Auto-Delve' }}
                 </button>
                 <button
                   class="arcade-btn btn-cyan btn-sm"
@@ -583,6 +735,150 @@ onUnmounted(() => {
               </button>
             </article>
           </div>
+        </div>
+
+        <div
+          class="arcade-card v6-daily-card"
+          data-testid="arcade-daily-panel"
+        >
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">
+                Daily Seeded Challenge · {{ dailyData?.date_utc || 'TODAY UTC' }}
+              </p>
+              <p class="card-sub">
+                Everyone plays the exact same procedural dungeon &amp; outbreak today. 1st run is Official Ranked; retries are Practice.
+              </p>
+            </div>
+            <span class="badge-gold">👑 DAILY CROWN</span>
+          </div>
+          <div class="v6-daily-actions">
+            <button
+              class="arcade-btn btn-gold btn-sm"
+              data-testid="launch-daily-dungeon"
+              :disabled="busyId !== ''"
+              type="button"
+              @click="onLaunchDaily('dungeon-crawler')"
+            >
+              ▶ Daily Sugar Crypt ({{ dailyData?.dungeon_seed_code || 'CRYPT-DAILY' }})
+            </button>
+            <button
+              class="arcade-btn btn-cyan btn-sm"
+              data-testid="launch-daily-mud"
+              :disabled="busyId !== ''"
+              type="button"
+              @click="onLaunchDaily('hidden-mud')"
+            >
+              ▶ Daily Crumb Zero ({{ dailyData?.mud_seed_code || 'CRUMB-DAILY' }})
+            </button>
+          </div>
+          <div class="v6-seed-row">
+            <input
+              v-model="seedCodeInput"
+              class="arcade-input v6-seed-input"
+              data-testid="seed-code-input"
+              placeholder="Paste Seed Code (CRYPT-XXXX-XXXX or CRUMB-XXXX-XXXX)"
+              type="text"
+              @keydown.enter="onLaunchSeedCode"
+            >
+            <button
+              class="arcade-btn btn-secondary btn-sm"
+              data-testid="launch-seed-code-btn"
+              :disabled="!seedCodeInput.trim() || busyId !== ''"
+              type="button"
+              @click="onLaunchSeedCode"
+            >
+              Play Seed Code
+            </button>
+          </div>
+          <div
+            v-if="dailyData?.dungeon_leaderboard?.length"
+            class="v6-mini-list"
+          >
+            <p class="eyebrow">
+              Today's Ranked Sugar Crypt Leaders
+            </p>
+            <div
+              v-for="(e, idx) in dailyData.dungeon_leaderboard.slice(0, 5)"
+              :key="idx"
+              class="v6-mini-row"
+            >
+              <span>#{{ idx + 1 }} {{ e.player_name }}</span>
+              <span>{{ e.score }} pts · F{{ e.floor }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="arcade-card"
+          data-testid="arcade-bots-panel"
+        >
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">
+                Multi-Bot Bakery Leaderboard · Per-Bot Ledgers
+              </p>
+              <p class="card-sub">
+                Tracks slices, trophies, milestones, and best cartridge runs across every bot.
+              </p>
+            </div>
+            <span class="badge-cyan">🤖 {{ botsList.length }} BOT{{ botsList.length === 1 ? '' : 'S' }}</span>
+          </div>
+          <div
+            v-if="botsList.length"
+            class="v6-mini-list"
+          >
+            <div
+              v-for="b in botsList"
+              :key="b.bot_id"
+              class="v6-mini-row"
+            >
+              <span><strong>{{ b.bot_name }}</strong> ({{ b.bot_id }}) · 🍰 {{ b.slices }} slices · 🏆 {{ b.awards_unlocked }}</span>
+              <span>Crypt {{ b.best_crypt_score }} · Crumb {{ b.best_mud_score }}</span>
+            </div>
+          </div>
+          <p
+            v-else
+            class="card-sub"
+          >
+            No per-bot claims yet — pass bot_id via MCP or POST /v1/claims.
+          </p>
+        </div>
+
+        <div
+          class="arcade-card"
+          data-testid="arcade-milestones-panel"
+        >
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">
+                Shipped Work Trophy Wall · Verified Dev Milestones
+              </p>
+              <p class="card-sub">
+                Release Cakes grant +1 ATK/+1 DEF Release Relic in Sugar Crypt; Bug-Squash Tarts grant +35% dmg vs Succubus of Scope Creep.
+              </p>
+            </div>
+            <span class="badge-gold">🚀 {{ (milestonesData.milestones || []).filter((x) => x.kind === 'release_cake').length }} · 🥧 {{ (milestonesData.milestones || []).filter((x) => x.kind === 'bug_squash_tart').length }}</span>
+          </div>
+          <div
+            v-if="milestonesData.milestones?.length"
+            class="v6-mini-list"
+          >
+            <div
+              v-for="m in milestonesData.milestones.slice(-6).reverse()"
+              :key="m.id"
+              class="v6-mini-row"
+            >
+              <span>{{ m.kind === 'release_cake' ? '🚀 Release Cake' : '🥧 Bug-Squash Tart' }} · <strong>{{ m.repo }}</strong> {{ m.commit_sha?.slice(0, 7) }} {{ m.pr_ref }}</span>
+              <span>{{ m.bot_id || 'default' }}</span>
+            </div>
+          </div>
+          <p
+            v-else
+            class="card-sub"
+          >
+            Ship code with <code>llmcake milestone</code> or <code>llmcake hooks install</code> to earn Release Cakes &amp; Bug-Squash Tarts!
+          </p>
         </div>
 
         <div
@@ -1050,4 +1346,20 @@ onUnmounted(() => {
 }
 .award-done { color: #fde047; font-weight: 700; }
 .award-prog { color: #94a3b8; font-weight: 600; }
+.v6-daily-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.v6-seed-row { display: flex; gap: 8px; margin-top: 10px; }
+.v6-seed-input { flex: 1; min-width: 0; font-family: monospace; text-transform: uppercase; }
+.v6-mini-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.v6-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,0.04); font-size: 0.84rem; font-family: monospace; }
+.badge-cyan { padding: 3px 8px; border-radius: 999px; background: rgba(56,189,248,0.16); color: #7dd3fc; font-size: 0.78rem; font-weight: 700; }
+.btn-crimson { background: linear-gradient(135deg, #9f1239, #e11d48); color: #fff1f2; border-color: #fb7185; box-shadow: 0 0 14px rgba(244, 63, 94, 0.45); }
+.crypt-difficulty { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 2px solid #3b3352; border-radius: 6px; background: #15111f; }
+.crypt-difficulty-label { font-family: monospace; font-size: 10px; letter-spacing: 0.08em; color: #94a3b8; margin-right: 4px; }
+.crypt-diff-btn { font-family: monospace; font-size: 11px; font-weight: 700; color: #cbd5e1; background: #221c31; border: 1px solid #3b3352; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.crypt-diff-btn small { opacity: 0.75; margin-left: 2px; }
+.crypt-diff-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.crypt-diff-btn.active.diff-casual { background: #14532d; border-color: #4ade80; color: #dcfce7; }
+.crypt-diff-btn.active.diff-standard { background: #1e3a5f; border-color: #60a5fa; color: #dbeafe; }
+.crypt-diff-btn.active.diff-nightmare { background: #581c3f; border-color: #f472b6; color: #fce7f3; }
+.crypt-diff-burnt { font-family: monospace; font-size: 11px; font-weight: 700; color: #fecaca; }
 </style>

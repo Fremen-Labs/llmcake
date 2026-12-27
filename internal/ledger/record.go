@@ -12,6 +12,8 @@ type Record struct {
 	CakeName      string `json:"cake_name"`
 	Size          string `json:"size"`
 	CatalogSHA256 string `json:"catalog_sha256"`
+	BotID         string `json:"bot_id,omitempty"`
+	BotName       string `json:"bot_name,omitempty"`
 }
 
 // Scan is a read of the ledger. Invalid lines are counted and not returned.

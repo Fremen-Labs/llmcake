@@ -4,25 +4,32 @@ import "time"
 
 // PlayerStats tracks cumulative arcade milestones across both cartridges.
 type PlayerStats struct {
-	TotalKills       int `json:"total_kills"`
-	SweetsSlain      int `json:"sweets_slain"`
-	DemonsSlain      int `json:"demons_slain"`
-	BossesSlain      int `json:"bosses_slain"`
-	ScopeCreepSlain  int `json:"scope_creep_slain"`
-	CakeBurstsUsed   int `json:"cake_bursts_used"`
-	DeepestFloor     int `json:"deepest_floor"`
-	LoreRead         int `json:"lore_read"`
-	ExpansionsBought int `json:"expansions_bought"`
-	BestScore        int `json:"best_score"`
-	RelicsFound      int `json:"relics_found"`
-	MudSessions      int `json:"mud_sessions"`
-	MudRoomsVisited  int `json:"mud_rooms_visited"`
-	MudGraffiti      int `json:"mud_graffiti"`
-	BuildingsClaimed int `json:"buildings_claimed"`
-	BuildingsBuilt   int `json:"buildings_built"`
-	InfectionsCured  int `json:"infections_cured"`
-	SurvivorsRescued int `json:"survivors_rescued"`
-	HumanitySaved    int `json:"humanity_saved"`
+	TotalKills            int `json:"total_kills"`
+	SweetsSlain           int `json:"sweets_slain"`
+	DemonsSlain           int `json:"demons_slain"`
+	BossesSlain           int `json:"bosses_slain"`
+	ScopeCreepSlain       int `json:"scope_creep_slain"`
+	CakeBurstsUsed        int `json:"cake_bursts_used"`
+	DeepestFloor          int `json:"deepest_floor"`
+	LoreRead              int `json:"lore_read"`
+	ExpansionsBought      int `json:"expansions_bought"`
+	BestScore             int `json:"best_score"`
+	RelicsFound           int `json:"relics_found"`
+	MudSessions           int `json:"mud_sessions"`
+	MudRoomsVisited       int `json:"mud_rooms_visited"`
+	MudGraffiti           int `json:"mud_graffiti"`
+	BuildingsClaimed      int `json:"buildings_claimed"`
+	BuildingsBuilt        int `json:"buildings_built"`
+	InfectionsCured       int `json:"infections_cured"`
+	SurvivorsRescued      int `json:"survivors_rescued"`
+	HumanitySaved         int `json:"humanity_saved"`
+	MagicItemsFound       int `json:"magic_items_found"`
+	LegendaryItemsFound   int `json:"legendary_items_found"`
+	PuzzlesSolved         int `json:"puzzles_solved"`
+	StoryBranchesUnlocked int `json:"story_branches_unlocked"`
+	DailyRunsCompleted    int `json:"daily_runs_completed"`
+	HardcoreDeepestFloor  int `json:"hardcore_deepest_floor"`
+	HardcoreBossesSlain   int `json:"hardcore_bosses_slain"`
 }
 
 // AwardRecord stores when an award was unlocked and which cake slice attributed it.
@@ -143,6 +150,83 @@ var awardCatalog = []awardDef{
 		description: "Score 500+ points in a single arcade run.",
 		icon:        "🏆", rarity: "gold", game: "arcade", target: 500, bonusPoints: 250,
 		metric: func(s PlayerStats, _ int) int { return s.BestScore },
+	},
+	{
+		id: "magic-finder", title: "Enchanted Taste",
+		description: "Loot a Magic-rarity weapon or armor piece in Sugar Crypt or Crumb Zero.",
+		icon:        "✨", rarity: "silver", game: "arcade", target: 1, bonusPoints: 150,
+		metric: func(s PlayerStats, _ int) int { return s.MagicItemsFound },
+	},
+	{
+		id: "legendary-arsenal", title: "Mythic Confectioner",
+		description: "Loot and equip a Legendary-rarity weapon or armor piece!",
+		icon:        "👑", rarity: "mythic", game: "arcade", target: 1, bonusPoints: 350,
+		metric: func(s PlayerStats, _ int) int { return s.LegendaryItemsFound },
+	},
+	{
+		id: "grand-heart-delver", title: "Heart of the Oven",
+		description: "Reach Floor 10 of Sugar Crypt and claim the Grand Confectioner's Heart.",
+		icon:        "❤️‍🔥", rarity: "mythic", game: "dungeon-crawler", target: 10, bonusPoints: 500,
+		metric: func(s PlayerStats, _ int) int { return s.DeepestFloor },
+	},
+	{
+		id: "subterranean-scout", title: "Tunnel Rat",
+		description: "Explore 10+ distinct buildings and subterranean levels in Crumb Zero.",
+		icon:        "🚇", rarity: "gold", game: "hidden-mud", target: 10, bonusPoints: 250,
+		metric: func(s PlayerStats, _ int) int { return s.MudRoomsVisited },
+	},
+	{
+		id: "riddle-cracker", title: "Rune Cracker",
+		description: "Solve your first interactive puzzle in Sugar Crypt or Crumb Zero.",
+		icon:        "🧩", rarity: "silver", game: "arcade", target: 1, bonusPoints: 150,
+		metric: func(s PlayerStats, _ int) int { return s.PuzzlesSolved },
+	},
+	{
+		id: "puzzle-savant", title: "Master of Ciphers",
+		description: "Solve 4 distinct interactive puzzles across both cartridges.",
+		icon:        "🔮", rarity: "gold", game: "arcade", target: 4, bonusPoints: 300,
+		metric: func(s PlayerStats, _ int) int { return s.PuzzlesSolved },
+	},
+	{
+		id: "true-storyteller", title: "Keeper of the True Batch",
+		description: "Unlock an alternate story branch or truth ending via puzzle-solving.",
+		icon:        "📖", rarity: "mythic", game: "arcade", target: 1, bonusPoints: 400,
+		metric: func(s PlayerStats, _ int) int { return s.StoryBranchesUnlocked },
+	},
+	{
+		id: "vault-patron", title: "Arcane Patron",
+		description: "Purchase 4 permanent cake-funded expansions across both games.",
+		icon:        "🏛️", rarity: "gold", game: "arcade", target: 4, bonusPoints: 275,
+		metric: func(s PlayerStats, _ int) int { return s.ExpansionsBought },
+	},
+	{
+		id: "sweet-completionist", title: "Arcade Legend",
+		description: "Unlock 16 or more persistent Arcade trophies.",
+		icon:        "🎖️", rarity: "mythic", game: "arcade", target: 16, bonusPoints: 600,
+		metric: func(_ PlayerStats, unlocked int) int { return unlocked },
+	},
+	{
+		id: "daily-crown", title: "Daily Crown",
+		description: "Complete an official ranked Daily Seeded Challenge run in Sugar Crypt or Crumb Zero.",
+		icon:        "📅", rarity: "gold", game: "arcade", target: 1, bonusPoints: 250,
+		metric: func(s PlayerStats, _ int) int { return s.DailyRunsCompleted },
+	},
+	{
+		id: "iddqd-survivor", title: "IDDQD Survivor",
+		description: "Reach Floor 3 in Burnt Batch Hardcore mode (unlocked via iddqd/idkfa).",
+		icon:        "🔥", rarity: "mythic", game: "dungeon-crawler", target: 3, bonusPoints: 500,
+		metric: func(s PlayerStats, _ int) int { return s.HardcoreDeepestFloor },
+	},
+	{
+		id: "burnt-batch-master", title: "Master of the Burnt Batch",
+		description: "Slay a Floor Boss or reach Floor 5 in Burnt Batch Hardcore permadeath mode.",
+		icon:        "💀", rarity: "mythic", game: "dungeon-crawler", target: 1, bonusPoints: 750,
+		metric: func(s PlayerStats, _ int) int {
+			if s.HardcoreBossesSlain >= 1 || s.HardcoreDeepestFloor >= 5 {
+				return 1
+			}
+			return 0
+		},
 	},
 	{
 		id: "completionist", title: "Grand Confectioner",

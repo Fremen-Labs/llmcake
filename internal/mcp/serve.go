@@ -11,6 +11,7 @@ import (
 	"io"
 	"strings"
 
+	"llmcake/internal/cartridge"
 	"llmcake/internal/engine"
 	"llmcake/internal/jsonx"
 )
@@ -175,9 +176,52 @@ func toolsList() map[string]any {
 							"type":        "string",
 							"description": "The human's exact words.",
 						},
+						"bot_id": map[string]any{
+							"type":        "string",
+							"description": "Optional bot identifier for per-bot ledger attribution.",
+						},
+						"bot_name": map[string]any{
+							"type":        "string",
+							"description": "Optional display name of the bot.",
+						},
 					},
 					"required": []string{"feedback"},
 				},
+			},
+			{
+				"name":        "get_status",
+				"description": "Return lifetime cake slices, milestones count, and today's UTC daily challenge date.",
+				"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+			},
+			{
+				"name":        "get_awards",
+				"description": "Return the Arcade Trophy Case progress and unlocked achievement count.",
+				"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+			},
+			{
+				"name":        "get_daily_challenge",
+				"description": "Return today's UTC Daily Seeded Challenge codes for Sugar Crypt and Crumb Zero.",
+				"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+			},
+			{
+				"name":        "record_milestone",
+				"description": "Award a verified Release Cake (release_cake) or Bug-Squash Tart (bug_squash_tart) for shipped dev work.",
+				"inputSchema": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"kind":       map[string]any{"type": "string", "description": "release_cake or bug_squash_tart"},
+						"repo":       map[string]any{"type": "string"},
+						"commit_sha": map[string]any{"type": "string"},
+						"pr_ref":     map[string]any{"type": "string"},
+						"bot_id":     map[string]any{"type": "string"},
+					},
+					"required": []string{"kind", "repo", "commit_sha"},
+				},
+			},
+			{
+				"name":        "list_bots",
+				"description": "List per-bot earned cake slice counts from the shared bakery ledger.",
+				"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
 			},
 		},
 	}
@@ -191,22 +235,92 @@ func call(ctx context.Context, eng *engine.Engine, params json.RawMessage) toolR
 	if err := json.Unmarshal(params, &p); err != nil {
 		return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: bad arguments"}}, IsError: true}
 	}
-	if p.Name != "claim" {
+	switch p.Name {
+	case "get_status":
+		list, err := eng.List(ctx)
+		if err != nil {
+			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: infrastructure"}}, IsError: true}
+		}
+		ms, _ := eng.ListMilestones()
+		return toolResult{Content: []toolContent{{Type: "text", Text: fmt.Sprintf("ok slices=%d milestones=%d daily_utc=%s", len(list.Records), len(ms), cartridge.TodayUTC())}}, IsError: false}
+	case "get_awards":
+		st := cartridge.NewStore(eng.Home())
+		views, _, err := st.GetAwards()
+		if err != nil {
+			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: infrastructure"}}, IsError: true}
+		}
+		unlocked := 0
+		for _, v := range views {
+			if v.Unlocked {
+				unlocked++
+			}
+		}
+		return toolResult{Content: []toolContent{{Type: "text", Text: fmt.Sprintf("ok unlocked=%d total=%d", unlocked, len(views))}}, IsError: false}
+	case "get_daily_challenge":
+		day := cartridge.TodayUTC()
+		_, dCode := cartridge.DailySeed("dungeon-crawler", day)
+		_, mCode := cartridge.DailySeed("hidden-mud", day)
+		return toolResult{Content: []toolContent{{Type: "text", Text: fmt.Sprintf("ok date=%s dungeon=%s mud=%s", day, dCode, mCode)}}, IsError: false}
+	case "record_milestone":
+		var mreq engine.MilestoneRequest
+		if len(p.Arguments) > 0 {
+			if err := json.Unmarshal(p.Arguments, &mreq); err != nil {
+				return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: bad arguments"}}, IsError: true}
+			}
+		}
+		rec, _, err := eng.AwardMilestone(ctx, mreq)
+		if err != nil {
+			msg := "no-cake: " + err.Error()
+			switch {
+			case errors.Is(err, engine.ErrDuplicateMilestone):
+				msg = "no-cake: duplicate-milestone — This commit/PR milestone was already claimed for a cake slice; each shipped commit or PR can only be rewarded once."
+			case errors.Is(err, engine.ErrMilestoneDailyCap):
+				msg = "no-cake: daily-cap — Daily milestone cake cap reached (max 6 shipped-work milestones per UTC day). Try again after midnight UTC."
+			}
+			return toolResult{Content: []toolContent{{Type: "text", Text: msg}}, IsError: true}
+		}
+		return toolResult{Content: []toolContent{{Type: "text", Text: fmt.Sprintf("ok kind=%s cake=%q repo=%s", rec.Kind, rec.CakeName, rec.Repo)}}, IsError: false}
+	case "list_bots":
+		list, err := eng.List(ctx)
+		if err != nil {
+			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: infrastructure"}}, IsError: true}
+		}
+		counts := map[string]int{}
+		for _, rec := range list.Records {
+			id := rec.BotID
+			if id == "" {
+				id = "default"
+			}
+			counts[id]++
+		}
+		parts := make([]string, 0, len(counts))
+		for k, v := range counts {
+			parts = append(parts, fmt.Sprintf("%s:%d", k, v))
+		}
+		return toolResult{Content: []toolContent{{Type: "text", Text: "ok bots=" + strings.Join(parts, ",")}}, IsError: false}
+	case "claim":
+	default:
 		return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: unknown tool"}}, IsError: true}
 	}
 	var args struct {
 		Feedback string `json:"feedback"`
+		BotID    string `json:"bot_id"`
+		BotName  string `json:"bot_name"`
 	}
 	if len(p.Arguments) > 0 {
 		if err := json.Unmarshal(p.Arguments, &args); err != nil {
 			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: bad arguments"}}, IsError: true}
 		}
 	}
-	res, err := eng.Claim(ctx, args.Feedback)
+	res, err := eng.ClaimAsBot(ctx, args.Feedback, args.BotID, args.BotName)
 	if err != nil {
 		var nc *engine.NoCakeError
 		if errors.As(err, &nc) {
-			return toolResult{Content: []toolContent{{Type: "text", Text: "no-cake: " + nc.Reason}}, IsError: true}
+			msg := fmt.Sprintf("no-cake: %s — %s", nc.Reason, nc.HumanMessage())
+			if nc.RetryAfterSec > 0 {
+				msg += fmt.Sprintf(" [retry_after_seconds=%d]", nc.RetryAfterSec)
+			}
+			return toolResult{Content: []toolContent{{Type: "text", Text: msg}}, IsError: true}
 		}
 		return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: infrastructure"}}, IsError: true}
 	}
