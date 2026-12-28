@@ -99,8 +99,8 @@ func Run(ctx context.Context, opt Options) int {
 		var local hook.LocalClaim
 		if p.homeSet {
 			home := p.home
-			local = func(ctx context.Context, text string) (string, int, bool, bool) {
-				return opt.claimLocal(ctx, home, text)
+			local = func(ctx context.Context, text, botID, botName string) (string, int, bool, bool) {
+				return opt.claimLocal(ctx, home, text, botID, botName)
 			}
 		}
 		return hook.Run(ctx, hook.Options{

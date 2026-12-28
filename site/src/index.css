@@ -688,8 +688,12 @@
 }
 
 @keyframes agent-avatar-play {
+  from {
+    transform: translateX(0);
+  }
   to {
-    transform: translateX(-100%);
+    /* translateX(-100%) walks one frame past the sheet and flashes empty. */
+    transform: translateX(calc(-100% * (var(--sprite-frames, 1) - 1) / var(--sprite-frames, 1)));
   }
 }
 

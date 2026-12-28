@@ -196,3 +196,52 @@ func postPath(t *testing.T, url, body string) roundTrip {
 	}
 	return roundTrip{StatusCode: resp.StatusCode, Body: buf}
 }
+
+func TestPerBotHTTPWalletAvatarAndBuyWithoutEquip(t *testing.T) {
+	eng := stubEngine(t)
+	ts := httptest.NewServer(New(eng, "", ioDiscard()).Handler())
+	t.Cleanup(ts.Close)
+
+	for i := 0; i < 4; i++ {
+		if r := post(t, ts.URL, `{"feedback":"thank you"}`); r.StatusCode != 201 {
+			t.Fatalf("default claim %d: %d %s", i, r.StatusCode, r.Body)
+		}
+	}
+	for i := 0; i < 4; i++ {
+		if r := post(t, ts.URL, `{"feedback":"great work","bot_id":"llmcake","bot_name":"llmcake"}`); r.StatusCode != 201 {
+			t.Fatalf("llmcake claim %d: %d %s", i, r.StatusCode, r.Body)
+		}
+	}
+
+	defBal := getJSON(t, ts.URL+"/v1/balance")
+	if !bytes.Contains(defBal.Body, []byte(`"slices":4`)) || !bytes.Contains(defBal.Body, []byte(`"balance":4`)) {
+		t.Fatalf("default balance: %s", defBal.Body)
+	}
+	botBal := getJSON(t, ts.URL+"/v1/balance?bot_id=llmcake")
+	if !bytes.Contains(botBal.Body, []byte(`"bot_id":"llmcake"`)) || !bytes.Contains(botBal.Body, []byte(`"slices":4`)) || !bytes.Contains(botBal.Body, []byte(`"balance":4`)) {
+		t.Fatalf("llmcake balance: %s", botBal.Body)
+	}
+
+	over := postPath(t, ts.URL+"/v1/gear/living_room?bot_id=llmcake", `{"equip":true}`)
+	if over.StatusCode != 422 {
+		t.Fatalf("llmcake overspend: status %d %s", over.StatusCode, over.Body)
+	}
+
+	if r := postPath(t, ts.URL+"/v1/gear/ball-cap?bot_id=llmcake", `{"equip":true}`); r.StatusCode != 201 {
+		t.Fatalf("llmcake ball-cap: %d %s", r.StatusCode, r.Body)
+	}
+	noEq := postPath(t, ts.URL+"/v1/gear/round-glasses?bot_id=llmcake", `{"equip":false}`)
+	if noEq.StatusCode != 201 || !bytes.Contains(noEq.Body, []byte(`"owned":true`)) || !bytes.Contains(noEq.Body, []byte(`"equipped":false`)) {
+		t.Fatalf("llmcake buy-without-equip: %d %s", noEq.StatusCode, noEq.Body)
+	}
+
+	opts := getJSON(t, ts.URL+"/v1/avatar/options?bot_id=llmcake")
+	if !bytes.Contains(opts.Body, []byte(`"all_stages"`)) || !bytes.Contains(opts.Body, []byte(`"living_room"`)) {
+		t.Fatalf("options missing all_stages: %s", opts.Body)
+	}
+
+	bots := getJSON(t, ts.URL+"/v1/bots")
+	if !bytes.Contains(bots.Body, []byte(`"/v1/avatar.png?bot_id=llmcake"`)) {
+		t.Fatalf("bots missing per-bot avatar_url: %s", bots.Body)
+	}
+}

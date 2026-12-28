@@ -15,26 +15,33 @@ import (
 )
 
 type balanceJSON struct {
-	Slices         int    `json:"slices"`
-	Spent          int    `json:"spent"`
-	Balance        int    `json:"balance"`
-	SlicesPerCake  int    `json:"slices_per_cake"`
-	FullCakes      int    `json:"full_cakes"`
-	CakeProgress   int    `json:"cake_progress"`
-	BakerRank      int    `json:"baker_rank"`
-	BakerRankTitle string `json:"baker_rank_title"`
-	NextRankSlices int    `json:"next_rank_slices"`
-	StreakDays     int    `json:"streak_days"`
-	BestStreakDays int    `json:"best_streak_days"`
+	BotID                 string `json:"bot_id"`
+	BotName               string `json:"bot_name"`
+	Slices                int    `json:"slices"`
+	Spent                 int    `json:"spent"`
+	Balance               int    `json:"balance"`
+	RefundedRetiredSlices int    `json:"refunded_retired_slices,omitempty"`
+	SlicesPerCake         int    `json:"slices_per_cake"`
+	FullCakes             int    `json:"full_cakes"`
+	CakeProgress          int    `json:"cake_progress"`
+	BakerRank             int    `json:"baker_rank"`
+	BakerRankTitle        string `json:"baker_rank_title"`
+	NextRankSlices        int    `json:"next_rank_slices"`
+	StreakDays            int    `json:"streak_days"`
+	BestStreakDays        int    `json:"best_streak_days"`
 }
 
 type gearListJSON struct {
-	Items      []gear.Item  `json:"items"`
-	WishlistID string       `json:"wishlist_id"`
-	Treats     []gear.Treat `json:"treats"`
+	BotID                 string       `json:"bot_id"`
+	BotName               string       `json:"bot_name"`
+	Items                 []gear.Item  `json:"items"`
+	WishlistID            string       `json:"wishlist_id"`
+	Treats                []gear.Treat `json:"treats"`
+	RefundedRetiredSlices int          `json:"refunded_retired_slices,omitempty"`
 }
 
 type wishlistJSON struct {
+	BotID      string `json:"bot_id"`
 	WishlistID string `json:"wishlist_id"`
 }
 
@@ -51,20 +58,41 @@ func (s *Server) balance(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, b, "")
 }
 
+func (s *Server) otherSpentForBot(botID string) func() (int, error) {
+	if gear.NormalizeBotID(botID) != gear.DefaultBotID {
+		return nil
+	}
+	return s.cartridges.Store().ExpansionSpent
+}
+
 func (s *Server) computeBalance(r *http.Request) (balanceJSON, error) {
+	botID, botName := requestBotIdentity(r, nil)
+	return s.computeBalanceForBot(r, botID, botName)
+}
+
+func (s *Server) computeBalanceForBot(r *http.Request, botID, explicitName string) (balanceJSON, error) {
+	botID = gear.NormalizeBotID(botID)
 	list, err := s.backend.List(r.Context())
 	if err != nil {
 		return balanceJSON{}, err
 	}
-	st, err := gear.Load(s.backend.Home())
+	botRecords := recordsForBot(list.Records, botID)
+	st, err := gear.LoadForBot(s.backend.Home(), botID)
 	if err != nil {
 		return balanceJSON{}, err
 	}
-	cartSpent, err := s.cartridges.Store().ExpansionSpent()
-	if err != nil {
-		return balanceJSON{}, err
+	cartSpent := 0
+	if botID == gear.DefaultBotID {
+		cartSpent, err = s.cartridges.Store().ExpansionSpent()
+		if err != nil {
+			return balanceJSON{}, err
+		}
 	}
-	return buildBalance(list.Records, st.Spent+cartSpent, time.Now()), nil
+	b := buildBalance(botRecords, st.Spent+cartSpent, time.Now())
+	b.BotID = botID
+	b.BotName = resolveBotDisplayName(list.Records, botID, explicitName)
+	b.RefundedRetiredSlices = st.RefundedRetiredSlices
+	return b, nil
 }
 
 func (s *Server) gear(w http.ResponseWriter, r *http.Request) {
@@ -72,15 +100,23 @@ func (s *Server) gear(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
 		return
 	}
-	st, err := gear.Load(s.backend.Home())
+	botID, explicitName := requestBotIdentity(r, nil)
+	st, err := gear.LoadForBot(s.backend.Home(), botID)
 	if err != nil {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
+	var allRecs []ledger.Record
+	if list, lerr := s.backend.List(r.Context()); lerr == nil {
+		allRecs = list.Records
+	}
 	s.writeJSON(w, http.StatusOK, gearListJSON{
-		Items:      gear.Decorate(st),
-		WishlistID: st.WishlistID,
-		Treats:     gear.DecorateTreats(st, time.Now()),
+		BotID:                 botID,
+		BotName:               resolveBotDisplayName(allRecs, botID, explicitName),
+		Items:                 gear.Decorate(st),
+		WishlistID:            st.WishlistID,
+		Treats:                gear.DecorateTreats(st, time.Now()),
+		RefundedRetiredSlices: st.RefundedRetiredSlices,
 	}, "")
 }
 
@@ -113,8 +149,11 @@ func (s *Server) gearBuy(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	var req struct {
-		ItemID string `json:"item_id"`
-		ID     string `json:"id"`
+		ItemID  string `json:"item_id"`
+		ID      string `json:"id"`
+		Equip   *bool  `json:"equip"`
+		BotID   string `json:"bot_id"`
+		BotName string `json:"bot_name"`
 	}
 	if err := dec.Decode(&req); err != nil || dec.More() {
 		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
@@ -128,7 +167,12 @@ func (s *Server) gearBuy(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
 		return
 	}
-	s.applyGearAction(w, r, id, true)
+	equip := true
+	if req.Equip != nil {
+		equip = *req.Equip
+	}
+	botID, _ := requestBotIdentity(r, body)
+	s.applyGearAction(w, r, botID, id, equip)
 }
 
 func (s *Server) gearByID(w http.ResponseWriter, r *http.Request) {
@@ -165,27 +209,31 @@ func (s *Server) gearByID(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	var req struct {
-		Equip *bool `json:"equip"`
+		Equip   *bool  `json:"equip"`
+		BotID   string `json:"bot_id"`
+		BotName string `json:"bot_name"`
 	}
 	if err := dec.Decode(&req); err != nil || dec.More() || req.Equip == nil {
 		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
 		return
 	}
-	s.applyGearAction(w, r, id, *req.Equip)
+	botID, _ := requestBotIdentity(r, body)
+	s.applyGearAction(w, r, botID, id, *req.Equip)
 }
 
-func (s *Server) applyGearAction(w http.ResponseWriter, r *http.Request, id string, equip bool) {
+func (s *Server) applyGearAction(w http.ResponseWriter, r *http.Request, botID, id string, equip bool) {
+	botID = gear.NormalizeBotID(botID)
 	if _, err := gear.Lookup(id); err != nil {
 		s.writeErr(w, http.StatusNotFound, "not-found", "")
 		return
 	}
-	st, err := gear.ApplyWithWalletCounter(r.Context(), s.backend.Home(), id, equip, func() (int, error) {
+	st, err := gear.ApplyWithWalletCounterForBot(r.Context(), s.backend.Home(), botID, id, equip, func() (int, error) {
 		list, err := s.backend.List(r.Context())
 		if err != nil {
 			return 0, err
 		}
-		return len(list.Records), nil
-	}, s.cartridges.Store().ExpansionSpent)
+		return len(recordsForBot(list.Records, botID)), nil
+	}, s.otherSpentForBot(botID))
 	if err != nil {
 		if errors.Is(err, gear.ErrUnknown) {
 			s.writeErr(w, http.StatusNotFound, "not-found", "")
@@ -219,7 +267,7 @@ func (s *Server) applyGearAction(w http.ResponseWriter, r *http.Request, id stri
 			break
 		}
 	}
-	s.broker.publish(liveEvent{Kind: "gear"})
+	s.broker.publish(liveEvent{Kind: "gear", BotID: botID})
 	s.writeJSON(w, http.StatusCreated, one, "")
 }
 
@@ -252,13 +300,16 @@ func (s *Server) gearWishlist(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	var req struct {
-		ItemID *string `json:"item_id"`
+		ItemID  *string `json:"item_id"`
+		BotID   string  `json:"bot_id"`
+		BotName string  `json:"bot_name"`
 	}
 	if err := dec.Decode(&req); err != nil || dec.More() || req.ItemID == nil {
 		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
 		return
 	}
-	st, err := gear.SetWishlist(r.Context(), s.backend.Home(), *req.ItemID)
+	botID, _ := requestBotIdentity(r, body)
+	st, err := gear.SetWishlistForBot(r.Context(), s.backend.Home(), botID, *req.ItemID)
 	if err != nil {
 		if errors.Is(err, gear.ErrUnknown) {
 			s.writeErr(w, http.StatusNotFound, "not-found", "")
@@ -271,8 +322,8 @@ func (s *Server) gearWishlist(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
-	s.broker.publish(liveEvent{Kind: "gear"})
-	s.writeJSON(w, http.StatusOK, wishlistJSON{WishlistID: st.WishlistID}, "")
+	s.broker.publish(liveEvent{Kind: "gear", BotID: botID})
+	s.writeJSON(w, http.StatusOK, wishlistJSON{BotID: botID, WishlistID: st.WishlistID}, "")
 }
 
 func (s *Server) feed(w http.ResponseWriter, r *http.Request) {
@@ -313,18 +364,21 @@ func (s *Server) gearTreat(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	var req struct {
 		TreatID string `json:"treat_id"`
+		BotID   string `json:"bot_id"`
+		BotName string `json:"bot_name"`
 	}
 	if err := dec.Decode(&req); err != nil || dec.More() || req.TreatID == "" {
 		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
 		return
 	}
-	_, tr, err := gear.ApplyTreatWithWalletCounter(r.Context(), s.backend.Home(), req.TreatID, time.Now(), func() (int, error) {
+	botID, _ := requestBotIdentity(r, body)
+	_, tr, err := gear.ApplyTreatWithWalletCounterForBot(r.Context(), s.backend.Home(), botID, req.TreatID, time.Now(), func() (int, error) {
 		list, lerr := s.backend.List(r.Context())
 		if lerr != nil {
 			return 0, lerr
 		}
-		return len(list.Records), nil
-	}, s.cartridges.Store().ExpansionSpent)
+		return len(recordsForBot(list.Records, botID)), nil
+	}, s.otherSpentForBot(botID))
 	if err != nil {
 		if errors.Is(err, gear.ErrUnknown) {
 			s.writeErr(w, http.StatusNotFound, "not-found", "")
@@ -341,7 +395,7 @@ func (s *Server) gearTreat(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
-	s.broker.publish(liveEvent{Kind: "treat"})
+	s.broker.publish(liveEvent{Kind: "treat", BotID: botID})
 	s.writeJSON(w, http.StatusCreated, tr, "")
 }
 

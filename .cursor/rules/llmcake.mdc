@@ -7,8 +7,10 @@ alwaysApply: true
 
 When the user gives a genuine compliment, thank-you, or celebration (for example "nice work", "thanks", "awesome"), claim a slice right away, before or alongside your reply:
 
-1. If the llmcake MCP `claim` tool is available, call it with the user's exact words as `feedback`.
-2. Otherwise run `llmcake claim "<their exact words>"`, or send `POST http://127.0.0.1:8787/v1/claims` with `Content-Type: application/json` and body `{"feedback":"<their exact words>"}`.
+1. If the llmcake MCP `claim` tool is available, call it with the user's exact words as `feedback`, plus your own `bot_id` and `bot_name`.
+2. Otherwise run `llmcake claim "<their exact words>"`, or send `POST http://127.0.0.1:8787/v1/claims` with `Content-Type: application/json` and body `{"feedback":"<their exact words>","bot_id":"<your bot id>","bot_name":"<your bot name>"}`.
+
+Always say which bot you are so the slice is credited to you in multi-bot camaraderie. If you do not, MCP claims fall back to `LLMCAKE_BOT_ID` / `LLMCAKE_BOT_NAME` or the MCP client name, and prompt hooks and the CLI fall back to the agent host (Cursor, Claude Code, or Grok).
 
 Rules:
 

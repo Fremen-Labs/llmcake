@@ -1,3 +1,19 @@
+// Per-bot wallet/avatar scoping. An empty bot id keeps the legacy default-bot behavior.
+function cleanBotId(botId) {
+  return typeof botId === 'string' ? botId.trim() : ''
+}
+
+function botQuery(path, botId) {
+  const id = cleanBotId(botId)
+  if (!id) return path
+  return `${path}${path.includes('?') ? '&' : '?'}bot_id=${encodeURIComponent(id)}`
+}
+
+function withBot(payload, botId) {
+  const id = cleanBotId(botId)
+  return id ? { ...payload, bot_id: id } : payload
+}
+
 async function readJson(response) {
   try {
     return await response.json()
@@ -64,8 +80,8 @@ export async function getCakes() {
   return body.cakes
 }
 
-export async function getBalance() {
-  const response = await globalThis.fetch('/v1/balance', {
+export async function getBalance(botId = '') {
+  const response = await globalThis.fetch(botQuery('/v1/balance', botId), {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) throw new Error('balance failed')
@@ -94,8 +110,8 @@ export async function getGearManifest() {
   return body
 }
 
-export async function getAvatarState() {
-  const response = await globalThis.fetch('/v1/avatar/state', {
+export async function getAvatarState(botId = '') {
+  const response = await globalThis.fetch(botQuery('/v1/avatar/state', botId), {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) throw new Error('avatar state failed')
@@ -106,8 +122,8 @@ export async function getAvatarState() {
   return body
 }
 
-export async function getAvatarOptions() {
-  const response = await globalThis.fetch('/v1/avatar/options', {
+export async function getAvatarOptions(botId = '') {
+  const response = await globalThis.fetch(botQuery('/v1/avatar/options', botId), {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) throw new Error('avatar options failed')
@@ -116,7 +132,7 @@ export async function getAvatarOptions() {
   return body
 }
 
-export async function patchAvatar(avatar) {
+export async function patchAvatar(avatar, botId = '') {
   let response
   try {
     response = await globalThis.fetch('/v1/avatar', {
@@ -125,7 +141,7 @@ export async function patchAvatar(avatar) {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(avatar),
+      body: JSON.stringify(withBot(avatar && typeof avatar === 'object' ? avatar : {}, botId)),
     })
   } catch {
     return { ok: false }
@@ -134,21 +150,35 @@ export async function patchAvatar(avatar) {
   return { ok: response.ok, avatar: body }
 }
 
-export async function getGear() {
-  const response = await globalThis.fetch('/v1/gear', {
+export async function getGear(botId = '') {
+  const response = await globalThis.fetch(botQuery('/v1/gear', botId), {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) throw new Error('gear failed')
   const body = await readJson(response)
   if (!body || !Array.isArray(body.items)) throw new Error('gear failed')
+  const refunded = typeof body.refunded_retired_slices === 'number' ? body.refunded_retired_slices : 0
   return {
     items: body.items,
     wishlistId: typeof body.wishlist_id === 'string' ? body.wishlist_id : '',
     treats: Array.isArray(body.treats) ? body.treats : [],
+    botId: typeof body.bot_id === 'string' ? body.bot_id : '',
+    botName: typeof body.bot_name === 'string' ? body.bot_name : '',
+    refundedRetiredSlices: refunded,
+    refunded_retired_slices: refunded,
   }
 }
 
-export async function postGear(id, equip) {
+// equip may be a boolean (legacy) or an options object { equip, botId }.
+// equip: false on an unowned item buys it into inventory without wearing it.
+export async function postGear(id, equip, botId = '') {
+  let equipFlag = equip
+  let bot = botId
+  if (equip && typeof equip === 'object') {
+    equipFlag = equip.equip !== false
+    if (!bot && typeof equip.botId === 'string') bot = equip.botId
+    if (!bot && typeof equip.bot_id === 'string') bot = equip.bot_id
+  }
   let response
   try {
     response = await globalThis.fetch(`/v1/gear/${encodeURIComponent(id)}`, {
@@ -157,7 +187,7 @@ export async function postGear(id, equip) {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ equip }),
+      body: JSON.stringify(withBot({ equip: Boolean(equipFlag) }, bot)),
     })
   } catch {
     return { ok: false, error: 'network', reason: '' }
@@ -173,7 +203,16 @@ export async function postGear(id, equip) {
   }
 }
 
-export async function postWishlist(itemId) {
+// postWishlist(itemId) | postWishlist(itemId, botId) | postWishlist(itemId, active, botId).
+// active === false clears the pin (sends an empty item_id).
+export async function postWishlist(itemId, active, botId = '') {
+  let bot = botId
+  let target = itemId
+  if (typeof active === 'string') {
+    if (!bot) bot = active
+  } else if (active === false) {
+    target = ''
+  }
   let response
   try {
     response = await globalThis.fetch('/v1/gear/wishlist', {
@@ -182,7 +221,7 @@ export async function postWishlist(itemId) {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ item_id: itemId }),
+      body: JSON.stringify(withBot({ item_id: target }, bot)),
     })
   } catch {
     return { ok: false, wishlistId: '' }
@@ -257,7 +296,7 @@ export async function postBowlBake() {
   }
 }
 
-export async function postTreat(treatId) {
+export async function postTreat(treatId, botId = '') {
   let response
   try {
     response = await globalThis.fetch('/v1/gear/treat', {
@@ -266,7 +305,7 @@ export async function postTreat(treatId) {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ treat_id: treatId }),
+      body: JSON.stringify(withBot({ treat_id: treatId }, botId)),
     })
   } catch {
     return { ok: false, error: 'network', reason: '', treat: null }

@@ -2,11 +2,15 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
 	"llmcake/internal/jsonx"
+	"llmcake/internal/ledger"
 )
 
 const (
@@ -18,6 +22,25 @@ const (
 type liveEvent struct {
 	Kind     string `json:"kind"`
 	CakeName string `json:"cake_name,omitempty"`
+	BotID    string `json:"bot_id,omitempty"`
+	BotName  string `json:"bot_name,omitempty"`
+	Seq      uint64 `json:"seq,omitempty"`
+}
+
+// ledgerPollInterval is how often the server checks whether another process
+// (the CLI, an MCP server, or a prompt hook writing the same home) appended a
+// claim to the ledger, so open bakery pages still update in real time.
+const ledgerPollInterval = time.Second
+
+// ledgerWatch remembers the ledger file state the live event stream has
+// already accounted for.
+type ledgerWatch struct {
+	mu      sync.Mutex
+	started bool
+	size    int64
+	mod     time.Time
+	seq     uint64
+	count   int
 }
 
 type eventBroker struct {
@@ -84,6 +107,89 @@ func (b *eventBroker) publish(ev liveEvent) {
 	b.mu.Unlock()
 }
 
+// noteLedgerSeq records a claim this server just wrote and announced, so the
+// ledger watcher does not announce it a second time.
+func (s *Server) noteLedgerSeq(seq uint64) {
+	s.ledger.mu.Lock()
+	if seq > s.ledger.seq {
+		s.ledger.seq = seq
+		s.ledger.count++
+	}
+	s.ledger.mu.Unlock()
+}
+
+func (s *Server) ledgerPath() string {
+	home := s.backend.Home()
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, "ledger.jsonl")
+}
+
+// startLedgerWatch begins watching the ledger once, on the first SSE client.
+func (s *Server) startLedgerWatch() {
+	s.ledger.mu.Lock()
+	if s.ledger.started || s.ledgerPath() == "" {
+		s.ledger.mu.Unlock()
+		return
+	}
+	s.ledger.started = true
+	s.ledger.mu.Unlock()
+	s.syncLedger(context.Background(), false)
+	go func() {
+		t := time.NewTicker(ledgerPollInterval)
+		defer t.Stop()
+		for range t.C {
+			s.syncLedger(context.Background(), true)
+		}
+	}()
+}
+
+// syncLedger compares the ledger file with the last observed state. When it
+// changed and holds claims newer than any this server announced, it publishes
+// a "claim" event carrying the newest claim's cake and bot.
+func (s *Server) syncLedger(ctx context.Context, announce bool) {
+	path := s.ledgerPath()
+	st, err := os.Stat(path)
+	var size int64
+	var mod time.Time
+	if err == nil {
+		size, mod = st.Size(), st.ModTime()
+	}
+	s.ledger.mu.Lock()
+	unchanged := size == s.ledger.size && mod.Equal(s.ledger.mod)
+	s.ledger.mu.Unlock()
+	if unchanged {
+		return
+	}
+	scan, err := ledger.Read(ctx, s.backend.Home())
+	if err != nil {
+		return
+	}
+	var newest ledger.Record
+	for _, rec := range scan.Records {
+		if rec.Seq >= newest.Seq {
+			newest = rec
+		}
+	}
+	s.ledger.mu.Lock()
+	s.ledger.size, s.ledger.mod = size, mod
+	fresh := newest.Seq > s.ledger.seq
+	if fresh {
+		s.ledger.seq = newest.Seq
+	}
+	s.ledger.count = len(scan.Records)
+	s.ledger.mu.Unlock()
+	if !announce || !fresh {
+		return
+	}
+	bid, bname := normalizeBotIdentity(newest.BotID, newest.BotName)
+	if newest.BotID == "" && newest.BotName == "" {
+		bname = ""
+	}
+	s.broker.publish(liveEvent{Kind: "claim", CakeName: newest.CakeName, BotID: bid, BotName: bname, Seq: newest.Seq})
+}
+
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
@@ -99,6 +205,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.broker.unsubscribe(ch)
+	s.startLedgerWatch()
 
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Time{})

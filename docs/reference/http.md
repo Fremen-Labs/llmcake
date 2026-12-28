@@ -4,7 +4,7 @@ The server binds loopback unless `LLMCAKE_BIND` names an exact opt-in host. Requ
 
 | Method and path | Result |
 |---|---|
-| `POST /v1/claims` | Body `{"feedback":"..."}`. 201 awards a slice. 422 `no-cake` refuses. |
+| `POST /v1/claims` | Body `{"feedback":"..."}`. 201 awards a slice. 422 `no-cake` refuses. Optional bot identity: `bot_id` and `bot_name` (aliases `botId`/`botName`, `bot` or `agent` as a string or `{id,name}`, `agent_id`/`agent_name`), or headers `X-Bot-Id`/`X-Bot-Name` (`X-LLMCake-Bot-Id`/`X-LLMCake-Bot-Name`). Ids are slugified; a name alone derives the id. Without identity the slice goes to the default baker. The 201 body echoes `bot_id`/`bot_name`, and the `claim` SSE event on `GET /v1/events` carries `bot_id`, `bot_name`, and `seq`. Claims appended by another process (CLI, MCP, hook) are announced on `/v1/events` within about a second. |
 | `GET /v1/claims` | Local awards, newest first when `order=desc`. |
 | `GET /v1/cakes` | Shipped catalog plus cakes added on this install. |
 | `POST /v1/cakes` | Add one cake type. See [Add a cake type](../how-to/add-a-cake-type.md). |

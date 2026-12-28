@@ -293,11 +293,12 @@ export function AgentAvatar({
     if (!spec || !character) return {};
     const frames = spec.frames;
     const src = `url(/v1/avatar/sprites/${character}/${spriteClip}.png?v=${cacheKey})`;
-    if (idleHolding || reducedMotion()) {
+    if (idleHolding || reducedMotion() || frames < 2) {
       return {
         width: `${frames * 100}%`,
         backgroundImage: src,
         animation: "none",
+        ["--sprite-frames" as string]: String(frames),
       };
     }
     const loop = hovering.current && hasSprite(animations, clip)
@@ -306,7 +307,8 @@ export function AgentAvatar({
     return {
       width: `${frames * 100}%`,
       backgroundImage: src,
-      animation: `agent-avatar-play ${spec.duration_ms}ms steps(${frames}) ${loop} both`,
+      animation: `agent-avatar-play ${spec.duration_ms}ms steps(${frames}, jump-none) ${loop} both`,
+      ["--sprite-frames" as string]: String(frames),
     };
   }, [spec, character, spriteClip, cacheKey, animations, clip, idleHolding]);
 
@@ -354,7 +356,7 @@ export function AgentAvatar({
     >
       <div className={`agent-avatar-shadow${SHADOW_CLIPS[clip] ? " pulse" : ""}`} />
       <div
-        key={`${character}-${clip}-${playKey}`}
+        key={isCssMove(animations, clip) ? `${character}-${clip}-${playKey}` : `${character}-${clip}`}
         className={`agent-avatar-motion${isCssMove(animations, clip) ? ` agent-avatar-move-${clip}` : ""}`}
       >
         <div className="agent-avatar-ground">

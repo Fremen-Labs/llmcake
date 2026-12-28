@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AgentAvatar from './components/AgentAvatar.vue'
 import RoomFurniture from './components/RoomFurniture.vue'
 import StageViewport from './components/StageViewport.vue'
 import AvatarLibrary from './components/AvatarLibrary.vue'
 import LiveAvatarStage from './components/LiveAvatarStage.vue'
+import ThemedSelect from './components/ThemedSelect.vue'
 import CakeDex from './components/CakeDex.vue'
 import CakeGallery from './components/CakeGallery.vue'
 import CakeMascot from './components/CakeMascot.vue'
@@ -93,6 +94,70 @@ const crewBots = ref([])
 const crewShoutouts = ref([])
 
 const avatarTick = ref(0)
+
+const ACTIVE_BOT_KEY = 'llmcake.activeBotId'
+
+function readInitialBot() {
+  try {
+    const q = new globalThis.URLSearchParams(globalThis.location.search).get('bot_id')
+    if (q && q.trim()) return q.trim()
+    const saved = globalThis.localStorage.getItem(ACTIVE_BOT_KEY)
+    if (saved && saved.trim()) return saved.trim()
+  } catch {
+    // Storage may be unavailable; fall back to the primary bot.
+  }
+  return 'default'
+}
+
+const activeBotId = ref(readInitialBot())
+const requestedShopCategory = ref('')
+const refundedRetiredSlices = ref(0)
+let economyGen = 0
+
+const activeBotRow = computed(() => crewBots.value.find((bot) => bot.bot_id === activeBotId.value) || null)
+const activeBotName = computed(() => {
+  if (activeBotRow.value && activeBotRow.value.bot_name) return activeBotRow.value.bot_name
+  if (balanceInfo.value && balanceInfo.value.bot_name && balanceInfo.value.bot_id === activeBotId.value) return balanceInfo.value.bot_name
+  return activeBotId.value === 'default' ? 'Bimble' : activeBotId.value
+})
+
+function persistActiveBot(id) {
+  try {
+    globalThis.localStorage.setItem(ACTIVE_BOT_KEY, id)
+  } catch {
+    // Ignore storage failures.
+  }
+  try {
+    const url = new globalThis.URL(globalThis.location.href)
+    if (url.searchParams.has('bot_id')) {
+      url.searchParams.set('bot_id', id)
+      globalThis.history.replaceState(null, '', url)
+    }
+  } catch {
+    // Ignore URL failures.
+  }
+}
+
+function selectActiveBot(id) {
+  const next = typeof id === 'string' && id.trim() ? id.trim() : 'default'
+  persistActiveBot(next)
+  if (next !== activeBotId.value) activeBotId.value = next
+}
+
+async function customizeBot(id) {
+  selectActiveBot(id)
+  await nextTick()
+  const target = heroStage.value || globalThis.document.querySelector('.hero-stage')
+  if (target && typeof target.scrollIntoView === 'function') {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+}
+
+function botChipBalance(bot) {
+  if (bot && typeof bot.balance === 'number') return bot.balance
+  if (bot && typeof bot.slices === 'number') return bot.slices
+  return 0
+}
 const avatarCharacters = ref([])
 const avatarCharacter = ref('')
 const avatarStages = ref([])
@@ -120,6 +185,7 @@ const liveToast = ref('')
 const showArcade = ref(false)
 let liveToastTimer = null
 let eventSource = null
+let lastCelebratedSeq = 0
 let lastLocalAwardAt = 0
 
 const currentAvatar = computed(() => avatarCharacters.value.find((row) => row.id === avatarCharacter.value) || null)
@@ -231,13 +297,18 @@ function replacedByEquip(item) {
 }
 
 async function loadEconomy() {
+  const bot = activeBotId.value
+  const gen = ++economyGen
   try {
-    const [bal, gear, bowl] = await Promise.all([getBalance(), getGear(), getBowl()])
-    if (!alive) return
+    const [bal, gear, bowl] = await Promise.all([getBalance(bot), getGear(bot), getBowl()])
+    if (!alive || gen !== economyGen || bot !== activeBotId.value) return
     balanceInfo.value = bal
     gearItems.value = gear.items
     wishlistId.value = gear.wishlistId
     treats.value = gear.treats
+    refundedRetiredSlices.value = typeof gear.refundedRetiredSlices === 'number'
+      ? gear.refundedRetiredSlices
+      : (typeof bal.refunded_retired_slices === 'number' ? bal.refunded_retired_slices : 0)
     bowlInfo.value = bowl
     avatarTick.value += 1
     try {
@@ -257,10 +328,13 @@ async function loadEconomy() {
       gearManifest.value = []
     }
     try {
-      const options = await getAvatarOptions()
+      const options = await getAvatarOptions(bot)
+      if (!alive || gen !== economyGen || bot !== activeBotId.value) return
       avatarCharacters.value = Array.isArray(options.characters) ? options.characters : []
       avatarCharacter.value = options.avatar && typeof options.avatar.character === 'string' ? options.avatar.character : ''
-      avatarStages.value = Array.isArray(options.stages) ? options.stages : []
+      avatarStages.value = Array.isArray(options.all_stages) && options.all_stages.length
+        ? options.all_stages
+        : (Array.isArray(options.stages) ? options.stages : [])
       avatarFurniture.value = Array.isArray(options.furniture) ? options.furniture : []
       avatarLayouts.value = options.layouts && typeof options.layouts === 'object' ? options.layouts : {}
       avatarStage.value = options.avatar && typeof options.avatar.stage === 'string' && options.avatar.stage ? options.avatar.stage : 'none'
@@ -381,13 +455,15 @@ async function onBakeBowl() {
   await loadClaims()
 }
 
-async function onGearAction(item) {
+async function onGearAction(item, options) {
   if (gearBusyId.value) return
+  const bot = activeBotId.value
   gearBusyId.value = item.id
   shopNotice.value = ''
-  const nextEquip = item.owned ? !item.equipped : true
+  const buyOnly = Boolean(options && options.equip === false && !item.owned)
+  const nextEquip = item.owned ? !item.equipped : !buyOnly
   const replaced = nextEquip ? replacedByEquip(item) : null
-  const outcome = await postGear(item.id, nextEquip)
+  const outcome = await postGear(item.id, nextEquip, bot)
   if (!alive) return
   gearBusyId.value = ''
   if (!outcome.ok) {
@@ -404,14 +480,17 @@ async function onGearAction(item) {
   const replacedSuffix = replaced ? ` (replaced ${replaced.name})` : ''
   shopNotice.value = item.owned
     ? (nextEquip ? `Equipped ${item.name}${replacedSuffix}.` : `Unequipped ${item.name}.`)
-    : `Unlocked and equipped ${item.name}${replacedSuffix}!`
+    : (buyOnly
+      ? `Bought ${item.name} for ${activeBotName.value} and kept the current look.`
+      : `Unlocked and equipped ${item.name}${replacedSuffix}!`)
   await loadEconomy()
   await syncAvatarFromGear()
 }
 
 async function syncAvatarFromGear() {
   try {
-    const [catalog, options] = await Promise.all([getGearCatalog(), getAvatarOptions()])
+    const bot = activeBotId.value
+    const [catalog, options] = await Promise.all([getGearCatalog(), getAvatarOptions(bot)])
     const slotOf = {}
     for (const item of catalog.items) {
       if (item.slot) slotOf[item.id] = item.slot
@@ -432,7 +511,7 @@ async function syncAvatarFromGear() {
     await patchAvatar({
       ...options.avatar,
       equipped_items: equipped,
-    })
+    }, bot)
     avatarTick.value += 1
     if (options.avatar && typeof options.avatar.character === 'string') {
       avatarCharacter.value = options.avatar.character
@@ -445,28 +524,76 @@ async function syncAvatarFromGear() {
   }
 }
 
-async function onPickCharacter(event) {
-  await pickCharacter(event.target.value)
+const avatarCharacterOptions = computed(() =>
+  avatarCharacters.value.map((row) => ({ value: row.id, label: row.display_name })),
+)
+
+const avatarStageOptions = computed(() =>
+  avatarStages.value.map((row) => ({ value: row.id, label: benchStageLabel(row), locked: benchStageLocked(row) })),
+)
+
+async function onPickCharacter(id) {
+  await pickCharacter(id)
 }
 
 async function pickCharacter(id) {
-  const outcome = await patchAvatar({ character: id })
+  const outcome = await patchAvatar({ character: id }, activeBotId.value)
   if (!outcome.ok) return
   avatarCharacter.value = id
   avatarTick.value += 1
 }
 
-async function onPickStage(event) {
-  const id = event.target.value
+function benchStageLocked(row) {
+  return Boolean(row && row.id !== 'none' && row.owned === false)
+}
+
+function benchStageLabel(row) {
+  const name = row.label || row.name || row.id
+  if (!benchStageLocked(row)) return name
+  const price = Number(row.price) || 0
+  return `🔒 ${name} · ${price} ${price === 1 ? 'slice' : 'slices'}`
+}
+
+function openRoomsTab() {
+  requestedShopCategory.value = ''
+  nextTick(() => {
+    requestedShopCategory.value = 'rooms'
+    const shop = globalThis.document.getElementById('wardrobe-heading')
+    if (shop && typeof shop.scrollIntoView === 'function') shop.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+
+async function onPickStage(id) {
   if (!id) return
+  const bot = activeBotId.value
+  const row = avatarStages.value.find((item) => item.id === id)
+  if (benchStageLocked(row)) {
+    const price = Number(row.price) || 0
+    const name = row.label || row.name || row.id
+    if (balanceInfo.value.balance >= price) {
+      const bought = await postGear(id, true, bot)
+      if (bought.ok) {
+        shopNotice.value = `Unlocked ${name} for ${activeBotName.value}!`
+        await loadEconomy()
+        avatarTick.value += 1
+        return
+      }
+    }
+    const need = Math.max(0, price - balanceInfo.value.balance)
+    shopNotice.value = need > 0
+      ? `${name} is locked. ${activeBotName.value} needs ${need} more ${need === 1 ? 'slice' : 'slices'}.`
+      : `${name} is locked. Buy it in the Shop's Rooms tab.`
+    openRoomsTab()
+    return
+  }
   if (id === 'none') {
     const current = gearItems.value.find((item) => item.category === 'rooms' && item.equipped)
     if (current) {
-      const unequip = await postGear(current.id, false)
+      const unequip = await postGear(current.id, false, bot)
       if (!unequip.ok) return
     }
   } else {
-    const outcome = await postGear(id, true)
+    const outcome = await postGear(id, true, bot)
     if (!outcome.ok) {
       shopNotice.value = outcome.error === 'insufficient'
         ? 'Not enough slices yet — keep shipping clean work!'
@@ -526,7 +653,7 @@ async function onActivateTreat(treat) {
   if (treatBusyId.value) return
   treatBusyId.value = treat.id
   shopNotice.value = ''
-  const outcome = await postTreat(treat.id)
+  const outcome = await postTreat(treat.id, activeBotId.value)
   if (!alive) return
   treatBusyId.value = ''
   if (!outcome.ok) {
@@ -543,7 +670,7 @@ async function onActivateTreat(treat) {
 }
 
 async function onPinWishlist(itemId) {
-  const outcome = await postWishlist(itemId)
+  const outcome = await postWishlist(itemId, activeBotId.value)
   if (!alive) return
   if (outcome.ok) {
     wishlistId.value = outcome.wishlistId
@@ -581,6 +708,17 @@ function connectEvents() {
   if (typeof globalThis.EventSource !== 'function') return
   try {
     eventSource = new globalThis.EventSource('/v1/events')
+    // Re-sync after a dropped SSE connection so claims made while offline show up.
+    let openedOnce = false
+    eventSource.addEventListener('open', () => {
+      if (!alive) return
+      if (openedOnce) {
+        loadEconomy()
+        loadClaims()
+        loadSocialMirror()
+      }
+      openedOnce = true
+    })
     eventSource.addEventListener('update', (evt) => {
       if (!alive) return
       let payload
@@ -596,8 +734,13 @@ function connectEvents() {
       } else if (payload.kind === 'cake_note' || payload.kind === 'shoutout') {
         loadSocialMirror()
       }
+      // The same claim can arrive twice (announced by the request and again by
+      // the ledger watcher); celebrate each ledger seq only once.
+      const seq = Number(payload.seq) || 0
+      const duplicateSeq = seq > 0 && seq <= lastCelebratedSeq
+      if (seq > lastCelebratedSeq) lastCelebratedSeq = seq
       const isRecentLocal = Date.now() - lastLocalAwardAt < 1800
-      if (payload.cake_name && !isRecentLocal) {
+      if (payload.cake_name && !isRecentLocal && !duplicateSeq) {
         celebrateToken.value += 1
         showLiveToast(`+1 Slice · ${payload.cake_name}!`)
       }
@@ -658,10 +801,10 @@ async function onShuffleLook() {
     const toUnequip = equippedItems.value.filter((it) => !chosenSet.has(it.id))
     const toEquip = ownedItems.value.filter((it) => chosenSet.has(it.id) && !it.equipped)
     for (const it of toUnequip) {
-      await postGear(it.id, false)
+      await postGear(it.id, false, activeBotId.value)
     }
     for (const it of toEquip) {
-      await postGear(it.id, true)
+      await postGear(it.id, true, activeBotId.value)
     }
     if (!alive) return
     await loadEconomy()
@@ -673,7 +816,20 @@ async function onShuffleLook() {
   }
 }
 
+watch(activeBotId, () => {
+  previewItem.value = null
+  shopNotice.value = ''
+  loadEconomy()
+  loadSocialMirror()
+})
+
 onMounted(() => {
+  try {
+    const params = new globalThis.URLSearchParams(globalThis.location.search)
+    if (params.get('shop') === 'rooms') requestedShopCategory.value = 'rooms'
+  } catch {
+    // Ignore query parsing failures.
+  }
   if (heroStage.value && typeof globalThis.IntersectionObserver === 'function') {
     heroObserver = new globalThis.IntersectionObserver((entries) => {
       heroVisible.value = entries.some((entry) => entry.isIntersecting)
@@ -739,7 +895,11 @@ onUnmounted(() => {
       @pick="pickCharacter"
     />
   </main>
-  <LiveAvatarStage v-else-if="liveAvatarPage" />
+  <LiveAvatarStage
+    v-else-if="liveAvatarPage"
+    :bot-id="activeBotId"
+    @select-bot="selectActiveBot"
+  />
   <main v-else>
     <div
       v-if="liveToast"
@@ -792,6 +952,41 @@ onUnmounted(() => {
           </span>
         </div>
       </div>
+
+      <section
+        aria-label="Active bot"
+        class="bot-switcher"
+        data-testid="active-bot-switcher"
+      >
+        <p
+          class="bot-switcher-editing"
+          data-testid="active-bot-editing"
+        >
+          Editing {{ activeBotName }} · {{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}
+        </p>
+        <div
+          aria-label="Choose which bot's avatar and wallet to edit"
+          class="bot-switcher-list"
+          role="group"
+        >
+          <button
+            v-for="bot in crewBots"
+            :key="bot.bot_id"
+            :aria-pressed="bot.bot_id === activeBotId"
+            :class="['bot-switch-chip', { active: bot.bot_id === activeBotId }]"
+            :data-testid="'bot-switch-' + bot.bot_id"
+            type="button"
+            @click="selectActiveBot(bot.bot_id)"
+          >
+            <img
+              alt=""
+              class="bot-switch-avatar"
+              :src="(bot.avatar_url || ('/v1/avatar.png?bot_id=' + encodeURIComponent(bot.bot_id))) + ((bot.avatar_url || '').includes('?') ? '&' : '?') + 'v=' + avatarTick"
+            >
+            <span>{{ bot.bot_name }} · {{ botChipBalance(bot) }} {{ botChipBalance(bot) === 1 ? 'slice' : 'slices' }}</span>
+          </button>
+        </div>
+      </section>
 
       <section
         ref="heroStage"
@@ -897,41 +1092,29 @@ onUnmounted(() => {
           class="avatar-picker"
         >
           Character
-          <select
-            data-testid="avatar-character"
-            :value="avatarCharacter"
+          <ThemedSelect
+            test-id="avatar-character"
+            size="stage"
+            :model-value="avatarCharacter"
+            :options="avatarCharacterOptions"
             @change="onPickCharacter"
-          >
-            <option
-              v-for="row in avatarCharacters"
-              :key="row.id"
-              :value="row.id"
-            >
-              {{ row.display_name }}
-            </option>
-          </select>
+          />
         </label>
         <label
           v-if="avatarStages.length"
           class="avatar-picker"
         >
           Room
-          <select
-            data-testid="avatar-stage-pick"
-            :value="avatarStage"
+          <ThemedSelect
+            test-id="avatar-stage-pick"
+            size="stage"
+            :model-value="avatarStage"
+            :options="avatarStageOptions"
             @change="onPickStage"
-          >
-            <option
-              v-for="row in avatarStages"
-              :key="row.id"
-              :value="row.id"
-            >
-              {{ row.label }}
-            </option>
-          </select>
+          />
         </label>
         <p
-          v-if="avatarStages.length && avatarStages.every((row) => row.id === 'none')"
+          v-if="avatarStages.length && avatarStages.every((row) => row.id === 'none' || row.owned === false)"
           class="avatar-picker"
         >
           Buy a room in the shop to furnish the stage.
@@ -1173,6 +1356,9 @@ onUnmounted(() => {
       </p>
 
       <WardrobeShop
+        :bot-name="activeBotName"
+        :refunded-retired-slices="refundedRetiredSlices"
+        :requested-category="requestedShopCategory"
         :slot-by-id="gearSlotById"
         :baker-rank="balanceInfo.baker_rank"
         :balance="balanceInfo.balance"
@@ -1240,11 +1426,14 @@ onUnmounted(() => {
       </section>
 
       <FeedbackMirror
+        :active-bot-id="activeBotId"
+        :avatar-tick="avatarTick"
         :bots="crewBots"
         :gallery="cakesGallery"
         :praise="praiseItems"
         :praise-total="praiseTotal"
         :shoutouts="crewShoutouts"
+        @customize="customizeBot"
         @refresh="loadSocialMirror"
         @toast="showLiveToast"
       />
@@ -1262,18 +1451,22 @@ onUnmounted(() => {
         <ClaimResult :status="result" />
       </section>
       <ClaimLog
+        :bots="crewBots"
+        :catalog-size="cakes.length || 256"
         :claims="claims"
         :error="claimsError"
         :loading="claimsLoading"
         :unverified="unverified"
       />
       <CakeDex
+        :bots="crewBots"
         :cakes="cakes"
         :claims="claims"
         :loading="cakesLoading"
       />
       <CakeGallery
         :cakes="cakes"
+        :claims="claims"
         :error="cakesError"
         :loading="cakesLoading"
         :query="query"

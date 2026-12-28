@@ -25,9 +25,9 @@ var AvatarSlots = []string{"hair", "neck_tattoo", "clothing", "held_prop", "held
 var slotItems = map[string][]string{
 	"hair":           {"chef-hat", "ball-cap", "round-glasses", "bucket-hat", "visor", "bandana", "paper-toque", "beret", "headband-ears", "party-cone", "chef-cloche", "crown-crumb", "sleep-mask", "pixel-shades", "safety-goggles", "visor-tint", "heart-frames", "gold-monocle", "aviators"},
 	"clothing":       {},
-	"neck_tattoo":    {},
-	"held_prop":      {},
-	"held_prop_left": {},
+	"neck_tattoo":    {"sparkle-tattoo", "crumb-tattoo"},
+	"held_prop":      {"desk-plant", "coffee-mug"},
+	"held_prop_left": {"spatula"},
 	"bottoms":        {},
 }
 
@@ -146,13 +146,23 @@ type CatalogView struct {
 	SlotMap map[string][]string `json:"slot_items"`
 }
 
+// StageOption is one room stage entry with ownership and shop price.
+type StageOption struct {
+	data.StagePublic
+	Owned bool `json:"owned"`
+	Price int  `json:"price"`
+}
+
 // AvatarOptions is GET /v1/avatar/options.
 type AvatarOptions struct {
+	BotID      string                      `json:"bot_id,omitempty"`
+	BotName    string                      `json:"bot_name,omitempty"`
 	Slots      []string                    `json:"slots"`
 	Items      map[string][]string         `json:"items"`
 	Palette    Palette                     `json:"palette"`
 	Characters []AvatarCharacter           `json:"characters"`
 	Stages     []data.StagePublic          `json:"stages"`
+	AllStages  []StageOption               `json:"all_stages,omitempty"`
 	Furniture  []data.FurniturePublic      `json:"furniture"`
 	Layouts    map[string]data.StageLayout `json:"layouts,omitempty"`
 	Avatar     Avatar                      `json:"avatar"`
@@ -199,11 +209,25 @@ func CatalogMeta() CatalogView {
 }
 
 func avatarHash(home string) [32]byte {
-	return sha256.Sum256(append([]byte("llmcake-avatar:"), readInstallBytes(home)...))
+	return avatarHashForBot(home, DefaultBotID)
+}
+
+func avatarHashForBot(home, botID string) [32]byte {
+	key := NormalizeBotID(botID)
+	buf := append([]byte("llmcake-avatar:"), readInstallBytes(home)...)
+	if key != DefaultBotID {
+		buf = append(buf, ':')
+		buf = append(buf, []byte(key)...)
+	}
+	return sha256.Sum256(buf)
 }
 
 func DefaultSeed(home string) string {
-	sum := avatarHash(home)
+	return DefaultSeedForBot(home, DefaultBotID)
+}
+
+func DefaultSeedForBot(home, botID string) string {
+	sum := avatarHashForBot(home, botID)
 	return hex.EncodeToString(sum[:4])
 }
 
@@ -211,11 +235,16 @@ func DefaultSeed(home string) string {
 // vendored manifest. Ids are sorted lexicographically; the first 8 hash bytes
 // are a big-endian uint64; the index is that value modulo len(ids).
 func DefaultCharacter(home string) string {
+	return DefaultCharacterForBot(home, DefaultBotID)
+}
+
+// DefaultCharacterForBot picks a deterministic default portrait for botID.
+func DefaultCharacterForBot(home, botID string) string {
 	ids := CharacterIDs()
 	if len(ids) == 0 {
 		return ""
 	}
-	sum := avatarHash(home)
+	sum := avatarHashForBot(home, botID)
 	n := binary.BigEndian.Uint64(sum[:8])
 	return ids[n%uint64(len(ids))]
 }
@@ -326,11 +355,11 @@ func equippedFromGear(st State) EquippedItems {
 	return eq
 }
 
-func defaultAvatar(home string, st State) Avatar {
+func defaultAvatarForBot(home, botID string, st State) Avatar {
 	return Avatar{
 		Style:         AvatarStyle,
-		Seed:          DefaultSeed(home),
-		Character:     DefaultCharacter(home),
+		Seed:          DefaultSeedForBot(home, botID),
+		Character:     DefaultCharacterForBot(home, botID),
 		ProfileConfig: defaultProfile(),
 		EquippedItems: equippedFromGear(st),
 		Stage:         "none",
@@ -414,16 +443,16 @@ func ValidateAvatar(av Avatar, st State, slices int) error {
 	return nil
 }
 
-func normalizeAvatar(av Avatar, home string) Avatar {
+func normalizeAvatarForBot(av Avatar, home, botID string) Avatar {
 	if av.Style == "" {
 		av.Style = AvatarStyle
 	}
 	if av.Seed == "" {
-		av.Seed = DefaultSeed(home)
+		av.Seed = DefaultSeedForBot(home, botID)
 	}
 	av.Seed = strings.ToLower(av.Seed)
 	if av.Character == "" {
-		av.Character = DefaultCharacter(home)
+		av.Character = DefaultCharacterForBot(home, botID)
 	}
 	if av.ProfileConfig.Skin == "" {
 		av.ProfileConfig.Skin = defaultProfile().Skin
@@ -457,14 +486,20 @@ func migrateHeldProps(eq EquippedItems) EquippedItems {
 	return eq
 }
 
-// ResolveAvatar returns the saved avatar or a default derived from equipped gear.
+// ResolveAvatar returns the saved avatar for the default baker or a default derived from equipped gear.
 func ResolveAvatar(home string, st State) Avatar {
-	av := defaultAvatar(home, st)
+	return ResolveAvatarForBot(home, DefaultBotID, st)
+}
+
+// ResolveAvatarForBot returns the saved avatar for botID or a deterministic default.
+func ResolveAvatarForBot(home, botID string, st State) Avatar {
+	key := NormalizeBotID(botID)
+	av := defaultAvatarForBot(home, key, st)
 	if st.Avatar != nil {
 		av = *st.Avatar
 	}
 	if av.Character == "" || !knownCharacter(av.Character) {
-		av.Character = DefaultCharacter(home)
+		av.Character = DefaultCharacterForBot(home, key)
 	}
 	if room := equippedRoom(st); room != "none" {
 		av.Stage = room
@@ -474,8 +509,14 @@ func ResolveAvatar(home string, st State) Avatar {
 	return av
 }
 
-// OptionsFor returns unlocked owned items and the current avatar.
+// OptionsFor returns unlocked owned items and the current avatar for the default baker.
 func OptionsFor(home string, st State, slices int) AvatarOptions {
+	return OptionsForBot(home, DefaultBotID, st, slices)
+}
+
+// OptionsForBot returns unlocked owned items, all stages with lock/price metadata, and the current avatar for botID.
+func OptionsForBot(home, botID string, st State, slices int) AvatarOptions {
+	key := NormalizeBotID(botID)
 	rank, _, _ := BakerRankFor(slices)
 	items := map[string][]string{}
 	for _, slot := range AvatarSlots {
@@ -496,10 +537,23 @@ func OptionsFor(home string, st State, slices int) AvatarOptions {
 		stages = []data.StagePublic{}
 	}
 	ownedStages := make([]data.StagePublic, 0, len(stages))
+	allStages := make([]StageOption, 0, len(stages))
 	for _, row := range stages {
-		if row.ID == "none" || st.Owned[row.ID] {
+		owned := row.ID == "none" || st.Owned[row.ID]
+		price := 0
+		if row.ID != "none" {
+			if it, lerr := Lookup(row.ID); lerr == nil {
+				price = it.Price
+			}
+		}
+		if owned {
 			ownedStages = append(ownedStages, row)
 		}
+		allStages = append(allStages, StageOption{
+			StagePublic: row,
+			Owned:       owned,
+			Price:       price,
+		})
 	}
 	furniture, err := data.FurnitureCatalog()
 	if err != nil {
@@ -510,14 +564,16 @@ func OptionsFor(home string, st State, slices int) AvatarOptions {
 		layouts = map[string]data.StageLayout{}
 	}
 	return AvatarOptions{
+		BotID:      key,
 		Slots:      append([]string(nil), AvatarSlots...),
 		Items:      items,
 		Palette:    PaletteColors(),
 		Characters: characterChoices(),
 		Stages:     ownedStages,
+		AllStages:  allStages,
 		Furniture:  furniture,
 		Layouts:    layouts,
-		Avatar:     ResolveAvatar(home, st),
+		Avatar:     ResolveAvatarForBot(home, key, st),
 	}
 }
 
@@ -569,17 +625,28 @@ func MergeAvatar(cur Avatar, patch AvatarPatch) Avatar {
 	return cur
 }
 
-// ApplyAvatarPatch merges a partial update onto the current avatar and saves it.
+// ApplyAvatarPatch merges a partial update onto the default baker's avatar and saves it.
 func ApplyAvatarPatch(ctx context.Context, home string, patch AvatarPatch, countSlices func() (int, error)) (Avatar, error) {
-	st, err := Load(home)
+	return ApplyAvatarPatchForBot(ctx, home, DefaultBotID, patch, countSlices)
+}
+
+// ApplyAvatarPatchForBot merges a partial update onto botID's avatar and saves it.
+func ApplyAvatarPatchForBot(ctx context.Context, home, botID string, patch AvatarPatch, countSlices func() (int, error)) (Avatar, error) {
+	key := NormalizeBotID(botID)
+	st, err := LoadForBot(home, key)
 	if err != nil {
 		return Avatar{}, err
 	}
-	return ApplyAvatar(ctx, home, MergeAvatar(ResolveAvatar(home, st), patch), countSlices)
+	return ApplyAvatarForBot(ctx, home, key, MergeAvatar(ResolveAvatarForBot(home, key, st), patch), countSlices)
 }
 
-// ApplyAvatar validates and writes the avatar loadout under the gear lock.
+// ApplyAvatar validates and writes the default baker's avatar loadout under the gear lock.
 func ApplyAvatar(ctx context.Context, home string, av Avatar, countSlices func() (int, error)) (Avatar, error) {
+	return ApplyAvatarForBot(ctx, home, DefaultBotID, av, countSlices)
+}
+
+// ApplyAvatarForBot validates and writes botID's avatar loadout under the gear lock.
+func ApplyAvatarForBot(ctx context.Context, home, botID string, av Avatar, countSlices func() (int, error)) (Avatar, error) {
 	if err := ctx.Err(); err != nil {
 		return Avatar{}, fmt.Errorf("gear: %w", err)
 	}
@@ -589,10 +656,11 @@ func ApplyAvatar(ctx context.Context, home string, av Avatar, countSlices func()
 	if countSlices == nil {
 		return Avatar{}, fmt.Errorf("gear: nil slice counter")
 	}
-	av = normalizeAvatar(av, home)
+	key := NormalizeBotID(botID)
+	av = normalizeAvatarForBot(av, home, key)
 	var saved Avatar
-	_, err := withLockedDoc(ctx, home, func(doc *fileDoc) error {
-		st := collapse(*doc)
+	_, err := withLockedBotDoc(ctx, home, key, func(bdoc *botDoc) error {
+		st := collapse(*bdoc)
 		slices, err := countSlices()
 		if err != nil {
 			return err
@@ -600,12 +668,12 @@ func ApplyAvatar(ctx context.Context, home string, av Avatar, countSlices func()
 		if err := ValidateAvatar(av, st, slices); err != nil {
 			return err
 		}
-		syncRoomBuys(doc, av.Stage, st)
-		unlockOwnedRoomFurniture(doc)
-		st = collapse(*doc)
+		syncRoomBuys(bdoc, av.Stage, st)
+		unlockOwnedRoomFurniture(bdoc)
+		st = collapse(*bdoc)
 		av.Stage = equippedRoom(st)
 		cp := av
-		doc.Avatar = &cp
+		bdoc.Avatar = &cp
 		saved = cp
 		return nil
 	})
@@ -615,7 +683,7 @@ func ApplyAvatar(ctx context.Context, home string, av Avatar, countSlices func()
 	return saved, nil
 }
 
-func syncRoomBuys(doc *fileDoc, stage string, st State) {
+func syncRoomBuys(bdoc *botDoc, stage string, st State) {
 	for _, id := range data.RoomIDs() {
 		if !st.Owned[id] {
 			continue
@@ -624,15 +692,15 @@ func syncRoomBuys(doc *fileDoc, stage string, st State) {
 		if st.Equipped[id] == want {
 			continue
 		}
-		doc.Buys = append(doc.Buys, buy{ID: id, Price: 0, Equipped: want})
+		bdoc.Buys = append(bdoc.Buys, buy{ID: id, Price: 0, Equipped: want})
 	}
 }
 
-func avatarFromDoc(doc fileDoc, home string, st State) *Avatar {
-	if doc.Avatar == nil {
+func avatarFromBotDoc(bdoc botDoc, home, botID string, st State) *Avatar {
+	if bdoc.Avatar == nil {
 		return nil
 	}
-	av := normalizeAvatar(*doc.Avatar, home)
+	av := normalizeAvatarForBot(*bdoc.Avatar, home, botID)
 	if room := equippedRoom(st); room != "none" {
 		av.Stage = room
 	} else if av.Stage != "none" && !st.Owned[av.Stage] {

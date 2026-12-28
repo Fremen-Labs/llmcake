@@ -49,6 +49,8 @@ type avatarStateChip struct {
 }
 
 type avatarStateJSON struct {
+	BotID         string                            `json:"bot_id"`
+	BotName       string                            `json:"bot_name"`
 	Character     avatarStateCharacter              `json:"character"`
 	Animations    map[string]data.AvatarClip        `json:"animations,omitempty"`
 	AnchorOffsets map[string]data.AvatarAnchorNudge `json:"anchor_offsets,omitempty"`
@@ -94,30 +96,37 @@ func (s *Server) avatarSpriteCurrent(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
 		return
 	}
-	st, err := gear.Load(s.backend.Home())
+	botID, _ := requestBotIdentity(r, nil)
+	st, err := gear.LoadForBot(s.backend.Home(), botID)
 	if err != nil {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
-	id := gear.ResolveAvatar(s.backend.Home(), st).Character
+	id := gear.ResolveAvatarForBot(s.backend.Home(), botID, st).Character
 	s.writeAvatarSprite(w, r, id, clip)
 }
 
 func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
+	botID, explicitName := requestBotIdentity(r, nil)
 	list, err := s.backend.List(r.Context())
 	if err != nil {
 		return avatarStateJSON{}, err
 	}
-	gst, err := gear.Load(s.backend.Home())
+	botRecords := recordsForBot(list.Records, botID)
+	botName := resolveBotDisplayName(list.Records, botID, explicitName)
+	gst, err := gear.LoadForBot(s.backend.Home(), botID)
 	if err != nil {
 		return avatarStateJSON{}, err
 	}
-	av := gear.ResolveAvatar(s.backend.Home(), gst)
-	cartSpent, err := s.cartridges.Store().ExpansionSpent()
-	if err != nil {
-		return avatarStateJSON{}, err
+	av := gear.ResolveAvatarForBot(s.backend.Home(), botID, gst)
+	cartSpent := 0
+	if botID == gear.DefaultBotID {
+		cartSpent, err = s.cartridges.Store().ExpansionSpent()
+		if err != nil {
+			return avatarStateJSON{}, err
+		}
 	}
-	bal := buildBalance(list.Records, gst.Spent+cartSpent, time.Now())
+	bal := buildBalance(botRecords, gst.Spent+cartSpent, time.Now())
 	char := avatarStateCharacter{ID: av.Character, DisplayName: sanitizeDisplayName(av.Character)}
 	var anims map[string]data.AvatarClip
 	var offsets map[string]data.AvatarAnchorNudge
@@ -175,6 +184,8 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 		equipped[slot] = chip
 	}
 	out := avatarStateJSON{
+		BotID:         botID,
+		BotName:       botName,
 		Character:     char,
 		Animations:    anims,
 		AnchorOffsets: offsets,
@@ -186,7 +197,7 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 			FullCakes:      bal.FullCakes,
 			BakerRank:      bal.BakerRank,
 			BakerRankTitle: bal.BakerRankTitle,
-			LastSeq:        maxLedgerSeq(list.Records),
+			LastSeq:        maxLedgerSeq(botRecords),
 		},
 		ActiveTreats:  treats,
 		EquippedItems: equipped,

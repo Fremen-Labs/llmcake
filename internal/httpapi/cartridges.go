@@ -383,7 +383,8 @@ func (s *Server) cartridgeSessionAction(w http.ResponseWriter, r *http.Request) 
 		}); ok {
 			if cakeRes, err := bEng.AwardPuzzleCake(r.Context(), resp.PuzzleCakeName); err == nil {
 				resp.PuzzleCakeName = cakeRes.CakeName
-				s.broker.publish(liveEvent{Kind: "claim", CakeName: cakeRes.CakeName})
+				s.noteLedgerSeq(cakeRes.Seq)
+				s.broker.publish(liveEvent{Kind: "claim", CakeName: cakeRes.CakeName, Seq: cakeRes.Seq})
 			}
 		}
 	}

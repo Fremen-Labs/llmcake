@@ -27,7 +27,18 @@ Restart the agent session after installing so it loads the new hooks, rules, and
 
 `llmcake hook` reads the submitted prompt from stdin. It accepts the JSON payload that Claude Code and Grok Build send (`{"prompt": "..."}`), other hosts' `user_prompt`, `message`, or `input` fields, and plain text.
 
-It sends `POST /v1/claims` with `Content-Type: application/json` and `{"feedback": "<prompt>"}` to `LLMCAKE_URL`, which defaults to `http://127.0.0.1:8787`. The request body uses `feedback`, which is the field the API accepts. Only a loopback `http` URL is accepted, redirects are not followed, and the whole call is capped at 500 ms.
+It sends `POST /v1/claims` with `Content-Type: application/json` and `{"feedback": "<prompt>", "bot_id": "<bot>", "bot_name": "<bot>"}` to `LLMCAKE_URL`, which defaults to `http://127.0.0.1:8787`. With `hook --home DIR` it writes the same bot identity straight to that ledger.
+
+## Which bot gets the slice
+
+Out of the box, each host shows up as its own bot in multi-bot camaraderie:
+
+1. `LLMCAKE_BOT_ID` and/or `LLMCAKE_BOT_NAME` in the hook's environment, if set.
+2. Explicit bot fields in the hook payload (`bot_id`, `bot_name`, or the aliases `bot`, `agent`, `agent_id`, `agent_name`).
+3. The host detected from the payload: Cursor when `cursor_version` is present or `hook_event_name` is `beforeSubmitPrompt`; Claude Code or Grok when the transcript path is under `~/.claude/` or `~/.grok/`, or a `host` field names it.
+4. The host detected from the environment: `CURSOR_*` (Cursor), `CLAUDECODE` / `CLAUDE_PROJECT_DIR` / other `CLAUDE_*` markers (Claude Code), or `GROK_*` (Grok).
+
+If none of these match, the slice goes to the default baker. To give one bot its own name on a shared host, set `LLMCAKE_BOT_NAME` for that hook. The request body uses `feedback`, which is the field the API accepts. Only a loopback `http` URL is accepted, redirects are not followed, and the whole call is capped at 500 ms.
 
 The hook is fail-silent. If llmcake is not running, the call times out, the prompt is not a compliment, or stdin is empty, it prints nothing and exits 0, so it never blocks or slows a prompt. When a slice is awarded it prints one line and exits 0:
 

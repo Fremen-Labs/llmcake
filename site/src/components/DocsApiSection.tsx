@@ -26,11 +26,11 @@ export function DocsApiSection() {
             <p className="mb-2 font-display text-sm font-semibold uppercase tracking-wide text-arcade">API</p>
             <h2 className="font-display text-3xl font-bold">Claim Hook</h2>
             <pre className="mt-4 overflow-x-auto rounded-[14px] border-[2.5px] border-cocoa bg-cocoa p-4 font-mono text-sm font-semibold text-cream">
-              <code>{`llmcake claim "thank you"
+              <code>{`LLMCAKE_BOT_NAME="Your Bot Name" llmcake claim "thank you"
 
 POST /v1/claims
 Content-Type: application/json
-{ "feedback": "thank you" }`}</code>
+{ "feedback": "thank you", "bot_id": "your-bot-id", "bot_name": "Your Bot Name" }`}</code>
             </pre>
           </article>
         </ScrollReveal>
