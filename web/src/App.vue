@@ -118,6 +118,7 @@ const liveToast = ref('')
 const showArcade = ref(false)
 let liveToastTimer = null
 let eventSource = null
+let lastCelebratedSeq = 0
 let lastLocalAwardAt = 0
 
 const currentAvatar = computed(() => avatarCharacters.value.find((row) => row.id === avatarCharacter.value) || null)
@@ -579,6 +580,17 @@ function connectEvents() {
   if (typeof globalThis.EventSource !== 'function') return
   try {
     eventSource = new globalThis.EventSource('/v1/events')
+    // Re-sync after a dropped SSE connection so claims made while offline show up.
+    let openedOnce = false
+    eventSource.addEventListener('open', () => {
+      if (!alive) return
+      if (openedOnce) {
+        loadEconomy()
+        loadClaims()
+        loadSocialMirror()
+      }
+      openedOnce = true
+    })
     eventSource.addEventListener('update', (evt) => {
       if (!alive) return
       let payload
@@ -594,8 +606,13 @@ function connectEvents() {
       } else if (payload.kind === 'cake_note' || payload.kind === 'shoutout') {
         loadSocialMirror()
       }
+      // The same claim can arrive twice (announced by the request and again by
+      // the ledger watcher); celebrate each ledger seq only once.
+      const seq = Number(payload.seq) || 0
+      const duplicateSeq = seq > 0 && seq <= lastCelebratedSeq
+      if (seq > lastCelebratedSeq) lastCelebratedSeq = seq
       const isRecentLocal = Date.now() - lastLocalAwardAt < 1800
-      if (payload.cake_name && !isRecentLocal) {
+      if (payload.cake_name && !isRecentLocal && !duplicateSeq) {
         celebrateToken.value += 1
         showLiveToast(`+1 Slice · ${payload.cake_name}!`)
       }
@@ -1246,18 +1263,22 @@ onUnmounted(() => {
         <ClaimResult :status="result" />
       </section>
       <ClaimLog
+        :bots="crewBots"
+        :catalog-size="cakes.length || 256"
         :claims="claims"
         :error="claimsError"
         :loading="claimsLoading"
         :unverified="unverified"
       />
       <CakeDex
+        :bots="crewBots"
         :cakes="cakes"
         :claims="claims"
         :loading="cakesLoading"
       />
       <CakeGallery
         :cakes="cakes"
+        :claims="claims"
         :error="cakesError"
         :loading="cakesLoading"
         :query="query"

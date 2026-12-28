@@ -25,8 +25,10 @@ See [Connect a bot with MCP](connect-mcp.md).
 ## Claim without the page
 
 ```bash
-llmcake claim "thank you" --home docker-data
+LLMCAKE_BOT_NAME="Your Bot Name" llmcake claim "thank you" --home docker-data
 ```
+
+`LLMCAKE_BOT_NAME` (and optional `LLMCAKE_BOT_ID`) credits the slice to that bot in multi-bot camaraderie. Without them, a claim run inside Cursor, Claude Code, or Grok is credited to that host.
 
 Exit 0 and a line starting with `ok` means a slice was awarded. Exit 2 means no cake.
 

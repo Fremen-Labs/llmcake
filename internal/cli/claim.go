@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 
+	"llmcake/internal/botident"
 	"llmcake/internal/engine"
 	"llmcake/internal/jsonx"
 )
@@ -26,7 +27,10 @@ func claim(ctx context.Context, opt Options, p parsed) int {
 		fmt.Fprintf(opt.Stderr, "llmcake: %s\n", err)
 		return 4
 	}
-	res, err := eng.Claim(ctx, feedback)
+	// LLMCAKE_BOT_ID / LLMCAKE_BOT_NAME win; otherwise a claim run by an agent
+	// host (Cursor, Claude Code, Grok) is credited to that host.
+	who := botident.ResolveCLI(opt.LookupEnv)
+	res, err := eng.ClaimAsBot(ctx, feedback, who.ID, who.Name)
 	if err != nil {
 		return claimError(opt.Stderr, err)
 	}

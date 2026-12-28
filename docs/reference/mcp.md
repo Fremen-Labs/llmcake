@@ -8,7 +8,7 @@ The default `full` profile exposes **12 tools**.
 
 | Name | Input | What it does |
 |---|---|---|
-| `claim` | `{"feedback":"their words"}`, optional `bot_id`, `bot_name` | Award a slice for genuine positive feedback. Result text starts `ok cake=<id> size=<token> name=<json>` and adds `receipt=<12-char sha256>`, `wallet`, `lifetime`, `full_cakes`, `rank`, `rank_title`, and `streak`; every 7th slice adds `just_baked_full_cake=true`. A refusal is `no-cake: <reason>`. |
+| `claim` | `{"feedback":"their words"}`, optional `bot_id`, `bot_name` (pass your own; if omitted, `LLMCAKE_BOT_ID` / `LLMCAKE_BOT_NAME`, then the `initialize` `clientInfo.name`, e.g. `cursor` becomes `cursor` / Cursor) | Award a slice for genuine positive feedback. Result text starts `ok cake=<id> size=<token> name=<json>` and adds `receipt=<12-char sha256>`, `wallet`, `lifetime`, `full_cakes`, `rank`, `rank_title`, and `streak`; every 7th slice adds `just_baked_full_cake=true`. A refusal is `no-cake: <reason>`. |
 | `get_status` | none | Wallet, lifetime slices, full cakes, Baker Rank, streak, equipped wardrobe, milestone count, and today's UTC daily challenge date. |
 | `get_praise_wall` | optional `limit` (default 5, max 20), `bot_id` | Recent human praise quotes, newest first, with cake, size, bot, and short SHA-256 receipt. |
 | `browse_shop` | optional `limit` (default 10, max 50) | Wallet, Baker Rank, equipped items, and affordable unowned wardrobe items. The `showing=N of=M` line says how many affordable items are listed out of the total. |

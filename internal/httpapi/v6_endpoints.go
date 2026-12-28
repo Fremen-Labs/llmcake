@@ -233,7 +233,9 @@ func (s *Server) milestones(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		s.broker.publish(liveEvent{Kind: "claim", CakeName: cakeRes.CakeName})
+		s.noteLedgerSeq(cakeRes.Seq)
+		mbid, mbname := normalizeBotIdentity(rec.BotID, rec.BotName)
+		s.broker.publish(liveEvent{Kind: "claim", CakeName: cakeRes.CakeName, BotID: mbid, BotName: mbname, Seq: cakeRes.Seq})
 		s.writeJSON(w, http.StatusCreated, rec, "")
 	default:
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")

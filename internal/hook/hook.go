@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode"
 
+	"llmcake/internal/botident"
 	"llmcake/internal/jsonx"
 )
 
@@ -51,7 +52,7 @@ type Options struct {
 }
 
 // LocalClaim awards one prompt without the HTTP service.
-type LocalClaim func(ctx context.Context, text string) (cake string, balance int, balanceOK bool, awarded bool)
+type LocalClaim func(ctx context.Context, text, botID, botName string) (cake string, balance int, balanceOK bool, awarded bool)
 
 // Run reads one prompt from stdin and tries to claim a slice for it.
 // It always returns 0.
@@ -67,8 +68,12 @@ func Run(ctx context.Context, opt Options) int {
 	if text == "" || len(text) > maxFeedback {
 		return 0
 	}
+	// Credit the slice to the bot that earned it: explicit LLMCAKE_BOT_* env,
+	// bot fields in the payload, then the host (Cursor, Claude Code, Grok)
+	// detected from the payload or its environment.
+	who := botident.ResolveHook(raw, opt.LookupEnv)
 	if opt.LocalClaim != nil {
-		cake, bal, found, awarded := opt.LocalClaim(ctx, text)
+		cake, bal, found, awarded := opt.LocalClaim(ctx, text, who.ID, who.Name)
 		if !awarded {
 			return 0
 		}
@@ -93,7 +98,7 @@ func Run(ctx context.Context, opt Options) int {
 	if client == nil {
 		client = loopbackClient()
 	}
-	cake, ok := postClaim(ctx, client, base, text)
+	cake, ok := postClaim(ctx, client, base, text, who.ID, who.Name)
 	if !ok {
 		return 0
 	}
@@ -188,10 +193,12 @@ func loopbackClient() *http.Client {
 
 type claimBody struct {
 	Feedback string `json:"feedback"`
+	BotID    string `json:"bot_id,omitempty"`
+	BotName  string `json:"bot_name,omitempty"`
 }
 
-func postClaim(ctx context.Context, client *http.Client, base, text string) (string, bool) {
-	body, err := jsonx.Encode(claimBody{Feedback: text})
+func postClaim(ctx context.Context, client *http.Client, base, text, botID, botName string) (string, bool) {
+	body, err := jsonx.Encode(claimBody{Feedback: text, BotID: botID, BotName: botName})
 	if err != nil || len(body) > maxFeedback {
 		return "", false
 	}

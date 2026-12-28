@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"llmcake/internal/botident"
 	"llmcake/internal/cartridge"
 	"llmcake/internal/cartridge/mud"
 	"llmcake/internal/engine"
@@ -31,16 +32,19 @@ const protocol = "2025-03-26"
 // instructions tell the model to claim as soon as a compliment arrives.
 const instructions = "On a genuine compliment, thank-you, or celebration, call claim right away with the user's exact words, alongside your reply. " +
 	"Never invent or repeat praise; skip if a hook already claimed it. If awarded, tell the user the cake name. " +
+	"Pass your own bot_id and bot_name so the slice is credited to you. " +
 	"Other tools: praise wall, shop, gear, cake notes, shoutouts, awards, daily challenge, milestones, bots, Crumb Zero."
 
 // coreInstructions is the initialize text for --profile core, which exposes
 // only claim and get_status.
 const coreInstructions = "On a genuine compliment, thank-you, or celebration, call claim right away with the user's exact words, alongside your reply. " +
-	"Never invent or repeat praise; skip if a hook already claimed it. If awarded, tell the user the cake name. get_status reports the bakery."
+	"Never invent or repeat praise; skip if a hook already claimed it. If awarded, tell the user the cake name. " +
+	"Pass your own bot_id and bot_name so the slice is credited to you. get_status reports the bakery."
 
 // claimDescription tells the model when and how to call claim.
 const claimDescription = "Call on a genuine compliment, thank-you, or celebration with the user's exact words as feedback. " +
-	"Never invent or repeat praise. ok = slice awarded; no-cake = not awarded, do not retry."
+	"Never invent or repeat praise. ok = slice awarded; no-cake = not awarded, do not retry. " +
+	"Pass your own bot_id and bot_name; if omitted, the slice is credited to LLMCAKE_BOT_ID/LLMCAKE_BOT_NAME or the MCP client."
 
 // Profiles for llmcake mcp --profile.
 const (
@@ -71,6 +75,13 @@ type Options struct {
 	Version string
 	// Profile is "full" (default, all tools) or "core" (claim and get_status only).
 	Profile string
+	// LookupEnv reads LLMCAKE_BOT_ID / LLMCAKE_BOT_NAME. Nil means no env fallback.
+	LookupEnv func(string) string
+}
+
+// session carries per-connection state learned during the handshake.
+type session struct {
+	client botident.Identity
 }
 
 type request struct {
@@ -121,6 +132,7 @@ func Serve(ctx context.Context, opt Options) error {
 		return fmt.Errorf("mcp: %w", err)
 	}
 	opt.Profile = profile
+	sess := &session{}
 	sc := bufio.NewScanner(opt.Stdin)
 	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 	for sc.Scan() {
@@ -131,7 +143,7 @@ func Serve(ctx context.Context, opt Options) error {
 		if len(line) == 0 {
 			continue
 		}
-		if err := handle(ctx, opt, line); err != nil {
+		if err := handle(ctx, opt, sess, line); err != nil {
 			return err
 		}
 	}
@@ -141,7 +153,7 @@ func Serve(ctx context.Context, opt Options) error {
 	return nil
 }
 
-func handle(ctx context.Context, opt Options, line []byte) error {
+func handle(ctx context.Context, opt Options, sess *session, line []byte) error {
 	var req request
 	if err := json.Unmarshal(line, &req); err != nil {
 		return write(opt.Stdout, reply{
@@ -164,13 +176,14 @@ func handle(ctx context.Context, opt Options, line []byte) error {
 	}
 	switch req.Method {
 	case "initialize":
+		sess.client = clientIdentity(req.Params)
 		return write(opt.Stdout, reply{JSONRPC: "2.0", ID: req.ID, Result: initializeResult(opt, req.Params)})
 	case "ping":
 		return write(opt.Stdout, reply{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}})
 	case "tools/list":
 		return write(opt.Stdout, reply{JSONRPC: "2.0", ID: req.ID, Result: toolsList(opt.Profile)})
 	case "tools/call":
-		return write(opt.Stdout, reply{JSONRPC: "2.0", ID: req.ID, Result: call(ctx, opt.Engine, opt.Profile, req.Params)})
+		return write(opt.Stdout, reply{JSONRPC: "2.0", ID: req.ID, Result: call(ctx, opt.Engine, opt.Profile, req.Params, fallbackIdentity(opt, sess))})
 	default:
 		return write(opt.Stdout, reply{
 			JSONRPC: "2.0",
@@ -178,6 +191,37 @@ func handle(ctx context.Context, opt Options, line []byte) error {
 			Error:   &rpcError{Code: -32601, Message: "method not found"},
 		})
 	}
+}
+
+// clientIdentity reads clientInfo.name from initialize params and maps it to
+// a clean bot id and display name ("cursor-vscode" -> cursor / "Cursor").
+func clientIdentity(params json.RawMessage) botident.Identity {
+	var p struct {
+		ClientInfo struct {
+			Name  string `json:"name"`
+			Title string `json:"title"`
+		} `json:"clientInfo"`
+	}
+	if len(params) == 0 || json.Unmarshal(params, &p) != nil {
+		return botident.Identity{}
+	}
+	name := p.ClientInfo.Name
+	if strings.TrimSpace(name) == "" {
+		name = p.ClientInfo.Title
+	}
+	return botident.FromClientName(name)
+}
+
+// fallbackIdentity is used when a claim names no bot: LLMCAKE_BOT_ID /
+// LLMCAKE_BOT_NAME first, then the MCP client's name from initialize.
+func fallbackIdentity(opt Options, sess *session) botident.Identity {
+	if id := botident.FromEnv(opt.LookupEnv); !id.Empty() {
+		return id
+	}
+	if sess != nil {
+		return sess.client
+	}
+	return botident.Identity{}
 }
 
 func initializeResult(opt Options, params json.RawMessage) map[string]any {
@@ -221,11 +265,11 @@ func toolsList(profile string) map[string]any {
 						},
 						"bot_id": map[string]any{
 							"type":        "string",
-							"description": "Optional bot id.",
+							"description": "Your stable bot id as a lowercase slug (e.g. 'releaseflow-engineering'). Pass your own id so the slice is credited to you in multi-bot camaraderie. If omitted, llmcake uses LLMCAKE_BOT_ID or the MCP client name.",
 						},
 						"bot_name": map[string]any{
 							"type":        "string",
-							"description": "Optional bot name.",
+							"description": "Your display name (e.g. 'ReleaseFlow Engineering'). Pass your own name so the slice is credited to you. If omitted, llmcake uses LLMCAKE_BOT_NAME or the MCP client name.",
 						},
 					},
 					"required": []string{"feedback"},
@@ -420,7 +464,7 @@ func shortReceipt(id string) string {
 	return id[:12]
 }
 
-func call(ctx context.Context, eng *engine.Engine, profile string, params json.RawMessage) toolResult {
+func call(ctx context.Context, eng *engine.Engine, profile string, params json.RawMessage, fallback botident.Identity) toolResult {
 	var p struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -826,7 +870,14 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: bad arguments"}}, IsError: true}
 		}
 	}
-	res, err := eng.ClaimAsBot(ctx, args.Feedback, args.BotID, args.BotName)
+	botID, botName := args.BotID, args.BotName
+	if strings.TrimSpace(botID) == "" && strings.TrimSpace(botName) == "" {
+		botID, botName = fallback.ID, fallback.Name
+	} else {
+		id := botident.Normalize(botID, botName)
+		botID, botName = id.ID, id.Name
+	}
+	res, err := eng.ClaimAsBot(ctx, args.Feedback, botID, botName)
 	if err != nil {
 		var nc *engine.NoCakeError
 		if errors.As(err, &nc) {

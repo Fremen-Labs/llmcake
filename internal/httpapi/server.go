@@ -55,6 +55,7 @@ type Server struct {
 	mux        *http.ServeMux
 	broker     *eventBroker
 	cartridges *cartridge.Registry
+	ledger     ledgerWatch
 }
 
 // New builds the routes. A missing web directory does not disable /v1.
