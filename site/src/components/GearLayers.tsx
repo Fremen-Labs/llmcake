@@ -11,13 +11,6 @@ function Glyph({ id }: { id: string }) {
           <rect x="3" y="9" width="10" height="3" fill="#e4d4b4" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "studio-headphones":
-      return (
-        <>
-          <rect x="1" y="4" width="3" height="9" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
-          <rect x="12" y="4" width="3" height="9" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
-        </>
-      );
     case "desk-plant":
       return (
         <>
@@ -93,13 +86,6 @@ function Glyph({ id }: { id: string }) {
         <>
           <rect x="4" y="1" width="8" height="6" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
           <rect x="6" y="7" width="3" height="8" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "beanie":
-      return (
-        <>
-          <rect x="4" y="4" width="8" height="6" fill="#4070b8" stroke="#201c28" strokeWidth="1" />
-          <rect x="4" y="9" width="8" height="3" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "bucket-hat":
@@ -200,13 +186,6 @@ function Glyph({ id }: { id: string }) {
         <>
           <rect x="1" y="6" width="6" height="4" fill="#4070b8" stroke="#201c28" strokeWidth="1" />
           <rect x="9" y="6" width="6" height="4" fill="#4070b8" stroke="#201c28" strokeWidth="1" />
-        </>
-      );
-    case "earmuffs":
-      return (
-        <>
-          <rect x="1" y="5" width="3" height="6" fill="#4070b8" stroke="#201c28" strokeWidth="1" />
-          <rect x="12" y="5" width="3" height="6" fill="#4070b8" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "gold-monocle":

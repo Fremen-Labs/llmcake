@@ -71,11 +71,11 @@ func TestGearLibraryEmbedded(t *testing.T) {
 	if len(want) != 0 {
 		t.Fatalf("missing shop listings %v", want)
 	}
-	beanie, ok := GearLookup("beanie")
-	if !ok || beanie.Slot != "head" || beanie.Scale != 1 {
-		t.Fatalf("beanie overlay %+v", beanie)
+	bucket, ok := GearLookup("bucket-hat")
+	if !ok || bucket.Slot != "head" || bucket.Scale != 1 {
+		t.Fatalf("bucket-hat overlay %+v", bucket)
 	}
-	need := []string{"beanie", "sleep-mask", "fruit_apple", "coffee_mediumroast", "tool_backpack", "tool_cauldron", "tool_acorn"}
+	need := []string{"bucket-hat", "sleep-mask", "fruit_apple", "coffee_mediumroast", "tool_backpack", "tool_cauldron", "tool_acorn"}
 	have := map[string]bool{}
 	for _, it := range items {
 		have[it.SKU] = true

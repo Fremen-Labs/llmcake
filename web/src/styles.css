@@ -1660,7 +1660,7 @@ textarea::placeholder {
 }
 
 .agent-avatar-gear-head {
-  top: 10%;
+  top: 2%;
   left: 50%;
   width: 55%;
   transform: translate(-50%, 0);

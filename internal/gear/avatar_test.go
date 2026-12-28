@@ -134,7 +134,7 @@ func TestApplyAvatarRejectsUnknownUnownedRankAndColor(t *testing.T) {
 	}
 
 	unowned := base
-	unowned.EquippedItems.Hair = "beanie"
+	unowned.EquippedItems.Hair = "bucket-hat"
 	if _, err := ApplyAvatar(context.Background(), home, unowned, func() (int, error) { return 20, nil }); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unowned: %v", err)
 	}

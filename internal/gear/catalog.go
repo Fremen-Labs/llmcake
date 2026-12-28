@@ -79,14 +79,12 @@ var items = []Item{
 
 	// Uncommon (Week 1-2 identity, min_rank: 2, 4-7 slices)
 	{ID: "chef-hat", Name: "Chef Toque", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Tall white toque for bots who ship clean builds."},
-	{ID: "studio-headphones", Name: "Studio Headphones", Price: 7, Cost: 7, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Arcade-cyan cans tuned for focus and good vibes."},
 
 	// Epic (Month 1 real choices, min_rank: 3, 10-14 slices)
 
 	// Legendary (Endgame prestige, min_rank: 4, 21-28 slices)
 
 	// Remaining wardrobe list.
-	{ID: "beanie", Name: "Ushanka", Price: 3, Cost: 3, Rarity: "common", Category: "outfits_hats", MinRank: 1, Blurb: "Gray fur hat with a small gold badge."},
 	{ID: "bucket-hat", Name: "Straw Hat", Price: 3, Cost: 3, Rarity: "common", Category: "outfits_hats", MinRank: 1, Blurb: "Wide straw brim with a brown band."},
 	{ID: "visor", Name: "Safari Hat", Price: 5, Cost: 5, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Tan explorer hat with a dark band."},
 	{ID: "bandana", Name: "Striped Cap", Price: 4, Cost: 4, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Red and white stripes over a blue band."},
@@ -101,7 +99,6 @@ var items = []Item{
 	{ID: "safety-goggles", Name: "Safety Goggles", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Cream strap and gold rims."},
 	{ID: "visor-tint", Name: "Arcade Visor Lens", Price: 5, Cost: 5, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Translucent cyan strip."},
 	{ID: "heart-frames", Name: "Sprinkles Frames", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Pink rims with clear lenses."},
-	{ID: "earmuffs", Name: "Bakery Earmuffs", Price: 7, Cost: 7, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Pink cups."},
 	{ID: "gold-monocle", Name: "Gold Monocle", Price: 9, Cost: 9, Rarity: "epic", Category: "outfits_hats", MinRank: 3, Blurb: "Single lens on the right."},
 	{ID: "aviators", Name: "Diner Aviators", Price: 9, Cost: 9, Rarity: "epic", Category: "outfits_hats", MinRank: 3, Blurb: "Gold wire with cocoa tint."},
 	// Rooms and furniture. One room may be equipped; furniture pieces stack.

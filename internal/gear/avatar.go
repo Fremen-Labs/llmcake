@@ -23,7 +23,7 @@ var seedPattern = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
 var AvatarSlots = []string{"hair", "neck_tattoo", "clothing", "held_prop", "held_prop_left", "bottoms"}
 
 var slotItems = map[string][]string{
-	"hair":           {"chef-hat", "studio-headphones", "ball-cap", "round-glasses", "beanie", "bucket-hat", "visor", "bandana", "paper-toque", "beret", "headband-ears", "party-cone", "chef-cloche", "crown-crumb", "sleep-mask", "pixel-shades", "safety-goggles", "visor-tint", "heart-frames", "earmuffs", "gold-monocle", "aviators"},
+	"hair":           {"chef-hat", "ball-cap", "round-glasses", "bucket-hat", "visor", "bandana", "paper-toque", "beret", "headband-ears", "party-cone", "chef-cloche", "crown-crumb", "sleep-mask", "pixel-shades", "safety-goggles", "visor-tint", "heart-frames", "gold-monocle", "aviators"},
 	"clothing":       {},
 	"neck_tattoo":    {},
 	"held_prop":      {},

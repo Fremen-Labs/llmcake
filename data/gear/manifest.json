@@ -14,18 +14,6 @@
       "rotation_deg": 0
     },
     {
-      "sku": "studio-headphones",
-      "label": "Studio Headphones",
-      "slot": "eyewear",
-      "file": "eyewear/studio-headphones.png",
-      "license": "CC0-1.0",
-      "source": "llmcake",
-      "scale": 1.0,
-      "offset_x": 0,
-      "offset_y": 0,
-      "rotation_deg": 0
-    },
-    {
       "sku": "ball-cap",
       "label": "Baseball Cap",
       "slot": "head",
@@ -59,24 +47,6 @@
       "category": "outfits_hats",
       "min_rank": 1,
       "blurb": "Cocoa rims with bright cyan lenses.",
-      "wardrobe_slot": "hair"
-    },
-    {
-      "sku": "beanie",
-      "label": "Ushanka",
-      "slot": "head",
-      "file": "head/beanie.png",
-      "license": "RehanDev Hats License",
-      "source": "RehanDev 500+ Pixel Hats Demo.zip",
-      "scale": 1.0,
-      "offset_x": 0,
-      "offset_y": 0,
-      "rotation_deg": 0,
-      "price": 3,
-      "rarity": "common",
-      "category": "outfits_hats",
-      "min_rank": 1,
-      "blurb": "Gray fur hat with a small gold badge.",
       "wardrobe_slot": "hair"
     },
     {
@@ -329,24 +299,6 @@
       "category": "outfits_hats",
       "min_rank": 2,
       "blurb": "Pink rims with clear lenses.",
-      "wardrobe_slot": "hair"
-    },
-    {
-      "sku": "earmuffs",
-      "label": "Bakery Earmuffs",
-      "slot": "eyewear",
-      "file": "eyewear/earmuffs.png",
-      "license": "CC0-1.0",
-      "source": "llmcake",
-      "scale": 1.0,
-      "offset_x": 0,
-      "offset_y": 0,
-      "rotation_deg": 0,
-      "price": 7,
-      "rarity": "uncommon",
-      "category": "outfits_hats",
-      "min_rank": 2,
-      "blurb": "Pink cups.",
       "wardrobe_slot": "hair"
     },
     {

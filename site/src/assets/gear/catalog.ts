@@ -54,7 +54,7 @@ type SlotAnchor = {
 
 export const SLOT_ANCHORS: Record<OverlaySlot, SlotAnchor> = {
   aura: { left: 50, top: 50, width: 100, origin: "center center", z: 0, rotation: 0 },
-  head: { left: 50, top: 10, width: 55, origin: "bottom center", z: 2, rotation: 0 },
+  head: { left: 50, top: 2, width: 55, origin: "bottom center", z: 2, rotation: 0 },
   eyewear: { left: 50, top: 28, width: 34, origin: "center center", z: 2, rotation: 0 },
   neck: { left: 50, top: 48, width: 28, origin: "top center", z: 2, rotation: 0 },
   hand: { left: 78, top: 58, width: 15, origin: "20% 80%", z: 2, rotation: 0 },
@@ -75,10 +75,8 @@ export const STAGE_SLOTS: Record<"aura" | "fx", true> = { aura: true, fx: true }
 
 export const gearOverlays: Record<string, { slot: WearableSlot; scale?: number; offsetX?: number; offsetY?: number }> = {
   "chef-hat": { slot: "head", scale: 1 },
-  "studio-headphones": { slot: "eyewear", scale: 1 },
   "ball-cap": { slot: "head", scale: 1 },
   "round-glasses": { slot: "eyewear", scale: 1 },
-  "beanie": { slot: "head", scale: 1 },
   "bucket-hat": { slot: "head", scale: 1 },
   "visor": { slot: "head", scale: 1 },
   "bandana": { slot: "head", scale: 1 },
@@ -96,7 +94,6 @@ export const gearOverlays: Record<string, { slot: WearableSlot; scale?: number; 
   "safety-goggles": { slot: "eyewear", scale: 1 },
   "visor-tint": { slot: "eyewear", scale: 1 },
   "heart-frames": { slot: "eyewear", scale: 1 },
-  "earmuffs": { slot: "eyewear", scale: 1 },
   "gold-monocle": { slot: "eyewear", scale: 1 },
   "aviators": { slot: "eyewear", scale: 1 },
   "boba_coffee": { slot: "hand", scale: 1 },
@@ -634,8 +631,11 @@ export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number):
   const shoulders = bandBoxRange(data, w, h, shoulderY, shoulderBot) || chest;
   const chestBand = bandBoxRange(data, w, h, y(0.4), y(0.68)) || full;
   const grip = bandBoxRange(data, w, h, y(0.46), y(0.74)) || chestBand;
-  const held = rightHand(data, w, h, y(0.3), y(0.78), chestBand.maxx + 1);
-  const heldLeft = leftHand(data, w, h, y(0.3), y(0.78), chestBand.minx);
+  // Wide hats sit in the 0.40 chest band, so hand search uses the narrower torso.
+  const torsoBand = bandBoxRange(data, w, h, y(0.48), y(0.58)) || chestBand;
+  const handBand = bandBoxRange(data, w, h, y(0.64), y(0.84)) || grip;
+  const held = rightHand(data, w, h, y(0.50), y(0.86), torsoBand.maxx + 1);
+  const heldLeft = leftHand(data, w, h, y(0.50), y(0.86), torsoBand.minx);
   const headW = medianSpan(data, w, h, full.miny, neckY) || head.maxx - head.minx + 1;
   const chestW = medianSpan(data, w, h, y(0.4), y(0.68)) || chestBand.maxx - chestBand.minx + 1;
   const legsW = medianSpan(data, w, h, hipY, full.maxy + 1) || headW;
@@ -646,16 +646,17 @@ export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number):
   const garmentW = Math.max(28, Math.min(Math.max(legsW * 1.55, headW * 1.05), bh * 0.4));
   const bottomsW = Math.max(28, Math.min(Math.max(legsWOld * 1.45, bh * 0.28), bh * 0.36));
   const bottomsTop = full.miny + Math.round(bh * 0.54);
-  const hatH = Math.max(15, Math.round(Math.max(headH * 1.04, headW * 1.02)));
+  const hatW = Math.max(26, Math.round(headW * 1.62));
+  const hatH = Math.max(15, Math.round(hatW * 1.04 / 1.62));
   const phonesH = Math.max(10, Math.round(Math.max(headW * 0.46, headH * 0.36)));
   const eyes = findEyes(data, w, h, full, bh);
   return {
     ...bounds,
     glasses: eyes ? glassesFitFromEyes(eyes) : undefined,
     head: {
-      top: pct(full.miny - Math.round(hatH * 0.64)),
+      top: pct(full.miny - Math.round(hatH * 0.80)),
       left: pct(boxCX(head)),
-      width: pct(Math.max(26, Math.round(headW * 1.62))),
+      width: pct(hatW),
       height: pct(hatH),
     },
     eyewear: {
@@ -682,14 +683,14 @@ export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number):
       height: pct(Math.max(16, hipY - shoulderY)),
     },
     hand: {
-      top: pct(held ? held.y : grip.miny + (grip.maxy - grip.miny) * 0.08),
-      left: pct((held ? held.x : grip.maxx) + 2),
+      top: pct(held ? held.y : Math.round((handBand.miny + handBand.maxy) / 2)),
+      left: pct((held ? held.x : handBand.maxx) + 2),
       width: `calc(${SLOT_ANCHORS.hand.width}% * var(--hand-scale, 1))`,
       grip: true,
     },
     hand_left: {
-      top: pct(heldLeft ? heldLeft.y : grip.miny + (grip.maxy - grip.miny) * 0.08),
-      left: pct((heldLeft ? heldLeft.x : grip.minx) - 2),
+      top: pct(heldLeft ? heldLeft.y : Math.round((handBand.miny + handBand.maxy) / 2)),
+      left: pct((heldLeft ? heldLeft.x : handBand.minx) - 2),
       width: `calc(${SLOT_ANCHORS.hand_left.width}% * var(--hand-scale, 1))`,
       grip: true,
     },
@@ -906,8 +907,8 @@ export function measureSpriteFits(src: string, frames: number): Promise<(AvatarF
 const HAND_GRIPS: Record<string, { x: number; y: number }> = {
 };
 const LEFT_HAND_SKUS: Record<string, true> = { "cake_cheese": true, "cake_chocolate": true, "cake_matcha": true, "cake_redvelvet": true, "cake_strawberry": true, "eggs_brown": true, "eggs_fried": true, "eggs_overeasy": true, "eggs_scrambled": true, "eggs_softboiled": true, "eggs_white": true, "fruit_apple-slice": true, "fruit_apple": true, "fruit_banana": true, "fruit_blueberry": true, "fruit_cherry": true, "fruit_grape_red": true, "fruit_greengrape": true, "fruit_kiwi": true, "fruit_lemon": true, "fruit_lime": true, "fruit_orange": true, "fruit_orange_slice": true, "fruit_peach": true, "fruit_strawberry": true, "fruit_watermelon": true, "fruit_watermelon_slice": true, "icecream_1scoop": true, "icecream_2scoops": true, "icecream_3scoops": true, "onigiri_1": true, "onigiri_2": true, "onigiri_3": true, "onigiri_4": true, "onigiri_5": true, "pastry_baguette": true, "pastry_bread": true, "pastry_brioche": true, "pastry_croissant": true, "pastry_pretzel": true, "popsicle_blue": true, "popsicle_green": true, "popsicle_pink": true, "popsicle_red": true, "popsicle_yellow": true, "vegetable_bellpepper_green": true, "vegetable_bellpepper_red": true, "vegetable_bellpepper_yellow": true, "vegetable_carrot": true, "vegetable_corn": true, "vegetable_cucumber": true, "vegetable_eggplant": true, "vegetable_garlic": true, "vegetable_ginger": true, "vegetable_jalapeno": true, "vegetable_onion": true, "vegetable_potato": true, "vegetable_pumpkin": true, "vegetable_tomato": true };
-const HEAD_SKUS: Record<string, true> = { "chef-hat": true, "ball-cap": true, "beanie": true, "bucket-hat": true, "visor": true, "bandana": true, "paper-toque": true, "beret": true, "headband-ears": true, "party-cone": true, "chef-cloche": true, "crown-crumb": true, "hat_wizard": true, "hat_santa": true, "hat_sombrero": true };
-const EYE_SKUS: Record<string, true> = { "studio-headphones": true, "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, "earmuffs": true, "gold-monocle": true, "aviators": true };
+const HEAD_SKUS: Record<string, true> = { "chef-hat": true, "ball-cap": true, "bucket-hat": true, "visor": true, "bandana": true, "paper-toque": true, "beret": true, "headband-ears": true, "party-cone": true, "chef-cloche": true, "crown-crumb": true, "hat_wizard": true, "hat_santa": true, "hat_sombrero": true };
+const EYE_SKUS: Record<string, true> = { "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, "gold-monocle": true, "aviators": true };
 const GLASS_SKUS: Record<string, true> = { "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, "gold-monocle": true, aviators: true };
 const TOP_SKUS: Record<string, true> = {};
 const VEST_APRON_SKUS: Record<string, true> = {};
@@ -917,10 +918,8 @@ const TATTOO_SKUS: Record<string, true> = {};
 const TATTOO_CHEST = 0.52;
 const GARMENT_CONTENT: Record<string, { x: number; y: number; w: number; h: number }> = {
   "chef-hat": { x: 2, y: 0, w: 28, h: 31 },
-  "studio-headphones": { x: 1, y: 9, w: 30, h: 11 },
   "ball-cap": { x: 3, y: 12, w: 26, h: 19 },
   "round-glasses": { x: 2, y: 9, w: 28, h: 11 },
-  "beanie": { x: 4, y: 1, w: 24, h: 30 },
   "bucket-hat": { x: 0, y: 12, w: 31, h: 19 },
   "visor": { x: 2, y: 12, w: 27, h: 19 },
   "bandana": { x: 7, y: 13, w: 17, h: 18 },
@@ -938,7 +937,6 @@ const GARMENT_CONTENT: Record<string, { x: number; y: number; w: number; h: numb
   "safety-goggles": { x: 3, y: 10, w: 26, h: 8 },
   "visor-tint": { x: 3, y: 11, w: 26, h: 7 },
   "heart-frames": { x: 4, y: 10, w: 24, h: 8 },
-  "earmuffs": { x: 3, y: 10, w: 26, h: 10 },
   "gold-monocle": { x: 2, y: 8, w: 28, h: 13 },
   "aviators": { x: 3, y: 11, w: 26, h: 7 },
 };

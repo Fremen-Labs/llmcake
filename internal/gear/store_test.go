@@ -84,14 +84,14 @@ func TestEquipOnePerCategoryMultiSlot(t *testing.T) {
 	}
 	// Buy a second hat: should auto-unequip ball-cap,
 	// while keeping coffee_mediumroast (held prop) equipped.
-	st, err := Apply(context.Background(), home, "beanie", true, 20)
+	st, err := Apply(context.Background(), home, "bucket-hat", true, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !st.Equipped["coffee_mediumroast"] {
 		t.Fatalf("other categories unequipped: %+v", st.Equipped)
 	}
-	if !st.Equipped["beanie"] || st.Equipped["ball-cap"] {
+	if !st.Equipped["bucket-hat"] || st.Equipped["ball-cap"] {
 		t.Fatalf("same category did not swap: %+v", st.Equipped)
 	}
 }
