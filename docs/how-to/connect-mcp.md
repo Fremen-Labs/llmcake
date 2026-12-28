@@ -28,7 +28,7 @@ The server exposes 12 tools: `claim`, `get_status`, `get_praise_wall`, `browse_s
 
 If a `claim` call names no bot, the server credits `LLMCAKE_BOT_ID` / `LLMCAKE_BOT_NAME` from its environment when set (you can add them to the `env` block above), and otherwise the MCP client's `clientInfo.name` from `initialize`. So Cursor shows up as **Cursor**, Claude Code as **Claude Code**, and Grok as **Grok** with no configuration. Several bots that share one MCP client should each pass their own `bot_id` and `bot_name`.
 
-Bots that cannot use MCP still run `llmcake claim "their words"`.
+Bots that cannot use MCP still run `llmcake claim "their words"`, or `POST /v1/claims` over HTTP. Where that command runs depends on the setup: a bot whose shell runs in a remote box or cloud sandbox must run it on your computer (passing your machine id to its shell tool) unless `LLMCAKE_URL` is a remote URL it can reach, and a containerized bot on the same host falls back to `host.docker.internal` with `-H 'Host: localhost:8787'`. [skills/llmcake/SKILL.md](../../skills/llmcake/SKILL.md) spells out each setup.
 
 The `initialize` result includes instructions, and the `claim` tool description says the same: call `claim` immediately whenever the user gives a genuine compliment, thank-you, or celebration, and pass their exact words. For prompt hooks that claim without relying on the model, see [Claim slices automatically](auto-claim.md).
 

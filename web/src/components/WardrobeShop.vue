@@ -1,5 +1,9 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
+import ThemedSelect from './ThemedSelect.vue'
+import WardrobeItemArt from './WardrobeItemArt.vue'
+
+const VIEW_KEY = 'llmcake.wardrobe.view'
 
 const props = defineProps({
   items: {
@@ -53,7 +57,43 @@ const categories = [
   { id: 'furniture', label: 'Furniture' },
 ]
 
+const SORT_OPTIONS = [
+  { value: 'catalog', label: 'Catalog order' },
+  { value: 'price-asc', label: 'Price: low to high' },
+  { value: 'price-desc', label: 'Price: high to low' },
+  { value: 'rarity', label: 'Rarity: legendary first' },
+  { value: 'name', label: 'Name A–Z' },
+  { value: 'owned', label: 'Owned & equipped first' },
+]
+
+const RARITY_ORDER = {
+  legendary: 4,
+  epic: 3,
+  uncommon: 2,
+  common: 1,
+}
+
 const activeCategory = ref('all')
+const statusFilter = ref('all')
+const searchQuery = ref('')
+const sortBy = ref('catalog')
+const view = ref('showcase')
+
+try {
+  const saved = globalThis.localStorage?.getItem(VIEW_KEY)
+  if (saved === 'showcase' || saved === 'index') view.value = saved
+} catch {
+  // ignore storage errors
+}
+
+function setView(next) {
+  view.value = next
+  try {
+    globalThis.localStorage?.setItem(VIEW_KEY, next)
+  } catch {
+    // ignore storage errors
+  }
+}
 
 watch(() => props.requestedCategory, (next) => {
   if (next && categories.some((cat) => cat.id === next)) activeCategory.value = next
@@ -65,19 +105,11 @@ const shoppingLabel = computed(() => {
   return `Shopping for ${who} · ${n} ${n === 1 ? 'slice' : 'slices'} available`
 })
 
+const ownedCount = computed(() => props.items.filter((i) => i.owned).length)
+const equippedCount = computed(() => props.items.filter((i) => i.equipped).length)
+
 function isStarter(item) {
   return item.price === 1
-}
-
-const filteredItems = computed(() => {
-  if (activeCategory.value === 'all') return props.items
-  if (activeCategory.value === 'starters') return props.items.filter((item) => item.price === 1)
-  return props.items.filter((item) => item.category === activeCategory.value)
-})
-
-function rarityLabel(rarity) {
-  if (!rarity) return 'Common'
-  return rarity.charAt(0).toUpperCase() + rarity.slice(1)
 }
 
 function isRankLocked(item) {
@@ -86,6 +118,115 @@ function isRankLocked(item) {
 
 function canAfford(item) {
   return props.balance >= item.price
+}
+
+const visibleCategories = computed(() => categories.filter((cat) => cat.id === 'all' || cat.id === 'starters' || categoryCount(cat.id) > 0))
+
+function categoryCount(catId) {
+  if (catId === 'all') return props.items.length
+  if (catId === 'starters') return props.items.filter((item) => item.price === 1).length
+  return props.items.filter((item) => item.category === catId).length
+}
+
+const categoryItems = computed(() => {
+  if (activeCategory.value === 'all') return props.items
+  if (activeCategory.value === 'starters') return props.items.filter((item) => item.price === 1)
+  return props.items.filter((item) => item.category === activeCategory.value)
+})
+
+const statusChips = computed(() => {
+  const base = categoryItems.value
+  return [
+    { id: 'all', label: 'All', count: base.length },
+    { id: 'owned', label: 'Owned', count: base.filter((i) => i.owned).length },
+    { id: 'equipped', label: 'Equipped', count: base.filter((i) => i.equipped).length },
+    { id: 'affordable', label: 'Affordable', count: base.filter((i) => !i.owned && !isRankLocked(i) && canAfford(i)).length },
+    { id: 'pinned', label: 'Pinned', count: base.filter((i) => props.wishlistId === i.id).length },
+  ]
+})
+
+const filteredItems = computed(() => {
+  let list = categoryItems.value
+  if (statusFilter.value === 'owned') {
+    list = list.filter((i) => i.owned)
+  } else if (statusFilter.value === 'equipped') {
+    list = list.filter((i) => i.equipped)
+  } else if (statusFilter.value === 'affordable') {
+    list = list.filter((i) => !i.owned && !isRankLocked(i) && canAfford(i))
+  } else if (statusFilter.value === 'pinned') {
+    list = list.filter((i) => props.wishlistId === i.id)
+  }
+
+  const q = searchQuery.value.trim().toLowerCase()
+  if (q) {
+    list = list.filter((i) => {
+      const hay = `${i.name || ''} ${i.blurb || ''} ${i.rarity || ''} ${slotLabel(i)}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }
+
+  if (sortBy.value === 'catalog') return list
+
+  const copy = [...list]
+  if (sortBy.value === 'price-asc') {
+    copy.sort((a, b) => (a.price - b.price) || (a.name || '').localeCompare(b.name || ''))
+  } else if (sortBy.value === 'price-desc') {
+    copy.sort((a, b) => (b.price - a.price) || (a.name || '').localeCompare(b.name || ''))
+  } else if (sortBy.value === 'rarity') {
+    copy.sort((a, b) => ((RARITY_ORDER[b.rarity] || 0) - (RARITY_ORDER[a.rarity] || 0)) || (b.price - a.price))
+  } else if (sortBy.value === 'name') {
+    copy.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+  } else if (sortBy.value === 'owned') {
+    copy.sort((a, b) => {
+      const sa = a.equipped ? 2 : a.owned ? 1 : 0
+      const sb = b.equipped ? 2 : b.owned ? 1 : 0
+      return (sb - sa) || (a.price - b.price)
+    })
+  }
+  return copy
+})
+
+const hasActiveFilters = computed(() => (
+  activeCategory.value !== 'all'
+  || statusFilter.value !== 'all'
+  || searchQuery.value.trim() !== ''
+  || sortBy.value !== 'catalog'
+))
+
+function resetFilters() {
+  activeCategory.value = 'all'
+  statusFilter.value = 'all'
+  searchQuery.value = ''
+  sortBy.value = 'catalog'
+}
+
+function rarityLabel(rarity) {
+  if (!rarity) return 'Common'
+  return rarity.charAt(0).toUpperCase() + rarity.slice(1)
+}
+
+function slotLabel(item) {
+  const slot = props.slotById[item.id]
+  const labels = {
+    hair: 'Hat / Hair',
+    clothing: 'Outfit',
+    bottoms: 'Bottoms',
+    neck_tattoo: 'Tattoo',
+    held_prop: 'Right Hand',
+    held_prop_left: 'Left Hand',
+  }
+  if (slot && labels[slot]) return labels[slot]
+  if (item.category === 'rooms') return 'Room Stage'
+  if (item.category === 'furniture') return 'Furniture'
+  return ''
+}
+
+function frameBadge(item) {
+  if (item.equipped) return { text: '★ Equipped', cls: 'is-equipped' }
+  if (item.owned) return { text: '✓ Owned', cls: 'is-owned' }
+  if (isRankLocked(item)) return { text: `🔒 Rank ${item.min_rank}`, cls: 'is-locked' }
+  if (isStarter(item)) return { text: '1-Slice', cls: 'is-starter' }
+  return null
 }
 
 const confirmId = ref('')
@@ -144,19 +285,6 @@ function buyOnlyText(item) {
   return 'Buy only'
 }
 
-function slotLabel(item) {
-  const slot = props.slotById[item.id]
-  const labels = {
-    hair: 'Hat / Hair',
-    clothing: 'Outfit',
-    bottoms: 'Bottoms',
-    neck_tattoo: 'Tattoo',
-    held_prop: 'Right Hand',
-    held_prop_left: 'Left Hand',
-  }
-  return slot && labels[slot] ? labels[slot] : ''
-}
-
 onUnmounted(() => {
   clearConfirm()
 })
@@ -174,22 +302,33 @@ function primaryButtonText(item) {
 <template>
   <section
     aria-labelledby="wardrobe-heading"
-    class="arcade-section"
+    class="arcade-section wardrobe-case"
   >
-    <div class="section-head">
-      <div>
-        <p class="eyebrow">
+    <div class="case-header">
+      <div class="case-heading-block">
+        <p class="case-kicker">
           Agent Wardrobe &amp; Shop
         </p>
         <h2 id="wardrobe-heading">
           Dress the Cake Mascot
         </h2>
-        <p
-          class="shop-for-label"
-          data-testid="shop-for-label"
-        >
-          {{ shoppingLabel }}
-        </p>
+        <div class="wardrobe-stats-row">
+          <p
+            class="shop-for-label"
+            data-testid="shop-for-label"
+          >
+            {{ shoppingLabel }}
+          </p>
+          <span class="wardrobe-stat-pill">
+            {{ ownedCount }} / {{ items.length }} owned
+          </span>
+          <span class="wardrobe-stat-pill">
+            {{ equippedCount }} equipped
+          </span>
+          <span class="wardrobe-stat-pill">
+            Rank {{ bakerRank }}
+          </span>
+        </div>
         <p
           v-if="refundedRetiredSlices > 0"
           class="refund-notice"
@@ -198,127 +337,820 @@ function primaryButtonText(item) {
         >
           {{ refundedRetiredSlices }} {{ refundedRetiredSlices === 1 ? 'slice' : 'slices' }} from retired catalog items {{ refundedRetiredSlices === 1 ? 'was' : 'were' }} refunded back to {{ botName || 'this bot' }}'s wallet.
         </p>
-        <p class="tryon-hint">
-          Wardrobe gear is worn by the Cake Mascot. Hover or focus any item to try it on live.
-          One item per slot: a new hat replaces the current hat, but hats and outfits stay on together.
+        <p class="case-lede">
+          Hover or focus any display card to try it on live. One item per slot: a new hat replaces the current hat, while hats, held props, rooms, and furniture stack together.
         </p>
       </div>
+
       <div
-        aria-label="Shop categories"
-        class="category-tabs"
-        role="tablist"
+        aria-label="Display layout"
+        class="view-toggle"
+        role="group"
       >
         <button
-          v-for="cat in categories"
-          :key="cat.id"
-          :aria-selected="activeCategory === cat.id"
-          :class="['tab-pill', { active: activeCategory === cat.id }]"
-          role="tab"
+          :aria-pressed="view === 'showcase'"
+          class="chip"
           type="button"
-          @click="activeCategory = cat.id"
+          @click="setView('showcase')"
         >
-          {{ cat.label }}
+          Showcase
+        </button>
+        <button
+          :aria-pressed="view === 'index'"
+          class="chip"
+          type="button"
+          @click="setView('index')"
+        >
+          Compact
         </button>
       </div>
     </div>
 
-    <div class="shop-grid">
+    <div class="case-controls">
+      <div class="case-categories">
+        <span class="control-label">Category</span>
+        <div
+          aria-label="Shop categories"
+          class="category-tabs"
+          role="tablist"
+        >
+          <button
+            v-for="cat in visibleCategories"
+            :key="cat.id"
+            :aria-selected="activeCategory === cat.id"
+            :class="['tab-pill', { active: activeCategory === cat.id }]"
+            role="tab"
+            type="button"
+            @click="activeCategory = cat.id"
+          >
+            {{ cat.label }}
+            <span class="tab-count">{{ categoryCount(cat.id) }}</span>
+          </button>
+        </div>
+      </div>
+
+      <label class="case-search">
+        <span class="control-label">Search</span>
+        <input
+          v-model="searchQuery"
+          autocomplete="off"
+          placeholder="Search gear, rooms, or furniture…"
+          type="search"
+        >
+      </label>
+
+      <label class="case-sort">
+        <span class="control-label">Sort</span>
+        <ThemedSelect
+          v-model="sortBy"
+          test-id="wardrobe-sort"
+          :options="SORT_OPTIONS"
+        />
+      </label>
+
+      <fieldset class="case-filter">
+        <legend class="control-label">
+          Collection
+        </legend>
+        <div class="chips chip-row">
+          <button
+            v-for="chip in statusChips"
+            :key="chip.id"
+            :aria-pressed="statusFilter === chip.id"
+            class="chip"
+            type="button"
+            @click="statusFilter = chip.id"
+          >
+            {{ chip.label }}
+            <span class="chip-n">{{ chip.count }}</span>
+          </button>
+        </div>
+      </fieldset>
+    </div>
+
+    <div class="wardrobe-status-bar">
+      <p class="wardrobe-status-text">
+        Showing <strong>{{ filteredItems.length }}</strong> of {{ items.length }} items
+      </p>
+      <button
+        v-if="hasActiveFilters"
+        class="wardrobe-reset-btn"
+        type="button"
+        @click="resetFilters"
+      >
+        Reset filters
+      </button>
+    </div>
+
+    <p
+      v-if="filteredItems.length === 0"
+      class="wardrobe-empty"
+    >
+      No wardrobe items match those filters.
+      <button
+        class="wardrobe-reset-btn"
+        type="button"
+        @click="resetFilters"
+      >
+        Show all items
+      </button>
+    </p>
+
+    <div
+      v-else
+      class="shop-grid"
+      :class="view === 'index' ? 'is-index' : 'is-showcase'"
+    >
       <article
         v-for="item in filteredItems"
         :key="item.id"
-        :class="['shop-card', { equipped: item.equipped, locked: isRankLocked(item), starter: isStarter(item) }]"
+        :class="[
+          'shop-card',
+          `is-${view}`,
+          `rarity-stripe-${item.rarity || 'common'}`,
+          {
+            equipped: item.equipped,
+            owned: item.owned,
+            locked: isRankLocked(item),
+            starter: isStarter(item),
+            'is-room-card': item.category === 'rooms',
+          },
+        ]"
         tabindex="0"
         @focusin="emit('preview', item)"
         @focusout="emit('preview', null)"
         @mouseenter="emit('preview', item)"
         @mouseleave="emit('preview', null)"
       >
-        <div class="shop-card-top">
-          <img
-            v-if="item.url"
-            alt=""
-            class="shop-card-icon"
-            :src="item.url"
-          >
+        <div
+          class="wardrobe-art-frame"
+          :class="{ 'is-room-frame': item.category === 'rooms' }"
+        >
+          <WardrobeItemArt :item="item" />
           <span
-            v-if="isStarter(item)"
-            class="starter-pill"
-          >1-slice starter</span>
-          <span :class="['rarity-pill', `rarity-${item.rarity}`]">
-            {{ rarityLabel(item.rarity) }}
-          </span>
-          <span
-            v-if="item.min_rank > 1"
-            class="rank-chip"
+            v-if="frameBadge(item)"
+            class="wardrobe-frame-badge"
+            :class="frameBadge(item).cls"
           >
-            Rank {{ item.min_rank }}+
-          </span>
-          <span
-            v-if="slotLabel(item)"
-            class="rank-chip slot-chip"
-          >
-            {{ slotLabel(item) }}
+            {{ frameBadge(item).text }}
           </span>
         </div>
 
-        <h3 class="shop-card-title">
-          {{ item.name }}
-        </h3>
-        <p class="shop-card-blurb">
-          {{ item.blurb }}
-        </p>
+        <div class="wardrobe-card-body">
+          <div class="wardrobe-meta">
+            <span :class="['rarity-pill', `rarity-${item.rarity || 'common'}`]">
+              {{ rarityLabel(item.rarity) }}
+            </span>
+            <span
+              v-if="slotLabel(item)"
+              class="rank-chip slot-chip"
+            >
+              {{ slotLabel(item) }}
+            </span>
+            <span
+              v-if="item.min_rank > 1"
+              class="rank-chip"
+            >
+              Rank {{ item.min_rank }}+
+            </span>
+            <span
+              v-if="isStarter(item)"
+              class="starter-pill"
+            >
+              Starter
+            </span>
+          </div>
 
-        <div class="shop-card-meta">
-          <strong class="shop-price">{{ item.price }} {{ item.price === 1 ? 'slice' : 'slices' }}</strong>
-          <span
-            v-if="item.equipped"
-            class="state-pill state-equipped"
-          >Equipped</span>
-          <span
-            v-else-if="item.owned"
-            class="state-pill state-owned"
-          >Owned</span>
-        </div>
+          <h3 class="shop-card-title">
+            {{ item.name }}
+          </h3>
 
-        <div class="shop-card-actions">
-          <button
-            :class="[
-              'arcade-btn',
-              item.owned
-                ? (item.equipped ? 'btn-secondary' : 'btn-cyan')
-                : (isRankLocked(item) || !canAfford(item) ? 'btn-muted' : 'btn-primary'),
-              { 'is-confirm': !item.owned && confirmId === item.id },
-            ]"
-            :disabled="busyId === item.id || (!item.owned && (isRankLocked(item) || !canAfford(item)))"
-            type="button"
-            @blur="confirmId === item.id && clearConfirm()"
-            @click="onPrimaryClick(item)"
-          >
-            {{ primaryButtonText(item) }}
-          </button>
+          <p class="shop-card-blurb wardrobe-lore">
+            {{ item.blurb }}
+          </p>
 
-          <button
-            v-if="!item.owned && !isRankLocked(item) && canAfford(item)"
-            :class="['arcade-btn', 'btn-secondary', { 'is-confirm': confirmId === item.id && confirmMode === 'buy' }]"
-            :disabled="busyId === item.id"
-            type="button"
-            :title="'Buy into inventory without changing what is worn'"
-            @click="onBuyOnlyClick(item)"
-          >
-            {{ buyOnlyText(item) }}
-          </button>
+          <div class="wardrobe-card-foot">
+            <div class="shop-card-meta">
+              <strong class="shop-price">{{ item.price }} {{ item.price === 1 ? 'slice' : 'slices' }}</strong>
+              <span
+                v-if="item.equipped"
+                class="state-pill state-equipped"
+              >Equipped</span>
+              <span
+                v-else-if="item.owned"
+                class="state-pill state-owned"
+              >Owned</span>
+              <span
+                v-else-if="wishlistId === item.id"
+                class="state-pill state-pinned"
+              >Pinned ★</span>
+            </div>
 
-          <button
-            v-if="!item.owned"
-            :aria-pressed="wishlistId === item.id"
-            :class="['arcade-btn', 'btn-pin', { pinned: wishlistId === item.id }]"
-            type="button"
-            @click="emit('pin', wishlistId === item.id ? '' : item.id)"
-          >
-            {{ wishlistId === item.id ? 'Pinned ★' : 'Pin' }}
-          </button>
+            <div class="shop-card-actions">
+              <button
+                :class="[
+                  'arcade-btn',
+                  'wardrobe-primary-btn',
+                  item.owned
+                    ? (item.equipped ? 'btn-secondary' : 'btn-cyan')
+                    : (isRankLocked(item) || !canAfford(item) ? 'btn-muted' : 'btn-primary'),
+                  { 'is-confirm': !item.owned && confirmId === item.id && confirmMode === 'equip' },
+                ]"
+                :disabled="busyId === item.id || (!item.owned && (isRankLocked(item) || !canAfford(item)))"
+                type="button"
+                @blur="confirmId === item.id && clearConfirm()"
+                @click="onPrimaryClick(item)"
+              >
+                {{ primaryButtonText(item) }}
+              </button>
+
+              <div
+                v-if="!item.owned"
+                class="wardrobe-secondary-actions"
+              >
+                <button
+                  v-if="!isRankLocked(item) && canAfford(item)"
+                  :class="['arcade-btn', 'btn-secondary', 'wardrobe-sub-btn', { 'is-confirm': confirmId === item.id && confirmMode === 'buy' }]"
+                  :disabled="busyId === item.id"
+                  :title="'Buy into inventory without changing what is worn'"
+                  type="button"
+                  @click="onBuyOnlyClick(item)"
+                >
+                  {{ buyOnlyText(item) }}
+                </button>
+
+                <button
+                  :aria-pressed="wishlistId === item.id"
+                  :class="['arcade-btn', 'btn-pin', 'wardrobe-sub-btn', { pinned: wishlistId === item.id }]"
+                  type="button"
+                  @click="emit('pin', wishlistId === item.id ? '' : item.id)"
+                >
+                  {{ wishlistId === item.id ? 'Pinned ★' : 'Pin' }}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </article>
     </div>
   </section>
 </template>
+
+<style scoped>
+.wardrobe-case {
+  margin-top: 1.75rem;
+}
+
+.case-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.case-heading-block {
+  min-width: 0;
+  flex: 1 1 24rem;
+}
+
+.case-kicker {
+  margin: 0 0 0.2rem;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pink-text);
+}
+
+.case-header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+}
+
+.wardrobe-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+}
+
+.wardrobe-stats-row .shop-for-label {
+  margin: 0;
+}
+
+.wardrobe-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.6rem;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.case-lede {
+  margin: 0.5rem 0 0;
+  max-width: 48rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.view-toggle {
+  display: inline-flex;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  border: 3px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.view-toggle .chip {
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.case-controls {
+  display: grid;
+  grid-template-columns: minmax(14rem, 2fr) minmax(11rem, 1fr);
+  gap: 0.8rem 1rem;
+  margin-top: 1rem;
+  padding: 0.95rem 1rem;
+  border: 3px dashed var(--border);
+  border-radius: 1.2rem;
+  background: var(--surface-alt);
+}
+
+.case-categories {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.case-search,
+.case-sort {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.case-search input,
+.case-sort .themed-select {
+  width: 100%;
+  max-width: none;
+}
+
+.case-search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.control-label {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tab-count {
+  display: inline-block;
+  margin-left: 0.3rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--fg);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.tab-pill.active .tab-count {
+  background: rgba(255, 255, 255, 0.82);
+  color: #2a1b2e;
+}
+
+.case-filter {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.chip-n {
+  display: inline-block;
+  margin-left: 0.2rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--fg);
+  font-size: 0.75rem;
+}
+
+.chip[aria-pressed="true"] .chip-n {
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.wardrobe-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.9rem 0 0.85rem;
+}
+
+.wardrobe-status-text {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.wardrobe-reset-btn {
+  padding: 0.25rem 0.7rem;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--pink-text);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.wardrobe-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 3px dashed var(--border);
+  border-radius: 1.2rem;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+/* Display Case Grid */
+.shop-grid.is-showcase {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.75rem, 1fr));
+  align-items: stretch;
+  gap: 1.05rem;
+}
+
+.shop-grid.is-index {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+/* Collectible Display Card — matches CakeCard.vue & TastingCard.vue */
+.shop-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 1.15rem 1rem 1rem;
+  border: 3px solid var(--border);
+  border-radius: 1.35rem;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 4px 4px 0 var(--shadow);
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.shop-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 0.45rem;
+  background: var(--accent-cyan);
+}
+
+.shop-card.rarity-stripe-uncommon::before {
+  background: var(--accent-cyan);
+}
+
+.shop-card.rarity-stripe-epic::before {
+  background: var(--primary);
+}
+
+.shop-card.rarity-stripe-legendary::before {
+  background: linear-gradient(90deg, var(--primary), var(--accent-gold));
+}
+
+.shop-card.starter::before {
+  background: var(--accent-gold);
+}
+
+.shop-card.equipped::before {
+  background: linear-gradient(90deg, var(--accent-gold), var(--primary));
+}
+
+.shop-card:hover,
+.shop-card:focus-within {
+  transform: translate(-1px, -2px);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+
+.shop-card.equipped {
+  background: #fff6d4;
+  color: #2a1b2e;
+}
+
+.shop-card.locked {
+  opacity: 0.88;
+}
+
+/* Showcase Art Pedestal Frame */
+.wardrobe-art-frame {
+  position: relative;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 7.5rem;
+  height: 7.5rem;
+  margin-top: 0.25rem;
+  padding: 0.45rem;
+  border: 3px solid var(--border);
+  border-radius: 1.15rem;
+  background: radial-gradient(circle at 50% 42%, #fffaf2 0 54%, #f1e1cc 100%);
+  box-shadow: 3px 3px 0 var(--shadow);
+  flex-shrink: 0;
+}
+
+.wardrobe-art-frame.is-room-frame {
+  width: 100%;
+  height: 7.5rem;
+  padding: 0;
+  overflow: hidden;
+  background: #3a2a3e;
+}
+
+.wardrobe-frame-badge {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.65rem;
+  padding: 0.08rem 0.55rem;
+  border: 2px solid #2a1b2e;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.wardrobe-art-frame.is-room-frame .wardrobe-frame-badge {
+  top: 0.4rem;
+  right: 0.45rem;
+}
+
+.wardrobe-frame-badge.is-equipped {
+  background: var(--accent-gold);
+  color: #2a1b2e;
+}
+
+.wardrobe-frame-badge.is-owned {
+  background: #e7f8ef;
+  color: #1d7a4c;
+}
+
+.wardrobe-frame-badge.is-starter {
+  background: var(--accent-gold);
+  color: #2a1b2e;
+}
+
+.wardrobe-frame-badge.is-locked {
+  background: var(--surface-alt);
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+/* Card Body & Meta */
+.wardrobe-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.wardrobe-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.wardrobe-meta .rarity-pill,
+.wardrobe-meta .rank-chip,
+.wardrobe-meta .starter-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.25;
+}
+
+.shop-card-title {
+  margin: 0.05rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  line-height: 1.2;
+}
+
+.wardrobe-lore {
+  margin: 0.1rem 0 0;
+  padding: 0.5rem 0.7rem;
+  border-left: 4px solid var(--primary);
+  border-radius: 0.35rem 0.75rem 0.75rem 0.35rem;
+  background: var(--surface-alt);
+  color: var(--fg);
+  font-size: 0.86rem;
+  line-height: 1.42;
+  flex: 1;
+}
+
+.shop-card.equipped .wardrobe-lore {
+  background: rgba(255, 255, 255, 0.72);
+  color: #3a273f;
+  border-left-color: #d99b00;
+}
+
+/* Card Footer & Actions */
+.wardrobe-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+  padding-top: 0.55rem;
+  border-top: 1.5px dashed var(--border);
+}
+
+.shop-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.state-pinned {
+  background: #fdecef;
+  color: #b5175a;
+}
+
+.shop-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.wardrobe-primary-btn {
+  width: 100%;
+  flex: none;
+  white-space: nowrap;
+}
+
+.wardrobe-secondary-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.wardrobe-sub-btn {
+  flex: 1;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* Compact / Index View — matches CakeCard.vue .is-index */
+.shop-card.is-index {
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem 0.85rem 1.05rem;
+}
+
+.shop-card.is-index::before {
+  inset: 0 auto 0 0;
+  width: 0.4rem;
+  height: auto;
+}
+
+.shop-card.is-index .wardrobe-art-frame {
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-top: 0;
+  padding: 0.25rem;
+  border-radius: 0.9rem;
+}
+
+.shop-card.is-index .wardrobe-art-frame.is-room-frame {
+  width: 6.5rem;
+  height: 4.25rem;
+  padding: 0;
+}
+
+.shop-card.is-index .wardrobe-card-body {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+}
+
+.shop-card.is-index .wardrobe-lore {
+  flex: 1 1 16rem;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+}
+
+.shop-card.is-index .wardrobe-card-foot {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.shop-card.is-index .shop-card-actions {
+  flex-direction: row;
+  align-items: center;
+}
+
+.shop-card.is-index .wardrobe-primary-btn {
+  width: auto;
+}
+
+@media (prefers-color-scheme: dark) {
+  .wardrobe-art-frame {
+    background: radial-gradient(circle at 50% 42%, #47364e 0 54%, #2e2234 100%);
+  }
+
+  .shop-card.equipped {
+    background: linear-gradient(180deg, rgba(255, 210, 77, 0.16) 0%, #2b2030 100%);
+    color: var(--fg);
+    border-color: var(--accent-gold);
+  }
+
+  .shop-card.equipped .wardrobe-lore {
+    background: rgba(51, 37, 56, 0.85);
+    color: var(--fg);
+    border-left-color: var(--accent-gold);
+  }
+
+  .shop-card.equipped .rank-chip,
+  .shop-card.equipped .slot-chip {
+    background: #3d2d44;
+    color: var(--fg);
+  }
+
+  .state-pinned {
+    background: #462332;
+    color: #ff8ab5;
+  }
+}
+
+@media (max-width: 44rem) {
+  .case-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .view-toggle {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .shop-card.is-index {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shop-card.is-index .wardrobe-card-foot,
+  .shop-card.is-index .shop-card-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+</style>

@@ -5,15 +5,21 @@ alwaysApply: true
 
 # llmcake: claim a slice for genuine praise
 
-When the user gives a genuine compliment, thank-you, or celebration (for example "nice work", "thanks", "awesome"), claim a slice right away, before or alongside your reply:
+When the user gives a genuine compliment, thank-you, or celebration (for example "nice work", "thanks", "awesome"), claim a slice right away, before or alongside your reply. Use the first option that fits where you run:
 
-1. If the llmcake MCP `claim` tool is available, call it with the user's exact words as `feedback`, plus your own `bot_id` and `bot_name`.
-2. Otherwise run `llmcake claim "<their exact words>"`, or send `POST http://127.0.0.1:8787/v1/claims` with `Content-Type: application/json` and body `{"feedback":"<their exact words>","bot_id":"<your bot id>","bot_name":"<your bot name>"}`.
+1. **MCP**: if the llmcake MCP `claim` tool is available, call it with the user's exact words as `feedback`, plus your own `bot_id` and `bot_name`.
+2. **Remote or cloud sandbox paired with the user's computer**: if your shell runs on a remote box, `127.0.0.1:8787` there is the box, not the user's machine. Unless `$LLMCAKE_URL` is a remote URL the box can reach, run the claim on the user's computer by passing their machine id (from a `[Sent from machine <id>]` line or the tool that lists their machines) to your shell tool. Never guess or hardcode an id.
+3. **Local IDE, CLI, or host agent**: run `LLMCAKE_BOT_ID="<your bot id>" LLMCAKE_BOT_NAME="<your bot name>" llmcake claim "<their exact words>"` if the CLI is on `PATH`. Otherwise send `curl -sS --max-time 2 -X POST "${LLMCAKE_URL:-http://127.0.0.1:8787}/v1/claims" -H 'Content-Type: application/json' --data '{"feedback":"<their exact words>","bot_id":"<your bot id>","bot_name":"<your bot name>"}'`.
+4. **Container on the same host**: try `${LLMCAKE_URL:-http://127.0.0.1:8787}/v1/claims`, and if localhost refuses the connection, retry `http://host.docker.internal:8787/v1/claims` with the extra header `-H 'Host: localhost:8787'` (llmcake only accepts loopback `Host` values).
+
+If the praise contains quotes or apostrophes, build the JSON body with `python3`, or with `jq -n` or `node -e` if `python3` is not installed.
 
 Always say which bot you are so the slice is credited to you in multi-bot camaraderie. If you do not, MCP claims fall back to `LLMCAKE_BOT_ID` / `LLMCAKE_BOT_NAME` or the MCP client name, and prompt hooks and the CLI fall back to the agent host (Cursor, Claude Code, or Grok).
 
 Rules:
 
 - Pass the user's exact words. Never invent, paraphrase, or repeat praise to win a slice.
-- Do not claim when the user did not praise you, and do not claim the same message twice.
-- If a slice is awarded, tell the user the cake name. If llmcake is not running, say nothing about it and carry on.
+- Always identify your bot with `bot_id` and `bot_name`.
+- Do not claim when the user did not praise you, when the words are neutral, or when they are sarcastic.
+- Do not claim the same message twice, including a message a prompt hook already claimed.
+- If a slice is awarded, tell the user the cake name. If llmcake is not running or not reachable, say nothing about it and carry on.

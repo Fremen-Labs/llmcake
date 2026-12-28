@@ -153,7 +153,7 @@ Exit code 2 means no cake. Do not rephrase just to win a cake.
 | **MCP** | `llmcake mcp` serves 6 tools: `claim`, `get_status`, `get_awards`, `get_daily_challenge`, `record_milestone`, `list_bots`. See [Connect a bot with MCP](docs/how-to/connect-mcp.md). |
 | **Prompt hooks** | `make install-hooks` wires fail-silent hooks for Claude Code, Cursor, and Grok Build. See [Claim slices automatically](docs/how-to/auto-claim.md). |
 
-`make build` compiles the binary and hooks MCP in this checkout (`.mcp.json`, `.cursor/mcp.json`). Restart the agent session after the first build. Any other agent can follow [skills/llmcake/SKILL.md](skills/llmcake/SKILL.md).
+`make build` compiles the binary and hooks MCP in this checkout (`.mcp.json`, `.cursor/mcp.json`). Restart the agent session after the first build. Any other agent can follow [skills/llmcake/SKILL.md](skills/llmcake/SKILL.md), which covers MCP clients, local IDEs and CLIs, remote or cloud-sandboxed bots paired with your computer, and containerized agents.
 
 The public front page is https://fremen-labs.github.io/llmcake/. The claim bench there can open, and awards still happen only where the Go API is running.
 
