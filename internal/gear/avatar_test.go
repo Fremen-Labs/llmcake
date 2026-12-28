@@ -53,19 +53,19 @@ func TestUnknownCharacterRejected(t *testing.T) {
 
 func TestPartialPatchKeepsOmittedAndClearsSlot(t *testing.T) {
 	home := t.TempDir()
-	if _, err := Apply(context.Background(), home, "sparkle-tattoo", true, 3); err != nil {
+	if _, err := Apply(context.Background(), home, "ball-cap", true, 3); err != nil {
 		t.Fatal(err)
 	}
 	base := ResolveAvatar(home, mustLoad(t, home))
 	base.Seed = "abc123"
 	base.Character = "aesthetica"
-	base.EquippedItems.NeckTattoo = "sparkle-tattoo"
+	base.EquippedItems.Hair = "ball-cap"
 	if _, err := ApplyAvatar(context.Background(), home, base, func() (int, error) { return 3, nil }); err != nil {
 		t.Fatal(err)
 	}
 	empty := ""
 	saved, err := ApplyAvatarPatch(context.Background(), home, AvatarPatch{
-		EquippedItems: &EquippedItemsPatch{NeckTattoo: &empty},
+		EquippedItems: &EquippedItemsPatch{Hair: &empty},
 	}, func() (int, error) { return 3, nil })
 	if err != nil {
 		t.Fatal(err)
@@ -73,14 +73,14 @@ func TestPartialPatchKeepsOmittedAndClearsSlot(t *testing.T) {
 	if saved.Seed != "abc123" || saved.Character != "aesthetica" {
 		t.Fatalf("omitted fields changed: %+v", saved)
 	}
-	if saved.EquippedItems.NeckTattoo != "" {
+	if saved.EquippedItems.Hair != "" {
 		t.Fatalf("slot not cleared: %+v", saved.EquippedItems)
 	}
 }
 
 func TestGearEquipSyncsAvatarOnlyWhenPresent(t *testing.T) {
 	home := t.TempDir()
-	if _, err := Apply(context.Background(), home, "sparkle-tattoo", true, 1); err != nil {
+	if _, err := Apply(context.Background(), home, "ball-cap", true, 2); err != nil {
 		t.Fatal(err)
 	}
 	st := mustLoad(t, home)
@@ -89,14 +89,14 @@ func TestGearEquipSyncsAvatarOnlyWhenPresent(t *testing.T) {
 	}
 	av := ResolveAvatar(home, st)
 	av.Character = "ban-hammer-dude-voxel"
-	if _, err := ApplyAvatar(context.Background(), home, av, func() (int, error) { return 1, nil }); err != nil {
+	if _, err := ApplyAvatar(context.Background(), home, av, func() (int, error) { return 2, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply(context.Background(), home, "sparkle-tattoo", false, 1); err != nil {
+	if _, err := Apply(context.Background(), home, "ball-cap", false, 2); err != nil {
 		t.Fatal(err)
 	}
 	st = mustLoad(t, home)
-	if st.Avatar == nil || st.Avatar.EquippedItems.NeckTattoo != "" {
+	if st.Avatar == nil || st.Avatar.EquippedItems.Hair != "" {
 		t.Fatalf("equip sync %+v", st.Avatar)
 	}
 	if st.Avatar.Character != "ban-hammer-dude-voxel" {
@@ -115,35 +115,35 @@ func TestDefaultCharacterStable(t *testing.T) {
 
 func TestApplyAvatarRejectsUnknownUnownedRankAndColor(t *testing.T) {
 	home := t.TempDir()
-	if _, err := Apply(context.Background(), home, "sparkle-tattoo", true, 1); err != nil {
+	if _, err := Apply(context.Background(), home, "ball-cap", true, 2); err != nil {
 		t.Fatal(err)
 	}
 	base := ResolveAvatar(home, mustLoad(t, home))
-	base.EquippedItems.NeckTattoo = "sparkle-tattoo"
+	base.EquippedItems.Hair = "ball-cap"
 
 	badSlot := base
-	badSlot.EquippedItems.Hair = "sparkle-tattoo"
-	if _, err := ApplyAvatar(context.Background(), home, badSlot, func() (int, error) { return 1, nil }); !errors.Is(err, ErrInvalid) {
+	badSlot.EquippedItems.HeldProp = "ball-cap"
+	if _, err := ApplyAvatar(context.Background(), home, badSlot, func() (int, error) { return 2, nil }); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("slot mismatch: %v", err)
 	}
 
 	unknown := base
 	unknown.EquippedItems.HeldProp = "not-a-real-item"
-	if _, err := ApplyAvatar(context.Background(), home, unknown, func() (int, error) { return 1, nil }); !errors.Is(err, ErrUnknown) && !errors.Is(err, ErrInvalid) {
+	if _, err := ApplyAvatar(context.Background(), home, unknown, func() (int, error) { return 2, nil }); !errors.Is(err, ErrUnknown) && !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unknown: %v", err)
 	}
 
 	unowned := base
-	unowned.EquippedItems.Hair = "ball-cap"
+	unowned.EquippedItems.Hair = "bucket-hat"
 	if _, err := ApplyAvatar(context.Background(), home, unowned, func() (int, error) { return 20, nil }); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unowned: %v", err)
 	}
 
-	if _, err := Apply(context.Background(), home, "pixel-heart-tattoo", true, 6); err != nil {
+	if _, err := Apply(context.Background(), home, "visor", true, 8); err != nil {
 		t.Fatal(err)
 	}
 	locked := ResolveAvatar(home, mustLoad(t, home))
-	locked.EquippedItems.NeckTattoo = "pixel-heart-tattoo"
+	locked.EquippedItems.Hair = "visor"
 	_, err := ApplyAvatar(context.Background(), home, locked, func() (int, error) { return 4, nil })
 	var rl *RankLockedError
 	if !errors.As(err, &rl) {
@@ -159,15 +159,11 @@ func TestApplyAvatarRejectsUnknownUnownedRankAndColor(t *testing.T) {
 
 func TestApplyAvatarSavesOwnedLoadout(t *testing.T) {
 	home := t.TempDir()
-	if _, err := Apply(context.Background(), home, "sparkle-tattoo", true, 3); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := Apply(context.Background(), home, "ball-cap", true, 3); err != nil {
 		t.Fatal(err)
 	}
 	av := ResolveAvatar(home, mustLoad(t, home))
 	av.Seed = "abc123"
-	av.EquippedItems.NeckTattoo = "sparkle-tattoo"
 	av.EquippedItems.Hair = "ball-cap"
 	saved, err := ApplyAvatar(context.Background(), home, av, func() (int, error) { return 3, nil })
 	if err != nil {
@@ -184,11 +180,11 @@ func TestApplyAvatarSavesOwnedLoadout(t *testing.T) {
 
 func TestOptionsOmitLockedAndUnowned(t *testing.T) {
 	home := t.TempDir()
-	if _, err := Apply(context.Background(), home, "sparkle-tattoo", true, 1); err != nil {
+	if _, err := Apply(context.Background(), home, "ball-cap", true, 2); err != nil {
 		t.Fatal(err)
 	}
 	opt := OptionsFor(home, mustLoad(t, home), 1)
-	if len(opt.Items["neck_tattoo"]) != 1 || opt.Items["neck_tattoo"][0] != "sparkle-tattoo" {
+	if len(opt.Items["hair"]) != 1 || opt.Items["hair"][0] != "ball-cap" {
 		t.Fatalf("%+v", opt.Items)
 	}
 	if len(opt.Items["bottoms"]) != 0 {

@@ -1,9 +1,10 @@
 export const SLOT_ANCHORS = {
   aura: { left: 50, top: 50, width: 100, origin: 'center center', z: 0, rotation: 0 },
-  head: { left: 50, top: 10, width: 38, origin: 'bottom center', z: 2, rotation: 0 },
+  head: { left: 50, top: 2, width: 25, origin: 'bottom center', z: 2, rotation: 0 },
   eyewear: { left: 50, top: 28, width: 34, origin: 'center center', z: 2, rotation: 0 },
   neck: { left: 50, top: 48, width: 28, origin: 'top center', z: 2, rotation: 0 },
-  hand: { left: 78, top: 58, width: 30, origin: '20% 80%', z: 2, rotation: 0 },
+  hand: { left: 78, top: 58, width: 15, origin: '20% 80%', z: 2, rotation: 0 },
+  hand_left: { left: 22, top: 58, width: 15, origin: '80% 80%', z: 2, rotation: 0 },
   feet: { left: 50, top: 92, width: 42, origin: 'bottom center', z: 2, rotation: 0 },
   fx: { left: 50, top: 50, width: 100, origin: 'center center', z: 3, rotation: 0 },
 }
@@ -13,22 +14,8 @@ export const STAGE_SLOTS = { aura: true, fx: true }
 
 export const gearOverlays = {
   'chef-hat': { slot: 'head', scale: 1 },
-  'studio-headphones': { slot: 'eyewear', scale: 1 },
-  'sparkle-tattoo': { slot: 'neck', scale: 0.85, offsetX: -22 },
-  'pixel-heart-tattoo': { slot: 'neck', scale: 0.85, offsetX: 22 },
-  'arcade-sleeve-tattoo': { slot: 'neck', scale: 0.85 },
-  'desk-plant': { slot: 'hand', scale: 1 },
-  'golden-whisk': { slot: 'hand', scale: 1 },
-  skateboard: { slot: 'hand', scale: 1.05 },
-  'arcade-cabinet': { slot: 'hand', scale: 1 },
-  'bonsai-kit': { slot: 'hand', scale: 1 },
-  'electric-guitar': { slot: 'hand', scale: 1.05 },
   'ball-cap': { slot: 'head', scale: 1 },
   'round-glasses': { slot: 'eyewear', scale: 1 },
-  'crumb-tattoo': { slot: 'neck', scale: 0.85, offsetX: -22 },
-  'coffee-mug': { slot: 'hand', scale: 1 },
-  spatula: { slot: 'hand', scale: 1 },
-  beanie: { slot: 'head', scale: 1 },
   'bucket-hat': { slot: 'head', scale: 1 },
   visor: { slot: 'head', scale: 1 },
   bandana: { slot: 'head', scale: 1 },
@@ -38,40 +25,131 @@ export const gearOverlays = {
   'party-cone': { slot: 'head', scale: 1 },
   'chef-cloche': { slot: 'head', scale: 1 },
   'crown-crumb': { slot: 'head', scale: 1 },
+  hat_wizard: { slot: 'head', scale: 1 },
+  hat_santa: { slot: 'head', scale: 1 },
+  hat_sombrero: { slot: 'head', scale: 1 },
   'sleep-mask': { slot: 'eyewear', scale: 1 },
   'pixel-shades': { slot: 'eyewear', scale: 1 },
   'safety-goggles': { slot: 'eyewear', scale: 1 },
   'visor-tint': { slot: 'eyewear', scale: 1 },
   'heart-frames': { slot: 'eyewear', scale: 1 },
-  earmuffs: { slot: 'eyewear', scale: 1 },
   'gold-monocle': { slot: 'eyewear', scale: 1 },
   aviators: { slot: 'eyewear', scale: 1 },
-  'sprinkle-mark': { slot: 'neck', scale: 0.85, offsetX: -22 },
-  'star-stamp': { slot: 'neck', scale: 0.85, offsetX: 22 },
-  'whisk-tattoo': { slot: 'neck', scale: 0.85, offsetX: 22 },
-  'controller-tattoo': { slot: 'neck', scale: 0.85 },
-  'doughnut-crest': { slot: 'neck', scale: 0.85 },
-  'arcade-cuff': { slot: 'neck', scale: 0.85 },
-  'rolling-pin-sleeve': { slot: 'neck', scale: 0.85 },
-  'frosting-sleeve': { slot: 'neck', scale: 0.85 },
-  'recipe-book': { slot: 'hand', scale: 1 },
-  'rolling-pin': { slot: 'hand', scale: 1 },
-  'timer-egg': { slot: 'hand', scale: 1 },
-  'piping-bag': { slot: 'hand', scale: 1 },
-  cartridge: { slot: 'hand', scale: 1 },
-  'desk-lamp': { slot: 'hand', scale: 1 },
-  'mug-warmer': { slot: 'hand', scale: 1 },
-  'floppy-disk': { slot: 'hand', scale: 1 },
-  'donut-box': { slot: 'hand', scale: 1 },
-  'yarn-ball': { slot: 'hand', scale: 1 },
-  'jump-rope': { slot: 'hand', scale: 1 },
-  'stylus-pen': { slot: 'hand', scale: 1 },
-  'handheld-console': { slot: 'hand', scale: 1 },
-  'paint-palette': { slot: 'hand', scale: 1 },
-  ukulele: { slot: 'hand', scale: 1 },
-  'fishing-rod': { slot: 'hand', scale: 1 },
-  keytar: { slot: 'hand', scale: 1 },
-  'trophy-cup': { slot: 'hand', scale: 1 },
+  'boba_coffee': { slot: 'hand', scale: 1 },
+  'boba_mango': { slot: 'hand', scale: 1 },
+  'boba_matcha': { slot: 'hand', scale: 1 },
+  'boba_milktea': { slot: 'hand', scale: 1 },
+  'boba_strawberry': { slot: 'hand', scale: 1 },
+  'boba_taro': { slot: 'hand', scale: 1 },
+  'boba_thai': { slot: 'hand', scale: 1 },
+  'cake_cheese': { slot: 'hand', scale: 1 },
+  'cake_chocolate': { slot: 'hand', scale: 1 },
+  'cake_matcha': { slot: 'hand', scale: 1 },
+  'cake_redvelvet': { slot: 'hand', scale: 1 },
+  'cake_strawberry': { slot: 'hand', scale: 1 },
+  'canned_soup': { slot: 'hand', scale: 1 },
+  'cheese_blue': { slot: 'hand', scale: 1 },
+  'cheese_camembert': { slot: 'hand', scale: 1 },
+  'cheese_gouda': { slot: 'hand', scale: 1 },
+  'cheese_mozzarella': { slot: 'hand', scale: 1 },
+  'coffee_darkroast': { slot: 'hand', scale: 1 },
+  'coffee_espresso': { slot: 'hand', scale: 1 },
+  'coffee_foam': { slot: 'hand', scale: 1 },
+  'coffee_greentea': { slot: 'hand', scale: 1 },
+  'coffee_lightroast': { slot: 'hand', scale: 1 },
+  'coffee_mediumroast': { slot: 'hand', scale: 1 },
+  'coffee_milkjug': { slot: 'hand', scale: 1 },
+  'coffee_mocha': { slot: 'hand', scale: 1 },
+  'coffee_raw': { slot: 'hand', scale: 1 },
+  'coffee_tea': { slot: 'hand', scale: 1 },
+  'eggs_brown': { slot: 'hand', scale: 1 },
+  'eggs_fried': { slot: 'hand', scale: 1 },
+  'eggs_overeasy': { slot: 'hand', scale: 1 },
+  'eggs_scrambled': { slot: 'hand', scale: 1 },
+  'eggs_softboiled': { slot: 'hand', scale: 1 },
+  'eggs_white': { slot: 'hand', scale: 1 },
+  'fruit_apple-slice': { slot: 'hand', scale: 1 },
+  'fruit_apple': { slot: 'hand', scale: 1 },
+  'fruit_banana': { slot: 'hand', scale: 1 },
+  'fruit_blueberry': { slot: 'hand', scale: 1 },
+  'fruit_cherry': { slot: 'hand', scale: 1 },
+  'fruit_grape_red': { slot: 'hand', scale: 1 },
+  'fruit_greengrape': { slot: 'hand', scale: 1 },
+  'fruit_kiwi': { slot: 'hand', scale: 1 },
+  'fruit_lemon': { slot: 'hand', scale: 1 },
+  'fruit_lime': { slot: 'hand', scale: 1 },
+  'fruit_orange': { slot: 'hand', scale: 1 },
+  'fruit_orange_slice': { slot: 'hand', scale: 1 },
+  'fruit_peach': { slot: 'hand', scale: 1 },
+  'fruit_strawberry': { slot: 'hand', scale: 1 },
+  'fruit_watermelon': { slot: 'hand', scale: 1 },
+  'fruit_watermelon_slice': { slot: 'hand', scale: 1 },
+  'icecream_1scoop': { slot: 'hand', scale: 1 },
+  'icecream_2scoops': { slot: 'hand', scale: 1 },
+  'icecream_3scoops': { slot: 'hand', scale: 1 },
+  'jam_blueberry': { slot: 'hand', scale: 1 },
+  'jam_grape': { slot: 'hand', scale: 1 },
+  'jam_kiwi': { slot: 'hand', scale: 1 },
+  'jam_peach': { slot: 'hand', scale: 1 },
+  'jam_strawberry': { slot: 'hand', scale: 1 },
+  'onigiri_1': { slot: 'hand', scale: 1 },
+  'onigiri_2': { slot: 'hand', scale: 1 },
+  'onigiri_3': { slot: 'hand', scale: 1 },
+  'onigiri_4': { slot: 'hand', scale: 1 },
+  'onigiri_5': { slot: 'hand', scale: 1 },
+  'pastry_baguette': { slot: 'hand', scale: 1 },
+  'pastry_bread': { slot: 'hand', scale: 1 },
+  'pastry_brioche': { slot: 'hand', scale: 1 },
+  'pastry_croissant': { slot: 'hand', scale: 1 },
+  'pastry_pretzel': { slot: 'hand', scale: 1 },
+  'popsicle_blue': { slot: 'hand', scale: 1 },
+  'popsicle_green': { slot: 'hand', scale: 1 },
+  'popsicle_pink': { slot: 'hand', scale: 1 },
+  'popsicle_red': { slot: 'hand', scale: 1 },
+  'popsicle_yellow': { slot: 'hand', scale: 1 },
+  'soda_cola': { slot: 'hand', scale: 1 },
+  'soda_orange': { slot: 'hand', scale: 1 },
+  'soda_dark': { slot: 'hand', scale: 1 },
+  'soda_lemonlime': { slot: 'hand', scale: 1 },
+  'soymilk_almond': { slot: 'hand', scale: 1 },
+  'soymilk_banana': { slot: 'hand', scale: 1 },
+  'soymilk_choco': { slot: 'hand', scale: 1 },
+  'soymilk_chocomint': { slot: 'hand', scale: 1 },
+  'soymilk_coffee': { slot: 'hand', scale: 1 },
+  'soymilk_mango': { slot: 'hand', scale: 1 },
+  'soymilk_match': { slot: 'hand', scale: 1 },
+  'soymilk_peach': { slot: 'hand', scale: 1 },
+  'soymilk_soy': { slot: 'hand', scale: 1 },
+  'soymilk_strawberry': { slot: 'hand', scale: 1 },
+  'vegetable_bellpepper_green': { slot: 'hand', scale: 1 },
+  'vegetable_bellpepper_red': { slot: 'hand', scale: 1 },
+  'vegetable_bellpepper_yellow': { slot: 'hand', scale: 1 },
+  'vegetable_carrot': { slot: 'hand', scale: 1 },
+  'vegetable_corn': { slot: 'hand', scale: 1 },
+  'vegetable_cucumber': { slot: 'hand', scale: 1 },
+  'vegetable_eggplant': { slot: 'hand', scale: 1 },
+  'vegetable_garlic': { slot: 'hand', scale: 1 },
+  'vegetable_ginger': { slot: 'hand', scale: 1 },
+  'vegetable_jalapeno': { slot: 'hand', scale: 1 },
+  'vegetable_onion': { slot: 'hand', scale: 1 },
+  'vegetable_potato': { slot: 'hand', scale: 1 },
+  'vegetable_pumpkin': { slot: 'hand', scale: 1 },
+  'vegetable_tomato': { slot: 'hand', scale: 1 },
+  'tool_backpack': { slot: 'hand', scale: 1 },
+  'tool_bow': { slot: 'hand', scale: 1 },
+  'tool_pickaxe': { slot: 'hand', scale: 1 },
+  'tool_wooden_sword': { slot: 'hand', scale: 1 },
+  'tool_quiver': { slot: 'hand', scale: 1 },
+  'tool_spear': { slot: 'hand', scale: 1 },
+  'tool_hammer': { slot: 'hand', scale: 1 },
+  'tool_cauldron': { slot: 'hand', scale: 1 },
+  'tool_axe': { slot: 'hand', scale: 1 },
+  'tool_shield': { slot: 'hand', scale: 1 },
+  'tool_staff': { slot: 'hand', scale: 1 },
+  'tool_tankard': { slot: 'hand', scale: 1 },
+  'tool_emerald_sword': { slot: 'hand', scale: 1 },
+  'tool_torch': { slot: 'hand', scale: 1 },
+  'tool_acorn': { slot: 'hand', scale: 1 },
 }
 
 const FRAME = 256
@@ -486,8 +564,11 @@ export function fitFromImageData(data, w, h) {
   const shoulders = bandBoxRange(data, w, h, shoulderY, shoulderBot) || chest
   const chestBand = bandBoxRange(data, w, h, y(0.4), y(0.68)) || full
   const grip = bandBoxRange(data, w, h, y(0.46), y(0.74)) || chestBand
-  const held = rightHand(data, w, h, y(0.3), y(0.78), chestBand.maxx + 1)
-  const heldLeft = leftHand(data, w, h, y(0.3), y(0.78), chestBand.minx)
+  // Wide hats sit in the 0.40 chest band, so hand search uses the narrower torso.
+  const torsoBand = bandBoxRange(data, w, h, y(0.48), y(0.58)) || chestBand
+  const handBand = bandBoxRange(data, w, h, y(0.64), y(0.84)) || grip
+  const held = rightHand(data, w, h, y(0.50), y(0.86), torsoBand.maxx + 1)
+  const heldLeft = leftHand(data, w, h, y(0.50), y(0.86), torsoBand.minx)
   const headW = medianSpan(data, w, h, full.miny, neckY) || head.maxx - head.minx + 1
   const chestW = medianSpan(data, w, h, y(0.4), y(0.68)) || chestBand.maxx - chestBand.minx + 1
   const legsW = medianSpan(data, w, h, hipY, full.maxy + 1) || headW
@@ -498,16 +579,17 @@ export function fitFromImageData(data, w, h) {
   const garmentW = Math.max(28, Math.min(Math.max(legsW * 1.55, headW * 1.05), bh * 0.4))
   const bottomsW = Math.max(28, Math.min(Math.max(legsWOld * 1.45, bh * 0.28), bh * 0.36))
   const bottomsTop = full.miny + Math.round(bh * 0.54)
-  const hatH = Math.max(10, Math.round(Math.max(headH * 0.72, headW * 0.7)))
+  const hatW = Math.min(64, Math.max(26, Math.round(headW * 1.62)))
+  const hatH = Math.max(15, Math.round(hatW * 1.04 / 1.62))
   const phonesH = Math.max(10, Math.round(Math.max(headW * 0.46, headH * 0.36)))
   const eyes = findEyes(data, w, h, full, bh)
   return {
     ...bounds,
     glasses: eyes ? glassesFitFromEyes(eyes) : undefined,
     head: {
-      top: pct(full.miny - Math.round(hatH * 0.64)),
+      top: pct(full.miny - Math.round(hatH * 0.80)),
       left: pct(boxCX(head)),
-      width: pct(Math.max(18, Math.round(headW * 1.12))),
+      width: pct(hatW),
       height: pct(hatH),
     },
     eyewear: {
@@ -534,15 +616,15 @@ export function fitFromImageData(data, w, h) {
       height: pct(Math.max(16, hipY - shoulderY)),
     },
     hand: {
-      top: pct(held ? held.y : grip.miny + (grip.maxy - grip.miny) * 0.08),
-      left: pct((held ? held.x : grip.maxx) + 2),
-      width: pct(Math.max(20, Math.min(chestW * 0.95, bh * 0.28))),
+      top: pct(held ? held.y : Math.round((handBand.miny + handBand.maxy) / 2)),
+      left: pct((held ? held.x : handBand.maxx) + 2),
+      width: `calc(${SLOT_ANCHORS.hand.width}% * var(--hand-scale, 1))`,
       grip: true,
     },
     hand_left: {
-      top: pct(heldLeft ? heldLeft.y : grip.miny + (grip.maxy - grip.miny) * 0.08),
-      left: pct((heldLeft ? heldLeft.x : grip.minx) - 2),
-      width: pct(Math.max(20, Math.min(chestW * 0.95, bh * 0.28))),
+      top: pct(heldLeft ? heldLeft.y : Math.round((handBand.miny + handBand.maxy) / 2)),
+      left: pct((heldLeft ? heldLeft.x : handBand.minx) - 2),
+      width: `calc(${SLOT_ANCHORS.hand_left.width}% * var(--hand-scale, 1))`,
       grip: true,
     },
     feet: {
@@ -601,8 +683,8 @@ function slotBox(slot, baseline, sku) {
   const cx = boundsOK(baseline) ? pxToPct(baseline.center_x) : 50
   const wScale = widthScale(baseline)
   let left = cx
-  if (slot === 'hand') {
-    const anchor = LEFT_HAND_SKUS[sku] ? 22 : spec.left
+  if (slot === 'hand' || slot === 'hand_left') {
+    const anchor = slot === 'hand_left' || LEFT_HAND_SKUS[sku] ? 22 : spec.left
     left = cx + (anchor - 50) * wScale
   }
   let top = spec.top
@@ -643,18 +725,20 @@ function overlayBox(slot, item, offsets, current, baseline) {
   const itemRot = item && finite(Number(item.rotation_deg)) ? Number(item.rotation_deg) : 0
   const left = box.left + itemDX + nudge.dx + delta.x
   const top = box.top + itemDY + nudge.dy + delta.y
-  const scale = clamp(widthScale(baseline) * itemScale * nudge.scale, SCALE_MIN, SCALE_MAX)
+  const bodyScale = slot === 'hand' || slot === 'hand_left' ? 1 : widthScale(baseline)
+  const scale = clamp(bodyScale * itemScale * nudge.scale, SCALE_MIN, SCALE_MAX)
   const rot = box.rotation + itemRot
   const parts = []
-  if (slot === 'hand') parts.push('translate(-20%, -80%)')
+  if (slot === 'hand' || slot === 'hand_left') parts.push(slot === 'hand_left' || LEFT_HAND_SKUS[sku] ? 'translate(-80%, -80%)' : 'translate(-20%, -80%)')
   else if (slot === 'feet') parts.push('translate(-50%, -100%)')
   else parts.push('translate(-50%, 0)')
   if (scale !== 1) parts.push(`scale(${scale})`)
+  if (slot === 'hand_left' || LEFT_HAND_SKUS[sku]) parts.push('scaleX(-1)')
   if (rot) parts.push(`rotate(${rot}deg)`)
   return {
     top: `${top}%`,
     left: `${left}%`,
-    width: `${box.width}%`,
+    width: slot === 'hand' || slot === 'hand_left' ? `calc(${box.width}% * var(--hand-scale, 1))` : `${box.width}%`,
     height: 'auto',
     transform: parts.join(' '),
     transformOrigin: box.origin,
@@ -753,55 +837,38 @@ export function measureSpriteFits(src, frames) {
 
 
 const HAND_GRIPS = {
-  pickaxe_diamond: { x: 28, y: 86 },
 }
-const LEFT_HAND_SKUS = {
-  spatula: true,
-  skateboard: true,
-  'bonsai-kit': true,
-  'electric-guitar': true,
-  'donut-box': true,
-  'yarn-ball': true,
-  'jump-rope': true,
-  'stylus-pen': true,
-  'handheld-console': true,
-  'paint-palette': true,
-  ukulele: true,
-  'fishing-rod': true,
-  keytar: true,
-  'trophy-cup': true,
-  pickaxe_diamond: true,
-}
-const HEAD_SKUS = { 'chef-hat': true, 'ball-cap': true, 'beanie': true, 'bucket-hat': true, 'visor': true, 'bandana': true, 'paper-toque': true, 'beret': true, 'headband-ears': true, 'party-cone': true, 'chef-cloche': true, 'crown-crumb': true }
-const EYE_SKUS = { 'studio-headphones': true, 'round-glasses': true, 'sleep-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'visor-tint': true, 'heart-frames': true, 'earmuffs': true, 'gold-monocle': true, 'aviators': true }
+const LEFT_HAND_SKUS = { 'cake_cheese': true, 'cake_chocolate': true, 'cake_matcha': true, 'cake_redvelvet': true, 'cake_strawberry': true, 'eggs_brown': true, 'eggs_fried': true, 'eggs_overeasy': true, 'eggs_scrambled': true, 'eggs_softboiled': true, 'eggs_white': true, 'fruit_apple-slice': true, 'fruit_apple': true, 'fruit_banana': true, 'fruit_blueberry': true, 'fruit_cherry': true, 'fruit_grape_red': true, 'fruit_greengrape': true, 'fruit_kiwi': true, 'fruit_lemon': true, 'fruit_lime': true, 'fruit_orange': true, 'fruit_orange_slice': true, 'fruit_peach': true, 'fruit_strawberry': true, 'fruit_watermelon': true, 'fruit_watermelon_slice': true, 'icecream_1scoop': true, 'icecream_2scoops': true, 'icecream_3scoops': true, 'onigiri_1': true, 'onigiri_2': true, 'onigiri_3': true, 'onigiri_4': true, 'onigiri_5': true, 'pastry_baguette': true, 'pastry_bread': true, 'pastry_brioche': true, 'pastry_croissant': true, 'pastry_pretzel': true, 'popsicle_blue': true, 'popsicle_green': true, 'popsicle_pink': true, 'popsicle_red': true, 'popsicle_yellow': true, 'vegetable_bellpepper_green': true, 'vegetable_bellpepper_red': true, 'vegetable_bellpepper_yellow': true, 'vegetable_carrot': true, 'vegetable_corn': true, 'vegetable_cucumber': true, 'vegetable_eggplant': true, 'vegetable_garlic': true, 'vegetable_ginger': true, 'vegetable_jalapeno': true, 'vegetable_onion': true, 'vegetable_potato': true, 'vegetable_pumpkin': true, 'vegetable_tomato': true }
+const HEAD_SKUS = { 'chef-hat': true, 'ball-cap': true, 'bucket-hat': true, 'visor': true, 'bandana': true, 'paper-toque': true, 'beret': true, 'headband-ears': true, 'party-cone': true, 'chef-cloche': true, 'crown-crumb': true, hat_wizard: true, hat_santa: true, hat_sombrero: true }
+const EYE_SKUS = { 'round-glasses': true, 'sleep-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'visor-tint': true, 'heart-frames': true, 'gold-monocle': true, 'aviators': true }
 const GLASS_SKUS = { 'round-glasses': true, 'sleep-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'visor-tint': true, 'heart-frames': true, 'gold-monocle': true, aviators: true }
 const TOP_SKUS = {}
 const VEST_APRON_SKUS = {}
 const COAT_SKUS = {}
 const BOTTOM_SKUS = {}
-const TATTOO_SKUS = { 'sparkle-tattoo': true, 'crumb-tattoo': true, 'pixel-heart-tattoo': true, 'arcade-sleeve-tattoo': true, 'sprinkle-mark': true, 'star-stamp': true, 'whisk-tattoo': true, 'controller-tattoo': true, 'doughnut-crest': true, 'arcade-cuff': true, 'rolling-pin-sleeve': true, 'frosting-sleeve': true }
+const TATTOO_SKUS = {}
 const TATTOO_CHEST = 0.52
 const GARMENT_CONTENT = {
-  'chef-hat': { x: 6, y: 6, w: 20, h: 16 },
-  'studio-headphones': { x: 1, y: 9, w: 30, h: 11 },
-  'ball-cap': { x: 3, y: 3, w: 26, h: 19 },
+  'chef-hat': { x: 2, y: 0, w: 28, h: 31 },
+  'ball-cap': { x: 3, y: 12, w: 26, h: 19 },
   'round-glasses': { x: 2, y: 9, w: 28, h: 11 },
-  beanie: { x: 7, y: 6, w: 18, h: 16 },
-  'bucket-hat': { x: 3, y: 7, w: 26, h: 15 },
-  visor: { x: 3, y: 13, w: 26, h: 9 },
-  bandana: { x: 6, y: 12, w: 21, h: 10 },
-  'paper-toque': { x: 8, y: 3, w: 16, h: 19 },
-  beret: { x: 7, y: 7, w: 19, h: 15 },
-  'headband-ears': { x: 6, y: 7, w: 20, h: 15 },
-  'party-cone': { x: 6, y: 4, w: 21, h: 18 },
-  'chef-cloche': { x: 3, y: 2, w: 26, h: 20 },
-  'crown-crumb': { x: 6, y: 6, w: 20, h: 16 },
+  'bucket-hat': { x: 0, y: 12, w: 31, h: 19 },
+  visor: { x: 2, y: 12, w: 27, h: 19 },
+  bandana: { x: 7, y: 13, w: 17, h: 18 },
+  'paper-toque': { x: 7, y: 15, w: 18, h: 16 },
+  beret: { x: 2, y: 8, w: 28, h: 23 },
+  'headband-ears': { x: 2, y: 17, w: 27, h: 14 },
+  'party-cone': { x: 5, y: 11, w: 22, h: 20 },
+  'chef-cloche': { x: 5, y: 12, w: 21, h: 19 },
+  'crown-crumb': { x: 6, y: 12, w: 20, h: 19 },
+  hat_wizard: { x: 4, y: 11, w: 24, h: 20 },
+  hat_santa: { x: 4, y: 8, w: 23, h: 23 },
+  hat_sombrero: { x: 2, y: 14, w: 28, h: 17 },
   'sleep-mask': { x: 4, y: 11, w: 24, h: 8 },
   'pixel-shades': { x: 3, y: 11, w: 26, h: 7 },
   'safety-goggles': { x: 3, y: 10, w: 26, h: 8 },
   'visor-tint': { x: 3, y: 11, w: 26, h: 7 },
   'heart-frames': { x: 4, y: 10, w: 24, h: 8 },
-  earmuffs: { x: 3, y: 10, w: 26, h: 10 },
   'gold-monocle': { x: 2, y: 8, w: 28, h: 13 },
   aviators: { x: 3, y: 11, w: 26, h: 7 },
 }
@@ -837,7 +904,7 @@ function fitForSku(sku, slot, fit) {
   if (TOP_SKUS[sku] && fit.clothing) return fit.clothing
   if (BOTTOM_SKUS[sku] && fit.feet) return fit.feet
   if (TATTOO_SKUS[sku]) return tattooFit(fit)
-  if (slot === 'hand') return LEFT_HAND_SKUS[sku] && fit.hand_left ? fit.hand_left : fit.hand || null
+  if (slot === 'hand' || slot === 'hand_left') return (slot === 'hand_left' || LEFT_HAND_SKUS[sku]) && fit.hand_left ? fit.hand_left : fit.hand || null
   return slot && fit[slot] ? fit[slot] : null
 }
 
@@ -903,7 +970,7 @@ function overlayZIndex(sku, slot) {
   if (sku === 'cape') return '0'
   if (BOTTOM_SKUS[sku]) return '2'
   if (TOP_SKUS[sku]) return '3'
-  if (slot === 'hand' || slot === 'head' || slot === 'eyewear') return '4'
+  if (slot === 'hand' || slot === 'hand_left' || slot === 'head' || slot === 'eyewear') return '4'
   return '2'
 }
 
@@ -918,12 +985,13 @@ function fittedOverlayStyle(item, offsets, fit) {
   const oy = (mapped ? 0 : Number(item.offset_y) || 0) + nudge.dy
   const scale = (mapped ? 1 : (Number(item.scale) || 1)) * nudge.scale
   const rot = Number(item.rotation_deg) || 0
-  const grip = slot === 'hand' ? (HAND_GRIPS[sku] || { x: 50, y: 82 }) : null
+  const grip = slot === 'hand' || slot === 'hand_left' ? (HAND_GRIPS[sku] || { x: 50, y: 82 }) : null
   const parts = []
   if (grip) parts.push(`translate(${-grip.x}%, ${-grip.y}%)`)
   else parts.push('translate(-50%, 0)')
   if (ox || oy) parts.push(`translate(${ox}%, ${oy}%)`)
   if (scale !== 1) parts.push(`scale(${scale})`)
+  if (slot === 'hand_left' || LEFT_HAND_SKUS[sku]) parts.push('scaleX(-1)')
   if (rot) parts.push(`rotate(${rot}deg)`)
   const box = mapped ? garmentBoxStyle(sku, fitted) : null
   const style = {
@@ -965,36 +1033,10 @@ export function overlayStyle(sku, offsets, fit, baseline) {
 
 export const gearGlyphs = {
   'chef-hat': [
-    [3, 3, 10, 6, '#fff7ea', true],
-    [2, 6, 2, 3, '#fff7ea', true],
-    [12, 6, 2, 3, '#fff7ea', true],
-    [3, 9, 10, 3, '#f3e6d3', true],
-  ],
-  'studio-headphones': [
-    [1, 4, 3, 9, '#2ec4ff', true],
-    [12, 4, 3, 9, '#2ec4ff', true],
-  ],
-  'sparkle-tattoo': [
-    [7, 3, 2, 2, '#ffc82c', false],
-    [5, 5, 6, 2, '#ffc82c', false],
-    [7, 7, 2, 4, '#ffc82c', false],
-  ],
-  'pixel-heart-tattoo': [
-    [4, 4, 3, 2, '#ff4d8d', false],
-    [9, 4, 3, 2, '#ff4d8d', false],
-    [3, 6, 10, 3, '#ff4d8d', false],
-    [5, 9, 6, 2, '#ff4d8d', false],
-    [7, 11, 2, 2, '#ff4d8d', false],
-  ],
-  'arcade-sleeve-tattoo': [
-    [2, 4, 3, 3, '#2ec4ff', true],
-    [11, 4, 3, 3, '#ffc82c', true],
-    [6, 8, 4, 3, '#ff4d8d', true],
-  ],
-  'desk-plant': [
-    [5, 2, 6, 4, '#2ec4ff', true],
-    [7, 6, 2, 3, '#6b4423', false],
-    [4, 9, 8, 5, '#ff4d8d', true],
+    [3, 3, 10, 6, '#f8ecd0', true],
+    [2, 6, 2, 3, '#f8ecd0', true],
+    [12, 6, 2, 3, '#f8ecd0', true],
+    [3, 9, 10, 3, '#e4d4b4', true],
   ],
   'golden-whisk': [
     [7, 2, 2, 8, '#ffc82c', true],
@@ -1020,133 +1062,83 @@ export const gearGlyphs = {
     [4, 8, 8, 6, '#ff4d8d', true],
   ],
   'ball-cap': [
-    [4, 4, 8, 5, '#2ec4ff', true],
-    [2, 9, 12, 3, '#6b4423', true],
-    [7, 3, 2, 2, '#fff7ea', true],
+    [4, 4, 8, 5, '#3868b0', true],
+    [2, 9, 12, 3, '#7c5838', true],
+    [7, 3, 2, 2, '#f8ecd0', true],
   ],
   'round-glasses': [
-    [1, 6, 6, 5, '#2ec4ff', true],
-    [9, 6, 6, 5, '#2ec4ff', true],
-    [7, 8, 2, 1, '#2a1b2e', false],
-  ],
-  'crumb-tattoo': [
-    [6, 6, 4, 4, '#ffc82c', false],
-    [7, 5, 2, 1, '#ffc82c', false],
-    [7, 10, 2, 1, '#ffc82c', false],
-  ],
-  'coffee-mug': [
-    [3, 4, 8, 10, '#fff7ea', true],
-    [4, 5, 6, 3, '#6b4423', false],
-    [11, 6, 3, 5, '#ffc82c', true],
+    [1, 6, 6, 5, '#3868b0', true],
+    [9, 6, 6, 5, '#3868b0', true],
+    [7, 8, 2, 1, '#201c28', false],
   ],
   spatula: [
     [4, 1, 8, 6, '#fff7ea', true],
     [6, 7, 3, 8, '#6b4423', true],
   ],
-  beanie: [
-    [4, 4, 8, 6, '#ff4d8d', true],
-    [4, 9, 8, 3, '#fff7ea', true],
-  ],
   'bucket-hat': [
-    [4, 4, 8, 5, '#fff7ea', true],
-    [2, 9, 12, 3, '#6b4423', true],
+    [4, 4, 8, 5, '#f8ecd0', true],
+    [2, 9, 12, 3, '#7c5838', true],
   ],
   visor: [
-    [2, 8, 12, 3, '#2ec4ff', true],
+    [2, 8, 12, 3, '#3868b0', true],
   ],
   bandana: [
-    [3, 6, 10, 5, '#ff4d8d', true],
-    [12, 7, 2, 3, '#6b4423', true],
+    [3, 6, 10, 5, '#4070b8', true],
+    [12, 7, 2, 3, '#7c5838', true],
   ],
   'paper-toque': [
-    [4, 3, 8, 6, '#fff7ea', true],
-    [3, 9, 10, 2, '#ffc82c', true],
+    [4, 3, 8, 6, '#f8ecd0', true],
+    [3, 9, 10, 2, '#d4a840', true],
   ],
   beret: [
-    [3, 5, 10, 5, '#b42846', true],
-    [7, 3, 2, 2, '#6b4423', true],
+    [3, 5, 10, 5, '#28447c', true],
+    [7, 3, 2, 2, '#7c5838', true],
   ],
   'headband-ears': [
-    [2, 3, 3, 4, '#ffe0a3', true],
-    [11, 3, 3, 4, '#ffe0a3', true],
-    [4, 7, 8, 2, '#fff7ea', true],
+    [2, 3, 3, 4, '#e8d098', true],
+    [11, 3, 3, 4, '#e8d098', true],
+    [4, 7, 8, 2, '#f8ecd0', true],
   ],
   'party-cone': [
-    [6, 2, 4, 10, '#ffc82c', true],
-    [7, 5, 1, 1, '#ff4d8d', false],
+    [6, 2, 4, 10, '#d4a840', true],
+    [7, 5, 1, 1, '#4070b8', false],
   ],
   'chef-cloche': [
-    [3, 5, 10, 6, '#fff7ea', true],
-    [7, 3, 2, 2, '#ffc82c', true],
+    [3, 5, 10, 6, '#f8ecd0', true],
+    [7, 3, 2, 2, '#d4a840', true],
   ],
   'crown-crumb': [
-    [2, 6, 12, 5, '#ffc82c', true],
-    [3, 3, 2, 4, '#ffc82c', true],
-    [7, 2, 2, 5, '#ffc82c', true],
-    [11, 3, 2, 4, '#ffc82c', true],
+    [2, 6, 12, 5, '#d4a840', true],
+    [3, 3, 2, 4, '#d4a840', true],
+    [7, 2, 2, 5, '#d4a840', true],
+    [11, 3, 2, 4, '#d4a840', true],
   ],
   'sleep-mask': [
-    [2, 6, 12, 4, '#fff7ea', true],
-    [4, 7, 3, 2, '#2a1b2e', false],
-    [9, 7, 3, 2, '#2a1b2e', false],
+    [2, 6, 12, 4, '#f8ecd0', true],
+    [4, 7, 3, 2, '#201c28', false],
+    [9, 7, 3, 2, '#201c28', false],
   ],
   'pixel-shades': [
-    [1, 6, 6, 4, '#2a1b2e', true],
-    [9, 6, 6, 4, '#2a1b2e', true],
+    [1, 6, 6, 4, '#201c28', true],
+    [9, 6, 6, 4, '#201c28', true],
   ],
   'safety-goggles': [
-    [2, 6, 5, 4, '#ffc82c', true],
-    [9, 6, 5, 4, '#ffc82c', true],
+    [2, 6, 5, 4, '#d4a840', true],
+    [9, 6, 5, 4, '#d4a840', true],
   ],
   'visor-tint': [
-    [1, 6, 14, 4, '#2ec4ff', true],
+    [1, 6, 14, 4, '#3868b0', true],
   ],
   'heart-frames': [
-    [1, 6, 6, 4, '#ff4d8d', true],
-    [9, 6, 6, 4, '#ff4d8d', true],
-  ],
-  earmuffs: [
-    [1, 5, 3, 6, '#ff4d8d', true],
-    [12, 5, 3, 6, '#ff4d8d', true],
-    [4, 5, 8, 2, '#fff7ea', true],
+    [1, 6, 6, 4, '#4070b8', true],
+    [9, 6, 6, 4, '#4070b8', true],
   ],
   'gold-monocle': [
-    [8, 5, 5, 5, '#ffc82c', true],
+    [8, 5, 5, 5, '#d4a840', true],
   ],
   aviators: [
-    [1, 6, 6, 4, '#ffc82c', true],
-    [9, 6, 6, 4, '#ffc82c', true],
-  ],
-  'sprinkle-mark': [
-    [5, 6, 2, 2, '#ff4d8d', false],
-    [8, 5, 2, 2, '#2ec4ff', false],
-    [9, 8, 2, 2, '#ffc82c', false],
-  ],
-  'star-stamp': [
-    [7, 4, 2, 8, '#2ec4ff', false],
-    [4, 7, 8, 2, '#2ec4ff', false],
-  ],
-  'whisk-tattoo': [
-    [7, 3, 2, 8, '#ffc82c', false],
-    [5, 4, 6, 1, '#ffc82c', false],
-  ],
-  'controller-tattoo': [
-    [4, 6, 8, 4, '#2ec4ff', true],
-  ],
-  'doughnut-crest': [
-    [5, 5, 6, 6, '#ffc82c', true],
-    [7, 7, 2, 2, '#fff7ea', false],
-  ],
-  'arcade-cuff': [
-    [2, 7, 12, 3, '#2ec4ff', true],
-  ],
-  'rolling-pin-sleeve': [
-    [6, 2, 4, 12, '#fff7ea', true],
-    [5, 2, 6, 2, '#6b4423', true],
-  ],
-  'frosting-sleeve': [
-    [5, 2, 6, 12, '#ff4d8d', true],
-    [7, 5, 2, 2, '#2ec4ff', false],
+    [1, 6, 6, 4, '#d4a840', true],
+    [9, 6, 6, 4, '#d4a840', true],
   ],
   'recipe-book': [
     [4, 2, 8, 12, '#6b4423', true],
@@ -1236,6 +1228,7 @@ export function overlaysFromState(equipped) {
   if (!equipped || typeof equipped !== 'object') return []
   return Object.keys(equipped)
     .map((slot) => equipped[slot])
+    .map((row) => row && LEFT_HAND_SKUS[row.sku] ? { ...row, anchor: 'hand_left' } : row)
     .filter((row) => row && row.url && (row.anchor || row.slot))
 }
 
@@ -1245,7 +1238,12 @@ export function overlaysFromManifest(ids, items) {
   for (const row of items) {
     if (row && row.sku) bySku[row.sku] = row
   }
-  return ids.map((id) => bySku[id]).filter((row) => row && row.url && row.slot)
+  return ids.map((id) => {
+    const row = bySku[id]
+    if (!row || !row.url || !row.slot) return null
+    if (LEFT_HAND_SKUS[id]) return { ...row, anchor: 'hand_left' }
+    return row
+  }).filter(Boolean)
 }
 
 export function pngOverlayStyle(item, offsets, fit, baseline) {

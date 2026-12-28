@@ -72,20 +72,20 @@ func TestEquipSpendsAndRankLock(t *testing.T) {
 	if err := json.Unmarshal(first.Body, &claim); err != nil {
 		t.Fatal(err)
 	}
-	// sprinkle-mark costs 2 slices; balance is 1
-	poor := postPath(t, ts.URL+"/v1/gear/sprinkle-mark", `{"equip":true}`)
+	// ball-cap costs 2 slices; balance is 1
+	poor := postPath(t, ts.URL+"/v1/gear/ball-cap", `{"equip":true}`)
 	if poor.StatusCode != 422 || !bytes.Contains(poor.Body, []byte(`"insufficient"`)) {
 		t.Fatalf("poor %d %s", poor.StatusCode, poor.Body)
 	}
-	// pixel-heart-tattoo requires Rank 2; with 1 slice (Rank 1) returns 409 rank-locked
-	locked := postPath(t, ts.URL+"/v1/gear/buy", `{"item_id":"pixel-heart-tattoo"}`)
+	// visor requires Rank 2; with 1 slice (Rank 1) returns 409 rank-locked
+	locked := postPath(t, ts.URL+"/v1/gear/buy", `{"item_id":"visor"}`)
 	if locked.StatusCode != 409 || !bytes.Contains(locked.Body, []byte(`"rank-locked"`)) {
 		t.Fatalf("locked %d %s", locked.StatusCode, locked.Body)
 	}
 	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
 		t.Fatal("second award")
 	}
-	bought := postPath(t, ts.URL+"/v1/gear/sprinkle-mark", `{"equip":true}`)
+	bought := postPath(t, ts.URL+"/v1/gear/ball-cap", `{"equip":true}`)
 	if bought.StatusCode != 201 {
 		t.Fatalf("buy %d %s", bought.StatusCode, bought.Body)
 	}
@@ -141,8 +141,8 @@ func TestGearConcurrentPurchaseCannotOverspend(t *testing.T) {
 			t.Fatalf("award %d", i)
 		}
 	}
-	// Balance is 3: desk-plant (3) and ball-cap (2) cannot both be purchased.
-	targets := []string{"desk-plant", "ball-cap", "desk-plant", "ball-cap", "sparkle-tattoo"}
+	// Balance is 3: fruit_apple (3) and ball-cap (2) cannot both be purchased.
+	targets := []string{"fruit_apple", "ball-cap", "fruit_apple", "ball-cap"}
 	start := make(chan struct{})
 	var wg sync.WaitGroup
 	for _, id := range targets {
@@ -207,7 +207,7 @@ func TestPerBotHTTPWalletAvatarAndBuyWithoutEquip(t *testing.T) {
 			t.Fatalf("default claim %d: %d %s", i, r.StatusCode, r.Body)
 		}
 	}
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 4; i++ {
 		if r := post(t, ts.URL, `{"feedback":"great work","bot_id":"llmcake","bot_name":"llmcake"}`); r.StatusCode != 201 {
 			t.Fatalf("llmcake claim %d: %d %s", i, r.StatusCode, r.Body)
 		}
@@ -218,11 +218,11 @@ func TestPerBotHTTPWalletAvatarAndBuyWithoutEquip(t *testing.T) {
 		t.Fatalf("default balance: %s", defBal.Body)
 	}
 	botBal := getJSON(t, ts.URL+"/v1/balance?bot_id=llmcake")
-	if !bytes.Contains(botBal.Body, []byte(`"bot_id":"llmcake"`)) || !bytes.Contains(botBal.Body, []byte(`"slices":2`)) || !bytes.Contains(botBal.Body, []byte(`"balance":2`)) {
+	if !bytes.Contains(botBal.Body, []byte(`"bot_id":"llmcake"`)) || !bytes.Contains(botBal.Body, []byte(`"slices":4`)) || !bytes.Contains(botBal.Body, []byte(`"balance":4`)) {
 		t.Fatalf("llmcake balance: %s", botBal.Body)
 	}
 
-	over := postPath(t, ts.URL+"/v1/gear/desk-plant?bot_id=llmcake", `{"equip":true}`)
+	over := postPath(t, ts.URL+"/v1/gear/living_room?bot_id=llmcake", `{"equip":true}`)
 	if over.StatusCode != 422 {
 		t.Fatalf("llmcake overspend: status %d %s", over.StatusCode, over.Body)
 	}

@@ -12,7 +12,7 @@ import (
 func TestGearOverlayPNGHeaders(t *testing.T) {
 	ts := httptest.NewServer(New(stubEngine(t), "", ioDiscard()).Handler())
 	t.Cleanup(ts.Close)
-	resp, err := http.Get(ts.URL + "/v1/gear/hand/pickaxe_diamond.png")
+	resp, err := http.Get(ts.URL + "/v1/gear/hand/fruit_apple.png")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,10 +33,10 @@ func TestGearOverlayRejectsBadPaths(t *testing.T) {
 	ts := httptest.NewServer(New(stubEngine(t), "", ioDiscard()).Handler())
 	t.Cleanup(ts.Close)
 	cases := []string{
-		"/v1/gear/torso/pickaxe_diamond.png",
-		"/v1/gear/hand/pickaxe_diamond.jpg",
-		"/v1/gear/hand/%2e%2e/pickaxe_diamond.png",
-		"/v1/gear/hand/%2e%2e%2fpickaxe_diamond.png",
+		"/v1/gear/torso/fruit_apple.png",
+		"/v1/gear/hand/fruit_apple.jpg",
+		"/v1/gear/hand/%2e%2e/fruit_apple.png",
+		"/v1/gear/hand/%2e%2e%2ffruit_apple.png",
 		"/v1/gear/hand/missing.png",
 	}
 	for _, path := range cases {
@@ -49,7 +49,7 @@ func TestGearOverlayRejectsBadPaths(t *testing.T) {
 			t.Fatalf("%s got %d", path, resp.StatusCode)
 		}
 	}
-	cleaned, err := http.Get(ts.URL + "/v1/gear/hand/../pickaxe_diamond.png")
+	cleaned, err := http.Get(ts.URL + "/v1/gear/hand/../fruit_apple.png")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,14 +75,17 @@ func TestGearManifestAndAvatarOverlayState(t *testing.T) {
 	if strings.Contains(string(raw), `"license"`) || strings.Contains(string(raw), `"file"`) {
 		t.Fatalf("manifest leaked source fields: %s", raw)
 	}
-	if !strings.Contains(string(raw), `"pickaxe_diamond"`) || !strings.Contains(string(raw), `/v1/gear/hand/pickaxe_diamond.png`) {
+	if !strings.Contains(string(raw), `"fruit_apple"`) || !strings.Contains(string(raw), `/v1/gear/hand/fruit_apple.png`) {
 		t.Fatalf("manifest %s", raw)
 	}
 
 	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
 		t.Fatal("seed")
 	}
-	buy, err := http.Post(ts.URL+"/v1/gear/sparkle-tattoo", "application/json", strings.NewReader(`{"equip":true}`))
+	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
+		t.Fatal("second seed")
+	}
+	buy, err := http.Post(ts.URL+"/v1/gear/ball-cap", "application/json", strings.NewReader(`{"equip":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,8 +102,8 @@ func TestGearManifestAndAvatarOverlayState(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
 		t.Fatal(err)
 	}
-	chip := st.EquippedItems["neck_tattoo"]
-	if chip.SKU != "sparkle-tattoo" || chip.URL != "/v1/gear/neck/sparkle-tattoo.png" || chip.Anchor != "neck" {
+	chip := st.EquippedItems["hair"]
+	if chip.SKU != "ball-cap" || chip.URL != "/v1/gear/head/ball-cap.png" || chip.Anchor != "head" {
 		t.Fatalf("overlay %+v", chip)
 	}
 	if chip.Scale == 0 {
@@ -117,7 +120,7 @@ func TestBuyOverlayLibraryItem(t *testing.T) {
 	}
 	raw, _ := io.ReadAll(list.Body)
 	list.Body.Close()
-	if list.StatusCode != 200 || !strings.Contains(string(raw), `"pickaxe_diamond"`) {
+	if list.StatusCode != 200 || !strings.Contains(string(raw), `"fruit_apple"`) {
 		t.Fatalf("shop missing overlay sku: %s", raw)
 	}
 	for i := 0; i < 3; i++ {
@@ -125,7 +128,7 @@ func TestBuyOverlayLibraryItem(t *testing.T) {
 			t.Fatalf("award %d", i)
 		}
 	}
-	buy, err := http.Post(ts.URL+"/v1/gear/pickaxe_diamond", "application/json", strings.NewReader(`{"equip":true}`))
+	buy, err := http.Post(ts.URL+"/v1/gear/fruit_apple", "application/json", strings.NewReader(`{"equip":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +146,8 @@ func TestBuyOverlayLibraryItem(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
 		t.Fatal(err)
 	}
-	chip := st.EquippedItems["held_prop"]
-	if chip.SKU != "pickaxe_diamond" || chip.URL != "/v1/gear/hand/pickaxe_diamond.png" || chip.Anchor != "hand" {
+	chip := st.EquippedItems["held_prop_left"]
+	if chip.SKU != "fruit_apple" || chip.URL != "/v1/gear/hand/fruit_apple.png" || chip.Anchor != "hand_left" {
 		t.Fatalf("equipped %+v", chip)
 	}
 }

@@ -78,6 +78,15 @@ var (
 	gearErr    error
 )
 
+func gearLicenseOK(license string) bool {
+	switch license {
+	case "CC0-1.0", "CC-BY-4.0", "RehanDev Tools License", "RehanDev Hats License":
+		return true
+	default:
+		return false
+	}
+}
+
 func overlaySlotOK(slot string) bool {
 	for _, have := range OverlaySlots {
 		if have == slot {
@@ -147,7 +156,7 @@ func validateGearItem(it GearItem) error {
 	if !gearSKU.MatchString(it.SKU) || it.Label == "" || !overlaySlotOK(it.Slot) {
 		return fmt.Errorf("data: gear item %q", it.SKU)
 	}
-	if it.License != "CC0-1.0" || it.Source == "" {
+	if !gearLicenseOK(it.License) || it.Source == "" {
 		return fmt.Errorf("data: gear license %q", it.SKU)
 	}
 	if strings.Contains(it.File, "..") || strings.ContainsAny(it.File, `\`) {
@@ -243,7 +252,7 @@ func gearShop(it GearItem) GearShop {
 
 func shopCategoryOK(category string) bool {
 	switch category {
-	case "tattoos", "outfits_hats", "desk_objects", "hobbies":
+	case "outfits_hats", "desk_objects", "hobbies":
 		return true
 	default:
 		return false
@@ -252,7 +261,7 @@ func shopCategoryOK(category string) bool {
 
 func wardrobeSlotOK(slot string) bool {
 	switch slot {
-	case "hair", "neck_tattoo", "clothing", "held_prop", "bottoms":
+	case "hair", "neck_tattoo", "clothing", "held_prop", "held_prop_left", "bottoms":
 		return true
 	default:
 		return false

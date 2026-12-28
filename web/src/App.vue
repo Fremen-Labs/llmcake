@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AgentAvatar from './components/AgentAvatar.vue'
 import RoomFurniture from './components/RoomFurniture.vue'
+import StageViewport from './components/StageViewport.vue'
 import AvatarLibrary from './components/AvatarLibrary.vue'
 import LiveAvatarStage from './components/LiveAvatarStage.vue'
 import ThemedSelect from './components/ThemedSelect.vue'
@@ -35,6 +36,7 @@ import {
 } from './adapters/api.js'
 import { overlaysFromManifest } from './assets/gear/catalog.js'
 import { previewFurniture, previewRoom, previewStageSrc, stageAvatarStyle } from './domain/rooms.js'
+import { stageFocus } from './domain/stageView.js'
 import { unverifiedCount } from './domain/claims.js'
 import { readQuery, writeQuery } from './domain/query.js'
 import { exportMascotCard } from './domain/exportMascot.js'
@@ -195,6 +197,7 @@ const avatarStageSrc = computed(() => {
 const benchFurniture = computed(() => previewFurniture(gearItems.value, previewItem.value, avatarFurniture.value, avatarStage.value))
 const benchRoom = computed(() => previewRoom(avatarStage.value, previewItem.value, avatarFurniture.value))
 const benchStageStyle = computed(() => stageAvatarStyle(avatarLayouts.value[benchRoom.value], benchRoom.value, avatarStages.value))
+const benchFocus = computed(() => stageFocus(avatarLayouts.value[benchRoom.value]))
 
 const query = ref(readQuery())
 const libraryPage = computed(() => {
@@ -227,10 +230,8 @@ const displayEquippedIds = computed(() => {
   if (preview.category === 'furniture' || preview.category === 'rooms') {
     return equippedItems.value.map((item) => item.id)
   }
-  const previewHand = preview.category === 'desk_objects' || preview.category === 'hobbies'
   const merged = equippedItems.value
     .filter((item) => {
-      if (previewHand && (item.category === 'desk_objects' || item.category === 'hobbies')) return false
       return item.category !== preview.category
     })
     .map((item) => item.id)
@@ -499,6 +500,7 @@ async function syncAvatarFromGear() {
       neck_tattoo: '',
       clothing: '',
       held_prop: '',
+      held_prop_left: '',
       bottoms: '',
     }
     for (const item of gearItems.value) {
@@ -773,7 +775,7 @@ async function onShuffleLook() {
     for (const item of ownedItems.value) {
       const raw = item.category || 'other'
       if (raw === 'rooms' || raw === 'furniture') continue
-      const cat = raw === 'desk_objects' || raw === 'hobbies' ? 'held_prop' : raw
+      const cat = raw === 'desk_objects' ? 'held_prop' : raw === 'hobbies' ? 'held_prop_left' : raw
       if (!byCat.has(cat)) byCat.set(cat, [])
       byCat.get(cat).push(item)
     }
@@ -1054,29 +1056,36 @@ onUnmounted(() => {
           :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
           :style="benchStageStyle"
         >
-          <img
-            v-if="avatarStageSrc"
-            alt=""
-            class="bench-avatar-plate"
-            data-testid="bench-avatar-plate"
-            :src="avatarStageSrc"
+          <StageViewport
+            :active="Boolean(avatarStageSrc)"
+            :focus-x="benchFocus.x"
+            :focus-y="benchFocus.y"
+            :reset-key="benchRoom"
           >
-          <RoomFurniture
-            :pieces="benchFurniture"
-            :room="benchRoom"
-          />
-          <AgentAvatar
-            :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
-            :animations="currentAvatar ? currentAvatar.animations : null"
-            :bounds="currentAvatar ? currentAvatar.bounds : null"
-            :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
-            :cache-key="avatarTick"
-            :celebrate-token="celebrateToken"
-            :character="avatarCharacter"
-            :equipped-ids="displayEquippedIds"
-            :gear-items="displayGearItems"
-            :treat-ids="activeTreatIds"
-          />
+            <img
+              v-if="avatarStageSrc"
+              alt=""
+              class="bench-avatar-plate"
+              data-testid="bench-avatar-plate"
+              :src="avatarStageSrc"
+            >
+            <RoomFurniture
+              :pieces="benchFurniture"
+              :room="benchRoom"
+            />
+            <AgentAvatar
+              :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
+              :animations="currentAvatar ? currentAvatar.animations : null"
+              :bounds="currentAvatar ? currentAvatar.bounds : null"
+              :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
+              :cache-key="avatarTick"
+              :celebrate-token="celebrateToken"
+              :character="avatarCharacter"
+              :equipped-ids="displayEquippedIds"
+              :gear-items="displayGearItems"
+              :treat-ids="activeTreatIds"
+            />
+          </StageViewport>
         </div>
         <label
           v-if="avatarCharacters.length"
@@ -1135,27 +1144,34 @@ onUnmounted(() => {
         :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
         :style="benchStageStyle"
       >
-        <img
-          v-if="avatarStageSrc"
-          alt=""
-          class="tryon-dock-plate"
-          :src="avatarStageSrc"
+        <StageViewport
+          :active="Boolean(avatarStageSrc)"
+          :focus-x="benchFocus.x"
+          :focus-y="benchFocus.y"
+          :reset-key="benchRoom"
         >
-        <RoomFurniture
-          :pieces="benchFurniture"
-          :room="benchRoom"
-        />
-        <AgentAvatar
-          :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
-          :animations="currentAvatar ? currentAvatar.animations : null"
-          :bounds="currentAvatar ? currentAvatar.bounds : null"
-          :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
-          :cache-key="avatarTick"
-          :character="avatarCharacter"
-          :equipped-ids="displayEquippedIds"
-          :gear-items="displayGearItems"
-          :treat-ids="activeTreatIds"
-        />
+          <img
+            v-if="avatarStageSrc"
+            alt=""
+            class="tryon-dock-plate"
+            :src="avatarStageSrc"
+          >
+          <RoomFurniture
+            :pieces="benchFurniture"
+            :room="benchRoom"
+          />
+          <AgentAvatar
+            :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
+            :animations="currentAvatar ? currentAvatar.animations : null"
+            :bounds="currentAvatar ? currentAvatar.bounds : null"
+            :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
+            :cache-key="avatarTick"
+            :character="avatarCharacter"
+            :equipped-ids="displayEquippedIds"
+            :gear-items="displayGearItems"
+            :treat-ids="activeTreatIds"
+          />
+        </StageViewport>
       </div>
     </aside>
 

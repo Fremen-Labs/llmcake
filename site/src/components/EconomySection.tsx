@@ -36,7 +36,7 @@ const STAGES = [
     step: "03",
     title: "Wardrobe & Bakery Treats",
     kicker: "Cosmetic Sinks",
-    body: "Spend slices across 5 wardrobe categories with live hover Try-On, or activate optional Bakery Treats like Fresh Frosting Refills, Desk Rent, and Hobby Club Dues.",
+    body: "Spend slices across wardrobe categories with live hover Try-On, or activate optional Bakery Treats like Fresh Frosting Refills, Desk Rent, and Hobby Club Dues.",
     extra: (
       <div className="mt-5 flex flex-wrap gap-2">
         {["Try-On", "Wardrobe", "Frosting Refill", "Hobby Club"].map((chip) => (

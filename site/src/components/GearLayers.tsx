@@ -5,51 +5,10 @@ function Glyph({ id }: { id: string }) {
     case "chef-hat":
       return (
         <>
-          <rect x="3" y="3" width="10" height="6" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="6" width="2" height="3" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="12" y="6" width="2" height="3" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="9" width="10" height="3" fill="#f3e6d3" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "studio-headphones":
-      return (
-        <>
-          <rect x="1" y="4" width="3" height="9" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="12" y="4" width="3" height="9" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "sparkle-tattoo":
-      return (
-        <>
-          <rect x="7" y="3" width="2" height="2" fill="#ffc82c" />
-          <rect x="5" y="5" width="6" height="2" fill="#ffc82c" />
-          <rect x="7" y="7" width="2" height="4" fill="#ffc82c" />
-        </>
-      );
-    case "pixel-heart-tattoo":
-      return (
-        <>
-          <rect x="4" y="4" width="3" height="2" fill="#ff4d8d" />
-          <rect x="9" y="4" width="3" height="2" fill="#ff4d8d" />
-          <rect x="3" y="6" width="10" height="3" fill="#ff4d8d" />
-          <rect x="5" y="9" width="6" height="2" fill="#ff4d8d" />
-          <rect x="7" y="11" width="2" height="2" fill="#ff4d8d" />
-        </>
-      );
-    case "arcade-sleeve-tattoo":
-      return (
-        <>
-          <rect x="2" y="4" width="3" height="3" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="11" y="4" width="3" height="3" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="6" y="8" width="4" height="3" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "desk-plant":
-      return (
-        <>
-          <rect x="5" y="2" width="6" height="4" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="6" width="2" height="3" fill="#6b4423" />
-          <rect x="4" y="9" width="8" height="5" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="3" y="3" width="10" height="6" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
+          <rect x="2" y="6" width="2" height="3" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
+          <rect x="12" y="6" width="2" height="3" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
+          <rect x="3" y="9" width="10" height="3" fill="#e4d4b4" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "golden-whisk":
@@ -93,33 +52,17 @@ function Glyph({ id }: { id: string }) {
     case "ball-cap":
       return (
         <>
-          <rect x="4" y="4" width="8" height="5" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="9" width="12" height="3" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="3" width="2" height="2" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="4" y="4" width="8" height="5" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
+          <rect x="2" y="9" width="12" height="3" fill="#7c5838" stroke="#201c28" strokeWidth="1" />
+          <rect x="7" y="3" width="2" height="2" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "round-glasses":
       return (
         <>
-          <rect x="1" y="6" width="6" height="5" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="6" height="5" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="8" width="2" height="1" fill="#2a1b2e" />
-        </>
-      );
-    case "crumb-tattoo":
-      return (
-        <>
-          <rect x="6" y="6" width="4" height="4" fill="#ffc82c" />
-          <rect x="7" y="5" width="2" height="1" fill="#ffc82c" />
-          <rect x="7" y="10" width="2" height="1" fill="#ffc82c" />
-        </>
-      );
-    case "coffee-mug":
-      return (
-        <>
-          <rect x="3" y="4" width="8" height="10" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="4" y="5" width="6" height="3" fill="#6b4423" />
-          <rect x="11" y="6" width="3" height="5" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="1" y="6" width="6" height="5" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
+          <rect x="9" y="6" width="6" height="5" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
+          <rect x="7" y="8" width="2" height="1" fill="#201c28" />
         </>
       );
     case "spatula":
@@ -129,186 +72,117 @@ function Glyph({ id }: { id: string }) {
           <rect x="6" y="7" width="3" height="8" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
         </>
       );
-    case "beanie":
-      return (
-        <>
-          <rect x="4" y="4" width="8" height="6" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="4" y="9" width="8" height="3" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
     case "bucket-hat":
       return (
         <>
-          <rect x="4" y="4" width="8" height="5" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="9" width="12" height="3" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="4" y="4" width="8" height="5" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
+          <rect x="2" y="9" width="12" height="3" fill="#7c5838" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "visor":
       return (
         <>
-          <rect x="2" y="8" width="12" height="3" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="2" y="8" width="12" height="3" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "bandana":
       return (
         <>
-          <rect x="3" y="6" width="10" height="5" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="12" y="7" width="2" height="3" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="3" y="6" width="10" height="5" fill="#4070b8" stroke="#201c28" strokeWidth="1" />
+          <rect x="12" y="7" width="2" height="3" fill="#7c5838" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "paper-toque":
       return (
         <>
-          <rect x="4" y="3" width="8" height="6" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="9" width="10" height="2" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="4" y="3" width="8" height="6" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
+          <rect x="3" y="9" width="10" height="2" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "beret":
       return (
         <>
-          <rect x="3" y="5" width="10" height="5" fill="#b42846" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="3" width="2" height="2" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="3" y="5" width="10" height="5" fill="#28447c" stroke="#201c28" strokeWidth="1" />
+          <rect x="7" y="3" width="2" height="2" fill="#7c5838" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "headband-ears":
       return (
         <>
-          <rect x="2" y="3" width="3" height="4" fill="#ffe0a3" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="11" y="3" width="3" height="4" fill="#ffe0a3" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="4" y="7" width="8" height="2" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="2" y="3" width="3" height="4" fill="#e8d098" stroke="#201c28" strokeWidth="1" />
+          <rect x="11" y="3" width="3" height="4" fill="#e8d098" stroke="#201c28" strokeWidth="1" />
+          <rect x="4" y="7" width="8" height="2" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "party-cone":
       return (
         <>
-          <rect x="6" y="2" width="4" height="10" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="5" width="1" height="1" fill="#ff4d8d" />
+          <rect x="6" y="2" width="4" height="10" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
+          <rect x="7" y="5" width="1" height="1" fill="#4070b8" />
         </>
       );
     case "chef-cloche":
       return (
         <>
-          <rect x="3" y="5" width="10" height="6" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="3" width="2" height="2" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="3" y="5" width="10" height="6" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
+          <rect x="7" y="3" width="2" height="2" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "crown-crumb":
       return (
         <>
-          <rect x="2" y="6" width="12" height="5" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="3" width="2" height="4" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="2" width="2" height="5" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="11" y="3" width="2" height="4" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="2" y="6" width="12" height="5" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
+          <rect x="3" y="3" width="2" height="4" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
+          <rect x="7" y="2" width="2" height="5" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
+          <rect x="11" y="3" width="2" height="4" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "sleep-mask":
       return (
         <>
-          <rect x="2" y="6" width="12" height="4" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="4" y="7" width="3" height="2" fill="#2a1b2e" />
-          <rect x="9" y="7" width="3" height="2" fill="#2a1b2e" />
+          <rect x="2" y="6" width="12" height="4" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
+          <rect x="4" y="7" width="3" height="2" fill="#201c28" />
+          <rect x="9" y="7" width="3" height="2" fill="#201c28" />
         </>
       );
     case "pixel-shades":
       return (
         <>
-          <rect x="1" y="6" width="6" height="4" fill="#2a1b2e" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="6" height="4" fill="#2a1b2e" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="1" y="6" width="6" height="4" fill="#201c28" stroke="#201c28" strokeWidth="1" />
+          <rect x="9" y="6" width="6" height="4" fill="#201c28" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "safety-goggles":
       return (
         <>
-          <rect x="2" y="6" width="5" height="4" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="5" height="4" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="2" y="6" width="5" height="4" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
+          <rect x="9" y="6" width="5" height="4" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "visor-tint":
       return (
         <>
-          <rect x="1" y="6" width="14" height="4" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="1" y="6" width="14" height="4" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "heart-frames":
       return (
         <>
-          <rect x="1" y="6" width="6" height="4" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="6" height="4" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "earmuffs":
-      return (
-        <>
-          <rect x="1" y="5" width="3" height="6" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="12" y="5" width="3" height="6" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="1" y="6" width="6" height="4" fill="#4070b8" stroke="#201c28" strokeWidth="1" />
+          <rect x="9" y="6" width="6" height="4" fill="#4070b8" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "gold-monocle":
       return (
         <>
-          <rect x="8" y="5" width="5" height="5" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
+          <rect x="8" y="5" width="5" height="5" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "aviators":
       return (
         <>
-          <rect x="1" y="6" width="6" height="4" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="6" height="4" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "sprinkle-mark":
-      return (
-        <>
-          <rect x="5" y="6" width="2" height="2" fill="#ff4d8d" />
-          <rect x="8" y="5" width="2" height="2" fill="#2ec4ff" />
-          <rect x="9" y="8" width="2" height="2" fill="#ffc82c" />
-        </>
-      );
-    case "star-stamp":
-      return (
-        <>
-          <rect x="7" y="4" width="2" height="8" fill="#2ec4ff" />
-          <rect x="4" y="7" width="8" height="2" fill="#2ec4ff" />
-        </>
-      );
-    case "whisk-tattoo":
-      return (
-        <>
-          <rect x="7" y="3" width="2" height="8" fill="#ffc82c" />
-          <rect x="5" y="4" width="6" height="1" fill="#ffc82c" />
-        </>
-      );
-    case "controller-tattoo":
-      return (
-        <>
-          <rect x="4" y="6" width="8" height="4" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "doughnut-crest":
-      return (
-        <>
-          <rect x="5" y="5" width="6" height="6" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="7" width="2" height="2" fill="#fff7ea" />
-        </>
-      );
-    case "arcade-cuff":
-      return (
-        <>
-          <rect x="2" y="7" width="12" height="3" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "rolling-pin-sleeve":
-      return (
-        <>
-          <rect x="6" y="2" width="4" height="12" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="5" y="2" width="6" height="2" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "frosting-sleeve":
-      return (
-        <>
-          <rect x="5" y="2" width="6" height="12" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="5" width="2" height="2" fill="#2ec4ff" />
+          <rect x="1" y="6" width="6" height="4" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
+          <rect x="9" y="6" width="6" height="4" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
     case "recipe-book":

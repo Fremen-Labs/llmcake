@@ -151,7 +151,8 @@ function slotLabel(item) {
     clothing: 'Outfit',
     bottoms: 'Bottoms',
     neck_tattoo: 'Tattoo',
-    held_prop: 'Held Prop',
+    held_prop: 'Right Hand',
+    held_prop_left: 'Left Hand',
   }
   return slot && labels[slot] ? labels[slot] : ''
 }

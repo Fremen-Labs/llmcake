@@ -31,7 +31,7 @@ func TestGearCatalogHasNoOwnership(t *testing.T) {
 	if bytes.Contains(body, []byte(`"owned"`)) || bytes.Contains(body, []byte(`"equipped"`)) {
 		t.Fatalf("catalog leaked ownership: %s", body)
 	}
-	if !bytes.Contains(body, []byte(`"slot_items"`)) || !bytes.Contains(body, []byte(`"sparkle-tattoo"`)) {
+	if !bytes.Contains(body, []byte(`"slot_items"`)) || !bytes.Contains(body, []byte(`"ball-cap"`)) {
 		t.Fatalf("catalog missing items: %s", body)
 	}
 }
@@ -43,7 +43,10 @@ func TestAvatarOptionsOmitUnowned(t *testing.T) {
 	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
 		t.Fatal("seed")
 	}
-	buy, err := http.Post(ts.URL+"/v1/gear/sparkle-tattoo", "application/json", strings.NewReader(`{"equip":true}`))
+	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
+		t.Fatal("second seed")
+	}
+	buy, err := http.Post(ts.URL+"/v1/gear/ball-cap", "application/json", strings.NewReader(`{"equip":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +63,7 @@ func TestAvatarOptionsOmitUnowned(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&opt); err != nil {
 		t.Fatal(err)
 	}
-	if len(opt.Items["neck_tattoo"]) != 1 || opt.Items["neck_tattoo"][0] != "sparkle-tattoo" {
+	if len(opt.Items["hair"]) != 1 || opt.Items["hair"][0] != "ball-cap" {
 		t.Fatalf("%+v", opt.Items)
 	}
 	if len(opt.Items["bottoms"]) != 0 {
@@ -383,7 +386,10 @@ func TestAvatarStateAndSpritePNG(t *testing.T) {
 		t.Fatalf("patch state %+v", patched)
 	}
 
-	buy, err := http.Post(ts.URL+"/v1/gear/sparkle-tattoo", "application/json", strings.NewReader(`{"equip":true}`))
+	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
+		t.Fatal("second seed")
+	}
+	buy, err := http.Post(ts.URL+"/v1/gear/ball-cap", "application/json", strings.NewReader(`{"equip":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,8 +406,8 @@ func TestAvatarStateAndSpritePNG(t *testing.T) {
 		t.Fatal(err)
 	}
 	afterGear.Body.Close()
-	chip := worn.EquippedItems["neck_tattoo"]
-	if chip.SKU != "sparkle-tattoo" || chip.Slot != "neck_tattoo" || chip.Label == "" || chip.ID != "sparkle-tattoo" {
+	chip := worn.EquippedItems["hair"]
+	if chip.SKU != "ball-cap" || chip.Slot != "hair" || chip.Label == "" || chip.ID != "ball-cap" {
 		t.Fatalf("equipped %+v", worn.EquippedItems)
 	}
 }
@@ -545,7 +551,10 @@ func TestAvatarSVGHeadersAndPatch(t *testing.T) {
 	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
 		t.Fatal("seed")
 	}
-	buy, err := http.Post(ts.URL+"/v1/gear/sparkle-tattoo", "application/json", strings.NewReader(`{"equip":true}`))
+	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
+		t.Fatal("second seed")
+	}
+	buy, err := http.Post(ts.URL+"/v1/gear/ball-cap", "application/json", strings.NewReader(`{"equip":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -579,7 +588,7 @@ func TestAvatarSVGHeadersAndPatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	optResp.Body.Close()
-	opt.Avatar.EquippedItems.NeckTattoo = "sparkle-tattoo"
+	opt.Avatar.EquippedItems.Hair = "ball-cap"
 	payload, err := json.Marshal(opt.Avatar)
 	if err != nil {
 		t.Fatal(err)
@@ -790,8 +799,8 @@ func TestGearAndTreatPurchasesRespectExpansionSpend(t *testing.T) {
 	if code := post("/v1/gear/treat", `{"treat_id":"frosting-refill"}`); code != http.StatusPaymentRequired {
 		t.Fatalf("frosting-refill treat with wallet 0: status %d, want 402", code)
 	}
-	if code := post("/v1/gear/buy", `{"item_id":"sparkle-tattoo"}`); code != http.StatusUnprocessableEntity {
-		t.Fatalf("sparkle-tattoo purchase with wallet 0: status %d, want 422", code)
+	if code := post("/v1/gear/buy", `{"item_id":"ball-cap"}`); code != http.StatusUnprocessableEntity {
+		t.Fatalf("ball-cap purchase with wallet 0: status %d, want 422", code)
 	}
 	if got := balance(); got != 0 {
 		t.Fatalf("wallet after rejected purchases = %d, want 0", got)
@@ -812,7 +821,7 @@ func TestAvatarStateEquippedItemsFollowGearState(t *testing.T) {
 	ts := httptest.NewServer(New(eng, "", nil).Handler())
 	defer ts.Close()
 
-	for _, id := range []string{"sparkle-tattoo", "chef-hat"} {
+	for _, id := range []string{"coffee_mediumroast", "chef-hat"} {
 		resp, err := http.Post(ts.URL+"/v1/gear/"+id, "application/json", bytes.NewReader([]byte(`{"equip":true}`)))
 		if err != nil {
 			t.Fatal(err)
@@ -829,8 +838,8 @@ func TestAvatarStateEquippedItemsFollowGearState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Equipped["sparkle-tattoo"] || !st.Equipped["chef-hat"] {
-		t.Fatalf("gear state should keep tattoo and hat equipped: %+v", st.Equipped)
+	if !st.Equipped["coffee_mediumroast"] || !st.Equipped["chef-hat"] {
+		t.Fatalf("gear state should keep hat and held prop equipped: %+v", st.Equipped)
 	}
 	av := gear.ResolveAvatar(home, st)
 	av.EquippedItems.Hair = ""
@@ -854,7 +863,7 @@ func TestAvatarStateEquippedItemsFollowGearState(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"neck_tattoo": "sparkle-tattoo", "hair": "chef-hat"}
+	want := map[string]string{"held_prop": "coffee_mediumroast", "hair": "chef-hat"}
 	for slot, id := range want {
 		chip := got.EquippedItems[slot]
 		if chip.ID != id || chip.SKU != id || chip.Label == "" {

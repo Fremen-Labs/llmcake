@@ -115,11 +115,12 @@ const stripStyle = computed(() => {
   const src = props.currentSprite
     ? `url(${currentSpriteUrl(action)})`
     : `url(/v1/avatar/sprites/${props.character}/${action}.png?v=${props.cacheKey})`
-  if (idleHolding.value || reducedMotion()) {
+  if (idleHolding.value || reducedMotion() || frames < 2) {
     return {
       width: `${frames * 100}%`,
       backgroundImage: src,
       animation: 'none',
+      '--sprite-frames': String(frames),
     }
   }
   const loop = hovering.value && hasSprite(clip.value)
@@ -128,7 +129,8 @@ const stripStyle = computed(() => {
   return {
     width: `${frames * 100}%`,
     backgroundImage: src,
-    animation: `agent-avatar-play ${spec.value.duration_ms}ms steps(${frames}) ${loop} both`,
+    animation: `agent-avatar-play ${spec.value.duration_ms}ms steps(${frames}, jump-none) ${loop} both`,
+    '--sprite-frames': String(frames),
   }
 })
 
@@ -365,7 +367,7 @@ watch(
       :class="{ pulse: shadowClips[clip] }"
     />
     <div
-      :key="`${character}-${clip}-${playKey}`"
+      :key="isCssMove(clip) ? `${character}-${clip}-${playKey}` : `${character}-${clip}`"
       class="agent-avatar-motion"
       :class="isCssMove(clip) ? `agent-avatar-move-${clip}` : ''"
     >

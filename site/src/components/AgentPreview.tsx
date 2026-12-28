@@ -3,19 +3,20 @@ import type { FurniturePiece, GearItem } from "@/adapters/api";
 import { overlaysFromManifest } from "@/assets/gear/catalog";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { RoomFurniture } from "@/components/RoomFurniture";
+import { StageViewport } from "@/components/StageViewport";
 import { ThemedSelect } from "@/components/ThemedSelect";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
 import { equippedFurniture, furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
+import { stageFocus } from "@/domain/stageView";
 
 const SELECT_CLASS =
   "voxel-press w-full rounded-[14px] border-[2.5px] border-cocoa bg-white px-2 py-1 shadow-toy-sm";
 
 const WARDROBE_CATEGORIES = [
-  { id: "tattoos", label: "Tattoos" },
   { id: "outfits_hats", label: "Hats" },
-  { id: "desk_objects", label: "Desk objects" },
-  { id: "hobbies", label: "Hobbies" },
+  { id: "desk_objects", label: "Right hand" },
+  { id: "hobbies", label: "Left hand" },
 ] as const;
 
 function pickExclusive(
@@ -197,28 +198,35 @@ export function AgentPreview() {
         className={`avatar-stage mb-4${plateSrc ? " staged" : ""}${avatarStage === "bedroom" ? " bedroom" : ""}${avatarStage === "bathroom" ? " bathroom" : ""}${avatarStage === "kitchen" ? " kitchen" : ""}${avatarStage === "living_room" ? " living-room" : ""}`}
         style={stageAvatarStyle(avatarLayouts[avatarStage], avatarStage)}
       >
-        {plateSrc ? (
-          <img alt="" className="avatar-stage-plate" data-testid="avatar-stage-plate" src={plateSrc} />
-        ) : null}
-        {plateSrc ? <RoomFurniture pieces={roomPieces} room={avatarStage} /> : null}
-        {plateSrc ? null : <div className="voxel-contact" aria-hidden="true" />}
-        {online && avatarCharacter ? (
-          <AgentAvatar
-            anchorOffsets={currentAvatar?.anchor_offsets}
-            animations={currentAvatar?.animations}
-            bounds={currentAvatar?.bounds}
-            boundsSource={currentAvatar?.bounds_source}
-            cacheKey={avatarKey}
-            celebrateToken={confettiKey}
-            character={avatarCharacter}
-            className="agent-avatar-sprite mx-auto h-72 w-72 sm:h-80 sm:w-80"
-            equippedIds={equippedIds}
-            gearItems={gearItems}
-            treatIds={treatIds}
-          />
-        ) : (
-          <p className="relative z-[1] mb-6 font-display text-sm font-bold">Avatar offline</p>
-        )}
+        <StageViewport
+          active={Boolean(plateSrc)}
+          focusX={stageFocus(avatarLayouts[avatarStage]).x}
+          focusY={stageFocus(avatarLayouts[avatarStage]).y}
+          resetKey={avatarStage}
+        >
+          {plateSrc ? (
+            <img alt="" className="avatar-stage-plate" data-testid="avatar-stage-plate" src={plateSrc} />
+          ) : null}
+          {plateSrc ? <RoomFurniture pieces={roomPieces} room={avatarStage} /> : null}
+          {plateSrc ? null : <div className="voxel-contact" aria-hidden="true" />}
+          {online && avatarCharacter ? (
+            <AgentAvatar
+              anchorOffsets={currentAvatar?.anchor_offsets}
+              animations={currentAvatar?.animations}
+              bounds={currentAvatar?.bounds}
+              boundsSource={currentAvatar?.bounds_source}
+              cacheKey={avatarKey}
+              celebrateToken={confettiKey}
+              character={avatarCharacter}
+              className="agent-avatar-sprite mx-auto h-72 w-72 sm:h-80 sm:w-80"
+              equippedIds={equippedIds}
+              gearItems={gearItems}
+              treatIds={treatIds}
+            />
+          ) : (
+            <p className="relative z-[1] mb-6 font-display text-sm font-bold">Avatar offline</p>
+          )}
+        </StageViewport>
       </div>
 
       {online ? (
