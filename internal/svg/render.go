@@ -73,7 +73,6 @@ func palette(c catalog.Cake) map[byte]string {
 		fillKey = crumb.dark
 	}
 	return map[byte]string{
-		'o': ink,
 		'c': crumb.base,
 		'C': crumb.light,
 		'd': crumb.dark,
@@ -108,11 +107,11 @@ func details(p *board, c catalog.Cake) {
 		p.speckle(4, 4, 11, 7, c.Colors.Accent)
 	}
 	if c.Frosting == "ganache" {
+		p.set(5, 7, frost.dark)
 		p.set(5, 8, frost.dark)
-		p.set(5, 9, frost.dark)
+		p.set(8, 7, frost.dark)
 		p.set(8, 8, frost.dark)
-		p.set(8, 9, frost.dark)
-		p.set(11, 8, frost.dark)
+		p.set(11, 7, frost.dark)
 	}
 	if c.Frosting == "whipped-cream" && c.Topping != "meringue" {
 		p.set(6, 2, frost.light)
@@ -125,9 +124,9 @@ func details(p *board, c catalog.Cake) {
 		if c.Base == "fruitcake" {
 			mark = c.Colors.Accent
 		}
-		p.set(5, 9, mark)
-		p.set(8, 10, mark)
-		p.set(10, 9, mark)
+		p.set(5, 8, mark)
+		p.set(8, 9, mark)
+		p.set(10, 8, mark)
 	}
 	switch c.Topping {
 	case "fruit":
@@ -139,17 +138,16 @@ func details(p *board, c catalog.Cake) {
 		p.chunk(7, 2, accent)
 		p.chunk(10, 3, accent)
 	case "chocolate":
-		choc := rampOf("#3b2414")
-		if luma(c.Colors.Accent) < 80 {
-			choc = accent
+		choc := rampOf("#5a3424")
+		if luma(c.Colors.Crumb) > 90 {
+			choc = rampOf("#3b2414")
 		}
 		p.chunk(4, 3, choc)
 		p.chunk(7, 2, choc)
 		p.chunk(10, 3, choc)
 	case "meringue":
-		p.set(6, 2, frost.light)
-		p.set(8, 1, "#fffaf3")
-		p.set(9, 2, frost.base)
+		p.set(7, 2, paper)
+		p.set(8, 2, tone(c.Colors.Frosting, 40))
 	case "sugar-dust", "seeds":
 		p.speckle(4, 3, 11, 6, c.Colors.Accent)
 	case "syrup-shine":
@@ -160,7 +158,7 @@ func details(p *board, c catalog.Cake) {
 		p.blob(12, 8, accent)
 	}
 	if c.Frosting == "glaze" || c.Frosting == "fondant" {
-		p.set(6, 4, tone(c.Colors.Frosting, 40))
+		p.set(6, 3, tone(c.Colors.Frosting, 40))
 	}
 }
 
@@ -169,15 +167,15 @@ var (
 	round1Sprite = []string{
 		"................",
 		"................",
-		".....oooooo.....",
-		"....oFFFFFFo....",
-		"...oFFffffFFo...",
-		"...offffffffo...",
-		"...oCCCCCCCCo...",
-		"...occcccccco...",
-		"...occcccccco...",
-		"...oddddddddo...",
-		"....oooooooo....",
+		"................",
+		"......FFFF......",
+		"....FFffffFF....",
+		"...FffffffffF...",
+		"...CCCCCCCCCC...",
+		"...cccccccccc...",
+		"...cccccccccc...",
+		"...cddddddddc...",
+		"....dddddddd....",
 		"................",
 		"................",
 		"................",
@@ -186,17 +184,17 @@ var (
 	}
 	round2Sprite = []string{
 		"................",
-		".....oooooo.....",
-		"....oFFFFFFo....",
-		"...oFFffffFFo...",
-		"...offffffffo...",
-		"...oCCCCCCCCo...",
-		"...ociiiiiico...",
-		"...occcccccco...",
-		"...ociiiiiico...",
-		"...occcccccco...",
-		"...oddddddddo...",
-		"....oooooooo....",
+		"................",
+		"......FFFF......",
+		"....FFffffFF....",
+		"...FffffffffF...",
+		"...CCCCCCCCCC...",
+		"...cciiiiiicc...",
+		"...cccccccccc...",
+		"...cciiiiiicc...",
+		"...cccccccccc...",
+		"...cddddddddc...",
+		"....dddddddd....",
 		"................",
 		"................",
 		"................",
@@ -204,35 +202,35 @@ var (
 	}
 	round3Sprite = []string{
 		"................",
-		".....oooooo.....",
-		"....oFFFFFFo....",
-		"...oFFffffFFo...",
-		"...offffffffo...",
-		"...oCCCCCCCCo...",
-		"...ociiiiiico...",
-		"...occcccccco...",
-		"...ociiiiiico...",
-		"...occcccccco...",
-		"...ociiiiiico...",
-		"...oddddddddo...",
-		"....oooooooo....",
+		"......FFFF......",
+		"....FFffffFF....",
+		"...FffffffffF...",
+		"...CCCCCCCCCC...",
+		"...cciiiiiicc...",
+		"...cccccccccc...",
+		"...cciiiiiicc...",
+		"...cccccccccc...",
+		"...cciiiiiicc...",
+		"...cccccccccc...",
+		"...cddddddddc...",
+		"....dddddddd....",
 		"................",
 		"................",
 		"................",
 	}
 	alaskaSprite = []string{
 		"................",
-		"......oooo......",
-		"....ooFFFFoo....",
-		"...oFFffffFFo...",
-		"..oFffffffffFo..",
-		"..offffffffffo..",
-		"..oFffffffffFo..",
-		"...offffffffo...",
-		"...oCCCCCCCCo...",
-		"...occcccccco...",
-		"....oddddddo....",
-		".....oooooo.....",
+		".......aa.......",
+		".....aaFFaa.....",
+		"....aFwwwwFa....",
+		"...FFwwwwwwFF...",
+		"...FwwwwwwwwF...",
+		"...FffffffffF...",
+		"....ffffffff....",
+		"....CCCCCCCC....",
+		".....cccccc.....",
+		"......dddd......",
+		"................",
 		"................",
 		"................",
 		"................",
@@ -241,16 +239,16 @@ var (
 	squareSprite = []string{
 		"................",
 		"................",
-		"...oooooooooo...",
-		"..oFFFFFFFFFFo..",
-		"..oFffffffffFo..",
-		"..offffffffffo..",
-		"..oCCCCCCCCCCo..",
-		"..ociiiiiiiiCo..",
-		"..occcccccccdo..",
-		"..occcccccccdo..",
-		"..oddddddddddo..",
-		"...oooooooooo...",
+		"................",
+		"...FFFFFFFFFF...",
+		"...FffffffffF...",
+		"...ffffffffff...",
+		"...CCCCCCCCCC...",
+		"...cciiiiiicc...",
+		"...cccccccccd...",
+		"...cccccccccd...",
+		"...dddddddddd...",
+		"................",
 		"................",
 		"................",
 		"................",
@@ -259,16 +257,16 @@ var (
 	loafSprite = []string{
 		"................",
 		"................",
-		"....oooooooo....",
-		"...oFFFFFFFFFo..",
-		"..oFFffffffFFo..",
-		".oFffffffffffFo.",
-		".oCCCCCCCCCCCCo.",
-		".occcccccccccdo.",
-		".occcccccccccdo.",
-		".occcccccccccdo.",
-		".oddddddddddddo.",
-		"..oooooooooooo..",
+		"................",
+		".....FFFFFF.....",
+		"...FFffffffFF...",
+		"..FFffffffffFF..",
+		"..CCCCCCCCCCCC..",
+		"..cccccccccccd..",
+		"..cccccccccccd..",
+		"..cccccccccccd..",
+		"..dddddddddddd..",
+		"................",
 		"................",
 		"................",
 		"................",
@@ -278,13 +276,13 @@ var (
 		"................",
 		"................",
 		"................",
-		"....oooooooooo..",
-		"..ooCCCCCCCCCCo.",
-		".oCCciiiiiiccdo.",
-		".oCcifiiiiiccdo.",
-		".oCCciiiiiiccdo.",
-		"..ooCCCCCCCCCCo.",
-		"....oooooooooo..",
+		"....CCCCCCCC....",
+		"..CCiiiiiiiCC...",
+		".CifcccccciCd...",
+		".CifcccccciCd...",
+		"..CCiiiiiiiCC...",
+		"....CCCCCCCC....",
+		"................",
 		"................",
 		"................",
 		"................",
@@ -295,16 +293,16 @@ var (
 	ringSprite = []string{
 		"................",
 		"................",
-		".....oooooo.....",
-		"...ooCCCCCCoo...",
-		"..oCCccccccCCo..",
-		".oCcccoooocccCo.",
-		".occcco..occcco.",
-		".occcco..occcco.",
-		".oCcccoooocccCo.",
-		"..oCCccccccCCo..",
-		"...ooddddddoo...",
-		".....oooooo.....",
+		"................",
+		".....CCCCCC.....",
+		"...CCccccccCC...",
+		"..CcccCCCCcccC..",
+		"..cccCC..CCccc..",
+		"..cccCC..CCccc..",
+		"..CcccCCCCcccC..",
+		"...CCccccccCC...",
+		".....dddddd.....",
+		"................",
 		"................",
 		"................",
 		"................",

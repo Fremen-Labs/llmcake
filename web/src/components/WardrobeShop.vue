@@ -95,6 +95,22 @@ function setView(next) {
   }
 }
 
+function previewNode(node) {
+  return node && typeof node.closest === 'function' ? node : null
+}
+
+function onCardLeave(event) {
+  const next = previewNode(event.relatedTarget)
+  // The dock covers the card under the cursor; leaving onto it must not clear the try-on.
+  if (next && (next.closest('.tryon-dock') || next.closest('.shop-card'))) return
+  emit('preview', null)
+}
+
+function onCardFocusOut(event) {
+  if (event.currentTarget.matches(':hover')) return
+  onCardLeave(event)
+}
+
 watch(() => props.requestedCategory, (next) => {
   if (next && categories.some((cat) => cat.id === next)) activeCategory.value = next
 }, { immediate: true })
@@ -475,9 +491,9 @@ function primaryButtonText(item) {
         ]"
         tabindex="0"
         @focusin="emit('preview', item)"
-        @focusout="emit('preview', null)"
+        @focusout="onCardFocusOut"
         @mouseenter="emit('preview', item)"
-        @mouseleave="emit('preview', null)"
+        @mouseleave="onCardLeave"
       >
         <div
           class="wardrobe-art-frame"

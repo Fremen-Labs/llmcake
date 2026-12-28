@@ -746,6 +746,12 @@ function onPreviewItem(item) {
   previewItem.value = item || null
 }
 
+function onTryonLeave(event) {
+  const next = event.relatedTarget
+  if (next && typeof next.closest === 'function' && (next.closest('.shop-card') || next.closest('.tryon-dock'))) return
+  previewItem.value = null
+}
+
 function onQuery(next) {
   query.value = next
   writeQuery(next)
@@ -1289,6 +1295,7 @@ onUnmounted(() => {
           :focus-x="benchFocus.x"
           :focus-y="benchFocus.y"
           :reset-key="benchRoom"
+          @mouseleave="onTryonLeave"
         >
           <img
             v-if="avatarStageSrc"
