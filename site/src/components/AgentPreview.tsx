@@ -3,6 +3,7 @@ import type { FurniturePiece, GearItem } from "@/adapters/api";
 import { overlaysFromManifest } from "@/assets/gear/catalog";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { RoomFurniture } from "@/components/RoomFurniture";
+import { ThemedSelect } from "@/components/ThemedSelect";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
 import { equippedFurniture, furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
@@ -225,18 +226,12 @@ export function AgentPreview() {
           {avatarCharacters.length ? (
             <label className="flex flex-col gap-1 text-sm font-bold">
               Character
-              <select
-                className="voxel-press rounded-[14px] border-[2.5px] border-cocoa bg-white px-2 py-1 shadow-toy-sm"
-                data-testid="avatar-character"
+              <ThemedSelect
+                testId="avatar-character"
                 value={avatarCharacter}
-                onChange={(event) => pickCharacter(event.target.value)}
-              >
-                {avatarCharacters.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.display_name}
-                  </option>
-                ))}
-              </select>
+                options={avatarCharacters.map((row) => ({ value: row.id, label: row.display_name }))}
+                onChange={(next) => pickCharacter(next)}
+              />
             </label>
           ) : null}
           <a
@@ -318,37 +313,23 @@ export function AgentPreview() {
           return (
             <label key={category.id} className="flex flex-col gap-1 text-sm font-bold">
               {category.label}
-              <select
-                className={SELECT_CLASS}
-                data-testid={`avatar-${category.id}-pick`}
+              <ThemedSelect
+                testId={`avatar-${category.id}-pick`}
                 value={shownPick(category.id, current?.id ?? "")}
-                onChange={(event) => choose(category.id, event.target.value, current)}
-              >
-                <option value="">None</option>
-                {choices.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+                options={[{ value: "", label: "None" }, ...choices.map((item) => ({ value: item.id, label: item.name }))]}
+                onChange={(next) => choose(category.id, next, current)}
+              />
             </label>
           );
         })}
         <label className="flex flex-col gap-1 text-sm font-bold">
           Room
-          <select
-            className={SELECT_CLASS}
-            data-testid="avatar-stage-pick"
+          <ThemedSelect
+            testId="avatar-stage-pick"
             value={shownPick("rooms", currentRoom?.id ?? "none")}
-            onChange={(event) => choose("rooms", event.target.value === "none" ? "" : event.target.value, currentRoom, "none")}
-          >
-            <option value="none">Plain</option>
-            {ownedRooms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+            options={[{ value: "none", label: "Plain" }, ...ownedRooms.map((item) => ({ value: item.id, label: item.name }))]}
+            onChange={(next) => choose("rooms", next === "none" ? "" : next, currentRoom, "none")}
+          />
         </label>
         {avatarStage && avatarStage !== "none" ? (
           <FurnitureMenu

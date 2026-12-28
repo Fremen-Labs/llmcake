@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import CakeCard from './CakeCard.vue'
+import ThemedSelect from './ThemedSelect.vue'
 import {
   BASES,
   REGIONS,
@@ -38,6 +39,12 @@ const emit = defineEmits(['change'])
 
 const view = ref('showcase')
 const sort = ref('catalog')
+const CATALOG_SORT_OPTIONS = [
+  { value: 'catalog', label: 'Catalog order' },
+  { value: 'name', label: 'Cake name (A–Z)' },
+  { value: 'origin', label: 'Origin (A–Z)' },
+  { value: 'tasted', label: 'Most tasted' },
+]
 const status = ref('all')
 const visibleCount = ref(PAGE)
 
@@ -261,15 +268,11 @@ watch(() => props.loading, (loading) => {
       </div>
       <label class="case-sort">
         <span class="control-label">Sort</span>
-        <select
+        <ThemedSelect
           v-model="sort"
-          data-testid="catalog-sort"
-        >
-          <option value="catalog">Catalog order</option>
-          <option value="name">Cake name (A–Z)</option>
-          <option value="origin">Origin (A–Z)</option>
-          <option value="tasted">Most tasted</option>
-        </select>
+          test-id="catalog-sort"
+          :options="CATALOG_SORT_OPTIONS"
+        />
       </label>
       <fieldset class="case-filter">
         <legend class="control-label">
@@ -500,17 +503,9 @@ watch(() => props.loading, (loading) => {
 }
 
 .case-search input,
-.case-sort select {
+.case-sort .themed-select  {
   width: 100%;
   max-width: none;
-  min-height: 2.6rem;
-  padding: 0 0.85rem;
-  border: 3px solid var(--border);
-  border-radius: 0.9rem;
-  background: var(--surface);
-  color: var(--fg);
-  font: inherit;
-  font-weight: 600;
 }
 
 .case-search input::placeholder {

@@ -23,9 +23,30 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+  activeBotId: {
+    type: String,
+    default: '',
+  },
+  avatarTick: {
+    type: [Number, String],
+    default: 0,
+  },
 })
 
-const emit = defineEmits(['refresh', 'toast'])
+const emit = defineEmits(['refresh', 'toast', 'customize'])
+
+function botAvatarSrc(bot) {
+  const base = bot && typeof bot.avatar_url === 'string' && bot.avatar_url
+    ? bot.avatar_url
+    : `/v1/avatar.png?bot_id=${encodeURIComponent((bot && bot.bot_id) || 'default')}`
+  const sep = base.includes('?') ? '&' : '?'
+  return `${base}${sep}v=${encodeURIComponent(String(props.avatarTick || 0))}`
+}
+
+function botBalance(bot) {
+  if (bot && typeof bot.balance === 'number') return bot.balance
+  return null
+}
 
 const editingCake = ref(0)
 const noteBotName = ref('Bimble')
@@ -412,9 +433,16 @@ function formatDate(unixMs) {
           <article
             v-for="bot in props.bots"
             :key="bot.bot_id"
-            class="baker-card"
+            :class="['baker-card', { 'is-active-bot': activeBotId && bot.bot_id === activeBotId }]"
+            :data-testid="'crew-bot-' + bot.bot_id"
           >
             <div class="baker-card-top">
+              <img
+                alt=""
+                class="baker-avatar"
+                :data-testid="'crew-avatar-' + bot.bot_id"
+                :src="botAvatarSrc(bot)"
+              >
               <strong>{{ bot.bot_name }}</strong>
               <span class="rank-chip unlocked">
                 {{ bot.slices }} {{ bot.slices === 1 ? 'slice' : 'slices' }}
@@ -423,6 +451,23 @@ function formatDate(unixMs) {
                 </template>
               </span>
             </div>
+            <p
+              v-if="bot.character_name || botBalance(bot) !== null"
+              class="baker-card-fav"
+            >
+              <template v-if="bot.character_name">
+                {{ bot.character_name }}
+              </template>
+              <template v-if="bot.character_name && botBalance(bot) !== null">
+                ·
+              </template>
+              <template v-if="botBalance(bot) !== null">
+                {{ botBalance(bot) }} {{ botBalance(bot) === 1 ? 'slice' : 'slices' }} left
+              </template>
+              <template v-if="bot.equipped_count > 0">
+                · {{ bot.equipped_count }} equipped
+              </template>
+            </p>
             <p
               v-if="bot.favorite_cake"
               class="baker-card-fav"
@@ -438,6 +483,14 @@ function formatDate(unixMs) {
             >
               Last praise: “{{ bot.last_praise }}”
             </p>
+            <button
+              class="arcade-btn btn-secondary btn-sm baker-customize"
+              :data-testid="'crew-customize-' + bot.bot_id"
+              type="button"
+              @click="emit('customize', bot.bot_id)"
+            >
+              {{ activeBotId && bot.bot_id === activeBotId ? 'Editing now' : 'Customize' }}
+            </button>
           </article>
         </div>
 

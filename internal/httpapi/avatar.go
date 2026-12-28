@@ -30,12 +30,16 @@ func (s *Server) avatarOptions(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
 		return
 	}
-	st, slices, err := s.gearStateAndSlices(r)
+	botID, explicitName := requestBotIdentity(r, nil)
+	st, slices, botName, err := s.gearStateAndSlicesForBot(r, botID, explicitName)
 	if err != nil {
 		s.claimErr(w, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, gear.OptionsFor(s.backend.Home(), st, slices), "")
+	opts := gear.OptionsForBot(s.backend.Home(), botID, st, slices)
+	opts.BotID = botID
+	opts.BotName = botName
+	s.writeJSON(w, http.StatusOK, opts, "")
 }
 
 func (s *Server) avatarSVG(w http.ResponseWriter, r *http.Request) {
@@ -51,12 +55,13 @@ func (s *Server) avatarPNG(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
 		return
 	}
-	st, err := gear.Load(s.backend.Home())
+	botID, _ := requestBotIdentity(r, nil)
+	st, err := gear.LoadForBot(s.backend.Home(), botID)
 	if err != nil {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
-	av := gear.ResolveAvatar(s.backend.Home(), st)
+	av := gear.ResolveAvatarForBot(s.backend.Home(), botID, st)
 	body := avatarPortrait(av.Character)
 	if len(body) == 0 {
 		s.writeAvatarSVG(w, r)
@@ -165,12 +170,13 @@ func knownPortrait(id string) bool {
 }
 
 func (s *Server) writeAvatarSVG(w http.ResponseWriter, r *http.Request) {
-	st, err := gear.Load(s.backend.Home())
+	botID, _ := requestBotIdentity(r, nil)
+	st, err := gear.LoadForBot(s.backend.Home(), botID)
 	if err != nil {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
-	body, err := svg.RenderAvatar(gear.ResolveAvatar(s.backend.Home(), st))
+	body, err := svg.RenderAvatar(gear.ResolveAvatarForBot(s.backend.Home(), botID, st))
 	if err != nil {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
@@ -213,36 +219,43 @@ func (s *Server) avatarPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
-	var req gear.AvatarPatch
+	var req struct {
+		gear.AvatarPatch
+		BotID   string `json:"bot_id"`
+		BotName string `json:"bot_name"`
+	}
 	if err := dec.Decode(&req); err != nil || dec.More() {
 		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
 		return
 	}
-	saved, err := gear.ApplyAvatarPatch(r.Context(), s.backend.Home(), req, func() (int, error) {
+	botID, _ := requestBotIdentity(r, body)
+	saved, err := gear.ApplyAvatarPatchForBot(r.Context(), s.backend.Home(), botID, req.AvatarPatch, func() (int, error) {
 		list, err := s.backend.List(r.Context())
 		if err != nil {
 			return 0, err
 		}
-		return len(list.Records), nil
+		return len(recordsForBot(list.Records, botID)), nil
 	})
 	if err != nil {
 		s.avatarErr(w, err)
 		return
 	}
-	s.broker.publish(liveEvent{Kind: "gear"})
+	s.broker.publish(liveEvent{Kind: "gear", BotID: botID})
 	s.writeJSON(w, http.StatusOK, saved, "")
 }
 
-func (s *Server) gearStateAndSlices(r *http.Request) (gear.State, int, error) {
-	st, err := gear.Load(s.backend.Home())
+func (s *Server) gearStateAndSlicesForBot(r *http.Request, botID, explicitName string) (gear.State, int, string, error) {
+	botID = gear.NormalizeBotID(botID)
+	st, err := gear.LoadForBot(s.backend.Home(), botID)
 	if err != nil {
-		return gear.State{}, 0, err
+		return gear.State{}, 0, "", err
 	}
 	list, err := s.backend.List(r.Context())
 	if err != nil {
-		return gear.State{}, 0, err
+		return gear.State{}, 0, "", err
 	}
-	return st, len(list.Records), nil
+	botRecs := recordsForBot(list.Records, botID)
+	return st, len(botRecs), resolveBotDisplayName(list.Records, botID, explicitName), nil
 }
 
 func (s *Server) avatarErr(w http.ResponseWriter, err error) {

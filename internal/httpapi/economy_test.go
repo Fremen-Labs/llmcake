@@ -72,8 +72,8 @@ func TestEquipSpendsAndRankLock(t *testing.T) {
 	if err := json.Unmarshal(first.Body, &claim); err != nil {
 		t.Fatal(err)
 	}
-	// ball-cap costs 2 slices; balance is 1
-	poor := postPath(t, ts.URL+"/v1/gear/ball-cap", `{"equip":true}`)
+	// sprinkle-mark costs 2 slices; balance is 1
+	poor := postPath(t, ts.URL+"/v1/gear/sprinkle-mark", `{"equip":true}`)
 	if poor.StatusCode != 422 || !bytes.Contains(poor.Body, []byte(`"insufficient"`)) {
 		t.Fatalf("poor %d %s", poor.StatusCode, poor.Body)
 	}
@@ -85,7 +85,7 @@ func TestEquipSpendsAndRankLock(t *testing.T) {
 	if post(t, ts.URL, `{"feedback":"thank you"}`).StatusCode != 201 {
 		t.Fatal("second award")
 	}
-	bought := postPath(t, ts.URL+"/v1/gear/ball-cap", `{"equip":true}`)
+	bought := postPath(t, ts.URL+"/v1/gear/sprinkle-mark", `{"equip":true}`)
 	if bought.StatusCode != 201 {
 		t.Fatalf("buy %d %s", bought.StatusCode, bought.Body)
 	}
@@ -195,4 +195,53 @@ func postPath(t *testing.T, url, body string) roundTrip {
 		t.Fatal(err)
 	}
 	return roundTrip{StatusCode: resp.StatusCode, Body: buf}
+}
+
+func TestPerBotHTTPWalletAvatarAndBuyWithoutEquip(t *testing.T) {
+	eng := stubEngine(t)
+	ts := httptest.NewServer(New(eng, "", ioDiscard()).Handler())
+	t.Cleanup(ts.Close)
+
+	for i := 0; i < 4; i++ {
+		if r := post(t, ts.URL, `{"feedback":"thank you"}`); r.StatusCode != 201 {
+			t.Fatalf("default claim %d: %d %s", i, r.StatusCode, r.Body)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		if r := post(t, ts.URL, `{"feedback":"great work","bot_id":"llmcake","bot_name":"llmcake"}`); r.StatusCode != 201 {
+			t.Fatalf("llmcake claim %d: %d %s", i, r.StatusCode, r.Body)
+		}
+	}
+
+	defBal := getJSON(t, ts.URL+"/v1/balance")
+	if !bytes.Contains(defBal.Body, []byte(`"slices":4`)) || !bytes.Contains(defBal.Body, []byte(`"balance":4`)) {
+		t.Fatalf("default balance: %s", defBal.Body)
+	}
+	botBal := getJSON(t, ts.URL+"/v1/balance?bot_id=llmcake")
+	if !bytes.Contains(botBal.Body, []byte(`"bot_id":"llmcake"`)) || !bytes.Contains(botBal.Body, []byte(`"slices":2`)) || !bytes.Contains(botBal.Body, []byte(`"balance":2`)) {
+		t.Fatalf("llmcake balance: %s", botBal.Body)
+	}
+
+	over := postPath(t, ts.URL+"/v1/gear/desk-plant?bot_id=llmcake", `{"equip":true}`)
+	if over.StatusCode != 422 {
+		t.Fatalf("llmcake overspend: status %d %s", over.StatusCode, over.Body)
+	}
+
+	if r := postPath(t, ts.URL+"/v1/gear/ball-cap?bot_id=llmcake", `{"equip":true}`); r.StatusCode != 201 {
+		t.Fatalf("llmcake ball-cap: %d %s", r.StatusCode, r.Body)
+	}
+	noEq := postPath(t, ts.URL+"/v1/gear/round-glasses?bot_id=llmcake", `{"equip":false}`)
+	if noEq.StatusCode != 201 || !bytes.Contains(noEq.Body, []byte(`"owned":true`)) || !bytes.Contains(noEq.Body, []byte(`"equipped":false`)) {
+		t.Fatalf("llmcake buy-without-equip: %d %s", noEq.StatusCode, noEq.Body)
+	}
+
+	opts := getJSON(t, ts.URL+"/v1/avatar/options?bot_id=llmcake")
+	if !bytes.Contains(opts.Body, []byte(`"all_stages"`)) || !bytes.Contains(opts.Body, []byte(`"living_room"`)) {
+		t.Fatalf("options missing all_stages: %s", opts.Body)
+	}
+
+	bots := getJSON(t, ts.URL+"/v1/bots")
+	if !bytes.Contains(bots.Body, []byte(`"/v1/avatar.png?bot_id=llmcake"`)) {
+		t.Fatalf("bots missing per-bot avatar_url: %s", bots.Body)
+	}
 }

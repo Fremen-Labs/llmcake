@@ -14,8 +14,22 @@ import (
 	"time"
 
 	"llmcake/data"
+	"llmcake/internal/botident"
 	"llmcake/internal/jsonx"
 )
+
+// DefaultBotID is the canonical key for the primary baker (unnamed claims).
+const DefaultBotID = "default"
+
+// NormalizeBotID maps empty or "default" to DefaultBotID and slugifies any
+// other identifier via botident.Normalize.
+func NormalizeBotID(botID string) string {
+	id := botident.Normalize(botID, "").ID
+	if id == "" || id == DefaultBotID {
+		return DefaultBotID
+	}
+	return id
+}
 
 // ErrUnknown is an id not in the catalog.
 var ErrUnknown = errors.New("gear: unknown")
@@ -51,13 +65,24 @@ func (e *RankLockedError) Unwrap() error { return ErrRankLocked }
 // and writes cannot race across goroutines before hitting flock.
 var applyMu sync.Mutex
 
-type fileDoc struct {
-	V           int              `json:"v"`
-	Buys        []buy            `json:"buys"`
+type botDoc struct {
+	Buys        []buy            `json:"buys,omitempty"`
 	WishlistID  string           `json:"wishlist_id,omitempty"`
 	Treats      map[string]int64 `json:"treats,omitempty"`
 	TreatSpends int              `json:"treat_spends,omitempty"`
 	Avatar      *Avatar          `json:"avatar,omitempty"`
+}
+
+type fileDoc struct {
+	V int `json:"v"`
+	// Legacy V1 top-level fields (migrated into Bots["default"] on read).
+	Buys        []buy            `json:"buys,omitempty"`
+	WishlistID  string           `json:"wishlist_id,omitempty"`
+	Treats      map[string]int64 `json:"treats,omitempty"`
+	TreatSpends int              `json:"treat_spends,omitempty"`
+	Avatar      *Avatar          `json:"avatar,omitempty"`
+	// V2 per-bot state keyed by normalized bot_id.
+	Bots map[string]*botDoc `json:"bots,omitempty"`
 }
 
 type buy struct {
@@ -66,22 +91,52 @@ type buy struct {
 	Equipped bool   `json:"equipped"`
 }
 
-// State is the collapsed shop for one install.
+// State is the collapsed shop for one bot.
 type State struct {
-	Owned      map[string]bool
-	Equipped   map[string]bool
-	Spent      int
-	WishlistID string
-	Treats     map[string]int64
-	Avatar     *Avatar
+	Owned                 map[string]bool
+	Equipped              map[string]bool
+	Spent                 int
+	RefundedRetiredSlices int
+	WishlistID            string
+	Treats                map[string]int64
+	Avatar                *Avatar
 }
 
-// Load reads gear.json. A missing file is an empty shop.
+func (d *fileDoc) bot(botID string) *botDoc {
+	key := NormalizeBotID(botID)
+	if d.Bots == nil {
+		d.Bots = map[string]*botDoc{}
+	}
+	b, ok := d.Bots[key]
+	if !ok || b == nil {
+		b = &botDoc{}
+		d.Bots[key] = b
+	}
+	return b
+}
+
+func (d fileDoc) botRead(botID string) botDoc {
+	key := NormalizeBotID(botID)
+	if d.Bots != nil {
+		if b, ok := d.Bots[key]; ok && b != nil {
+			return *b
+		}
+	}
+	return botDoc{}
+}
+
+// Load reads gear.json for the default baker. A missing file is an empty shop.
 func Load(home string) (State, error) {
+	return LoadForBot(home, DefaultBotID)
+}
+
+// LoadForBot reads gear.json for botID. A missing file or missing bot entry is an empty shop.
+func LoadForBot(home, botID string) (State, error) {
 	st := emptyState()
 	if home == "" {
 		return st, nil
 	}
+	key := NormalizeBotID(botID)
 	root, err := os.OpenRoot(home)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -94,32 +149,44 @@ func Load(home string) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	st = collapse(doc)
+	bdoc := doc.botRead(key)
+	st = collapse(bdoc)
 	if roomFurniturePending(st) {
-		return ensureRoomFurniture(home)
+		return ensureRoomFurniture(home, key)
 	}
-	st.Avatar = avatarFromDoc(doc, home, st)
+	st.Avatar = avatarFromBotDoc(bdoc, home, key, st)
 	return st, nil
 }
 
-// Apply purchases or toggles equip. slices is the lifetime award count.
+// Apply purchases or toggles equip for the default baker. slices is the lifetime award count.
 func Apply(ctx context.Context, home, id string, equip bool, slices int) (State, error) {
-	return ApplyWithCounter(ctx, home, id, equip, func() (int, error) {
-		return slices, nil
-	})
+	return ApplyForBot(ctx, home, DefaultBotID, id, equip, slices)
 }
 
-// ApplyWithCounter purchases or toggles equip while computing the awarded slice
-// count inside the exclusive lock so concurrent purchases cannot overspend.
+// ApplyForBot purchases or toggles equip for botID. slices is that bot's lifetime award count.
+func ApplyForBot(ctx context.Context, home, botID, id string, equip bool, slices int) (State, error) {
+	return ApplyWithWalletCounterForBot(ctx, home, botID, id, equip, func() (int, error) {
+		return slices, nil
+	}, nil)
+}
+
+// ApplyWithCounter purchases or toggles equip for the default baker while computing
+// the awarded slice count inside the exclusive lock so concurrent purchases cannot overspend.
 func ApplyWithCounter(ctx context.Context, home, id string, equip bool, countSlices func() (int, error)) (State, error) {
-	return ApplyWithWalletCounter(ctx, home, id, equip, countSlices, nil)
+	return ApplyWithWalletCounterForBot(ctx, home, DefaultBotID, id, equip, countSlices, nil)
 }
 
 // ApplyWithWalletCounter is ApplyWithCounter with otherSpent reporting slices
 // already spent outside the gear ledger (for example cartridge expansions).
-// Affordability uses lifetime slices minus gear spend minus otherSpent, while
-// baker rank still uses lifetime slices.
 func ApplyWithWalletCounter(ctx context.Context, home, id string, equip bool, countSlices func() (int, error), otherSpent func() (int, error)) (State, error) {
+	return ApplyWithWalletCounterForBot(ctx, home, DefaultBotID, id, equip, countSlices, otherSpent)
+}
+
+// ApplyWithWalletCounterForBot purchases or toggles equip for botID while computing
+// that bot's awarded slices and external spend inside the exclusive lock.
+// Buying an unowned item with equip=false unlocks it into owned inventory without
+// replacing the currently equipped item in that slot.
+func ApplyWithWalletCounterForBot(ctx context.Context, home, botID, id string, equip bool, countSlices func() (int, error), otherSpent func() (int, error)) (State, error) {
 	if err := ctx.Err(); err != nil {
 		return State{}, fmt.Errorf("gear: %w", err)
 	}
@@ -133,14 +200,12 @@ func ApplyWithWalletCounter(ctx context.Context, home, id string, equip bool, co
 	if countSlices == nil {
 		return State{}, fmt.Errorf("gear: nil slice counter")
 	}
+	key := NormalizeBotID(botID)
 
-	return withLockedDoc(ctx, home, func(doc *fileDoc) error {
-		st := collapse(*doc)
+	return withLockedBotDoc(ctx, home, key, func(bdoc *botDoc) error {
+		st := collapse(*bdoc)
 		owned := st.Owned[id]
 		if !owned {
-			if !equip {
-				return fmt.Errorf("%w", ErrInvalid)
-			}
 			slices, err := countSlices()
 			if err != nil {
 				return err
@@ -156,21 +221,21 @@ func ApplyWithWalletCounter(ctx context.Context, home, id string, equip bool, co
 			if slices-st.Spent-other < item.Price {
 				return fmt.Errorf("%w", ErrInsufficient)
 			}
-			doc.Buys = append(doc.Buys, buy{ID: id, Price: item.Price, Equipped: true})
-			if doc.WishlistID == id {
-				doc.WishlistID = ""
+			bdoc.Buys = append(bdoc.Buys, buy{ID: id, Price: item.Price, Equipped: equip})
+			if bdoc.WishlistID == id {
+				bdoc.WishlistID = ""
 			}
 		} else {
-			doc.Buys = append(doc.Buys, buy{ID: id, Price: 0, Equipped: equip})
+			bdoc.Buys = append(bdoc.Buys, buy{ID: id, Price: 0, Equipped: equip})
 		}
-		unlockOwnedRoomFurniture(doc)
-		syncAvatarEquip(doc)
+		unlockOwnedRoomFurniture(bdoc)
+		syncAvatarEquip(bdoc)
 		return nil
 	})
 }
 
-func unlockExclusiveFurniture(doc *fileDoc, room string) {
-	st := collapse(*doc)
+func unlockExclusiveFurniture(bdoc *botDoc, room string) {
+	st := collapse(*bdoc)
 	for _, id := range data.ExclusiveFurniture(room) {
 		if st.Owned[id] {
 			continue
@@ -178,16 +243,16 @@ func unlockExclusiveFurniture(doc *fileDoc, room string) {
 		if _, err := Lookup(id); err != nil {
 			continue
 		}
-		doc.Buys = append(doc.Buys, buy{ID: id, Price: 0, Equipped: true})
+		bdoc.Buys = append(bdoc.Buys, buy{ID: id, Price: 0, Equipped: true})
 		st.Owned[id] = true
 	}
 }
 
-func unlockOwnedRoomFurniture(doc *fileDoc) {
-	st := collapse(*doc)
+func unlockOwnedRoomFurniture(bdoc *botDoc) {
+	st := collapse(*bdoc)
 	for _, room := range data.RoomIDs() {
 		if st.Owned[room] {
-			unlockExclusiveFurniture(doc, room)
+			unlockExclusiveFurniture(bdoc, room)
 		}
 	}
 }
@@ -209,9 +274,9 @@ func roomFurniturePending(st State) bool {
 	return false
 }
 
-func ensureRoomFurniture(home string) (State, error) {
-	return withLockedDoc(context.Background(), home, func(doc *fileDoc) error {
-		unlockOwnedRoomFurniture(doc)
+func ensureRoomFurniture(home, botID string) (State, error) {
+	return withLockedBotDoc(context.Background(), home, botID, func(bdoc *botDoc) error {
+		unlockOwnedRoomFurniture(bdoc)
 		return nil
 	})
 }
@@ -231,13 +296,13 @@ func readOtherSpent(otherSpent func() (int, error)) (int, error) {
 	return other, nil
 }
 
-func syncAvatarEquip(doc *fileDoc) {
-	if doc.Avatar == nil {
+func syncAvatarEquip(bdoc *botDoc) {
+	if bdoc.Avatar == nil {
 		return
 	}
-	st := collapse(*doc)
-	doc.Avatar.EquippedItems = equippedFromGear(st)
-	doc.Avatar.Stage = equippedRoom(st)
+	st := collapse(*bdoc)
+	bdoc.Avatar.EquippedItems = equippedFromGear(st)
+	bdoc.Avatar.Stage = equippedRoom(st)
 }
 
 func equippedRoom(st State) string {
@@ -249,8 +314,13 @@ func equippedRoom(st State) string {
 	return "none"
 }
 
-// SetWishlist pins an item id to the wishlist, or clears the pin when itemID is empty.
+// SetWishlist pins an item id to the default baker's wishlist, or clears the pin when itemID is empty.
 func SetWishlist(ctx context.Context, home, itemID string) (State, error) {
+	return SetWishlistForBot(ctx, home, DefaultBotID, itemID)
+}
+
+// SetWishlistForBot pins an item id to botID's wishlist, or clears the pin when itemID is empty.
+func SetWishlistForBot(ctx context.Context, home, botID, itemID string) (State, error) {
 	if err := ctx.Err(); err != nil {
 		return State{}, fmt.Errorf("gear: %w", err)
 	}
@@ -262,8 +332,8 @@ func SetWishlist(ctx context.Context, home, itemID string) (State, error) {
 	if home == "" {
 		return State{}, fmt.Errorf("gear: empty home")
 	}
-	return withLockedDoc(ctx, home, func(doc *fileDoc) error {
-		doc.WishlistID = itemID
+	return withLockedBotDoc(ctx, home, NormalizeBotID(botID), func(bdoc *botDoc) error {
+		bdoc.WishlistID = itemID
 		return nil
 	})
 }
@@ -277,12 +347,17 @@ func ApplyTreat(ctx context.Context, home, treatID string, now time.Time, slices
 
 // ApplyTreatWithCounter atomically spends slices for a bakery treat inside the exclusive lock.
 func ApplyTreatWithCounter(ctx context.Context, home, treatID string, now time.Time, countSlices func() (int, error)) (State, Treat, error) {
-	return ApplyTreatWithWalletCounter(ctx, home, treatID, now, countSlices, nil)
+	return ApplyTreatWithWalletCounterForBot(ctx, home, DefaultBotID, treatID, now, countSlices, nil)
 }
 
 // ApplyTreatWithWalletCounter is ApplyTreatWithCounter with otherSpent reporting
 // slices already spent outside the gear ledger (for example cartridge expansions).
 func ApplyTreatWithWalletCounter(ctx context.Context, home, treatID string, now time.Time, countSlices func() (int, error), otherSpent func() (int, error)) (State, Treat, error) {
+	return ApplyTreatWithWalletCounterForBot(ctx, home, DefaultBotID, treatID, now, countSlices, otherSpent)
+}
+
+// ApplyTreatWithWalletCounterForBot activates or extends a timed bakery treat for botID.
+func ApplyTreatWithWalletCounterForBot(ctx context.Context, home, botID, treatID string, now time.Time, countSlices func() (int, error), otherSpent func() (int, error)) (State, Treat, error) {
 	if err := ctx.Err(); err != nil {
 		return State{}, Treat{}, fmt.Errorf("gear: %w", err)
 	}
@@ -301,9 +376,10 @@ func ApplyTreatWithWalletCounter(ctx context.Context, home, treatID string, now 
 	}
 	nowMs := now.UnixMilli()
 	durMs := int64(tr.DurationHours) * int64(time.Hour/time.Millisecond)
+	key := NormalizeBotID(botID)
 
-	st, err := withLockedDoc(ctx, home, func(doc *fileDoc) error {
-		st := collapse(*doc)
+	st, err := withLockedBotDoc(ctx, home, key, func(bdoc *botDoc) error {
+		st := collapse(*bdoc)
 		slices, err := countSlices()
 		if err != nil {
 			return err
@@ -315,15 +391,15 @@ func ApplyTreatWithWalletCounter(ctx context.Context, home, treatID string, now 
 		if slices-st.Spent-other < tr.Price {
 			return fmt.Errorf("%w", ErrInsufficient)
 		}
-		if doc.Treats == nil {
-			doc.Treats = map[string]int64{}
+		if bdoc.Treats == nil {
+			bdoc.Treats = map[string]int64{}
 		}
 		base := nowMs
-		if cur := doc.Treats[treatID]; cur > base {
+		if cur := bdoc.Treats[treatID]; cur > base {
 			base = cur
 		}
-		doc.Treats[treatID] = base + durMs
-		doc.TreatSpends += tr.Price
+		bdoc.Treats[treatID] = base + durMs
+		bdoc.TreatSpends += tr.Price
 		return nil
 	})
 	if err != nil {
@@ -337,7 +413,7 @@ func ApplyTreatWithWalletCounter(ctx context.Context, home, treatID string, now 
 	return st, tr, nil
 }
 
-func withLockedDoc(ctx context.Context, home string, mutate func(doc *fileDoc) error) (State, error) {
+func withLockedBotDoc(ctx context.Context, home, botID string, mutate func(bdoc *botDoc) error) (State, error) {
 	applyMu.Lock()
 	defer applyMu.Unlock()
 
@@ -366,10 +442,19 @@ func withLockedDoc(ctx context.Context, home string, mutate func(doc *fileDoc) e
 	if err != nil {
 		return State{}, err
 	}
-	if err := mutate(&doc); err != nil {
+	key := NormalizeBotID(botID)
+	bdoc := doc.bot(key)
+	if err := mutate(bdoc); err != nil {
 		return State{}, err
 	}
-	doc.V = 1
+	// Persist clean V2 per-bot format (legacy top-level fields already migrated into Bots["default"]).
+	doc.V = 2
+	doc.Buys = nil
+	doc.WishlistID = ""
+	doc.Treats = nil
+	doc.TreatSpends = 0
+	doc.Avatar = nil
+
 	body, err := jsonx.Encode(doc)
 	if err != nil {
 		return State{}, err
@@ -387,8 +472,8 @@ func withLockedDoc(ctx context.Context, home string, mutate func(doc *fileDoc) e
 	if err := root.Rename("gear.json.tmp", "gear.json"); err != nil {
 		return State{}, fmt.Errorf("gear: write: %w", err)
 	}
-	st := collapse(doc)
-	st.Avatar = avatarFromDoc(doc, home, st)
+	st := collapse(*bdoc)
+	st.Avatar = avatarFromBotDoc(*bdoc, home, key, st)
 	return st, nil
 }
 
@@ -400,7 +485,7 @@ func readDoc(root *os.Root) (fileDoc, error) {
 	f, err := root.Open("gear.json")
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return fileDoc{V: 1}, nil
+			return fileDoc{V: 2, Bots: map[string]*botDoc{}}, nil
 		}
 		return fileDoc{}, fmt.Errorf("gear: read: %w", err)
 	}
@@ -410,13 +495,41 @@ func readDoc(root *os.Root) (fileDoc, error) {
 		return fileDoc{}, fmt.Errorf("gear: read: %w", err)
 	}
 	if len(bytes.TrimSpace(body)) == 0 {
-		return fileDoc{V: 1}, nil
+		return fileDoc{V: 2, Bots: map[string]*botDoc{}}, nil
 	}
 	// Tolerate unknown fields from older gear.json schemas without failing load.
 	var doc fileDoc
 	if err := json.Unmarshal(body, &doc); err != nil {
 		return fileDoc{}, fmt.Errorf("gear: decode: %w", err)
 	}
+	normalized := make(map[string]*botDoc, len(doc.Bots)+1)
+	for rawKey, b := range doc.Bots {
+		if b == nil {
+			continue
+		}
+		k := NormalizeBotID(rawKey)
+		if existing, ok := normalized[k]; !ok || existing == nil {
+			normalized[k] = b
+		}
+	}
+	hasLegacy := len(doc.Buys) > 0 || doc.WishlistID != "" || len(doc.Treats) > 0 || doc.TreatSpends > 0 || doc.Avatar != nil
+	if hasLegacy {
+		if _, ok := normalized[DefaultBotID]; !ok {
+			normalized[DefaultBotID] = &botDoc{
+				Buys:        doc.Buys,
+				WishlistID:  doc.WishlistID,
+				Treats:      doc.Treats,
+				TreatSpends: doc.TreatSpends,
+				Avatar:      doc.Avatar,
+			}
+		}
+	}
+	doc.Bots = normalized
+	doc.Buys = nil
+	doc.WishlistID = ""
+	doc.Treats = nil
+	doc.TreatSpends = 0
+	doc.Avatar = nil
 	return doc, nil
 }
 
@@ -429,13 +542,19 @@ func wearSlot(it Item) string {
 	}
 }
 
-func collapse(doc fileDoc) State {
+func collapse(bdoc botDoc) State {
 	st := emptyState()
 	first := map[string]int{}
+	retiredFirst := map[string]int{}
 	equippedBySlot := map[string]string{}
-	for _, b := range doc.Buys {
+	for _, b := range bdoc.Buys {
 		it, err := Lookup(b.ID)
 		if err != nil {
+			// Exclude retired/missing-catalog items from Spent so slices are never trapped.
+			if _, ok := retiredFirst[b.ID]; !ok && b.Price > 0 {
+				retiredFirst[b.ID] = b.Price
+				st.RefundedRetiredSlices += b.Price
+			}
 			continue
 		}
 		if _, ok := first[b.ID]; !ok {
@@ -459,21 +578,21 @@ func collapse(doc fileDoc) State {
 			st.Equipped[b.ID] = false
 		}
 	}
-	if doc.WishlistID != "" {
-		if _, err := Lookup(doc.WishlistID); err == nil {
-			st.WishlistID = doc.WishlistID
+	if bdoc.WishlistID != "" {
+		if _, err := Lookup(bdoc.WishlistID); err == nil {
+			st.WishlistID = bdoc.WishlistID
 		}
 	}
-	if doc.TreatSpends > 0 {
-		st.Spent += doc.TreatSpends
+	if bdoc.TreatSpends > 0 {
+		st.Spent += bdoc.TreatSpends
 	}
-	for id, exp := range doc.Treats {
+	for id, exp := range bdoc.Treats {
 		if _, err := LookupTreat(id); err == nil && exp > 0 {
 			st.Treats[id] = exp
 		}
 	}
-	if doc.Avatar != nil {
-		cp := *doc.Avatar
+	if bdoc.Avatar != nil {
+		cp := *bdoc.Avatar
 		st.Avatar = &cp
 	}
 	return st

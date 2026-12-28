@@ -293,22 +293,26 @@ func toolsList(profile string) map[string]any {
 			},
 			{
 				"name":        "browse_shop",
-				"description": "Wallet, rank, equipped gear, and affordable unowned items (top 10 by default).",
+				"description": "Bot's own wallet, rank, equipped gear, and affordable unowned items (top 10 by default).",
 				"inputSchema": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
-						"limit": map[string]any{"type": "integer", "description": "Affordable items to list. Default 10, max 50."},
+						"limit":    map[string]any{"type": "integer", "description": "Affordable items to list. Default 10, max 50."},
+						"bot_id":   map[string]any{"type": "string", "description": "Your bot id (defaults to your MCP identity)."},
+						"bot_name": map[string]any{"type": "string", "description": "Your bot display name."},
 					},
 				},
 			},
 			{
 				"name":        "buy_or_equip_gear",
-				"description": "Buy and/or equip or unequip a wardrobe item by item_id.",
+				"description": "Buy and/or equip or unequip a wardrobe item for your own bot. Buying an unowned item defaults to equip=false so existing worn gear is preserved unless equip=true is passed.",
 				"inputSchema": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
-						"item_id": map[string]any{"type": "string", "description": "Item id from browse_shop."},
-						"equip":   map[string]any{"type": "boolean", "description": "Equip (default true) or unequip."},
+						"item_id":  map[string]any{"type": "string", "description": "Item id from browse_shop."},
+						"equip":    map[string]any{"type": "boolean", "description": "For unowned items, default false (buy without replacing worn gear); for owned items, default true (equip) or false (unequip)."},
+						"bot_id":   map[string]any{"type": "string", "description": "Your bot id (defaults to your MCP identity)."},
+						"bot_name": map[string]any{"type": "string", "description": "Your bot display name."},
 					},
 					"required": []string{"item_id"},
 				},
@@ -397,19 +401,42 @@ func toolsList(profile string) map[string]any {
 	return list
 }
 
-func walletSummary(ctx context.Context, eng *engine.Engine) (records []ledger.Record, gearState gear.State, wallet int, fullCakes int, rank int, rankTitle string, streak int, err error) {
+func resolveMCPBot(rawID, rawName string, fallback botident.Identity) (string, string) {
+	if strings.TrimSpace(rawID) == "" && strings.TrimSpace(rawName) == "" {
+		return gear.NormalizeBotID(fallback.ID), fallback.Name
+	}
+	id := botident.Normalize(rawID, rawName)
+	return gear.NormalizeBotID(id.ID), id.Name
+}
+
+func filterBotRecords(records []ledger.Record, botID string) []ledger.Record {
+	target := gear.NormalizeBotID(botID)
+	out := make([]ledger.Record, 0, len(records))
+	for _, rec := range records {
+		if gear.NormalizeBotID(rec.BotID) == target {
+			out = append(out, rec)
+		}
+	}
+	return out
+}
+
+func walletSummary(ctx context.Context, eng *engine.Engine, botID string) (records []ledger.Record, gearState gear.State, wallet int, fullCakes int, rank int, rankTitle string, streak int, err error) {
+	key := gear.NormalizeBotID(botID)
 	list, err := eng.List(ctx)
 	if err != nil {
 		return nil, gear.State{}, 0, 0, 0, "", 0, err
 	}
-	records = list.Records
-	gearState, err = gear.Load(eng.Home())
+	records = filterBotRecords(list.Records, key)
+	gearState, err = gear.LoadForBot(eng.Home(), key)
 	if err != nil {
 		return nil, gear.State{}, 0, 0, 0, "", 0, err
 	}
-	cartSpent, err := cartridge.NewStore(eng.Home()).ExpansionSpent()
-	if err != nil {
-		return nil, gear.State{}, 0, 0, 0, "", 0, err
+	cartSpent := 0
+	if key == gear.DefaultBotID {
+		cartSpent, err = cartridge.NewStore(eng.Home()).ExpansionSpent()
+		if err != nil {
+			return nil, gear.State{}, 0, 0, 0, "", 0, err
+		}
 	}
 	wallet = len(records) - gearState.Spent - cartSpent
 	if wallet < 0 {
@@ -477,7 +504,15 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 	}
 	switch p.Name {
 	case "get_status":
-		records, gs, wallet, fullCakes, rank, rankTitle, streak, err := walletSummary(ctx, eng)
+		var statusArgs struct {
+			BotID   string `json:"bot_id"`
+			BotName string `json:"bot_name"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &statusArgs)
+		}
+		statusBotID, _ := resolveMCPBot(statusArgs.BotID, statusArgs.BotName, fallback)
+		records, gs, wallet, fullCakes, rank, rankTitle, streak, err := walletSummary(ctx, eng, statusBotID)
 		if err != nil {
 			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: infrastructure"}}, IsError: true}
 		}
@@ -546,7 +581,9 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 
 	case "browse_shop":
 		var shopArgs struct {
-			Limit int `json:"limit"`
+			Limit   int    `json:"limit"`
+			BotID   string `json:"bot_id"`
+			BotName string `json:"bot_name"`
 		}
 		if len(p.Arguments) > 0 {
 			if err := json.Unmarshal(p.Arguments, &shopArgs); err != nil {
@@ -560,7 +597,8 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 		if shopLimit > 50 {
 			shopLimit = 50
 		}
-		records, gs, wallet, _, rank, rankTitle, _, err := walletSummary(ctx, eng)
+		shopBotID, _ := resolveMCPBot(shopArgs.BotID, shopArgs.BotName, fallback)
+		records, gs, wallet, _, rank, rankTitle, _, err := walletSummary(ctx, eng, shopBotID)
 		if err != nil {
 			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: infrastructure"}}, IsError: true}
 		}
@@ -584,7 +622,7 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 			}
 		}
 		var sb strings.Builder
-		fmt.Fprintf(&sb, "ok wallet=%d lifetime=%d rank=%d (%s)", wallet, len(records), rank, rankTitle)
+		fmt.Fprintf(&sb, "ok bot_id=%s wallet=%d lifetime=%d rank=%d (%s)", shopBotID, wallet, len(records), rank, rankTitle)
 		if len(equipped) > 0 {
 			fmt.Fprintf(&sb, "\nequipped: %s", strings.Join(equipped, ", "))
 		} else {
@@ -607,8 +645,10 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 
 	case "buy_or_equip_gear":
 		var args struct {
-			ItemID string `json:"item_id"`
-			Equip  *bool  `json:"equip"`
+			ItemID  string `json:"item_id"`
+			Equip   *bool  `json:"equip"`
+			BotID   string `json:"bot_id"`
+			BotName string `json:"bot_name"`
 		}
 		if len(p.Arguments) > 0 {
 			if err := json.Unmarshal(p.Arguments, &args); err != nil {
@@ -619,16 +659,19 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 		if itemID == "" {
 			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: item_id is required"}}, IsError: true}
 		}
-		equip := true
-		if args.Equip != nil {
-			equip = *args.Equip
-		}
 		item, err := gear.Lookup(itemID)
 		if err != nil {
 			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: unknown item_id " + itemID}}, IsError: true}
 		}
-		beforeState, _ := gear.Load(eng.Home())
+		gearBotID, _ := resolveMCPBot(args.BotID, args.BotName, fallback)
+		beforeState, _ := gear.LoadForBot(eng.Home(), gearBotID)
 		wasOwned := beforeState.Owned[itemID]
+		// Default equip=false for first-time purchases so existing worn gear is
+		// preserved unless the caller explicitly requests equip=true.
+		equip := wasOwned
+		if args.Equip != nil {
+			equip = *args.Equip
+		}
 		prevEquipped := map[string]bool{}
 		for id, eq := range beforeState.Equipped {
 			if eq {
@@ -637,13 +680,17 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 		}
 
 		cartStore := cartridge.NewStore(eng.Home())
-		afterState, err := gear.ApplyWithWalletCounter(ctx, eng.Home(), itemID, equip, func() (int, error) {
+		var otherSpent func() (int, error)
+		if gearBotID == gear.DefaultBotID {
+			otherSpent = cartStore.ExpansionSpent
+		}
+		afterState, err := gear.ApplyWithWalletCounterForBot(ctx, eng.Home(), gearBotID, itemID, equip, func() (int, error) {
 			l, err := eng.List(ctx)
 			if err != nil {
 				return 0, err
 			}
-			return len(l.Records), nil
-		}, cartStore.ExpansionSpent)
+			return len(filterBotRecords(l.Records, gearBotID)), nil
+		}, otherSpent)
 		if err != nil {
 			var rl *gear.RankLockedError
 			switch {
@@ -672,8 +719,12 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 			}
 		}
 		list, _ := eng.List(ctx)
-		cartSpent, _ := cartStore.ExpansionSpent()
-		wallet := len(list.Records) - afterState.Spent - cartSpent
+		botRecs := filterBotRecords(list.Records, gearBotID)
+		cartSpent := 0
+		if gearBotID == gear.DefaultBotID {
+			cartSpent, _ = cartStore.ExpansionSpent()
+		}
+		wallet := len(botRecs) - afterState.Spent - cartSpent
 		if wallet < 0 {
 			wallet = 0
 		}
@@ -685,7 +736,7 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 		} else if !equip {
 			action = "unequipped"
 		}
-		msg := fmt.Sprintf("ok action=%s item=%s name=%q wallet=%d", action, item.ID, item.Name, wallet)
+		msg := fmt.Sprintf("ok bot_id=%s action=%s item=%s name=%q wallet=%d", gearBotID, action, item.ID, item.Name, wallet)
 		if len(replaced) > 0 {
 			msg += fmt.Sprintf(" replaced=%q", strings.Join(replaced, ", "))
 		}
@@ -893,7 +944,7 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 	if err != nil {
 		return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: infrastructure"}}, IsError: true}
 	}
-	records, _, wallet, fullCakes, rank, rankTitle, streak, sumErr := walletSummary(ctx, eng)
+	records, _, wallet, fullCakes, rank, rankTitle, streak, sumErr := walletSummary(ctx, eng, botID)
 	if sumErr != nil {
 		text := fmt.Sprintf("ok cake=%s size=%s name=%s receipt=%s", res.CakeID, res.Size, name, shortReceipt(res.ID))
 		return toolResult{Content: []toolContent{{Type: "text", Text: text}}, IsError: false}
