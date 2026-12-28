@@ -111,7 +111,6 @@ export function StageViewport({
       viewY: view.y,
     };
     globalThis.getSelection()?.removeAllRanges();
-    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -119,7 +118,9 @@ export function StageViewport({
     if (!current || event.pointerId !== current.id) return;
     const dx = event.clientX - current.x;
     const dy = event.clientY - current.y;
-    if (!dragged.current && Math.hypot(dx, dy) < 4) return;
+    // Clicks often jitter a few pixels; capture only after a real pan so the avatar still gets the click.
+    if (!dragged.current && Math.hypot(dx, dy) < 8) return;
+    if (!dragged.current) event.currentTarget.setPointerCapture(event.pointerId);
     dragged.current = true;
     setPanning(true);
     applyView({ zoom: view.zoom, x: current.viewX + dx, y: current.viewY + dy });

@@ -1,6 +1,6 @@
 export const SLOT_ANCHORS = {
   aura: { left: 50, top: 50, width: 100, origin: 'center center', z: 0, rotation: 0 },
-  head: { left: 50, top: 2, width: 55, origin: 'bottom center', z: 2, rotation: 0 },
+  head: { left: 50, top: 2, width: 25, origin: 'bottom center', z: 2, rotation: 0 },
   eyewear: { left: 50, top: 28, width: 34, origin: 'center center', z: 2, rotation: 0 },
   neck: { left: 50, top: 48, width: 28, origin: 'top center', z: 2, rotation: 0 },
   hand: { left: 78, top: 58, width: 15, origin: '20% 80%', z: 2, rotation: 0 },
@@ -579,7 +579,7 @@ export function fitFromImageData(data, w, h) {
   const garmentW = Math.max(28, Math.min(Math.max(legsW * 1.55, headW * 1.05), bh * 0.4))
   const bottomsW = Math.max(28, Math.min(Math.max(legsWOld * 1.45, bh * 0.28), bh * 0.36))
   const bottomsTop = full.miny + Math.round(bh * 0.54)
-  const hatW = Math.max(26, Math.round(headW * 1.62))
+  const hatW = Math.min(64, Math.max(26, Math.round(headW * 1.62)))
   const hatH = Math.max(15, Math.round(hatW * 1.04 / 1.62))
   const phonesH = Math.max(10, Math.round(Math.max(headW * 0.46, headH * 0.36)))
   const eyes = findEyes(data, w, h, full, bh)

@@ -85,8 +85,7 @@ function onWheel(event) {
 function onPointerDown(event) {
   if (!props.active || event.button !== 0) return
   if (event.target && event.target.closest && event.target.closest('.stage-zoom')) return
-  const el = viewport.value
-  if (!el) return
+  if (!viewport.value) return
   dragged = false
   drag = {
     id: event.pointerId,
@@ -97,14 +96,18 @@ function onPointerDown(event) {
   }
   const selection = globalThis.getSelection && globalThis.getSelection()
   if (selection) selection.removeAllRanges()
-  el.setPointerCapture(event.pointerId)
 }
 
 function onPointerMove(event) {
   if (!drag || event.pointerId !== drag.id) return
   const dx = event.clientX - drag.x
   const dy = event.clientY - drag.y
-  if (!dragged && Math.hypot(dx, dy) < 4) return
+  // Clicks often jitter a few pixels; capture only after a real pan so the avatar still gets the click.
+  if (!dragged && Math.hypot(dx, dy) < 8) return
+  if (!dragged) {
+    const el = viewport.value
+    if (el) el.setPointerCapture(event.pointerId)
+  }
   dragged = true
   panning.value = true
   setView({ zoom: view.value.zoom, x: drag.viewX + dx, y: drag.viewY + dy })

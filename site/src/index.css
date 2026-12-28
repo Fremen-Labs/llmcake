@@ -529,6 +529,7 @@
   height: auto;
   aspect-ratio: 1 / 1;
   overflow: visible;
+  pointer-events: none;
   image-rendering: pixelated;
   filter: drop-shadow(1px 0 0 #2e0a0a);
 }
@@ -546,7 +547,7 @@
 .agent-avatar-gear-head {
   top: 2%;
   left: 50%;
-  width: 55%;
+  width: 25%;
   transform: translate(-50%, 0);
   transform-origin: bottom center;
 }
