@@ -77,8 +77,8 @@ func TestEquipSpendsAndRankLock(t *testing.T) {
 	if poor.StatusCode != 422 || !bytes.Contains(poor.Body, []byte(`"insufficient"`)) {
 		t.Fatalf("poor %d %s", poor.StatusCode, poor.Body)
 	}
-	// pixel-heart-tattoo requires Rank 2; with 1 slice (Rank 1) returns 409 rank-locked
-	locked := postPath(t, ts.URL+"/v1/gear/buy", `{"item_id":"pixel-heart-tattoo"}`)
+	// visor requires Rank 2; with 1 slice (Rank 1) returns 409 rank-locked
+	locked := postPath(t, ts.URL+"/v1/gear/buy", `{"item_id":"visor"}`)
 	if locked.StatusCode != 409 || !bytes.Contains(locked.Body, []byte(`"rank-locked"`)) {
 		t.Fatalf("locked %d %s", locked.StatusCode, locked.Body)
 	}
@@ -141,8 +141,8 @@ func TestGearConcurrentPurchaseCannotOverspend(t *testing.T) {
 			t.Fatalf("award %d", i)
 		}
 	}
-	// Balance is 3: desk-plant (3) and ball-cap (2) cannot both be purchased.
-	targets := []string{"desk-plant", "ball-cap", "desk-plant", "ball-cap", "sparkle-tattoo"}
+	// Balance is 3: fruit_apple (3) and ball-cap (2) cannot both be purchased.
+	targets := []string{"fruit_apple", "ball-cap", "fruit_apple", "ball-cap"}
 	start := make(chan struct{})
 	var wg sync.WaitGroup
 	for _, id := range targets {

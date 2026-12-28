@@ -32,7 +32,6 @@ const emit = defineEmits(['action', 'pin', 'preview'])
 
 const categories = [
   { id: 'all', label: 'All' },
-  { id: 'tattoos', label: 'Tattoos' },
   { id: 'outfits_hats', label: 'Hats' },
   { id: 'desk_objects', label: 'Desk Objects' },
   { id: 'hobbies', label: 'Hobbies' },
@@ -98,7 +97,8 @@ function slotLabel(item) {
     clothing: 'Outfit',
     bottoms: 'Bottoms',
     neck_tattoo: 'Tattoo',
-    held_prop: 'Held Prop',
+    held_prop: 'Right Hand',
+    held_prop_left: 'Left Hand',
   }
   return slot && labels[slot] ? labels[slot] : ''
 }

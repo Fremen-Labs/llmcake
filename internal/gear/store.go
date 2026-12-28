@@ -422,8 +422,10 @@ func readDoc(root *os.Root) (fileDoc, error) {
 
 func wearSlot(it Item) string {
 	switch it.Category {
-	case "desk_objects", "hobbies":
+	case "desk_objects":
 		return "held_prop"
+	case "hobbies":
+		return "held_prop_left"
 	default:
 		return it.Category
 	}

@@ -1020,6 +1020,8 @@ components:
           type: string
         held_prop:
           type: string
+        held_prop_left:
+          type: string
         bottoms:
           type: string
     AvatarPatch:

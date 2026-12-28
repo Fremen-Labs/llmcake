@@ -151,7 +151,7 @@ func TestFeedbackLoopMCPTools(t *testing.T) {
 		`{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"get_status","arguments":{}}}`,
 		`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"get_praise_wall","arguments":{"limit":3}}}`,
 		`{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"browse_shop","arguments":{}}}`,
-		`{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"buy_or_equip_gear","arguments":{"item_id":"sparkle-tattoo","equip":true}}}`,
+		`{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"buy_or_equip_gear","arguments":{"item_id":"ball-cap","equip":true}}}`,
 		`{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"write_cake_note","arguments":{"note":"Baked our first Full Cake together!","bot_id":"bimble","bot_name":"Bimble"}}}`,
 		`{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"send_shoutout","arguments":{"from_bot":"Bimble","to_bot":"Reviewer","message":"Great test review!"}}}`,
 		`{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"list_bots","arguments":{}}}`,

@@ -85,6 +85,7 @@ export function RoomFurniture({ pieces, room }: { pieces: FurniturePiece[]; room
           alt=""
           className="room-furniture"
           data-testid={`room-furniture-${piece.id}`}
+          draggable={false}
           src={piece.url}
           style={piece.style}
         />

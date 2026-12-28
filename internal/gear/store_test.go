@@ -54,8 +54,8 @@ func TestApplyPurchaseAndUnequip(t *testing.T) {
 
 func TestApplyRankLocked(t *testing.T) {
 	home := t.TempDir()
-	// pixel-heart-tattoo requires Rank 2 (5 slices); with 4 slices it is rank-locked.
-	_, err := Apply(context.Background(), home, "pixel-heart-tattoo", true, 4)
+	// visor requires Rank 2 (5 slices); with 4 slices it is rank-locked.
+	_, err := Apply(context.Background(), home, "visor", true, 4)
 	var rl *RankLockedError
 	if !errors.As(err, &rl) || !errors.Is(err, ErrRankLocked) {
 		t.Fatalf("got %v want RankLockedError", err)
@@ -64,11 +64,11 @@ func TestApplyRankLocked(t *testing.T) {
 		t.Fatalf("unexpected rank error %+v", rl)
 	}
 	// With 5 slices (Rank 2), purchase succeeds.
-	st, err := Apply(context.Background(), home, "pixel-heart-tattoo", true, 5)
+	st, err := Apply(context.Background(), home, "visor", true, 5)
 	if err != nil {
 		t.Fatalf("rank 2 purchase failed: %v", err)
 	}
-	if !st.Owned["pixel-heart-tattoo"] || !st.Equipped["pixel-heart-tattoo"] {
+	if !st.Owned["visor"] || !st.Equipped["visor"] {
 		t.Fatalf("unexpected state %+v", st)
 	}
 }
@@ -76,22 +76,19 @@ func TestApplyRankLocked(t *testing.T) {
 func TestEquipOnePerCategoryMultiSlot(t *testing.T) {
 	home := t.TempDir()
 	// 20 slices = Rank 3. Buy items across 3 different categories.
-	if _, err := Apply(context.Background(), home, "sparkle-tattoo", true, 20); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := Apply(context.Background(), home, "ball-cap", true, 20); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply(context.Background(), home, "coffee-mug", true, 20); err != nil {
+	if _, err := Apply(context.Background(), home, "coffee_mediumroast", true, 20); err != nil {
 		t.Fatal(err)
 	}
 	// Buy a second hat: should auto-unequip ball-cap,
-	// while keeping sparkle-tattoo (tattoos) and coffee-mug (held prop) equipped.
+	// while keeping coffee_mediumroast (held prop) equipped.
 	st, err := Apply(context.Background(), home, "beanie", true, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Equipped["sparkle-tattoo"] || !st.Equipped["coffee-mug"] {
+	if !st.Equipped["coffee_mediumroast"] {
 		t.Fatalf("other categories unequipped: %+v", st.Equipped)
 	}
 	if !st.Equipped["beanie"] || st.Equipped["ball-cap"] {
@@ -101,15 +98,15 @@ func TestEquipOnePerCategoryMultiSlot(t *testing.T) {
 
 func TestHeldPropSwapsAcrossDeskAndHobby(t *testing.T) {
 	home := t.TempDir()
-	if _, err := Apply(context.Background(), home, "coffee-mug", true, 20); err != nil {
+	if _, err := Apply(context.Background(), home, "coffee_mediumroast", true, 20); err != nil {
 		t.Fatal(err)
 	}
-	st, err := Apply(context.Background(), home, "spatula", true, 20)
+	st, err := Apply(context.Background(), home, "fruit_apple", true, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Equipped["spatula"] || st.Equipped["coffee-mug"] {
-		t.Fatalf("held props stacked: %+v", st.Equipped)
+	if !st.Equipped["fruit_apple"] || !st.Equipped["coffee_mediumroast"] {
+		t.Fatalf("left and right hands should both stay equipped: %+v", st.Equipped)
 	}
 }
 
@@ -276,10 +273,10 @@ func TestApplyUnknown(t *testing.T) {
 
 func TestApplyConcurrentNoOverspend(t *testing.T) {
 	home := t.TempDir()
-	// Budget is 3 slices (Rank 1): enough for desk-plant (3) OR ball-cap (2)+sparkle-tattoo (1),
-	// never both desk-plant (3) and ball-cap (2) (total 5).
+	// Budget is 3 slices (Rank 1): enough for fruit_apple (3) OR ball-cap (2),
+	// never both fruit_apple (3) and ball-cap (2) (total 5).
 	const budget = 3
-	ids := []string{"desk-plant", "ball-cap", "desk-plant", "ball-cap", "sparkle-tattoo"}
+	ids := []string{"fruit_apple", "ball-cap", "fruit_apple", "ball-cap"}
 	var wg sync.WaitGroup
 	var succeeded atomic.Int32
 	start := make(chan struct{})
@@ -313,18 +310,18 @@ func TestApplyConcurrentNoOverspend(t *testing.T) {
 	}
 }
 
-func TestEquipOnePerSlotKeepsHatAndTattoo(t *testing.T) {
+func TestEquipOnePerSlotKeepsHatAndHeldProp(t *testing.T) {
 	home := t.TempDir()
 	ctx := context.Background()
-	if _, err := Apply(ctx, home, "sparkle-tattoo", true, 30); err != nil {
+	if _, err := Apply(ctx, home, "coffee_mediumroast", true, 30); err != nil {
 		t.Fatal(err)
 	}
 	st, err := Apply(ctx, home, "chef-hat", true, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Equipped["sparkle-tattoo"] || !st.Equipped["chef-hat"] {
-		t.Fatalf("chef-hat and sparkle-tattoo should both stay equipped: %+v", st.Equipped)
+	if !st.Equipped["coffee_mediumroast"] || !st.Equipped["chef-hat"] {
+		t.Fatalf("chef-hat and coffee_mediumroast should both stay equipped: %+v", st.Equipped)
 	}
 	st, err = Apply(ctx, home, "paper-toque", true, 30)
 	if err != nil {
@@ -333,18 +330,18 @@ func TestEquipOnePerSlotKeepsHatAndTattoo(t *testing.T) {
 	if !st.Equipped["paper-toque"] || st.Equipped["chef-hat"] {
 		t.Fatalf("second hat should replace chef-hat: %+v", st.Equipped)
 	}
-	if !st.Equipped["sparkle-tattoo"] {
-		t.Fatalf("tattoo should stay equipped after a hat swap: %+v", st.Equipped)
+	if !st.Equipped["coffee_mediumroast"] {
+		t.Fatalf("held prop should stay equipped after a hat swap: %+v", st.Equipped)
 	}
 	st, err = Load(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Equipped["paper-toque"] || st.Equipped["chef-hat"] || !st.Equipped["sparkle-tattoo"] {
+	if !st.Equipped["paper-toque"] || st.Equipped["chef-hat"] || !st.Equipped["coffee_mediumroast"] {
 		t.Fatalf("reloaded state lost category exclusivity: %+v", st.Equipped)
 	}
 	av := ResolveAvatar(home, st)
-	if av.EquippedItems.Hair != "paper-toque" || av.EquippedItems.NeckTattoo != "sparkle-tattoo" {
+	if av.EquippedItems.Hair != "paper-toque" || av.EquippedItems.HeldProp != "coffee_mediumroast" {
 		t.Fatalf("avatar slots mismatch: %+v", av.EquippedItems)
 	}
 }

@@ -20,14 +20,15 @@ const AvatarStyle = "voxel-art"
 var seedPattern = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
 
 // AvatarSlots is the fixed slot order used by catalog, options, and SVG.
-var AvatarSlots = []string{"hair", "neck_tattoo", "clothing", "held_prop", "bottoms"}
+var AvatarSlots = []string{"hair", "neck_tattoo", "clothing", "held_prop", "held_prop_left", "bottoms"}
 
 var slotItems = map[string][]string{
-	"hair":        {"chef-hat", "studio-headphones", "ball-cap", "round-glasses", "beanie", "bucket-hat", "visor", "bandana", "paper-toque", "beret", "headband-ears", "party-cone", "chef-cloche", "crown-crumb", "sleep-mask", "pixel-shades", "safety-goggles", "visor-tint", "heart-frames", "earmuffs", "gold-monocle", "aviators"},
-	"clothing":    {},
-	"neck_tattoo": {"sparkle-tattoo", "pixel-heart-tattoo", "arcade-sleeve-tattoo", "crumb-tattoo", "sprinkle-mark", "star-stamp", "whisk-tattoo", "controller-tattoo", "doughnut-crest", "arcade-cuff", "rolling-pin-sleeve", "frosting-sleeve"},
-	"held_prop":   {"desk-plant", "golden-whisk", "skateboard", "arcade-cabinet", "bonsai-kit", "electric-guitar", "coffee-mug", "spatula", "recipe-book", "rolling-pin", "timer-egg", "piping-bag", "cartridge", "desk-lamp", "mug-warmer", "floppy-disk", "donut-box", "yarn-ball", "jump-rope", "stylus-pen", "handheld-console", "paint-palette", "ukulele", "fishing-rod", "keytar", "trophy-cup"},
-	"bottoms":     {},
+	"hair":           {"chef-hat", "studio-headphones", "ball-cap", "round-glasses", "beanie", "bucket-hat", "visor", "bandana", "paper-toque", "beret", "headband-ears", "party-cone", "chef-cloche", "crown-crumb", "sleep-mask", "pixel-shades", "safety-goggles", "visor-tint", "heart-frames", "earmuffs", "gold-monocle", "aviators"},
+	"clothing":       {},
+	"neck_tattoo":    {},
+	"held_prop":      {},
+	"held_prop_left": {},
+	"bottoms":        {},
 }
 
 var itemSlot = map[string]string{}
@@ -69,11 +70,12 @@ type ProfileConfig struct {
 
 // EquippedItems is one wardrobe id per avatar slot. Empty means unequipped.
 type EquippedItems struct {
-	Hair       string `json:"hair"`
-	NeckTattoo string `json:"neck_tattoo"`
-	Clothing   string `json:"clothing"`
-	HeldProp   string `json:"held_prop"`
-	Bottoms    string `json:"bottoms"`
+	Hair         string `json:"hair"`
+	NeckTattoo   string `json:"neck_tattoo"`
+	Clothing     string `json:"clothing"`
+	HeldProp     string `json:"held_prop"`
+	HeldPropLeft string `json:"held_prop_left"`
+	Bottoms      string `json:"bottoms"`
 }
 
 // Avatar is the saved voxel-art loadout.
@@ -105,11 +107,12 @@ type ProfilePatch struct {
 
 // EquippedItemsPatch updates only the slots that are present. Empty string clears a slot.
 type EquippedItemsPatch struct {
-	Hair       *string `json:"hair"`
-	NeckTattoo *string `json:"neck_tattoo"`
-	Clothing   *string `json:"clothing"`
-	HeldProp   *string `json:"held_prop"`
-	Bottoms    *string `json:"bottoms"`
+	Hair         *string `json:"hair"`
+	NeckTattoo   *string `json:"neck_tattoo"`
+	Clothing     *string `json:"clothing"`
+	HeldProp     *string `json:"held_prop"`
+	HeldPropLeft *string `json:"held_prop_left"`
+	Bottoms      *string `json:"bottoms"`
 }
 
 // AvatarCharacter is one vendored portrait choice.
@@ -308,6 +311,8 @@ func equippedFromGear(st State) EquippedItems {
 			eq.Clothing = it.ID
 		case "held_prop":
 			eq.HeldProp = it.ID
+		case "held_prop_left":
+			eq.HeldPropLeft = it.ID
 		case "bottoms":
 			eq.Bottoms = it.ID
 		}
@@ -345,6 +350,8 @@ func slotValue(eq EquippedItems, slot string) string {
 		return eq.Clothing
 	case "held_prop":
 		return eq.HeldProp
+	case "held_prop_left":
+		return eq.HeldPropLeft
 	case "bottoms":
 		return eq.Bottoms
 	default:
@@ -424,7 +431,24 @@ func normalizeAvatar(av Avatar, home string) Avatar {
 	if av.Stage == "" {
 		av.Stage = "none"
 	}
+	av.EquippedItems = migrateHeldProps(av.EquippedItems)
 	return av
+}
+
+func migrateHeldProps(eq EquippedItems) EquippedItems {
+	if eq.HeldProp != "" && itemSlot[eq.HeldProp] == "held_prop_left" {
+		if eq.HeldPropLeft == "" {
+			eq.HeldPropLeft = eq.HeldProp
+		}
+		eq.HeldProp = ""
+	}
+	if eq.HeldPropLeft != "" && itemSlot[eq.HeldPropLeft] == "held_prop" {
+		if eq.HeldProp == "" {
+			eq.HeldProp = eq.HeldPropLeft
+		}
+		eq.HeldPropLeft = ""
+	}
+	return eq
 }
 
 // ResolveAvatar returns the saved avatar or a default derived from equipped gear.
@@ -528,6 +552,9 @@ func MergeAvatar(cur Avatar, patch AvatarPatch) Avatar {
 		}
 		if patch.EquippedItems.HeldProp != nil {
 			cur.EquippedItems.HeldProp = *patch.EquippedItems.HeldProp
+		}
+		if patch.EquippedItems.HeldPropLeft != nil {
+			cur.EquippedItems.HeldPropLeft = *patch.EquippedItems.HeldPropLeft
 		}
 		if patch.EquippedItems.Bottoms != nil {
 			cur.EquippedItems.Bottoms = *patch.EquippedItems.Bottoms

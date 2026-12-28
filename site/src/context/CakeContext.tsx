@@ -232,6 +232,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
               neck_tattoo: "",
               clothing: "",
               held_prop: "",
+              held_prop_left: "",
               bottoms: "",
             };
             const gear = await getGear();

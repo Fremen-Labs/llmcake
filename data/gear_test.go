@@ -19,10 +19,10 @@ func TestGearLibraryEmbedded(t *testing.T) {
 		if it.SKU == "" || it.Label == "" || it.URL == "" || !OverlaySlotOK(it.Slot) {
 			t.Fatalf("%+v", it)
 		}
-		if it.SKU == "pickaxe_diamond" {
+		if it.SKU == "fruit_apple" {
 			found = true
-			if it.Slot != "hand" || it.URL != "/v1/gear/hand/pickaxe_diamond.png" || it.RotationDeg != -15 {
-				t.Fatalf("pickaxe %+v", it)
+			if it.Slot != "hand" || it.URL != "/v1/gear/hand/fruit_apple.png" {
+				t.Fatalf("apple %+v", it)
 			}
 		}
 		png := GearPNG(it.Slot, fileBase(it.URL))
@@ -31,7 +31,7 @@ func TestGearLibraryEmbedded(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatal("missing pickaxe_diamond")
+		t.Fatal("missing fruit_apple")
 	}
 	if GearPNG("hand", "missing.png") != nil {
 		t.Fatal("missing png should be nil")
@@ -39,24 +39,24 @@ func TestGearLibraryEmbedded(t *testing.T) {
 	if _, ok := GearLookup("chef-hat"); !ok {
 		t.Fatal("shop sku chef-hat")
 	}
-	foundPickaxe := false
+	foundApple := false
 	for _, row := range GearShopListings() {
-		if row.SKU == "pickaxe_diamond" {
-			foundPickaxe = true
-			if row.Price != 3 || row.Category != "hobbies" || row.WardrobeSlot != "held_prop" {
-				t.Fatalf("pickaxe shop %+v", row)
+		if row.SKU == "fruit_apple" {
+			foundApple = true
+			if row.Price != 3 || row.Category != "hobbies" || row.WardrobeSlot != "held_prop_left" {
+				t.Fatalf("apple shop %+v", row)
 			}
 		}
 	}
-	if !foundPickaxe {
-		t.Fatal("missing pickaxe shop listing")
+	if !foundApple {
+		t.Fatal("missing fruit_apple shop listing")
 	}
 	want := map[string]GearShop{
-		"ball-cap":      {SKU: "ball-cap", Price: 2, Category: "outfits_hats", WardrobeSlot: "hair", MinRank: 1},
-		"round-glasses": {SKU: "round-glasses", Price: 2, Category: "outfits_hats", WardrobeSlot: "hair", MinRank: 1},
-		"crumb-tattoo":  {SKU: "crumb-tattoo", Price: 2, Category: "tattoos", WardrobeSlot: "neck_tattoo", MinRank: 1},
-		"coffee-mug":    {SKU: "coffee-mug", Price: 3, Category: "desk_objects", WardrobeSlot: "held_prop", MinRank: 1},
-		"spatula":       {SKU: "spatula", Price: 3, Category: "hobbies", WardrobeSlot: "held_prop", MinRank: 1},
+		"ball-cap":           {SKU: "ball-cap", Price: 2, Category: "outfits_hats", WardrobeSlot: "hair", MinRank: 1},
+		"round-glasses":      {SKU: "round-glasses", Price: 2, Category: "outfits_hats", WardrobeSlot: "hair", MinRank: 1},
+		"coffee_mediumroast": {SKU: "coffee_mediumroast", Price: 3, Category: "desk_objects", WardrobeSlot: "held_prop", MinRank: 1},
+		"fruit_apple":        {SKU: "fruit_apple", Price: 3, Category: "hobbies", WardrobeSlot: "held_prop_left", MinRank: 1},
+		"tool_backpack":      {SKU: "tool_backpack", Price: 3, Category: "desk_objects", WardrobeSlot: "held_prop", MinRank: 1},
 	}
 	for _, row := range GearShopListings() {
 		exp, ok := want[row.SKU]
@@ -71,11 +71,11 @@ func TestGearLibraryEmbedded(t *testing.T) {
 	if len(want) != 0 {
 		t.Fatalf("missing shop listings %v", want)
 	}
-	crumb, ok := GearLookup("crumb-tattoo")
-	if !ok || crumb.Slot != "neck" || crumb.OffsetX != -22 || crumb.Scale != 0.85 {
-		t.Fatalf("crumb overlay %+v", crumb)
+	beanie, ok := GearLookup("beanie")
+	if !ok || beanie.Slot != "head" || beanie.Scale != 1 {
+		t.Fatalf("beanie overlay %+v", beanie)
 	}
-	need := []string{"beanie", "sleep-mask", "star-stamp", "recipe-book", "trophy-cup"}
+	need := []string{"beanie", "sleep-mask", "fruit_apple", "coffee_mediumroast", "tool_backpack", "tool_cauldron", "tool_acorn"}
 	have := map[string]bool{}
 	for _, it := range items {
 		have[it.SKU] = true
@@ -84,10 +84,6 @@ func TestGearLibraryEmbedded(t *testing.T) {
 		if !have[sku] {
 			t.Fatalf("missing %s", sku)
 		}
-	}
-	star, ok := GearLookup("star-stamp")
-	if !ok || star.OffsetX != 22 || star.Scale != 0.85 {
-		t.Fatalf("star overlay %+v", star)
 	}
 }
 

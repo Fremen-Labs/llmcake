@@ -49,7 +49,7 @@ test('/app/ renders the cake mascot with no runtime errors and hover try-on work
   await expect(page.getByTestId('avatar-character').locator('option')).toHaveCount(appCatalog.characters.length)
 
   const card = page.locator('.shop-card').filter({
-    has: page.getByRole('heading', { name: 'Ball Cap', exact: true }),
+    has: page.getByRole('heading', { name: 'Baseball Cap', exact: true }),
   })
   await expect(card).toHaveCount(1)
   await card.scrollIntoViewIfNeeded()
@@ -58,13 +58,13 @@ test('/app/ renders the cake mascot with no runtime errors and hover try-on work
   const pill = page.locator('.hero-stage .tryon-pill')
   await expect(pill).toBeVisible()
   await expect(pill).toContainText('Try-On:')
-  await expect(pill).toContainText('Ball Cap')
+  await expect(pill).toContainText('Baseball Cap')
 
   // The shop sits below the hero, so a floating dock keeps the try-on in view.
   const dock = page.getByTestId('tryon-dock')
   await expect(dock).toBeVisible()
   await expect(dock).toBeInViewport()
-  await expect(dock.locator('.tryon-pill')).toHaveText('Try-On: Ball Cap')
+  await expect(dock.locator('.tryon-pill')).toHaveText('Try-On: Baseball Cap')
   await expect(dock.getByTestId('agent-avatar')).toBeVisible()
 
   // Leaving the card clears the live preview.

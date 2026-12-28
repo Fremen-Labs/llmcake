@@ -104,6 +104,7 @@ const placed = computed(() => {
       :key="piece.id"
       alt=""
       class="room-furniture"
+      draggable="false"
       :data-testid="'room-furniture-' + piece.id"
       :src="piece.url"
       :style="piece.style"

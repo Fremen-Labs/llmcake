@@ -2,8 +2,10 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AgentAvatar from './AgentAvatar.vue'
 import RoomFurniture from './RoomFurniture.vue'
+import StageViewport from './StageViewport.vue'
 import { equippedIdsFromState, overlaysFromState } from '../assets/gear/catalog.js'
 import { furnitureForRoom, stageAvatarStyle } from '../domain/rooms.js'
+import { stageFocus } from '../domain/stageView.js'
 import { getAvatarOptions, getAvatarState, patchAvatar, postGear } from '../adapters/api.js'
 
 const state = ref(null)
@@ -55,6 +57,7 @@ const furniture = computed(() => {
   return furnitureForRoom(pieces, room)
 })
 const stageStyle = computed(() => stageAvatarStyle(state.value && state.value.stage_layout, state.value && state.value.stage, stages.value))
+const focus = computed(() => stageFocus(state.value && state.value.stage_layout))
 const equippedIds = computed(() => equippedIdsFromState(state.value && state.value.equipped_items))
 const gearItems = computed(() => overlaysFromState(state.value && state.value.equipped_items))
 const treatIds = computed(() => treats.value.map((row) => row.id))
@@ -279,32 +282,39 @@ onUnmounted(() => {
         :class="{ bedroom: state.stage === 'bedroom', bathroom: state.stage === 'bathroom', kitchen: state.stage === 'kitchen', 'living-room': state.stage === 'living_room' }"
         :style="stageStyle"
       >
-        <img
-          v-if="stageSrc"
-          alt=""
-          class="live-avatar-plate"
-          data-testid="live-avatar-plate"
-          :src="stageSrc"
+        <StageViewport
+          :active="Boolean(stageSrc)"
+          :focus-x="focus.x"
+          :focus-y="focus.y"
+          :reset-key="state.stage || 'none'"
         >
-        <RoomFurniture
-          :pieces="furniture"
-          :room="state.stage"
-        />
-        <AgentAvatar
-          :anchor-offsets="state.anchor_offsets"
-          :animations="state.animations"
-          :bounds="state.bounds"
-          :bounds-source="state.bounds_source"
-          :cache-key="cacheKey"
-          :celebrate-token="celebrateToken"
-          :character="state.character.id"
-          :clip-request="clipRequest"
-          :clip-token="clipToken"
-          current-sprite
-          :equipped-ids="equippedIds"
-          :gear-items="gearItems"
-          :treat-ids="treatIds"
-        />
+          <img
+            v-if="stageSrc"
+            alt=""
+            class="live-avatar-plate"
+            data-testid="live-avatar-plate"
+            :src="stageSrc"
+          >
+          <RoomFurniture
+            :pieces="furniture"
+            :room="state.stage"
+          />
+          <AgentAvatar
+            :anchor-offsets="state.anchor_offsets"
+            :animations="state.animations"
+            :bounds="state.bounds"
+            :bounds-source="state.bounds_source"
+            :cache-key="cacheKey"
+            :celebrate-token="celebrateToken"
+            :character="state.character.id"
+            :clip-request="clipRequest"
+            :clip-token="clipToken"
+            current-sprite
+            :equipped-ids="equippedIds"
+            :gear-items="gearItems"
+            :treat-ids="treatIds"
+          />
+        </StageViewport>
       </div>
       <p class="live-avatar-name">
         {{ state.character.display_name }}

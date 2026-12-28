@@ -160,6 +160,9 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 			if ov, ok := data.GearLookup(id); ok {
 				chip.URL = ov.URL
 				chip.Anchor = ov.Slot
+				if slot == "held_prop_left" {
+					chip.Anchor = "hand_left"
+				}
 				chip.Scale = ov.Scale
 				chip.OffsetX = ov.OffsetX
 				chip.OffsetY = ov.OffsetY
@@ -216,6 +219,8 @@ func slotValue(eq gear.EquippedItems, slot string) string {
 		return eq.Clothing
 	case "held_prop":
 		return eq.HeldProp
+	case "held_prop_left":
+		return eq.HeldPropLeft
 	case "bottoms":
 		return eq.Bottoms
 	default:

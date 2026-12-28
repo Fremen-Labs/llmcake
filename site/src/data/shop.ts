@@ -1,6 +1,5 @@
 export type ShopCategorySlug =
   | "all"
-  | "tattoos"
   | "outfits_hats"
   | "desk_objects"
   | "hobbies";
@@ -9,7 +8,6 @@ export type Rarity = "common" | "uncommon" | "epic" | "legendary";
 
 export const SHOP_CATEGORIES: { id: ShopCategorySlug; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "tattoos", label: "Tattoos" },
   { id: "outfits_hats", label: "Hats" },
   { id: "desk_objects", label: "Desk Objects" },
   { id: "hobbies", label: "Hobbies" },
