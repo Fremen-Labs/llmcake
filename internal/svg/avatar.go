@@ -134,10 +134,10 @@ func drawHair(b *strings.Builder, id, hair string) {
 		isoCube(b, 80, 18, 22, 11, 4, "#7c5838")
 		isoCube(b, 80, 6, 3, 1.5, 3, "#f8ecd0")
 	case "round-glasses":
-		isoCube(b, 68, 44, 6, 3, 6, "#201c28")
-		isoCube(b, 92, 44, 6, 3, 6, "#201c28")
-		isoCube(b, 68, 44, 4, 2, 4, "#3868b0")
-		isoCube(b, 92, 44, 4, 2, 4, "#3868b0")
+		isoCube(b, 68, 44, 6, 3, 6, "#7c5838")
+		isoCube(b, 92, 44, 6, 3, 6, "#7c5838")
+		isoCube(b, 68, 44, 4, 2, 4, "#2ec4ff")
+		isoCube(b, 92, 44, 4, 2, 4, "#2ec4ff")
 	case "bucket-hat":
 		isoCube(b, 80, 10, 16, 8, 10, "#f8ecd0")
 		isoCube(b, 80, 18, 22, 11, 4, "#7c5838")
@@ -165,22 +165,34 @@ func drawHair(b *strings.Builder, id, hair string) {
 		isoCube(b, 80, 8, 18, 9, 8, "#d4a840")
 	case "sleep-mask":
 		isoCube(b, 80, 42, 16, 8, 6, "#f8ecd0")
+		isoCube(b, 72, 44, 3, 1.5, 2, "#201c28")
+		isoCube(b, 88, 44, 3, 1.5, 2, "#201c28")
 	case "pixel-shades":
 		isoCube(b, 68, 44, 7, 3.5, 6, "#201c28")
 		isoCube(b, 92, 44, 7, 3.5, 6, "#201c28")
+		isoCube(b, 66, 43, 2, 1, 1, "#2ec4ff")
+		isoCube(b, 90, 43, 2, 1, 1, "#2ec4ff")
 	case "safety-goggles":
+		isoCube(b, 80, 44, 18, 9, 3, "#f8ecd0")
 		isoCube(b, 68, 44, 7, 3.5, 6, "#d4a840")
 		isoCube(b, 92, 44, 7, 3.5, 6, "#d4a840")
+		isoCube(b, 68, 44, 4, 2, 3, "#2ec4ff")
+		isoCube(b, 92, 44, 4, 2, 3, "#2ec4ff")
 	case "visor-tint":
-		isoCube(b, 80, 44, 18, 9, 5, "#3868b0")
+		isoCube(b, 80, 44, 18, 9, 5, "#2ec4ff")
 	case "heart-frames":
-		isoCube(b, 68, 44, 6, 3, 6, "#4070b8")
-		isoCube(b, 92, 44, 6, 3, 6, "#4070b8")
+		isoCube(b, 68, 44, 6, 3, 6, "#ff5c94")
+		isoCube(b, 92, 44, 6, 3, 6, "#ff5c94")
+		isoCube(b, 68, 44, 3, 1.5, 3, "#a8dcec")
+		isoCube(b, 92, 44, 3, 1.5, 3, "#a8dcec")
 	case "gold-monocle":
 		isoCube(b, 92, 44, 6, 3, 6, "#d4a840")
+		isoCube(b, 92, 44, 3, 1.5, 3, "#2ec4ff")
 	case "aviators":
 		isoCube(b, 68, 44, 7, 3.5, 6, "#d4a840")
 		isoCube(b, 92, 44, 7, 3.5, 6, "#d4a840")
+		isoCube(b, 68, 45, 5, 2.5, 4, "#7c5838")
+		isoCube(b, 92, 45, 5, 2.5, 4, "#7c5838")
 	}
 }
 
