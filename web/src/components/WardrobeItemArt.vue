@@ -15,7 +15,7 @@ let cropToken = 0
 
 function cropTransparentPadding(url) {
   return new Promise((resolve) => {
-    const img = new Image()
+    const img = new globalThis.Image()
     img.decoding = 'async'
     img.onload = () => {
       try {
@@ -25,7 +25,7 @@ function cropTransparentPadding(url) {
           resolve('')
           return
         }
-        const source = document.createElement('canvas')
+        const source = globalThis.document.createElement('canvas')
         source.width = width
         source.height = height
         const ctx = source.getContext('2d', { willReadFrequently: true })
@@ -57,7 +57,7 @@ function cropTransparentPadding(url) {
         const cropW = maxX - minX + 1
         const cropH = maxY - minY + 1
         const scale = Math.max(1, Math.ceil(256 / Math.max(cropW, cropH)))
-        const out = document.createElement('canvas')
+        const out = globalThis.document.createElement('canvas')
         out.width = cropW * scale
         out.height = cropH * scale
         const outCtx = out.getContext('2d')
@@ -129,6 +129,66 @@ watch(
       loading="lazy"
       :src="croppedSrc || item.url"
     >
+    <svg
+      v-else-if="item.id === 'crumb-tattoo'"
+      class="wardrobe-art-svg"
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+    >
+      <circle
+        cx="16"
+        cy="17"
+        r="7"
+        fill="#e2b23a"
+        stroke="#8a5a12"
+        stroke-width="1.6"
+      />
+      <circle
+        cx="13.2"
+        cy="14.4"
+        r="1.5"
+        fill="#fff1b8"
+      />
+      <circle
+        cx="18.6"
+        cy="18.8"
+        r="1.1"
+        fill="#c48a1a"
+      />
+    </svg>
+    <svg
+      v-else-if="item.id === 'spatula'"
+      class="wardrobe-art-svg"
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+    >
+      <rect
+        x="9"
+        y="3"
+        width="14"
+        height="13"
+        rx="3"
+        fill="#fff7ea"
+        stroke="#c9b49a"
+        stroke-width="1.4"
+      />
+      <rect
+        x="14"
+        y="15"
+        width="4"
+        height="13"
+        rx="1.6"
+        fill="#6b4423"
+      />
+      <rect
+        x="14.6"
+        y="16.2"
+        width="1.4"
+        height="9"
+        rx="0.6"
+        fill="#8a5a32"
+      />
+    </svg>
     <span
       v-else
       class="wardrobe-art-fallback"
@@ -204,6 +264,13 @@ watch(
   background: #5c3b2e;
   border: 2px solid #241824;
   flex-shrink: 0;
+}
+
+.wardrobe-art-svg {
+  width: 72%;
+  height: 72%;
+  display: block;
+  filter: drop-shadow(0 3px 0 rgba(42, 27, 46, 0.22));
 }
 
 .wardrobe-art-fallback {
