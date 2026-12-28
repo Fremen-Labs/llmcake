@@ -124,7 +124,6 @@ onUnmounted(() => globalThis.window.removeEventListener('keydown', onKey))
   gap: 0.45rem;
 }
 .lore-chapter.locked {
-  opacity: 0.7;
   border-style: dashed;
 }
 .ch-head {
