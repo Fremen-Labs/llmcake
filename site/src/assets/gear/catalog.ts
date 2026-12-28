@@ -39,6 +39,7 @@ export type AvatarFit = SilhouetteBounds & {
   clothing?: SlotFit;
   cape?: SlotFit;
   hand?: SlotFit;
+  hand_left?: SlotFit;
   feet?: SlotFit;
 };
 
@@ -77,11 +78,6 @@ export const gearOverlays: Record<string, { slot: WearableSlot; scale?: number; 
   "sparkle-tattoo": { slot: "neck", scale: 0.85, offsetX: -22 },
   "pixel-heart-tattoo": { slot: "neck", scale: 0.85, offsetX: 22 },
   "arcade-sleeve-tattoo": { slot: "neck", scale: 0.85 },
-  "cozy-apron": { slot: "neck", scale: 1 },
-  "strawberry-bomber": { slot: "neck", scale: 1 },
-  "cargo-pants": { slot: "feet", scale: 1 },
-  "pleated-skirt": { slot: "feet", scale: 1 },
-  "cozy-joggers": { slot: "feet", scale: 1 },
   "desk-plant": { slot: "hand", scale: 1 },
   "golden-whisk": { slot: "hand", scale: 1 },
   skateboard: { slot: "hand", scale: 1.05 },
@@ -90,9 +86,7 @@ export const gearOverlays: Record<string, { slot: WearableSlot; scale?: number; 
   "electric-guitar": { slot: "hand", scale: 1.05 },
   "ball-cap": { slot: "head", scale: 1 },
   "round-glasses": { slot: "eyewear", scale: 1 },
-  "jean-vest": { slot: "neck", scale: 1 },
   "crumb-tattoo": { slot: "neck", scale: 0.85, offsetX: -22 },
-  "apron-skirt": { slot: "feet", scale: 1 },
   "coffee-mug": { slot: "hand", scale: 1 },
   spatula: { slot: "hand", scale: 1 },
   "beanie": { slot: "head", scale: 1 },
@@ -113,30 +107,6 @@ export const gearOverlays: Record<string, { slot: WearableSlot; scale?: number; 
   "earmuffs": { slot: "eyewear", scale: 1 },
   "gold-monocle": { slot: "eyewear", scale: 1 },
   "aviators": { slot: "eyewear", scale: 1 },
-  "work-shirt": { slot: "neck", scale: 1 },
-  "hoodie": { slot: "neck", scale: 1 },
-  "cardigan": { slot: "neck", scale: 1 },
-  "baker-coat": { slot: "neck", scale: 1 },
-  "overalls-bib": { slot: "neck", scale: 1 },
-  "pinafore": { slot: "neck", scale: 1 },
-  "raincoat": { slot: "neck", scale: 1 },
-  "puffer-vest": { slot: "neck", scale: 1 },
-  "varsity-letter": { slot: "neck", scale: 1 },
-  "cape": { slot: "neck", scale: 1 },
-  "trench-coat": { slot: "neck", scale: 1 },
-  "jean-shorts": { slot: "feet", scale: 1 },
-  "baker-trousers": { slot: "feet", scale: 1 },
-  "track-pants": { slot: "feet", scale: 1 },
-  "overall-pants": { slot: "feet", scale: 1 },
-  "denim-skirt": { slot: "feet", scale: 1 },
-  "tennis-skirt": { slot: "feet", scale: 1 },
-  "cargo-shorts": { slot: "feet", scale: 1 },
-  "painter-pants": { slot: "feet", scale: 1 },
-  "tutu": { slot: "feet", scale: 1 },
-  "culottes": { slot: "feet", scale: 1 },
-  "skater-skirt": { slot: "feet", scale: 1 },
-  "wide-leg-jeans": { slot: "feet", scale: 1 },
-  "maxi-skirt": { slot: "feet", scale: 1 },
   "sprinkle-mark": { slot: "neck", scale: 0.85, offsetX: -22 },
   "star-stamp": { slot: "neck", scale: 0.85, offsetX: 22 },
   "whisk-tattoo": { slot: "neck", scale: 0.85, offsetX: 22 },
@@ -249,6 +219,29 @@ function bandBoxRange(data: Uint8ClampedArray, w: number, h: number, y0: number,
 
 function boxCX(box: Box) {
   return (box.minx + box.maxx + 1) / 2;
+}
+
+function leftHand(data: Uint8ClampedArray, w: number, h: number, y0: number, y1: number, maxX: number) {
+  let minx = w;
+  const ys: number[] = [];
+  const top = Math.max(0, y0);
+  const bot = Math.min(h, y1);
+  const right = Math.min(w, Math.max(0, maxX));
+  for (let y = top; y < bot; y += 1) {
+    for (let x = 0; x < right; x += 1) {
+      if (data[(y * w + x) * 4 + 3] > 16) {
+        if (x < minx) {
+          minx = x;
+          ys.length = 0;
+          ys.push(y);
+        } else if (x === minx) {
+          ys.push(y);
+        }
+      }
+    }
+  }
+  if (minx >= w || !ys.length) return null;
+  return { x: minx, y: ys[Math.floor(ys.length / 2)] };
 }
 
 function rightHand(data: Uint8ClampedArray, w: number, h: number, y0: number, y1: number, minX: number) {
@@ -561,6 +554,7 @@ export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number):
   const chestBand = bandBoxRange(data, w, h, y(0.4), y(0.68)) || full;
   const grip = bandBoxRange(data, w, h, y(0.46), y(0.74)) || chestBand;
   const held = rightHand(data, w, h, y(0.3), y(0.78), chestBand.maxx + 1);
+  const heldLeft = leftHand(data, w, h, y(0.3), y(0.78), chestBand.minx);
   const headW = medianSpan(data, w, h, full.miny, neckY) || head.maxx - head.minx + 1;
   const chestW = medianSpan(data, w, h, y(0.4), y(0.68)) || chestBand.maxx - chestBand.minx + 1;
   const legsW = medianSpan(data, w, h, hipY, full.maxy + 1) || headW;
@@ -612,6 +606,12 @@ export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number):
       width: pct(Math.max(20, Math.min(chestW * 0.95, bh * 0.28))),
       grip: true,
     },
+    hand_left: {
+      top: pct(heldLeft ? heldLeft.y : grip.miny + (grip.maxy - grip.miny) * 0.08),
+      left: pct((heldLeft ? heldLeft.x : grip.minx) - 2),
+      width: pct(Math.max(20, Math.min(chestW * 0.95, bh * 0.28))),
+      grip: true,
+    },
     feet: {
       top: pct(bottomsTop),
       left: pct(boxCX(full)),
@@ -621,6 +621,15 @@ export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number):
   };
 }
 
+
+const GROUND_MAX_Y = 246;
+
+export function groundShiftPct(bounds?: SilhouetteBounds | null) {
+  if (!boundsOK(bounds)) return 0;
+  const want = Math.max(0, GROUND_MAX_Y - bounds.max_y);
+  const headroom = Math.max(0, bounds.min_y - 2);
+  return (Math.min(want, headroom) / FRAME) * 100;
+}
 
 export function boundsOK(bounds?: SilhouetteBounds | null): bounds is SilhouetteBounds {
   if (!bounds) return false;
@@ -654,12 +663,15 @@ function widthScale(bounds?: SilhouetteBounds | null) {
   return clamp(ratio / WIDTH_BASE, WIDTH_MIN, WIDTH_MAX);
 }
 
-function slotBox(slot: OverlaySlot, baseline?: SilhouetteBounds | null) {
+function slotBox(slot: OverlaySlot, baseline?: SilhouetteBounds | null, sku = "") {
   const spec = SLOT_ANCHORS[slot] || SLOT_ANCHORS.neck;
   const cx = boundsOK(baseline) ? pxToPct(baseline!.center_x) : 50;
   const wScale = widthScale(baseline);
   let left = cx;
-  if (slot === "hand") left = cx + (spec.left - 50) * wScale;
+  if (slot === "hand") {
+    const anchor = LEFT_HAND_SKUS[sku] ? 22 : spec.left;
+    left = cx + (anchor - 50) * wScale;
+  }
   let top = spec.top;
   if (slot === "head" && boundsOK(baseline)) {
     top = spec.top + (pxToPct(baseline!.min_y) - spec.top);
@@ -694,7 +706,8 @@ function overlayBox(
       zIndex: String(spec.z),
     };
   }
-  const box = slotBox(slot as OverlaySlot, baseline);
+  const sku = item && "sku" in item ? String(item.sku || "") : "";
+  const box = slotBox(slot as OverlaySlot, baseline, sku);
   const nudge = resolveCharNudge(offsets && offsets[slot]);
   const delta = frameDelta(current, baseline);
   const itemDX = item && finite(Number(item.offset_x)) ? Number(item.offset_x) : 0;
@@ -718,7 +731,7 @@ function overlayBox(
     height: "auto",
     transform: parts.join(" "),
     transformOrigin: box.origin,
-    zIndex: String(box.z),
+    zIndex: overlayZIndex(sku, slot),
   };
 }
 
@@ -810,27 +823,37 @@ export function measureSpriteFits(src: string, frames: number): Promise<(AvatarF
 const HAND_GRIPS: Record<string, { x: number; y: number }> = {
   pickaxe_diamond: { x: 28, y: 86 },
 };
+const LEFT_HAND_SKUS: Record<string, true> = {
+  spatula: true,
+  skateboard: true,
+  "bonsai-kit": true,
+  "electric-guitar": true,
+  "donut-box": true,
+  "yarn-ball": true,
+  "jump-rope": true,
+  "stylus-pen": true,
+  "handheld-console": true,
+  "paint-palette": true,
+  ukulele: true,
+  "fishing-rod": true,
+  keytar: true,
+  "trophy-cup": true,
+  pickaxe_diamond: true,
+};
 const HEAD_SKUS: Record<string, true> = { "chef-hat": true, "ball-cap": true, "beanie": true, "bucket-hat": true, "visor": true, "bandana": true, "paper-toque": true, "beret": true, "headband-ears": true, "party-cone": true, "chef-cloche": true, "crown-crumb": true };
 const EYE_SKUS: Record<string, true> = { "studio-headphones": true, "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, "earmuffs": true, "gold-monocle": true, "aviators": true };
 const GLASS_SKUS: Record<string, true> = { "round-glasses": true, "sleep-mask": true, "pixel-shades": true, "safety-goggles": true, "visor-tint": true, "heart-frames": true, "gold-monocle": true, aviators: true };
-const TOP_SKUS: Record<string, true> = { "cozy-apron": true, "strawberry-bomber": true, "jean-vest": true, "work-shirt": true, "hoodie": true, "cardigan": true, "baker-coat": true, "overalls-bib": true, "pinafore": true, "raincoat": true, "puffer-vest": true, "varsity-letter": true, "trench-coat": true };
-const VEST_APRON_SKUS: Record<string, true> = { "cozy-apron": true, "jean-vest": true, "puffer-vest": true, "pinafore": true, "overalls-bib": true };
-const COAT_SKUS: Record<string, true> = { "strawberry-bomber": true, "work-shirt": true, "hoodie": true, "cardigan": true, "baker-coat": true, "raincoat": true, "varsity-letter": true, "trench-coat": true };
-const BOTTOM_SKUS: Record<string, true> = { "cargo-pants": true, "pleated-skirt": true, "cozy-joggers": true, "apron-skirt": true, "jean-shorts": true, "baker-trousers": true, "track-pants": true, "overall-pants": true, "denim-skirt": true, "tennis-skirt": true, "cargo-shorts": true, "painter-pants": true, "tutu": true, "culottes": true, "skater-skirt": true, "wide-leg-jeans": true, "maxi-skirt": true };
+const TOP_SKUS: Record<string, true> = {};
+const VEST_APRON_SKUS: Record<string, true> = {};
+const COAT_SKUS: Record<string, true> = {};
+const BOTTOM_SKUS: Record<string, true> = {};
 const TATTOO_SKUS: Record<string, true> = { "sparkle-tattoo": true, "crumb-tattoo": true, "pixel-heart-tattoo": true, "arcade-sleeve-tattoo": true, "sprinkle-mark": true, "star-stamp": true, "whisk-tattoo": true, "controller-tattoo": true, "doughnut-crest": true, "arcade-cuff": true, "rolling-pin-sleeve": true, "frosting-sleeve": true };
 const TATTOO_CHEST = 0.52;
 const GARMENT_CONTENT: Record<string, { x: number; y: number; w: number; h: number }> = {
   "chef-hat": { x: 6, y: 6, w: 20, h: 16 },
   "studio-headphones": { x: 1, y: 9, w: 30, h: 11 },
-  "cozy-apron": { x: 6, y: 4, w: 20, h: 24 },
-  "strawberry-bomber": { x: 4, y: 8, w: 24, h: 18 },
-  "cargo-pants": { x: 6, y: 8, w: 20, h: 20 },
-  "pleated-skirt": { x: 4, y: 8, w: 24, h: 20 },
-  "cozy-joggers": { x: 6, y: 8, w: 20, h: 18 },
   "ball-cap": { x: 3, y: 3, w: 26, h: 19 },
   "round-glasses": { x: 2, y: 9, w: 28, h: 11 },
-  "jean-vest": { x: 6, y: 4, w: 20, h: 24 },
-  "apron-skirt": { x: 4, y: 8, w: 24, h: 20 },
   "beanie": { x: 7, y: 6, w: 18, h: 16 },
   "bucket-hat": { x: 3, y: 7, w: 26, h: 15 },
   "visor": { x: 3, y: 13, w: 26, h: 9 },
@@ -846,37 +869,13 @@ const GARMENT_CONTENT: Record<string, { x: number; y: number; w: number; h: numb
   "safety-goggles": { x: 3, y: 10, w: 26, h: 8 },
   "visor-tint": { x: 3, y: 11, w: 26, h: 7 },
   "heart-frames": { x: 4, y: 10, w: 24, h: 8 },
-  "earmuffs": { x: 3, y: 9, w: 26, h: 11 },
+  "earmuffs": { x: 3, y: 10, w: 26, h: 10 },
   "gold-monocle": { x: 2, y: 8, w: 28, h: 13 },
   "aviators": { x: 3, y: 11, w: 26, h: 7 },
-  "work-shirt": { x: 6, y: 4, w: 20, h: 24 },
-  "hoodie": { x: 6, y: 4, w: 20, h: 24 },
-  "cardigan": { x: 6, y: 4, w: 20, h: 24 },
-  "baker-coat": { x: 6, y: 4, w: 20, h: 24 },
-  "overalls-bib": { x: 8, y: 4, w: 16, h: 24 },
-  "pinafore": { x: 7, y: 4, w: 18, h: 24 },
-  "raincoat": { x: 6, y: 4, w: 20, h: 24 },
-  "puffer-vest": { x: 6, y: 4, w: 20, h: 24 },
-  "varsity-letter": { x: 6, y: 4, w: 20, h: 24 },
-  "cape": { x: 5, y: 8, w: 22, h: 20 },
-  "trench-coat": { x: 6, y: 4, w: 20, h: 24 },
-  "jean-shorts": { x: 7, y: 8, w: 18, h: 14 },
-  "baker-trousers": { x: 7, y: 9, w: 18, h: 19 },
-  "track-pants": { x: 7, y: 9, w: 18, h: 19 },
-  "overall-pants": { x: 7, y: 9, w: 18, h: 19 },
-  "denim-skirt": { x: 5, y: 8, w: 22, h: 16 },
-  "tennis-skirt": { x: 5, y: 8, w: 22, h: 16 },
-  "cargo-shorts": { x: 7, y: 8, w: 18, h: 14 },
-  "painter-pants": { x: 7, y: 9, w: 18, h: 19 },
-  "tutu": { x: 3, y: 8, w: 26, h: 16 },
-  "culottes": { x: 7, y: 8, w: 18, h: 14 },
-  "skater-skirt": { x: 5, y: 8, w: 22, h: 16 },
-  "wide-leg-jeans": { x: 7, y: 9, w: 18, h: 19 },
-  "maxi-skirt": { x: 5, y: 9, w: 22, h: 19 },
 };
 
 const GARMENT_CANVAS = 32;
-const STRAP_BODY_Y: Record<string, number> = { "overalls-bib": 12, pinafore: 12, "cozy-apron": 10, "jean-vest": 6, "puffer-vest": 10 };
+const STRAP_BODY_Y: Record<string, number> = {};
 
 function pctNum(value?: string) {
   return value ? parseFloat(value) : 0;
@@ -886,12 +885,13 @@ function tattooFit(fit: AvatarFit): SlotFit | null {
   const neck = fit.neck;
   if (!neck) return null;
   let top = pctNum(neck.top);
+  if (boundsOK(fit)) {
+    top = Math.max(top, pxToPct(fit.min_y) + fit.height_ratio * 100 * TATTOO_CHEST);
+  }
   const glasses = fit.glasses;
   if (glasses && glasses.top && glasses.height) {
     const glassesH = pctNum(glasses.height);
     top = Math.max(top, pctNum(glasses.top) + glassesH + Math.max(6, glassesH));
-  } else if (boundsOK(fit)) {
-    top = Math.max(top, pxToPct(fit.min_y) + fit.height_ratio * 100 * TATTOO_CHEST);
   }
   return { ...neck, top: `${top}%` };
 }
@@ -905,6 +905,7 @@ function fitForSku(sku: string, slot: string, fit?: AvatarFit | null) {
   if (TOP_SKUS[sku] && fit.clothing) return fit.clothing;
   if (BOTTOM_SKUS[sku] && fit.feet) return fit.feet;
   if (TATTOO_SKUS[sku]) return tattooFit(fit);
+  if (slot === "hand") return LEFT_HAND_SKUS[sku] && fit.hand_left ? fit.hand_left : fit.hand || null;
   const row = slot ? fit[slot as keyof AvatarFit] : null;
   return row && typeof row === "object" && "width" in row ? row : null;
 }
@@ -933,7 +934,7 @@ function garmentBoxStyle(sku: string, fitted: SlotFit) {
   };
 }
 
-const FIT_SLOTS = ["head", "eyewear", "glasses", "neck", "clothing", "cape", "hand", "feet"] as const;
+const FIT_SLOTS = ["head", "eyewear", "glasses", "neck", "clothing", "cape", "hand", "hand_left", "feet"] as const;
 
 function shiftPct(value: string | undefined, delta: number) {
   if (value == null || value === "") return value;
@@ -943,16 +944,17 @@ function shiftPct(value: string | undefined, delta: number) {
 }
 
 function stickSlot(live: SlotFit | undefined, stable: SlotFit | undefined, dx: number, dy: number) {
-  const src = stable || live;
-  if (!src) return null;
-  if (!dx && !dy) return src;
-  return {
-    ...src,
-    top: shiftPct(src.top, dy),
-    left: shiftPct(src.left, dx),
-    right: shiftPct(src.right, dx),
-    bottom: shiftPct(src.bottom, dy),
-  };
+  if (stable) {
+    if (!dx && !dy) return stable;
+    return {
+      ...stable,
+      top: shiftPct(stable.top, dy),
+      left: shiftPct(stable.left, dx),
+      right: shiftPct(stable.right, dx),
+      bottom: shiftPct(stable.bottom, dy),
+    };
+  }
+  return live || null;
 }
 
 function stickFit(current?: AvatarFit | null, baseline?: AvatarFit | null) {
@@ -964,6 +966,14 @@ function stickFit(current?: AvatarFit | null, baseline?: AvatarFit | null) {
   if (finite(current.center_x)) next.center_x = current.center_x;
   for (const slot of FIT_SLOTS) next[slot] = stickSlot(current[slot], baseline[slot], delta.x, delta.y) || undefined;
   return next;
+}
+
+function overlayZIndex(sku: string, slot: string) {
+  if (sku === "cape") return "0";
+  if (BOTTOM_SKUS[sku]) return "2";
+  if (TOP_SKUS[sku]) return "3";
+  if (slot === "hand" || slot === "head" || slot === "eyewear") return "4";
+  return "2";
 }
 
 function fittedOverlayStyle(
@@ -997,6 +1007,7 @@ function fittedOverlayStyle(
     width: box?.width || fitted.width,
     height: box?.height || fitted.height || "auto",
     transform: parts.join(" ") || undefined,
+    zIndex: overlayZIndex(sku, slot),
   };
   if (grip) style.transformOrigin = `${grip.x}% ${grip.y}%`;
   const bodyY = STRAP_BODY_Y[sku];

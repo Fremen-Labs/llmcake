@@ -44,48 +44,6 @@ function Glyph({ id }: { id: string }) {
           <rect x="6" y="8" width="4" height="3" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
         </>
       );
-    case "cozy-apron":
-      return (
-        <>
-          <rect x="5" y="1" width="2" height="3" fill="#ffe0a3" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="1" width="2" height="3" fill="#ffe0a3" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="4" width="10" height="10" fill="#ffe0a3" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="6" y="8" width="4" height="3" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "strawberry-bomber":
-      return (
-        <>
-          <rect x="2" y="3" width="12" height="10" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="3" width="3" height="10" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="11" y="3" width="3" height="10" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "cargo-pants":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="3" fill="#6f7d52" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="6" width="4" height="8" fill="#6f7d52" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="4" height="8" fill="#6f7d52" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "pleated-skirt":
-      return (
-        <>
-          <rect x="4" y="3" width="8" height="3" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="6" width="12" height="8" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="5" y="6" width="2" height="8" fill="#fff7ea" />
-          <rect x="9" y="6" width="2" height="8" fill="#2ec4ff" />
-        </>
-      );
-    case "cozy-joggers":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="3" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="6" width="4" height="7" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="4" height="7" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
     case "desk-plant":
       return (
         <>
@@ -148,30 +106,12 @@ function Glyph({ id }: { id: string }) {
           <rect x="7" y="8" width="2" height="1" fill="#2a1b2e" />
         </>
       );
-    case "jean-vest":
-      return (
-        <>
-          <rect x="3" y="2" width="3" height="3" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="10" y="2" width="3" height="3" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="4" y="4" width="8" height="3" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="6" width="10" height="8" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="8" width="2" height="2" fill="#ffc82c" />
-        </>
-      );
     case "crumb-tattoo":
       return (
         <>
           <rect x="6" y="6" width="4" height="4" fill="#ffc82c" />
           <rect x="7" y="5" width="2" height="1" fill="#ffc82c" />
           <rect x="7" y="10" width="2" height="1" fill="#ffc82c" />
-        </>
-      );
-    case "apron-skirt":
-      return (
-        <>
-          <rect x="4" y="3" width="8" height="3" fill="#ffe0a3" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="6" y="4" width="4" height="2" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="6" width="12" height="8" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
         </>
       );
     case "coffee-mug":
@@ -301,7 +241,6 @@ function Glyph({ id }: { id: string }) {
         <>
           <rect x="1" y="5" width="3" height="6" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
           <rect x="12" y="5" width="3" height="6" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="4" y="5" width="8" height="2" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
         </>
       );
     case "gold-monocle":
@@ -315,187 +254,6 @@ function Glyph({ id }: { id: string }) {
         <>
           <rect x="1" y="6" width="6" height="4" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
           <rect x="9" y="6" width="6" height="4" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "work-shirt":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="10" fill="#5a6a7a" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="3" height="2" fill="#fff7ea" />
-        </>
-      );
-    case "hoodie":
-      return (
-        <>
-          <rect x="3" y="2" width="10" height="11" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="6" y="5" width="1" height="4" fill="#fff7ea" />
-          <rect x="9" y="5" width="1" height="4" fill="#fff7ea" />
-        </>
-      );
-    case "cardigan":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="10" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="4" width="2" height="9" fill="#fff7ea" />
-        </>
-      );
-    case "baker-coat":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="10" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="6" y="6" width="1" height="1" fill="#6b4423" />
-          <rect x="9" y="6" width="1" height="1" fill="#6b4423" />
-        </>
-      );
-    case "overalls-bib":
-      return (
-        <>
-          <rect x="4" y="2" width="2" height="4" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="10" y="2" width="2" height="4" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="6" width="10" height="7" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "pinafore":
-      return (
-        <>
-          <rect x="4" y="2" width="2" height="4" fill="#7ec8b0" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="10" y="2" width="2" height="4" fill="#7ec8b0" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="6" width="10" height="7" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "raincoat":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="10" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="6" width="2" height="2" fill="#ffc82c" />
-        </>
-      );
-    case "puffer-vest":
-      return (
-        <>
-          <rect x="3" y="4" width="10" height="8" fill="#b42846" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="5" width="2" height="6" fill="#6b4423" />
-        </>
-      );
-    case "varsity-letter":
-      return (
-        <>
-          <rect x="2" y="3" width="12" height="10" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="3" width="2" height="10" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="12" y="3" width="2" height="10" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "cape":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="10" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "trench-coat":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="10" fill="#c49a6c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="8" width="10" height="2" fill="#6b4423" />
-        </>
-      );
-    case "jean-shorts":
-      return (
-        <>
-          <rect x="3" y="4" width="10" height="3" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="7" width="4" height="5" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="7" width="4" height="5" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "baker-trousers":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="3" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="6" width="4" height="7" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="4" height="7" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "track-pants":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="3" fill="#3a3a42" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="6" width="4" height="7" fill="#3a3a42" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="4" height="7" fill="#3a3a42" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "overall-pants":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="3" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="6" width="4" height="7" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="4" height="7" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "denim-skirt":
-      return (
-        <>
-          <rect x="4" y="3" width="8" height="3" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="6" width="12" height="7" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "tennis-skirt":
-      return (
-        <>
-          <rect x="4" y="3" width="8" height="3" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="6" width="12" height="7" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="12" width="12" height="1" fill="#2ec4ff" />
-        </>
-      );
-    case "cargo-shorts":
-      return (
-        <>
-          <rect x="3" y="4" width="10" height="3" fill="#6f7d52" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="7" width="4" height="5" fill="#6f7d52" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="7" width="4" height="5" fill="#6f7d52" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "painter-pants":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="3" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="3" y="6" width="4" height="7" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="4" height="7" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "tutu":
-      return (
-        <>
-          <rect x="3" y="4" width="10" height="2" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="6" width="12" height="6" fill="#ff8cb4" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "culottes":
-      return (
-        <>
-          <rect x="3" y="4" width="10" height="3" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="7" width="5" height="5" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="7" width="5" height="5" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "skater-skirt":
-      return (
-        <>
-          <rect x="4" y="3" width="8" height="3" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="6" width="12" height="7" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "wide-leg-jeans":
-      return (
-        <>
-          <rect x="3" y="3" width="10" height="3" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="6" width="5" height="7" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="9" y="6" width="5" height="7" fill="#3a5c8c" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
-    case "maxi-skirt":
-      return (
-        <>
-          <rect x="4" y="3" width="8" height="3" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="2" y="6" width="12" height="8" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
         </>
       );
     case "sprinkle-mark":

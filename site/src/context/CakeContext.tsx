@@ -21,6 +21,7 @@ import {
   type AvatarCharacter,
   type Balance,
   type Claim,
+  type FurniturePiece,
   type GearItem,
   type Treat,
 } from "@/adapters/api";
@@ -63,11 +64,14 @@ type CakeContextValue = {
   avatarKey: number;
   avatarCharacters: AvatarCharacter[];
   avatarCharacter: string;
+  avatarStage: string;
+  avatarFurniture: FurniturePiece[];
+  avatarLayouts: Record<string, { avatar?: { left?: number; bottom_y?: number } }>;
   pickCharacter: (id: string) => void;
   feed: FeedEntry[];
   toast: ToastState;
   confettiKey: number;
-  toggleItem: (item: { id: string }) => void;
+  toggleItem: (item: { id: string }) => Promise<void>;
   pinWishlist: (itemId: string) => void;
   balanceLabel: string;
 };
@@ -98,6 +102,9 @@ export function CakeProvider({ children }: { children: ReactNode }) {
   const [avatarKey, setAvatarKey] = useState(0);
   const [avatarCharacters, setAvatarCharacters] = useState<AvatarCharacter[]>([]);
   const [avatarCharacter, setAvatarCharacter] = useState("");
+  const [avatarStage, setAvatarStage] = useState("none");
+  const [avatarFurniture, setAvatarFurniture] = useState<FurniturePiece[]>([]);
+  const [avatarLayouts, setAvatarLayouts] = useState<Record<string, { avatar?: { left?: number; bottom_y?: number } }>>({});
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<ToastState>({ message: "", visible: false });
   const [confettiKey, setConfettiKey] = useState(0);
@@ -128,6 +135,9 @@ export function CakeProvider({ children }: { children: ReactNode }) {
         const options = await getAvatarOptions();
         setAvatarCharacters(options.characters);
         setAvatarCharacter(typeof options.avatar.character === "string" ? options.avatar.character : "");
+        setAvatarStage(typeof options.avatar.stage === "string" && options.avatar.stage ? options.avatar.stage : "none");
+        setAvatarFurniture(options.furniture);
+        setAvatarLayouts(options.layouts);
       } catch {
         // Portrait picker stays on the last loaded character list.
       }
@@ -191,12 +201,12 @@ export function CakeProvider({ children }: { children: ReactNode }) {
 
   const toggleItem = useCallback(
     (item: { id: string }) => {
-      if (busy) return;
+      if (busy) return Promise.resolve();
       const alreadyOwned = owned.has(item.id);
       const isEquipped = equipped.has(item.id);
       const nextEquip = alreadyOwned ? !isEquipped : true;
       setBusy(true);
-      void postGear(item.id, nextEquip)
+      return postGear(item.id, nextEquip)
         .then(async (result) => {
           if (result.rankLocked) {
             showToast(result.reason.toUpperCase());
@@ -276,6 +286,9 @@ export function CakeProvider({ children }: { children: ReactNode }) {
       avatarKey,
       avatarCharacters,
       avatarCharacter,
+      avatarStage,
+      avatarFurniture,
+      avatarLayouts,
       pickCharacter,
       feed,
       toast,
@@ -287,7 +300,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
           ? `${balance.toLocaleString("en-US")} ${balance === 1 ? "Slice" : "Slices"}`
           : "Cake off-line",
     }),
-    [balance, balanceInfo, online, error, owned, equipped, wishlistId, items, gearManifest, treats, nowMs, avatarKey, avatarCharacters, avatarCharacter, pickCharacter, feed, toast, confettiKey, toggleItem, pinWishlist],
+    [balance, balanceInfo, online, error, owned, equipped, wishlistId, items, gearManifest, treats, nowMs, avatarKey, avatarCharacters, avatarCharacter, avatarStage, avatarFurniture, avatarLayouts, pickCharacter, feed, toast, confettiKey, toggleItem, pinWishlist],
   );
 
   return <CakeContext.Provider value={value}>{children}</CakeContext.Provider>;

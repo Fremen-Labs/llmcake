@@ -1,14 +1,16 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AgentAvatar from './AgentAvatar.vue'
+import RoomFurniture from './RoomFurniture.vue'
 import { equippedIdsFromState, overlaysFromState } from '../assets/gear/catalog.js'
-import { getAvatarOptions, getAvatarState, patchAvatar } from '../adapters/api.js'
+import { furnitureForRoom, stageAvatarStyle } from '../domain/rooms.js'
+import { getAvatarOptions, getAvatarState, patchAvatar, postGear } from '../adapters/api.js'
 
 const state = ref(null)
 const characters = ref([])
+const stages = ref([])
 const connection = ref('reconnecting')
 const celebrateToken = ref(0)
-const waveToken = ref(0)
 const clipRequest = ref('')
 const clipToken = ref(0)
 const cacheKey = ref(0)
@@ -23,12 +25,8 @@ let source = null
 let pollTimer = null
 let toastTimer = null
 let rankTimer = null
-let randomTimer = null
-let holdRandomUntil = 0
-let hoveringAvatar = false
 let lastHash = ''
 let lastSeq = 0
-let lastCharacter = ''
 let lastRank = 0
 let lastGear = ''
 let seenState = false
@@ -47,6 +45,16 @@ const treats = computed(() => {
   return rows.filter((row) => !row.expires_unix_ms || row.expires_unix_ms > nowMs.value)
 })
 
+const stageSrc = computed(() => {
+  const url = state.value && typeof state.value.stage_url === 'string' ? state.value.stage_url : ''
+  return url
+})
+const furniture = computed(() => {
+  const pieces = state.value && Array.isArray(state.value.furniture) ? state.value.furniture : []
+  const room = state.value && typeof state.value.stage === 'string' ? state.value.stage : 'none'
+  return furnitureForRoom(pieces, room)
+})
+const stageStyle = computed(() => stageAvatarStyle(state.value && state.value.stage_layout, state.value && state.value.stage, stages.value))
 const equippedIds = computed(() => equippedIdsFromState(state.value && state.value.equipped_items))
 const gearItems = computed(() => overlaysFromState(state.value && state.value.equipped_items))
 const treatIds = computed(() => treats.value.map((row) => row.id))
@@ -75,28 +83,20 @@ function applyState(next) {
   if (!next || typeof next !== 'object') return
   if (next.state_hash && next.state_hash === lastHash) return
   const seq = next.ledger && typeof next.ledger.last_seq === 'number' ? next.ledger.last_seq : 0
-  const character = next.character && typeof next.character.id === 'string' ? next.character.id : ''
   const rank = next.ledger && typeof next.ledger.baker_rank === 'number' ? next.ledger.baker_rank : 0
   if (seenState && seq < lastSeq) return
   const earned = seenState && seq > lastSeq
-  const switched = seenState && lastCharacter && character && character !== lastCharacter
   const gearKey = JSON.stringify(next.equipped_items || {})
   const geared = seenState && lastGear && gearKey !== lastGear
   if (earned) {
     celebrateToken.value += 1
     showToast('Slice earned')
-    holdRandomUntil = Date.now() + 2400
   } else if (geared) {
     celebrateToken.value += 1
-    holdRandomUntil = Date.now() + 1800
-  } else if (switched) {
-    waveToken.value += 1
-    holdRandomUntil = Date.now() + 1800
   }
   if (seenState && rank > lastRank) flashRank()
   lastHash = next.state_hash || ''
   lastSeq = seq
-  lastCharacter = character
   lastRank = rank
   lastGear = gearKey
   seenState = true
@@ -152,6 +152,7 @@ async function loadCharacters() {
     const options = await getAvatarOptions()
     if (!alive) return
     characters.value = Array.isArray(options.characters) ? options.characters : []
+    stages.value = Array.isArray(options.stages) ? options.stages : []
   } catch {
     // Picker stays empty until the next successful options fetch.
   }
@@ -169,39 +170,27 @@ async function onPick(event) {
   }
 }
 
-function onAvatarHover(over) {
-  hoveringAvatar = Boolean(over)
+async function onPickStage(event) {
+  const id = event.target.value
+  if (!id || pickBusy.value) return
+  pickBusy.value = true
+  try {
+    if (id === 'none') {
+      const current = state.value && state.value.stage && state.value.stage !== 'none' ? state.value.stage : ''
+      if (current) await postGear(current, false)
+    } else {
+      await postGear(id, true)
+    }
+    await refresh()
+    await loadCharacters()
+  } finally {
+    pickBusy.value = false
+  }
 }
 
 function playEmote(clip) {
   clipRequest.value = clip
   clipToken.value += 1
-  holdRandomUntil = Date.now() + 1800
-}
-
-function reducedMotion() {
-  return typeof globalThis.matchMedia === 'function'
-    && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-function scheduleRandomClip() {
-  if (randomTimer !== null) globalThis.clearTimeout(randomTimer)
-  if (reducedMotion()) return
-  const wait = 2800 + Math.floor(Math.random() * 1800)
-  randomTimer = globalThis.setTimeout(() => {
-    randomTimer = null
-    if (!alive) return
-    if (!hoveringAvatar && Date.now() >= holdRandomUntil && !toast.value) {
-      const anims = state.value && state.value.animations ? state.value.animations : {}
-      const emotes = ['floss', 'shuffle', 'victory', 'wave', 'celebrate'].filter((clip) => anims[clip])
-      const clips = emotes.length
-        ? emotes.concat(['idle', 'hop', 'bounce', 'sway', 'nod', 'dance', 'spin', 'wiggle', 'squash'])
-        : ['idle', 'wave', 'celebrate', 'hop', 'bounce', 'sway', 'nod', 'dance', 'spin', 'wiggle', 'squash']
-      clipRequest.value = clips[Math.floor(Math.random() * clips.length)]
-      clipToken.value += 1
-    }
-    scheduleRandomClip()
-  }, wait)
 }
 
 onMounted(async () => {
@@ -209,7 +198,6 @@ onMounted(async () => {
   minimal.value = params.get('minimal') === '1'
   await Promise.all([refresh(), loadCharacters()])
   connectEvents()
-  scheduleRandomClip()
   treatTimer = globalThis.setInterval(() => {
     nowMs.value = Date.now()
   }, 1000)
@@ -221,7 +209,6 @@ onUnmounted(() => {
   if (source) source.close()
   if (toastTimer !== null) globalThis.clearTimeout(toastTimer)
   if (rankTimer !== null) globalThis.clearTimeout(rankTimer)
-  if (randomTimer !== null) globalThis.clearTimeout(randomTimer)
   if (treatTimer !== null) globalThis.clearInterval(treatTimer)
 })
 </script>
@@ -285,40 +272,68 @@ onUnmounted(() => {
     <div
       v-if="state"
       class="live-avatar-frame"
+      :class="{ staged: Boolean(stageSrc), bedroom: state.stage === 'bedroom', bathroom: state.stage === 'bathroom', kitchen: state.stage === 'kitchen', 'living-room': state.stage === 'living_room' }"
     >
-      <AgentAvatar
-        :anchor-offsets="state.anchor_offsets"
-        :animations="state.animations"
-        :bounds="state.bounds"
-        :bounds-source="state.bounds_source"
-        :cache-key="cacheKey"
-        :celebrate-token="celebrateToken"
-        :character="state.character.id"
-        :clip-request="clipRequest"
-        :clip-token="clipToken"
-        current-sprite
-        cycle-on-hover
-        :equipped-ids="equippedIds"
-        :gear-items="gearItems"
-        :treat-ids="treatIds"
-        :wave-token="waveToken"
-        @hover="onAvatarHover"
-      />
+      <div
+        class="live-avatar-scene"
+        :class="{ bedroom: state.stage === 'bedroom', bathroom: state.stage === 'bathroom', kitchen: state.stage === 'kitchen', 'living-room': state.stage === 'living_room' }"
+        :style="stageStyle"
+      >
+        <img
+          v-if="stageSrc"
+          alt=""
+          class="live-avatar-plate"
+          data-testid="live-avatar-plate"
+          :src="stageSrc"
+        >
+        <RoomFurniture
+          :pieces="furniture"
+          :room="state.stage"
+        />
+        <AgentAvatar
+          :anchor-offsets="state.anchor_offsets"
+          :animations="state.animations"
+          :bounds="state.bounds"
+          :bounds-source="state.bounds_source"
+          :cache-key="cacheKey"
+          :celebrate-token="celebrateToken"
+          :character="state.character.id"
+          :clip-request="clipRequest"
+          :clip-token="clipToken"
+          current-sprite
+          :equipped-ids="equippedIds"
+          :gear-items="gearItems"
+          :treat-ids="treatIds"
+        />
+      </div>
       <p class="live-avatar-name">
         {{ state.character.display_name }}
       </p>
+      <label
+        v-if="!minimal && stages.length"
+        class="live-avatar-room"
+      >
+        Room
+        <select
+          data-testid="live-avatar-stage-pick"
+          :disabled="pickBusy"
+          :value="state && state.stage ? state.stage : 'none'"
+          @change="onPickStage"
+        >
+          <option
+            v-for="row in stages"
+            :key="row.id"
+            :value="row.id"
+          >
+            {{ row.label }}
+          </option>
+        </select>
+      </label>
       <div
         v-if="!minimal"
         class="live-avatar-emotes"
         data-testid="live-avatar-emotes"
       >
-        <button
-          type="button"
-          data-testid="emote-wave"
-          @click="playEmote('wave')"
-        >
-          Wave
-        </button>
         <button
           type="button"
           data-testid="emote-floss"

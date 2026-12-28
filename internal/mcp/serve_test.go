@@ -365,7 +365,11 @@ func TestBrowseShopLimit(t *testing.T) {
 	if shown, total2 := count(browse(`{"limit":3}`)); shown != 3 || total2 != total {
 		t.Fatalf("limit 3: showing=%d of=%d", shown, total2)
 	}
-	if shown, total2 := count(browse(`{"limit":500}`)); shown != 50 || total2 != total {
+	wantCap := 50
+	if total < wantCap {
+		wantCap = total
+	}
+	if shown, total2 := count(browse(`{"limit":500}`)); shown != wantCap || total2 != total {
 		t.Fatalf("limit 500: showing=%d of=%d", shown, total2)
 	}
 	if shown, _ := count(browse(`{"limit":0}`)); shown != 10 {

@@ -39,8 +39,8 @@ test('/app/ renders the cake mascot with no runtime errors and hover try-on work
   await page.goto(`${ctx.origin}/app/`)
   await gear
 
-  await expect(page.locator('.hero-stage svg.mascot-svg')).toHaveCount(1)
-  await expectVisibleMascot(page, '.hero-stage svg.mascot-svg')
+  await expect(page.locator('.hero-stage img.mascot-img')).toHaveCount(1)
+  await expectVisibleMascot(page, '.hero-stage img.mascot-img')
   await expect(page.getByTestId('agent-avatar')).toBeVisible()
   await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'idle')
   await expect(page.getByTestId('avatar-character')).toBeVisible()
@@ -49,7 +49,7 @@ test('/app/ renders the cake mascot with no runtime errors and hover try-on work
   await expect(page.getByTestId('avatar-character').locator('option')).toHaveCount(appCatalog.characters.length)
 
   const card = page.locator('.shop-card').filter({
-    has: page.getByRole('heading', { name: 'Strawberry Bomber Jacket', exact: true }),
+    has: page.getByRole('heading', { name: 'Ball Cap', exact: true }),
   })
   await expect(card).toHaveCount(1)
   await card.scrollIntoViewIfNeeded()
@@ -58,13 +58,13 @@ test('/app/ renders the cake mascot with no runtime errors and hover try-on work
   const pill = page.locator('.hero-stage .tryon-pill')
   await expect(pill).toBeVisible()
   await expect(pill).toContainText('Try-On:')
-  await expect(pill).toContainText('Strawberry Bomber Jacket')
+  await expect(pill).toContainText('Ball Cap')
 
   // The shop sits below the hero, so a floating dock keeps the try-on in view.
   const dock = page.getByTestId('tryon-dock')
   await expect(dock).toBeVisible()
   await expect(dock).toBeInViewport()
-  await expect(dock.locator('.tryon-pill')).toHaveText('Try-On: Strawberry Bomber Jacket')
+  await expect(dock.locator('.tryon-pill')).toHaveText('Try-On: Ball Cap')
   await expect(dock.getByTestId('agent-avatar')).toBeVisible()
 
   // Leaving the card clears the live preview.
@@ -122,7 +122,23 @@ test('/app/avatar shows the live stage and updates after a claim', async ({ page
   const picker = page.getByTestId('live-avatar-character')
   const current = await picker.inputValue()
   await picker.selectOption(current === 'jimmy' ? 'zombie' : 'jimmy')
-  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'wave')
+  await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'idle')
+  await expect(page.getByTestId('live-avatar-stage-pick').locator('option')).toHaveCount(1)
+  await expect(page.getByTestId('live-avatar-plate')).toHaveCount(0)
+  await page.goto(`${ctx.origin}/app/`)
+  await page.getByRole('tab', { name: 'Rooms' }).click()
+  const kitchen = page.locator('.shop-card').filter({
+    has: page.getByRole('heading', { name: 'Kitchen', exact: true }),
+  })
+  await expect(kitchen).toHaveCount(1)
+  await expect(kitchen.locator('.shop-price')).toHaveText('7 slices')
+  await expect(kitchen.getByRole('button', { name: /Need 6 more|Buy · 7 slices/ })).toBeVisible()
+  await page.getByRole('tab', { name: 'Furniture' }).click()
+  const sofa = page.locator('.shop-card').filter({
+    has: page.getByRole('heading', { name: 'Sofa', exact: true }),
+  })
+  await expect(sofa).toHaveCount(1)
+  await expect(sofa.locator('.shop-price')).toHaveText('36 slices')
   expect(errors).toEqual([])
 })
 

@@ -1,0 +1,24 @@
+{
+  "id": "bedroom",
+  "aspect": 1.766,
+  "datums": {
+    "wall_top_y": 0,
+    "floor_y": 0.34,
+    "floor_bottom_y": 0.96
+  },
+  "avatar": {
+    "left": 50.0,
+    "bottom_y": 86.0
+  },
+  "objects": [
+    {"id": "string-lights", "left": 42.2, "top": 2.0, "width": 15.5, "height": 16.0, "anchor": "center", "z": -1},
+    {"id": "wardrobe", "left": 2.5, "top": 4.5, "width": 25.5, "height": 39.5, "bottom_y": 44.0, "anchor": "bottom", "z": 0},
+    {"id": "nightstand-left", "left": 35.6, "top": 27.0, "width": 5.1, "height": 11.5, "bottom_y": 38.5, "anchor": "bottom", "z": 0},
+    {"id": "lamp-left", "left": 36.2, "top": 16.5, "width": 3.9, "height": 11.0, "bottom_y": 27.5, "anchor": "bottom", "z": 0},
+    {"id": "bed", "left": 42.2, "top": 28.5, "width": 15.5, "height": 32.5, "bottom_y": 61.0, "anchor": "bottom", "z": 0},
+    {"id": "nightstand-right", "left": 59.2, "top": 27.0, "width": 5.1, "height": 11.5, "bottom_y": 38.5, "anchor": "bottom", "z": 0},
+    {"id": "lamp-right", "left": 59.8, "top": 16.5, "width": 3.9, "height": 11.0, "bottom_y": 27.5, "anchor": "bottom", "z": 0},
+    {"id": "dresser", "left": 73.5, "top": 18.5, "width": 24.0, "height": 26.5, "bottom_y": 45.0, "anchor": "bottom", "z": 0},
+    {"id": "rug-center", "left": 40.2, "top": 46.5, "width": 19.4, "height": 27.0, "bottom_y": 73.5, "anchor": "bottom", "z": -1}
+  ]
+}

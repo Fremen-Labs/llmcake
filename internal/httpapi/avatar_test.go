@@ -66,7 +66,7 @@ func TestAvatarOptionsOmitUnowned(t *testing.T) {
 	if len(opt.Items["bottoms"]) != 0 {
 		t.Fatalf("unowned bottoms: %+v", opt.Items["bottoms"])
 	}
-	if len(opt.Characters) != 186 {
+	if len(opt.Characters) != 185 {
 		t.Fatalf("characters %+v", opt.Characters)
 	}
 	found := map[string]bool{}
@@ -132,7 +132,7 @@ func TestAvatarPNGEachManifestCharacter(t *testing.T) {
 		t.Fatal(err)
 	}
 	optResp.Body.Close()
-	if len(opt.Characters) != 186 {
+	if len(opt.Characters) != 185 {
 		t.Fatalf("characters %+v", opt.Characters)
 	}
 	for _, c := range opt.Characters {
@@ -221,7 +221,7 @@ func TestAvatarSpriteByID(t *testing.T) {
 	t.Cleanup(ts.Close)
 	for _, path := range []string{
 		"/v1/avatar/sprites/aesthetica/idle.png",
-		"/v1/avatar/sprites/amazonas/wave.png",
+		"/v1/avatar/sprites/amazonas/celebrate.png",
 		"/v1/avatar/sprites/zombie/celebrate.png",
 		"/v1/avatar/sprites/aesthetica/floss.png",
 		"/v1/avatar/sprites/jimmy/shuffle.png",
@@ -812,7 +812,7 @@ func TestAvatarStateEquippedItemsFollowGearState(t *testing.T) {
 	ts := httptest.NewServer(New(eng, "", nil).Handler())
 	defer ts.Close()
 
-	for _, id := range []string{"cozy-apron", "chef-hat"} {
+	for _, id := range []string{"sparkle-tattoo", "chef-hat"} {
 		resp, err := http.Post(ts.URL+"/v1/gear/"+id, "application/json", bytes.NewReader([]byte(`{"equip":true}`)))
 		if err != nil {
 			t.Fatal(err)
@@ -823,17 +823,17 @@ func TestAvatarStateEquippedItemsFollowGearState(t *testing.T) {
 		}
 	}
 
-	// Simulate a stale cached avatar snapshot in gear.json whose clothing slot
-	// is empty even though the Cozy Apron is equipped in gear state.
+	// Simulate a stale cached avatar snapshot in gear.json whose hair slot
+	// is empty even though the Chef Hat is equipped in gear state.
 	st, err := gear.Load(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Equipped["cozy-apron"] || !st.Equipped["chef-hat"] {
-		t.Fatalf("gear state should keep apron and hat equipped: %+v", st.Equipped)
+	if !st.Equipped["sparkle-tattoo"] || !st.Equipped["chef-hat"] {
+		t.Fatalf("gear state should keep tattoo and hat equipped: %+v", st.Equipped)
 	}
 	av := gear.ResolveAvatar(home, st)
-	av.EquippedItems.Clothing = ""
+	av.EquippedItems.Hair = ""
 	if _, err := gear.ApplyAvatar(t.Context(), home, av, func() (int, error) { return 12, nil }); err != nil {
 		t.Fatalf("save stale snapshot: %v", err)
 	}
@@ -841,8 +841,8 @@ func TestAvatarStateEquippedItemsFollowGearState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stale.Avatar == nil || stale.Avatar.EquippedItems.Clothing != "" {
-		t.Fatalf("expected stale snapshot with empty clothing: %+v", stale.Avatar)
+	if stale.Avatar == nil || stale.Avatar.EquippedItems.Hair != "" {
+		t.Fatalf("expected stale snapshot with empty hair: %+v", stale.Avatar)
 	}
 
 	resp, err := http.Get(ts.URL + "/v1/avatar/state")
@@ -854,7 +854,7 @@ func TestAvatarStateEquippedItemsFollowGearState(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"clothing": "cozy-apron", "hair": "chef-hat"}
+	want := map[string]string{"neck_tattoo": "sparkle-tattoo", "hair": "chef-hat"}
 	for slot, id := range want {
 		chip := got.EquippedItems[slot]
 		if chip.ID != id || chip.SKU != id || chip.Label == "" {

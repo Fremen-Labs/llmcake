@@ -220,51 +220,143 @@
   background-size: 16px 16px, 16px 16px, auto;
 }
 
-.voxel-pedestal {
+.avatar-stage-hud {
+  width: 100%;
+}
+
+.avatar-stage.staged {
+  container-type: size;
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  aspect-ratio: var(--stage-w, 512) / var(--stage-h, 290);
+  align-self: center;
+  justify-self: center;
+  max-width: 100%;
+  margin-inline: 0;
+  padding: 0;
+  overflow: hidden;
+  border-color: #1f1b18;
+  background: #8a6230;
+}
+
+.avatar-stage.staged.living-room {
+  isolation: isolate;
+}
+
+.avatar-stage.staged.living-room .avatar-stage-plate {
+  z-index: -2;
+}
+
+.avatar-stage.staged.living-room .room-furniture-layer {
+  z-index: 0;
+}
+
+.avatar-stage.staged.living-room .agent-avatar-sprite {
   position: absolute;
-  left: 50%;
-  bottom: 1.35rem;
-  width: 13.5rem;
-  height: 2.15rem;
+  left: var(--stage-avatar-left, 48%);
+  bottom: var(--stage-avatar-bottom, 16%);
+  z-index: 2;
+  width: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
+  margin: 0;
   transform: translateX(-50%);
+}
+
+.avatar-stage.staged.living-room .agent-avatar-shadow {
+  background: #1f1b18;
+  opacity: 0.38;
+}
+
+.avatar-stage.staged.living-room .gear-layer-aura {
+  z-index: 1;
+}
+
+.avatar-stage.staged.living-room .agent-avatar-viewport,
+.avatar-stage.staged.living-room .agent-avatar-fallback {
+  z-index: 2;
+}
+
+.avatar-stage.staged.living-room .gear-layer-body,
+.avatar-stage.staged.living-room .agent-avatar-gear {
+  z-index: 3;
+}
+
+.avatar-stage.staged.living-room .gear-layer-fx {
+  z-index: 4;
+}
+
+.avatar-stage.staged.kitchen {
+  isolation: isolate;
+}
+
+.avatar-stage.staged.kitchen .avatar-stage-plate {
+  z-index: -2;
+}
+
+.avatar-stage.staged.kitchen .room-furniture-layer {
+  z-index: 0;
+}
+
+.avatar-stage.staged.kitchen .agent-avatar-sprite {
+  position: absolute;
+  left: var(--stage-avatar-left, 70%);
+  bottom: var(--stage-avatar-bottom, 20%);
+  z-index: 2;
+  width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.avatar-stage.staged.kitchen .gear-layer-aura {
+  z-index: 1;
+}
+
+.avatar-stage.staged.kitchen .agent-avatar-viewport,
+.avatar-stage.staged.kitchen .agent-avatar-fallback {
+  z-index: 2;
+}
+
+.avatar-stage.staged.kitchen .gear-layer-body,
+.avatar-stage.staged.kitchen .agent-avatar-gear {
+  z-index: 3;
+}
+
+.avatar-stage.staged.kitchen .gear-layer-fx {
+  z-index: 4;
+}
+
+.avatar-stage-plate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
   pointer-events: none;
 }
 
-.voxel-pedestal-top,
-.voxel-pedestal-front,
-.voxel-pedestal-side {
+.room-furniture-layer {
   position: absolute;
-  border: 2.5px solid #2a1b2e;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
 }
 
-.voxel-pedestal-top {
-  left: 0.45rem;
-  right: 0.15rem;
-  top: 0;
-  height: 0.7rem;
-  background: #ffe0a3;
-}
-
-.voxel-pedestal-front {
-  left: 0;
-  right: 0.7rem;
-  top: 0.45rem;
-  height: 0.95rem;
-  background: #ffc82c;
-}
-
-.voxel-pedestal-side {
-  right: 0;
-  top: 0.18rem;
-  width: 0.7rem;
-  height: 0.95rem;
-  background: #e0a800;
+.room-furniture {
+  position: absolute;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 .voxel-contact {
   position: absolute;
   left: 50%;
-  bottom: 3.15rem;
+  bottom: 0.85rem;
   width: 7.2rem;
   height: 0.7rem;
   transform: translateX(-50%);
@@ -281,11 +373,29 @@
 
 .avatar-stage .agent-avatar-sprite {
   z-index: 1;
-  margin-bottom: 2.15rem;
+  margin-bottom: 0.35rem;
+}
+
+.avatar-stage.staged .agent-avatar-sprite {
+  z-index: 3;
+  width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  aspect-ratio: 1 / 1;
+  margin-bottom: 22cqh;
+  background: transparent;
 }
 
 .avatar-stage .agent-avatar-shadow {
   display: none;
+}
+
+.avatar-stage.staged .agent-avatar-shadow {
+  display: block;
+  left: 28%;
+  right: 28%;
+  bottom: 1%;
+  height: 6%;
+  background: rgb(31 27 24 / 32%);
 }
 
 @keyframes voxel-contact-hop {
@@ -302,9 +412,14 @@
 }
 
 .agent-avatar-motion,
-.agent-avatar-viewport {
+.agent-avatar-viewport,
+.agent-avatar-ground {
   width: 100%;
   height: 100%;
+}
+
+.agent-avatar-ground {
+  transform: translateY(var(--ground-shift, 0%));
 }
 
 .agent-avatar-viewport {
@@ -466,10 +581,6 @@
 
 .agent-avatar-move-dance {
   animation: agent-avatar-dance 1200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-.agent-avatar-move-spin {
-  animation: agent-avatar-spin 900ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .agent-avatar-move-wiggle {
@@ -635,28 +746,6 @@
   }
 }
 
-@keyframes agent-avatar-spin {
-  0% {
-    transform: rotate(0deg) scale(1, 1);
-  }
-
-  12% {
-    transform: rotate(-12deg) scale(1.08, 0.88);
-  }
-
-  35% {
-    transform: rotate(180deg) translateY(-8px) scale(0.96, 1.06);
-  }
-
-  70% {
-    transform: rotate(320deg);
-  }
-
-  100% {
-    transform: rotate(360deg) scale(1, 1);
-  }
-}
-
 @keyframes agent-avatar-wiggle {
   0% {
     transform: rotate(0deg);
@@ -796,8 +885,7 @@
     transform: none;
   }
 
-  .voxel-contact,
-  .voxel-pedestal {
+  .voxel-contact {
     transform: translateX(-50%);
   }
 }

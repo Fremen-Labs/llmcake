@@ -102,6 +102,99 @@ func Append(ctx context.Context, home string, build func(install []byte, seq uin
 	return rec, nil
 }
 
+// AppendMany appends n records under one lock and syncs once. n must be positive.
+func AppendMany(ctx context.Context, home string, n int, build func(install []byte, seq uint64) (Record, error)) (last Record, err error) {
+	if n < 1 {
+		return Record{}, fmt.Errorf("claim: append count")
+	}
+	if err = ctx.Err(); err != nil {
+		return Record{}, fmt.Errorf("claim: %w", err)
+	}
+	if err = os.MkdirAll(home, 0o700); err != nil {
+		return Record{}, fmt.Errorf("claim: home: %w", err)
+	}
+	if err = os.Chmod(home, 0o700); err != nil { // #nosec G302 -- directory mode; 0600 drops the search bit
+		return Record{}, fmt.Errorf("claim: home chmod: %w", err)
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return Record{}, fmt.Errorf("claim: home: %w", err)
+	}
+	defer root.Close()
+	lf, err := openRootFile(root, "ledger.lock", os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return Record{}, fmt.Errorf("claim: ledger lock: %w", err)
+	}
+	defer lf.Close()
+	if err = lf.Chmod(0o600); err != nil {
+		return Record{}, fmt.Errorf("claim: ledger lock chmod: %w", err)
+	}
+	if err = lockExclusive(ctx, lf); err != nil {
+		return Record{}, err
+	}
+	defer func() {
+		if uerr := unlock(lf); uerr != nil && err == nil {
+			err = fmt.Errorf("claim: ledger unlock: %w", uerr)
+		}
+	}()
+
+	install, err := loadInstallID(root, home)
+	if err != nil {
+		return Record{}, err
+	}
+	f, err := openLedger(root)
+	if err != nil {
+		return Record{}, err
+	}
+	defer f.Close()
+	if err = repairTorn(f); err != nil {
+		return Record{}, err
+	}
+	if _, err = f.Seek(0, io.SeekStart); err != nil {
+		return Record{}, fmt.Errorf("claim: ledger: %w", err)
+	}
+	body, err := io.ReadAll(f)
+	if err != nil {
+		return Record{}, fmt.Errorf("claim: ledger: %w", err)
+	}
+	max, err := maxSeq(body, install)
+	if err != nil {
+		return Record{}, err
+	}
+	if _, err = f.Seek(0, io.SeekEnd); err != nil {
+		return Record{}, fmt.Errorf("claim: append ledger: %w", err)
+	}
+	for i := 0; i < n; i++ {
+		if max == ^uint64(0) {
+			return Record{}, fmt.Errorf("claim: seq overflow")
+		}
+		max++
+		rec, berr := build(install, max)
+		if berr != nil {
+			return Record{}, fmt.Errorf("claim: record: %w", berr)
+		}
+		rec.V = 1
+		line, eerr := jsonx.Encode(rec)
+		if eerr != nil {
+			return Record{}, fmt.Errorf("claim: encode ledger: %w", eerr)
+		}
+		if !bytes.HasSuffix(line, []byte("\n")) || bytes.HasSuffix(line, []byte("\n\n")) {
+			return Record{}, fmt.Errorf("claim: encode ledger: newline")
+		}
+		if _, kind := classify(line[:len(line)-1]); kind != lineValid {
+			return Record{}, fmt.Errorf("claim: record failed verification")
+		}
+		if _, err = f.Write(line); err != nil {
+			return Record{}, fmt.Errorf("claim: append ledger: %w", err)
+		}
+		last = rec
+	}
+	if err = f.Sync(); err != nil {
+		return Record{}, fmt.Errorf("claim: append ledger: %w", err)
+	}
+	return last, nil
+}
+
 // Read scans the ledger without creating files and without repairing a torn tail.
 // A torn last line is rejected for this read. The next award truncates it.
 func Read(ctx context.Context, home string) (Scan, error) {

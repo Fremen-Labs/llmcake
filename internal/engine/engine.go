@@ -168,6 +168,53 @@ func (e *Engine) AwardPuzzleCake(ctx context.Context, puzzleTitle string) (Resul
 	return e.appendAward(ctx, fmt.Sprintf("puzzle solved: %s", title))
 }
 
+// DevGrantSlices is the local-developer grant size.
+const DevGrantSlices = 1000
+
+// AwardDevGrant appends DevGrantSlices ledger awards for a local developer install.
+func (e *Engine) AwardDevGrant(ctx context.Context) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, fmt.Errorf("claim: %w", err)
+	}
+	_, err := ledger.AppendMany(ctx, e.home, DevGrantSlices, func(install []byte, seq uint64) (ledger.Record, error) {
+		ms := e.now().UnixMilli()
+		if ms < 0 {
+			ms = 0
+		}
+		feedback := "local developer grant"
+		digest, hexID, err := id.Compute(install, seq, uint64(ms), feedback)
+		if err != nil {
+			return ledger.Record{}, fmt.Errorf("claim: id: %w", err)
+		}
+		idx, err := pick.CakeIndex(digest, len(e.cat.Cakes))
+		if err != nil {
+			return ledger.Record{}, fmt.Errorf("claim: pick: %w", err)
+		}
+		cake := e.cat.Cakes[idx]
+		size := pick.Size(digest)
+		return ledger.Record{
+			V:             1,
+			ID:            hexID,
+			InstallID:     hex.EncodeToString(install),
+			Seq:           seq,
+			CreatedUnixMs: ms,
+			Feedback:      feedback,
+			CakeID:        cake.ID,
+			CakeName:      cake.Name,
+			Size:          size,
+			CatalogSHA256: e.cat.SHA256,
+		}, nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	sc, err := ledger.Read(ctx, e.home)
+	if err != nil {
+		return 0, fmt.Errorf("claim: read ledger: %w", err)
+	}
+	return len(sc.Records), nil
+}
+
 // AwardVerifiedBake awards one cake slice from a verified Mixing Bowl bake.
 func (e *Engine) AwardVerifiedBake(ctx context.Context, quality string, points int, golden bool) (Result, error) {
 	if err := ctx.Err(); err != nil {

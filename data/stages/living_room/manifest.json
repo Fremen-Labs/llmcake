@@ -1,0 +1,37 @@
+{
+  "id": "living_room",
+  "aspect": 1.766,
+  "datums": {
+    "wall_top_y": 0.0,
+    "wainscot_top_y": 0.225,
+    "floor_y": 0.435,
+    "floor_bottom_y": 1.0
+  },
+  "avatar": {
+    "left": 48.0,
+    "bottom_y": 84.0
+  },
+  "objects": [
+    {"id": "stove-pipe", "left": 21.5, "top": 2.0, "width": 3.5, "height": 31.0, "anchor": "center", "z": -1},
+    {"id": "painting-landscape", "left": 54.5, "top": 14.5, "width": 11.5, "height": 10.5, "anchor": "center", "z": -1},
+    {"id": "window-double", "left": 75.5, "top": 7.5, "width": 16.0, "height": 16.5, "anchor": "center", "z": -1},
+    {"id": "floor-mirror", "left": 86.0, "top": 24.0, "width": 6.5, "height": 27.5, "anchor": "center", "z": -1},
+    {"id": "tall-cabinet-left", "left": 2.0, "top": 12.5, "width": 10.5, "height": 39.5, "bottom_y": 52.0, "anchor": "bottom", "z": 0},
+    {"id": "fireplace", "left": 17.5, "top": 32.5, "width": 11.5, "height": 19.5, "bottom_y": 52.0, "anchor": "bottom", "z": 0},
+    {"id": "plant-hearth", "left": 29.5, "top": 41.0, "width": 6.5, "height": 18.5, "bottom_y": 59.5, "anchor": "bottom", "z": 0},
+    {"id": "bookshelf", "left": 33.5, "top": 22.5, "width": 16.0, "height": 27.5, "bottom_y": 50.0, "anchor": "bottom", "z": 0},
+    {"id": "console-table", "left": 54.5, "top": 31.5, "width": 15.5, "height": 15.5, "bottom_y": 47.0, "anchor": "bottom", "z": 0},
+    {"id": "rug-lounge-large", "left": 13.0, "top": 50.0, "width": 16.0, "height": 21.0, "bottom_y": 71.0, "anchor": "bottom", "z": -1},
+    {"id": "rug-lounge-small", "left": 30.5, "top": 60.5, "width": 10.5, "height": 14.5, "bottom_y": 75.0, "anchor": "bottom", "z": -1},
+    {"id": "couch-side", "left": 2.5, "top": 51.0, "width": 10.5, "height": 27.0, "bottom_y": 78.0, "anchor": "bottom", "z": 0},
+    {"id": "couch-front", "left": 12.5, "top": 68.5, "width": 15.5, "height": 18.5, "bottom_y": 87.0, "anchor": "bottom", "z": 0},
+    {"id": "plant-corner-bl", "left": 2.5, "top": 78.0, "width": 7.0, "height": 17.5, "bottom_y": 95.5, "anchor": "bottom", "z": 0},
+    {"id": "rug-dining", "left": 65.0, "top": 51.0, "width": 22.5, "height": 36.0, "bottom_y": 87.0, "anchor": "bottom", "z": -1},
+    {"id": "dining-table", "left": 71.0, "top": 51.5, "width": 10.5, "height": 26.5, "bottom_y": 78.0, "anchor": "bottom", "z": 0},
+    {"id": "chair-top", "left": 73.0, "top": 41.5, "width": 6.5, "height": 10.0, "bottom_y": 51.5, "anchor": "bottom", "z": 0},
+    {"id": "chair-bottom", "left": 73.0, "top": 73.0, "width": 6.5, "height": 10.0, "bottom_y": 83.0, "anchor": "bottom", "z": 0},
+    {"id": "chairs-left", "left": 65.5, "top": 51.5, "width": 5.5, "height": 26.5, "bottom_y": 78.0, "anchor": "bottom", "z": 0},
+    {"id": "chairs-right", "left": 81.5, "top": 51.5, "width": 5.5, "height": 26.5, "bottom_y": 78.0, "anchor": "bottom", "z": 0},
+    {"id": "floor-lamp", "left": 91.0, "top": 68.5, "width": 7.0, "height": 27.5, "bottom_y": 96.0, "anchor": "bottom", "z": 0}
+  ]
+}

@@ -21,7 +21,7 @@ const previewId = ref('')
     </p>
     <h1>Choose a portrait</h1>
     <p class="avatar-library-lead">
-      {{ characters.length }} vendored CC0 characters. Hover to preview moves, then click one to wear it.
+      {{ characters.length }} vendored CC0 characters. Hover to preview, then click one to wear it.
     </p>
     <ul class="avatar-library-grid">
       <li
@@ -43,11 +43,9 @@ const previewId = ref('')
             v-if="previewId === row.id && row.animations"
             :animations="row.animations"
             :anchor-offsets="row.anchor_offsets"
-            auto-play
             :bounds="row.bounds"
             :bounds-source="row.bounds_source"
             :character="row.id"
-            cycle-on-hover
           />
           <img
             v-else

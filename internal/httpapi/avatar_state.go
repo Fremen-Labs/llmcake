@@ -57,6 +57,10 @@ type avatarStateJSON struct {
 	Ledger        avatarStateLedger                 `json:"ledger"`
 	ActiveTreats  []avatarStateTreat                `json:"active_treats"`
 	EquippedItems map[string]avatarStateChip        `json:"equipped_items"`
+	Stage         string                            `json:"stage"`
+	StageURL      string                            `json:"stage_url,omitempty"`
+	Furniture     []data.FurniturePublic            `json:"furniture,omitempty"`
+	StageLayout   *data.StageLayout                 `json:"stage_layout,omitempty"`
 	StateHash     string                            `json:"state_hash"`
 }
 
@@ -183,6 +187,20 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 		},
 		ActiveTreats:  treats,
 		EquippedItems: equipped,
+		Stage:         av.Stage,
+	}
+	if av.Stage != "" && av.Stage != "none" {
+		out.StageURL = "/v1/stages/" + av.Stage + ".png"
+	}
+	if catalog, err := data.FurnitureCatalog(); err == nil {
+		for _, row := range catalog {
+			if gst.Equipped[row.ID] || row.Fixture {
+				out.Furniture = append(out.Furniture, row)
+			}
+		}
+	}
+	if layout, ok := data.StageLayoutFor(av.Stage); ok {
+		out.StageLayout = &layout
 	}
 	out.StateHash = avatarStateHash(out)
 	return out, nil

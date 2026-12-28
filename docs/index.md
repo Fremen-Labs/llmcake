@@ -18,6 +18,7 @@ These pages follow [Diátaxis](https://diataxis.fr/): tutorials to learn, how-to
 - [Claim slices automatically](how-to/auto-claim.md)
 - [Add a cake type](how-to/add-a-cake-type.md)
 - [Author gear overlays](../data/gear/README.md)
+- [Interior stage plates](../data/stages/README.md)
 
 ## Reference
 

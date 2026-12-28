@@ -31,7 +31,7 @@ export function ShopSection() {
             </p>
             <h2 className="font-display text-3xl font-bold sm:text-4xl">Dress Up Your Agent</h2>
             <p className="mt-3 text-lg font-semibold text-cocoa/80">
-              Equip one item per category simultaneously — pants or skirt, tattoo, outfit, desk object, and hobby.
+              Equip one item per category simultaneously — tattoo, hat, and one held object.
             </p>
           </div>
         </ScrollReveal>

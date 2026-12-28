@@ -165,7 +165,6 @@ export type AvatarClip = {
 
 export type AvatarAnimations = {
   idle?: AvatarClip;
-  wave?: AvatarClip;
   celebrate?: AvatarClip;
   floss?: AvatarClip;
   shuffle?: AvatarClip;
@@ -199,16 +198,43 @@ export type AvatarCharacter = {
   bounds_source?: string;
 };
 
+export type FurnitureSlot = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  bottom_y?: number;
+  anchor: string;
+  z: number;
+};
+
+export type FurniturePiece = {
+  id: string;
+  label?: string;
+  url: string;
+  width: number;
+  height: number;
+  rooms: string[];
+  x: number;
+  y: number;
+  fixture?: boolean;
+  slots?: Record<string, FurnitureSlot>;
+};
+
 export async function getAvatarOptions(): Promise<{
   avatar: Record<string, unknown>;
   characters: AvatarCharacter[];
+  furniture: FurniturePiece[];
+  layouts: Record<string, { avatar?: { left?: number; bottom_y?: number } }>;
 }> {
   const response = await fetch("/v1/avatar/options", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("avatar");
   const body = await readJson(response);
   if (!body || typeof body.avatar !== "object" || body.avatar === null) throw new Error("avatar");
   const characters = Array.isArray(body.characters) ? (body.characters as AvatarCharacter[]) : [];
-  return { avatar: body.avatar as Record<string, unknown>, characters };
+  const furniture = Array.isArray(body.furniture) ? (body.furniture as FurniturePiece[]) : [];
+  const layouts = body.layouts && typeof body.layouts === "object" ? (body.layouts as Record<string, { avatar?: { left?: number; bottom_y?: number } }>) : {};
+  return { avatar: body.avatar as Record<string, unknown>, characters, furniture, layouts };
 }
 
 export async function patchAvatar(avatar: Record<string, unknown>): Promise<boolean> {
