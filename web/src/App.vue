@@ -8,7 +8,6 @@ import LiveAvatarStage from './components/LiveAvatarStage.vue'
 import ThemedSelect from './components/ThemedSelect.vue'
 import CakeDex from './components/CakeDex.vue'
 import CakeGallery from './components/CakeGallery.vue'
-import CakeMascot from './components/CakeMascot.vue'
 import ClaimForm from './components/ClaimForm.vue'
 import ClaimLog from './components/ClaimLog.vue'
 import ClaimResult from './components/ClaimResult.vue'
@@ -35,11 +34,10 @@ import {
   postWishlist,
 } from './adapters/api.js'
 import { overlaysFromManifest } from './assets/gear/catalog.js'
-import { previewFurniture, previewRoom, previewStageSrc, stageAvatarStyle } from './domain/rooms.js'
+import { furnitureFitsRoom, previewFurniture, previewRoom, previewStageSrc, stageAvatarStyle } from './domain/rooms.js'
 import { stageFocus } from './domain/stageView.js'
 import { unverifiedCount } from './domain/claims.js'
 import { readQuery, writeQuery } from './domain/query.js'
-import { exportMascotCard } from './domain/exportMascot.js'
 import { FALLBACK, sentenceForReason } from './domain/reasons.js'
 
 const feedbackPending = ref(false)
@@ -528,9 +526,78 @@ const avatarCharacterOptions = computed(() =>
   avatarCharacters.value.map((row) => ({ value: row.id, label: row.display_name })),
 )
 
-const avatarStageOptions = computed(() =>
-  avatarStages.value.map((row) => ({ value: row.id, label: benchStageLabel(row), locked: benchStageLocked(row) })),
+const previewWardrobeCategories = [
+  { id: 'outfits_hats', label: 'Hats' },
+  { id: 'desk_objects', label: 'Right hand' },
+  { id: 'hobbies', label: 'Left hand' },
+]
+
+const previewOwnedRooms = computed(() =>
+  gearItems.value.filter((item) => item.category === 'rooms' && item.owned),
 )
+
+const previewCurrentRoom = computed(() =>
+  previewOwnedRooms.value.find((item) => item.equipped) || null,
+)
+
+const previewRoomName = computed(() =>
+  previewCurrentRoom.value ? previewCurrentRoom.value.name : 'Room',
+)
+
+const previewRoomOptions = computed(() => [
+  { value: 'none', label: 'Plain' },
+  ...previewOwnedRooms.value.map((item) => ({ value: item.id, label: item.name })),
+])
+
+const previewFurnitureChoices = computed(() =>
+  gearItems.value.filter((item) => {
+    if (item.category !== 'furniture' || !item.owned) return false
+    const row = avatarFurniture.value.find((piece) => piece.id === item.id)
+    return furnitureFitsRoom(row, benchRoom.value)
+  }),
+)
+
+const previewFurnitureEquippedCount = computed(() =>
+  previewFurnitureChoices.value.filter((item) => item.equipped).length,
+)
+
+const furnitureMenuOpen = ref(false)
+const furnitureMenuRoot = ref(null)
+
+function previewWardrobeChoices(category) {
+  return gearItems.value.filter((item) => item.category === category && item.owned)
+}
+
+function previewWardrobeValue(category) {
+  const current = previewWardrobeChoices(category).find((item) => item.equipped)
+  return current ? current.id : ''
+}
+
+function previewWardrobeOptions(category) {
+  return [
+    { value: '', label: 'None' },
+    ...previewWardrobeChoices(category).map((item) => ({ value: item.id, label: item.name })),
+  ]
+}
+
+async function onPreviewWardrobePick(category, nextId) {
+  const current = previewWardrobeChoices(category).find((item) => item.equipped)
+  if (!nextId) {
+    if (current) await onGearAction(current)
+    return
+  }
+  const next = previewWardrobeChoices(category).find((item) => item.id === nextId)
+  if (next && !next.equipped) await onGearAction(next)
+}
+
+async function onPreviewRoomPick(nextId) {
+  await onPickStage(nextId || 'none')
+}
+
+function onFurnitureMenuPointer(event) {
+  if (!furnitureMenuRoot.value || furnitureMenuRoot.value.contains(event.target)) return
+  furnitureMenuOpen.value = false
+}
 
 async function onPickCharacter(id) {
   await pickCharacter(id)
@@ -545,13 +612,6 @@ async function pickCharacter(id) {
 
 function benchStageLocked(row) {
   return Boolean(row && row.id !== 'none' && row.owned === false)
-}
-
-function benchStageLabel(row) {
-  const name = row.label || row.name || row.id
-  if (!benchStageLocked(row)) return name
-  const price = Number(row.price) || 0
-  return `🔒 ${name} · ${price} ${price === 1 ? 'slice' : 'slices'}`
 }
 
 function openRoomsTab() {
@@ -750,23 +810,6 @@ function connectEvents() {
   }
 }
 
-async function onSaveMascotCard() {
-  const mascotEl = heroStage.value ? heroStage.value.querySelector('img.mascot-img') : null
-  if (!mascotEl) return
-  const ok = await exportMascotCard({
-    mascotEl,
-    rank: balanceInfo.value.baker_rank,
-    rankTitle: balanceInfo.value.baker_rank_title,
-    slices: balanceInfo.value.slices,
-    fullCakes: balanceInfo.value.full_cakes,
-    streakDays: balanceInfo.value.streak_days || 0,
-    equippedNames: equippedItems.value.map((it) => it.name),
-  })
-  if (ok && alive) {
-    showLiveToast('Saved Mascot Card!')
-  }
-}
-
 async function onShuffleLook() {
   if (shuffleBusy.value || ownedItems.value.length < 2) return
   shuffleBusy.value = true
@@ -838,6 +881,7 @@ onMounted(() => {
   }
 
   globalThis.addEventListener('popstate', onPopState)
+  globalThis.addEventListener('mousedown', onFurnitureMenuPointer)
   loadEconomy()
   loadSocialMirror()
   loadClaims()
@@ -849,6 +893,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  globalThis.removeEventListener('mousedown', onFurnitureMenuPointer)
   if (heroObserver) {
     heroObserver.disconnect()
     heroObserver = null
@@ -987,70 +1032,44 @@ onUnmounted(() => {
           </button>
         </div>
       </section>
+    </header>
 
-      <section
-        ref="heroStage"
-        aria-label="Cake mascot stage"
-        class="hero-stage"
-      >
-        <div class="hero-copy">
-          <h1>llmcake</h1>
-          <p class="lede">
-            Bots get cake based on positive feedback and verified work.
-          </p>
-          <p class="rank-sub">
-            <template v-if="balanceInfo.next_rank_slices > 0">
-              {{ balanceInfo.slices }} / {{ balanceInfo.next_rank_slices }} lifetime slices toward Rank {{ balanceInfo.baker_rank + 1 }}
-            </template>
-            <template v-else>
-              Max Baker Rank unlocked ({{ balanceInfo.slices }} lifetime slices)
-            </template>
-          </p>
-          <ul
-            aria-label="Currently equipped wardrobe"
-            class="equipped-chips"
-          >
-            <li
-              v-if="equippedItems.length === 0"
-              class="equipped-chip muted"
-            >
-              Hover any shop item below to try it on!
-            </li>
-            <li
-              v-for="item in equippedItems"
-              :key="item.id"
-              class="equipped-chip"
-            >
-              {{ item.name }}
-            </li>
-          </ul>
-          <div class="hero-actions">
-            <button
-              class="arcade-btn btn-secondary btn-sm"
-              data-testid="save-mascot-btn"
-              type="button"
-              @click="onSaveMascotCard"
-            >
-              Save Mascot Card
-            </button>
-            <button
-              v-if="ownedItems.length >= 2"
-              :disabled="shuffleBusy"
-              class="arcade-btn btn-cyan btn-sm"
-              data-testid="shuffle-look-btn"
-              type="button"
-              @click="onShuffleLook"
-            >
-              {{ shuffleBusy ? 'Shuffling…' : 'Shuffle Look' }}
-            </button>
+    <section
+      ref="heroStage"
+      aria-label="Avatar preview"
+      class="hero-stage"
+    >
+      <div class="hero-copy">
+        <h1>llmcake</h1>
+        <p class="lede">
+          Bots get cake based on positive feedback and verified work.
+        </p>
+      </div>
+      <div class="hero-preview">
+        <div class="hero-preview-head">
+          <div>
+            <p class="hero-preview-kicker">
+              Live avatar example
+            </p>
+            <h2 class="hero-preview-name">
+              {{ currentAvatar ? currentAvatar.display_name : 'Bakery Stage' }}
+            </h2>
+          </div>
+          <div class="hero-preview-balance">
+            {{ balanceInfo.balance.toLocaleString() }} {{ balanceInfo.balance === 1 ? 'Slice' : 'Slices' }}
           </div>
         </div>
-        <CakeMascot
-          :active-treat-ids="activeTreatIds"
-          :celebrate-token="celebrateToken"
-          :preview-name="previewItem ? previewItem.name : ''"
-          :wishlist-name="wishlistTarget ? wishlistTarget.name : ''"
-        />
+        <div class="hero-preview-hud">
+          <span class="hero-preview-chip rank">
+            Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+          </span>
+          <span class="hero-preview-chip">
+            {{ balanceInfo.balance }} slices
+          </span>
+          <span class="hero-preview-chip cakes">
+            {{ balanceInfo.full_cakes }} {{ balanceInfo.full_cakes === 1 ? 'cake' : 'cakes' }}
+          </span>
+        </div>
         <div
           class="bench-avatar-scene"
           :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
@@ -1094,37 +1113,158 @@ onUnmounted(() => {
           Character
           <ThemedSelect
             test-id="avatar-character"
-            size="stage"
             :model-value="avatarCharacter"
             :options="avatarCharacterOptions"
             @change="onPickCharacter"
           />
         </label>
-        <label
-          v-if="avatarStages.length"
-          class="avatar-picker"
-        >
-          Room
-          <ThemedSelect
-            test-id="avatar-stage-pick"
-            size="stage"
-            :model-value="avatarStage"
-            :options="avatarStageOptions"
-            @change="onPickStage"
-          />
-        </label>
-        <p
-          v-if="avatarStages.length && avatarStages.every((row) => row.id === 'none' || row.owned === false)"
-          class="avatar-picker"
-        >
-          Buy a room in the shop to furnish the stage.
-        </p>
         <a
           class="avatar-library-link"
           href="/app/avatars"
         >Browse avatar library</a>
-      </section>
-    </header>
+        <a
+          class="avatar-library-link"
+          href="/app/avatar"
+        >Open live avatar</a>
+        <div class="hero-preview-bowl">
+          <div class="hero-preview-bowl-head">
+            <span>Mixing Bowl · Next Full Cake</span>
+            <span>{{ balanceInfo.cake_progress }}/{{ balanceInfo.slices_per_cake }} slices</span>
+          </div>
+          <div class="hero-preview-slots">
+            <span
+              v-for="(filled, idx) in mixingSlots"
+              :key="idx"
+              :class="['hero-preview-slot', { filled }]"
+            >
+              {{ filled ? '●' : idx + 1 }}
+            </span>
+          </div>
+        </div>
+        <div
+          v-if="wishlistTarget"
+          class="hero-preview-wishlist"
+        >
+          <div class="hero-preview-bowl-head">
+            <span>Pinned Wishlist</span>
+            <button
+              v-if="wishlistIsPinned"
+              class="link-btn"
+              type="button"
+              @click="onPinWishlist('')"
+            >
+              Unpin
+            </button>
+          </div>
+          <div class="hero-preview-wish-row">
+            <img
+              v-if="wishlistTarget.url"
+              alt=""
+              class="hero-preview-wish-icon"
+              :src="wishlistTarget.url"
+            >
+            <div>
+              <p class="hero-preview-wish-name">
+                {{ wishlistTarget.name }}
+              </p>
+              <p class="hero-preview-wish-meta">
+                {{ Math.min(balanceInfo.balance, wishlistTarget.price) }}/{{ wishlistTarget.price }} slices
+                <template v-if="wishlistRemaining > 0">
+                  — {{ wishlistRemaining }} left
+                </template>
+                <template v-else-if="balanceInfo.baker_rank < wishlistTarget.min_rank">
+                  — Needs Rank {{ wishlistTarget.min_rank }}
+                </template>
+                <template v-else>
+                  — Ready!
+                </template>
+              </p>
+            </div>
+          </div>
+          <div class="hero-preview-meter">
+            <div
+              class="hero-preview-meter-fill"
+              :style="{ width: `${wishlistPercent}%` }"
+            />
+          </div>
+        </div>
+        <div class="hero-preview-wardrobe">
+          <label
+            v-for="category in previewWardrobeCategories"
+            :key="category.id"
+            class="avatar-picker"
+          >
+            {{ category.label }}
+            <ThemedSelect
+              :test-id="'avatar-' + category.id + '-pick'"
+              :model-value="previewWardrobeValue(category.id)"
+              :options="previewWardrobeOptions(category.id)"
+              @change="(next) => onPreviewWardrobePick(category.id, next)"
+            />
+          </label>
+          <label class="avatar-picker">
+            Room
+            <ThemedSelect
+              test-id="avatar-stage-pick"
+              :model-value="previewCurrentRoom ? previewCurrentRoom.id : 'none'"
+              :options="previewRoomOptions"
+              @change="onPreviewRoomPick"
+            />
+          </label>
+          <div
+            v-if="benchRoom && benchRoom !== 'none'"
+            ref="furnitureMenuRoot"
+            class="avatar-picker hero-furniture-menu"
+          >
+            {{ previewRoomName }} objects
+            <button
+              type="button"
+              class="hero-furniture-trigger"
+              data-testid="avatar-furniture-pick"
+              :aria-expanded="furnitureMenuOpen"
+              @click="furnitureMenuOpen = !furnitureMenuOpen"
+            >
+              {{ previewFurnitureEquippedCount ? previewFurnitureEquippedCount + ' equipped' : 'None' }}
+            </button>
+            <ul
+              v-if="furnitureMenuOpen"
+              class="hero-furniture-list"
+              role="listbox"
+            >
+              <li v-if="previewFurnitureChoices.length === 0">
+                No objects owned
+              </li>
+              <li
+                v-for="item in previewFurnitureChoices"
+                :key="item.id"
+              >
+                <label>
+                  <input
+                    :checked="item.equipped"
+                    :data-testid="'avatar-furniture-' + item.id"
+                    type="checkbox"
+                    @change="onGearAction(item)"
+                  >
+                  {{ item.name }}
+                </label>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button
+          v-if="ownedItems.length >= 2"
+          :disabled="shuffleBusy"
+          class="arcade-btn btn-cyan btn-sm"
+          data-testid="shuffle-look-btn"
+          type="button"
+          @click="onShuffleLook"
+        >
+          {{ shuffleBusy ? 'Shuffling…' : 'Shuffle Look' }}
+        </button>
+      </div>
+    </section>
 
     <aside
       v-if="previewItem && !heroVisible"
