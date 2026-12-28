@@ -594,11 +594,11 @@ fieldset {
   align-items: center;
 }
 
-.mascot-svg {
+.mascot-img {
   width: 100%;
   max-width: 310px;
   height: auto;
-  overflow: visible;
+  image-rendering: pixelated;
 }
 
 @keyframes mascot-bob {
@@ -990,7 +990,7 @@ fieldset {
   filter: drop-shadow(0 0 14px rgba(255, 200, 44, 0.55));
 }
 
-.mascot-wrap.is-poked svg {
+.mascot-wrap.is-poked .mascot-img {
   animation: mascot-poke 0.55s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
@@ -1075,6 +1075,20 @@ fieldset {
   0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5) rotate(0deg); }
   75% { opacity: 1; }
   100% { opacity: 0; transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.25) rotate(var(--rot)); }
+}
+
+.mascot-treat {
+  pointer-events: none;
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.35rem;
+  color: #FFC82C;
+  text-shadow: 1px 1px 0 #2A1B2E;
 }
 
 .treat-shimmer {
@@ -1228,7 +1242,7 @@ fieldset {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mascot-wrap.is-poked svg,
+  .mascot-wrap.is-poked .mascot-img,
   .sprinkle-burst .sp,
   .treat-shimmer,
   .treat-notes {
@@ -1239,22 +1253,68 @@ fieldset {
 /* Floating Try-On dock: keeps the live preview visible while browsing the shop. */
 .tryon-dock {
   position: fixed;
-  right: 1.25rem;
+  left: 50%;
   top: 4.5rem;
   z-index: 30;
-  width: 224px;
+  width: min(74rem, calc(100vw - 2.5rem));
   padding: 1.35rem 0.75rem 0.5rem;
   border: 3px solid #2A1B2E;
   border-radius: 1.25rem;
   background: #FFF7EA;
   box-shadow: 5px 5px 0 #2A1B2E;
   pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.tryon-dock-scene {
+  position: relative;
+  width: 100%;
+  height: min(24rem, calc(100vh - 8rem));
+  overflow: hidden;
+}
+
+.tryon-dock-scene.staged {
+  container-type: size;
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: min(100%, 38.7rem);
+  height: auto;
+  aspect-ratio: 1.76 / 1;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 2.5px solid #1f1b18;
+  border-radius: 14px;
+  image-rendering: pixelated;
+}
+
+.tryon-dock-plate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 .tryon-dock .agent-avatar {
-  width: 200px;
-  height: 200px;
+  position: relative;
+  z-index: 2;
+  width: min(20rem, 70vw);
+  height: min(20rem, 70vw);
   margin: 0 auto;
+}
+
+.tryon-dock-scene.staged .agent-avatar,
+.tryon-dock-scene.staged .agent-avatar-sprite {
+  z-index: 3;
+  width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  aspect-ratio: 1 / 1;
+  margin-bottom: 22cqh;
+  background: transparent;
 }
 
 .tryon-dock .tryon-pill {
@@ -1264,14 +1324,17 @@ fieldset {
 
 @media (max-width: 780px) {
   .tryon-dock {
-    right: 0.75rem;
     top: 3.75rem;
-    width: 160px;
+    width: calc(100vw - 1.5rem);
+  }
+
+  .tryon-dock-scene {
+    height: min(24rem, calc(100vh - 7rem));
   }
 
   .tryon-dock .agent-avatar {
-    width: 140px;
-    height: 140px;
+    width: min(18rem, 70vw);
+    height: min(18rem, 70vw);
   }
 }
 
@@ -1478,8 +1541,8 @@ fieldset {
   width: 10.5rem;
   height: 10.5rem;
   margin: 0.75rem auto 0;
-  border: 3px solid var(--border);
-  background: var(--surface);
+  border: 0;
+  background: transparent;
   object-fit: contain;
   image-rendering: pixelated;
 }
@@ -1487,14 +1550,19 @@ fieldset {
 .agent-avatar-sprite {
   position: relative;
   overflow: visible;
-  background: var(--surface);
+  background: transparent;
   cursor: pointer;
 }
 
 .agent-avatar-motion,
-.agent-avatar-viewport {
+.agent-avatar-viewport,
+.agent-avatar-ground {
   width: 100%;
   height: 100%;
+}
+
+.agent-avatar-ground {
+  transform: translateY(var(--ground-shift, 0%));
 }
 
 .agent-avatar-viewport {
@@ -1633,8 +1701,8 @@ fieldset {
   position: absolute;
   left: 22%;
   right: 22%;
-  bottom: 6%;
-  height: 8%;
+  bottom: 1%;
+  height: 6%;
   border-radius: 50%;
   background: rgb(42 24 16 / 28%);
   pointer-events: none;
@@ -1668,10 +1736,6 @@ fieldset {
 
 .agent-avatar-move-dance {
   animation: agent-avatar-dance 1200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-.agent-avatar-move-spin {
-  animation: agent-avatar-spin 900ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .agent-avatar-move-wiggle {
@@ -1837,28 +1901,6 @@ fieldset {
   }
 }
 
-@keyframes agent-avatar-spin {
-  0% {
-    transform: rotate(0deg) scale(1, 1);
-  }
-
-  12% {
-    transform: rotate(-12deg) scale(1.08, 0.88);
-  }
-
-  35% {
-    transform: rotate(180deg) translateY(-8px) scale(0.96, 1.06);
-  }
-
-  70% {
-    transform: rotate(320deg);
-  }
-
-  100% {
-    transform: rotate(360deg) scale(1, 1);
-  }
-}
-
 @keyframes agent-avatar-wiggle {
   0% {
     transform: rotate(0deg);
@@ -1980,6 +2022,82 @@ fieldset {
   }
 }
 
+.bench-avatar-scene {
+  position: relative;
+  width: min(22rem, 96vw);
+  height: 10.5rem;
+  margin: 0.75rem auto 0;
+  overflow: hidden;
+}
+
+.bench-avatar-scene.staged {
+  container-type: size;
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: min(36rem, 96vw);
+  height: auto;
+  aspect-ratio: 1.76 / 1;
+  overflow: hidden;
+  border: 2.5px solid #1f1b18;
+  border-radius: 14px;
+  image-rendering: pixelated;
+}
+
+.bench-avatar-plate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.bench-avatar-scene .agent-avatar {
+  position: relative;
+  z-index: 2;
+  width: 10.5rem;
+  height: 10.5rem;
+  margin: 0 auto;
+}
+
+.room-furniture-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.room-furniture {
+  position: absolute;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.bench-avatar-scene.staged .agent-avatar,
+.bench-avatar-scene.staged .agent-avatar-sprite {
+  z-index: 3;
+  width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  aspect-ratio: 1 / 1;
+  margin-bottom: 22cqh;
+  background: transparent;
+}
+
+.bench-avatar-scene.staged .agent-avatar-shadow,
+.tryon-dock-scene.staged .agent-avatar-shadow,
+.live-avatar-frame.staged .agent-avatar-shadow {
+  display: block;
+  left: 28%;
+  right: 28%;
+  bottom: 1%;
+  height: 6%;
+  background: rgb(31 27 24 / 32%);
+}
+
 .avatar-picker {
   display: flex;
   flex-direction: column;
@@ -2011,11 +2129,14 @@ main.live-avatar-stage {
 }
 
 .live-avatar-pills {
-  justify-content: center;
+  box-sizing: border-box;
+  width: min(40rem, 100%);
+  padding-left: calc(1.1rem + 3px);
+  justify-content: flex-start;
 }
 
 .live-avatar-frame {
-  width: min(22rem, 100%);
+  width: min(40rem, 100%);
   padding: 1.1rem 1.1rem 1rem;
   border: 3px solid var(--border);
   border-radius: 1.5rem;
@@ -2028,12 +2149,70 @@ main.live-avatar-stage {
   box-shadow: 5px 5px 0 var(--shadow), 0 0 0 4px var(--accent-gold);
 }
 
+.live-avatar-scene {
+  position: relative;
+  width: min(36rem, 96vw);
+  height: min(16rem, 70vw);
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.live-avatar-frame.staged .live-avatar-scene {
+  container-type: size;
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.76 / 1;
+  overflow: hidden;
+  border: 2.5px solid #1f1b18;
+  border-radius: 14px;
+  image-rendering: pixelated;
+}
+
+.live-avatar-frame.staged.bedroom .live-avatar-scene,
+.live-avatar-frame.staged.bathroom .live-avatar-scene,
+.live-avatar-frame.staged.living-room .live-avatar-scene,
+.bench-avatar-scene.staged.bedroom,
+.bench-avatar-scene.staged.bathroom,
+.bench-avatar-scene.staged.living-room,
+.tryon-dock-scene.staged.bedroom,
+.tryon-dock-scene.staged.bathroom,
+.tryon-dock-scene.staged.living-room {
+  aspect-ratio: 512 / 464;
+}
+
+.live-avatar-plate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  image-rendering: pixelated;
+  pointer-events: none;
+  border-radius: 1.1rem;
+}
+
 .live-avatar-stage .agent-avatar {
+  position: relative;
+  z-index: 2;
   width: min(16rem, 70vw);
   height: min(16rem, 70vw);
-  margin-top: 0;
+  margin: 0 auto;
   border-radius: 1.1rem;
-  background: var(--surface-alt);
+  background: transparent;
+}
+
+.live-avatar-frame.staged .agent-avatar,
+.live-avatar-frame.staged .agent-avatar-sprite {
+  z-index: 3;
+  width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  aspect-ratio: 1 / 1;
+  margin-bottom: 22cqh;
+  background: transparent;
 }
 
 .live-avatar-status {
@@ -2054,6 +2233,26 @@ main.live-avatar-stage {
   font-family: var(--font-display);
   font-weight: 700;
   color: var(--fg);
+}
+
+.live-avatar-room {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: min(16rem, 100%);
+  margin: 0.75rem auto 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.live-avatar-room select {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 3px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--surface-alt);
+  color: inherit;
+  font: inherit;
 }
 
 .live-avatar-emotes {

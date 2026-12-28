@@ -74,6 +74,8 @@ func Run(ctx context.Context, opt Options) int {
 		return 0
 	case "claim":
 		return claim(ctx, opt, p)
+	case "dev-grant":
+		return devGrant(ctx, opt, p)
 	case "serve":
 		if len(p.words) != 0 {
 			fmt.Fprint(opt.Stderr, usageLine)

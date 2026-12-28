@@ -80,6 +80,36 @@ func TestBind(t *testing.T) {
 	}
 }
 
+func TestDevGrantRequiresLocalFlag(t *testing.T) {
+	home := t.TempDir()
+	_, errb, code := runClaim(t, home, []string{"--home", home, "dev-grant"}, "")
+	if code != 1 || !strings.Contains(errb, "LLMCAKE_DEV=1") {
+		t.Fatalf("exit %d stderr %q", code, errb)
+	}
+}
+
+func TestDevGrantAwardsWhenEnabled(t *testing.T) {
+	home := t.TempDir()
+	opt := baseOpt(t, home)
+	opt.Args = []string{"--home", home, "dev-grant"}
+	opt.LookupEnv = func(key string) string {
+		if key == "LLMCAKE_DEV" {
+			return "1"
+		}
+		return ""
+	}
+	var stdout, stderr bytes.Buffer
+	opt.Stdout = &stdout
+	opt.Stderr = &stderr
+	code := Run(context.Background(), opt)
+	if code != 0 {
+		t.Fatalf("exit %d %q", code, stderr.String())
+	}
+	if stdout.String() != "ok slices=1000 lifetime=1000\n" {
+		t.Fatalf("stdout %q", stdout.String())
+	}
+}
+
 func TestClaimStdout(t *testing.T) {
 	home := t.TempDir()
 	out, errb, code := runClaim(t, home, []string{"--home", home, "claim", "thank", "you"}, "")

@@ -36,26 +36,26 @@ func TestBakerRankProgression(t *testing.T) {
 
 func TestApplyPurchaseAndUnequip(t *testing.T) {
 	home := t.TempDir()
-	st, err := Apply(context.Background(), home, "cozy-apron", true, 2)
+	st, err := Apply(context.Background(), home, "ball-cap", true, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Spent != 2 || !st.Owned["cozy-apron"] || !st.Equipped["cozy-apron"] {
+	if st.Spent != 2 || !st.Owned["ball-cap"] || !st.Equipped["ball-cap"] {
 		t.Fatalf("%+v", st)
 	}
-	st, err = Apply(context.Background(), home, "cozy-apron", false, 2)
+	st, err = Apply(context.Background(), home, "ball-cap", false, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Spent != 2 || !st.Owned["cozy-apron"] || st.Equipped["cozy-apron"] {
+	if st.Spent != 2 || !st.Owned["ball-cap"] || st.Equipped["ball-cap"] {
 		t.Fatalf("unequip %+v", st)
 	}
 }
 
 func TestApplyRankLocked(t *testing.T) {
 	home := t.TempDir()
-	// cargo-pants requires Rank 2 (5 slices); with 4 slices it is rank-locked.
-	_, err := Apply(context.Background(), home, "cargo-pants", true, 4)
+	// pixel-heart-tattoo requires Rank 2 (5 slices); with 4 slices it is rank-locked.
+	_, err := Apply(context.Background(), home, "pixel-heart-tattoo", true, 4)
 	var rl *RankLockedError
 	if !errors.As(err, &rl) || !errors.Is(err, ErrRankLocked) {
 		t.Fatalf("got %v want RankLockedError", err)
@@ -64,11 +64,11 @@ func TestApplyRankLocked(t *testing.T) {
 		t.Fatalf("unexpected rank error %+v", rl)
 	}
 	// With 5 slices (Rank 2), purchase succeeds.
-	st, err := Apply(context.Background(), home, "cargo-pants", true, 5)
+	st, err := Apply(context.Background(), home, "pixel-heart-tattoo", true, 5)
 	if err != nil {
 		t.Fatalf("rank 2 purchase failed: %v", err)
 	}
-	if !st.Owned["cargo-pants"] || !st.Equipped["cargo-pants"] {
+	if !st.Owned["pixel-heart-tattoo"] || !st.Equipped["pixel-heart-tattoo"] {
 		t.Fatalf("unexpected state %+v", st)
 	}
 }
@@ -79,29 +79,137 @@ func TestEquipOnePerCategoryMultiSlot(t *testing.T) {
 	if _, err := Apply(context.Background(), home, "sparkle-tattoo", true, 20); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply(context.Background(), home, "cozy-apron", true, 20); err != nil {
+	if _, err := Apply(context.Background(), home, "ball-cap", true, 20); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply(context.Background(), home, "cargo-pants", true, 20); err != nil {
+	if _, err := Apply(context.Background(), home, "coffee-mug", true, 20); err != nil {
 		t.Fatal(err)
 	}
-	// Buy a second item in pants_skirts (pleated-skirt): should auto-unequip cargo-pants,
-	// while keeping sparkle-tattoo (tattoos) and cozy-apron (outfits_hats) equipped!
-	st, err := Apply(context.Background(), home, "pleated-skirt", true, 20)
+	// Buy a second hat: should auto-unequip ball-cap,
+	// while keeping sparkle-tattoo (tattoos) and coffee-mug (held prop) equipped.
+	st, err := Apply(context.Background(), home, "beanie", true, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Equipped["sparkle-tattoo"] || !st.Equipped["cozy-apron"] {
+	if !st.Equipped["sparkle-tattoo"] || !st.Equipped["coffee-mug"] {
 		t.Fatalf("other categories unequipped: %+v", st.Equipped)
 	}
-	if !st.Equipped["pleated-skirt"] || st.Equipped["cargo-pants"] {
+	if !st.Equipped["beanie"] || st.Equipped["ball-cap"] {
 		t.Fatalf("same category did not swap: %+v", st.Equipped)
+	}
+}
+
+func TestHeldPropSwapsAcrossDeskAndHobby(t *testing.T) {
+	home := t.TempDir()
+	if _, err := Apply(context.Background(), home, "coffee-mug", true, 20); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Apply(context.Background(), home, "spatula", true, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["spatula"] || st.Equipped["coffee-mug"] {
+		t.Fatalf("held props stacked: %+v", st.Equipped)
+	}
+}
+
+func TestFurnitureStacksAndRoomsSwap(t *testing.T) {
+	home := t.TempDir()
+	if _, err := Apply(context.Background(), home, "sofa", true, 120); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Apply(context.Background(), home, "window", true, 120); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Apply(context.Background(), home, "living_room", true, 120)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["sofa"] || !st.Equipped["window"] || !st.Equipped["living_room"] {
+		t.Fatalf("furniture or room missing: %+v", st.Equipped)
+	}
+	st, err = Apply(context.Background(), home, "kitchen", true, 120)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["kitchen"] || st.Equipped["living_room"] {
+		t.Fatalf("rooms did not swap: %+v", st.Equipped)
+	}
+	if !st.Equipped["sofa"] || !st.Equipped["window"] {
+		t.Fatalf("furniture unequipped on room swap: %+v", st.Equipped)
+	}
+}
+
+func TestRoomUnlocksExclusiveFurniture(t *testing.T) {
+	home := t.TempDir()
+	st, err := Apply(context.Background(), home, "living_room", true, 120)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"sofa", "pizza-oven", "houseplant", "coffee-table", "bookshelf"} {
+		if !st.Owned[id] || !st.Equipped[id] {
+			t.Fatalf("living room exclusive %s: %+v", id, st.Equipped)
+		}
+	}
+	if st.Owned["window"] || st.Owned["wooden-door"] {
+		t.Fatalf("shared furniture unlocked: %+v", st.Owned)
+	}
+	st, err = Apply(context.Background(), home, "bedroom", true, 120)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"bed", "wardrobe", "dresser", "rug-center", "string-lights", "nightstand-left", "lamp-left"} {
+		if !st.Owned[id] || !st.Equipped[id] {
+			t.Fatalf("bedroom exclusive %s: %+v", id, st.Equipped)
+		}
+	}
+	if !st.Owned["sofa"] || st.Equipped["living_room"] || !st.Equipped["bedroom"] {
+		t.Fatalf("room swap after unlock: %+v", st.Equipped)
+	}
+	st, err = Apply(context.Background(), home, "bathroom", true, 120)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"toilet", "bathtub", "vanity-sink", "linen-cabinet", "bathmat-tub", "shower-curtain"} {
+		if !st.Owned[id] || !st.Equipped[id] {
+			t.Fatalf("bathroom exclusive %s: %+v", id, st.Equipped)
+		}
+	}
+	if !st.Owned["bed"] || st.Equipped["bedroom"] || !st.Equipped["bathroom"] {
+		t.Fatalf("bathroom swap after unlock: %+v", st.Equipped)
+	}
+	st, err = Apply(context.Background(), home, "bed", false, 120)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Equipped["bed"] || !st.Owned["bed"] {
+		t.Fatalf("bed unequip: %+v", st.Equipped)
+	}
+}
+
+func TestLoadUnlocksOwnedRoomFurniture(t *testing.T) {
+	home := t.TempDir()
+	raw := `{"v":1,"buys":[{"id":"bedroom","price":7,"equipped":true},{"id":"living_room","price":7,"equipped":false},{"id":"bathroom","price":7,"equipped":false}]}`
+	if err := os.WriteFile(filepath.Join(home, "gear.json"), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"bed", "wardrobe", "sofa", "pizza-oven", "toilet", "bathtub"} {
+		if !st.Owned[id] || !st.Equipped[id] {
+			t.Fatalf("owned room furniture %s: owned=%v equipped=%v", id, st.Owned[id], st.Equipped[id])
+		}
+	}
+	if st.Owned["window"] {
+		t.Fatalf("shared furniture unlocked: %+v", st.Owned)
 	}
 }
 
 func TestLegacyGearJSONCompatibility(t *testing.T) {
 	home := t.TempDir()
-	legacy := `{"v":1,"equipped":"apron","buys":[{"id":"apron","price":2,"equipped":true},{"id":"cozy-apron","price":2,"equipped":true}]}`
+	legacy := `{"v":1,"equipped":"apron","buys":[{"id":"apron","price":2,"equipped":true},{"id":"ball-cap","price":2,"equipped":true}]}`
 	if err := os.WriteFile(filepath.Join(home, "gear.json"), []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -109,19 +217,19 @@ func TestLegacyGearJSONCompatibility(t *testing.T) {
 	if err != nil {
 		t.Fatalf("legacy load failed: %v", err)
 	}
-	if !st.Owned["cozy-apron"] || !st.Equipped["cozy-apron"] || st.Owned["apron"] {
+	if !st.Owned["ball-cap"] || !st.Equipped["ball-cap"] || st.Owned["apron"] {
 		t.Fatalf("unexpected legacy collapse: %+v", st)
 	}
 }
 
 func TestWishlistSetAndClear(t *testing.T) {
 	home := t.TempDir()
-	st, err := SetWishlist(context.Background(), home, "strawberry-bomber")
+	st, err := SetWishlist(context.Background(), home, "ball-cap")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.WishlistID != "strawberry-bomber" {
-		t.Fatalf("got %q want strawberry-bomber", st.WishlistID)
+	if st.WishlistID != "ball-cap" {
+		t.Fatalf("got %q want ball-cap", st.WishlistID)
 	}
 	// Unknown item fails
 	if _, err := SetWishlist(context.Background(), home, "not-real"); !errors.Is(err, ErrUnknown) {
@@ -138,7 +246,7 @@ func TestWishlistSetAndClear(t *testing.T) {
 }
 
 func TestApplyInsufficient(t *testing.T) {
-	_, err := Apply(context.Background(), t.TempDir(), "cozy-apron", true, 1)
+	_, err := Apply(context.Background(), t.TempDir(), "ball-cap", true, 1)
 	if !errors.Is(err, ErrInsufficient) {
 		t.Fatalf("%v", err)
 	}
@@ -153,10 +261,10 @@ func TestApplyUnknown(t *testing.T) {
 
 func TestApplyConcurrentNoOverspend(t *testing.T) {
 	home := t.TempDir()
-	// Budget is 3 slices (Rank 1): enough for desk-plant (3) OR cozy-apron (2)+sparkle-tattoo (1),
-	// never both desk-plant (3) and cozy-apron (2) (total 5).
+	// Budget is 3 slices (Rank 1): enough for desk-plant (3) OR ball-cap (2)+sparkle-tattoo (1),
+	// never both desk-plant (3) and ball-cap (2) (total 5).
 	const budget = 3
-	ids := []string{"desk-plant", "cozy-apron", "desk-plant", "cozy-apron", "sparkle-tattoo"}
+	ids := []string{"desk-plant", "ball-cap", "desk-plant", "ball-cap", "sparkle-tattoo"}
 	var wg sync.WaitGroup
 	var succeeded atomic.Int32
 	start := make(chan struct{})

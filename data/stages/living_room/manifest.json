@@ -1,0 +1,23 @@
+{
+  "id": "living_room",
+  "aspect": 1.103,
+  "datums": {
+    "wall_top_y": 0,
+    "wainscot_top_y": 34,
+    "floor_y": 34,
+    "floor_bottom_y": 96
+  },
+  "objects": [
+    {"id": "window", "left": 64.5, "top": 18.0, "width": 16.0, "height": 11.0, "anchor": "center", "z": 1},
+    {"id": "stairs", "left": 0.5, "top": 10.0, "width": 23.0, "height": 32.0, "bottom_y": 42.0, "anchor": "bottom", "z": 2},
+    {"id": "pizza-oven", "left": 25.0, "top": 19.0, "width": 12.1, "height": 20.0, "bottom_y": 39.0, "anchor": "bottom", "z": 2},
+    {"id": "bookshelf", "left": 42.0, "top": 23.0, "width": 20.5, "height": 16.0, "bottom_y": 39.0, "anchor": "bottom", "z": 2},
+    {"id": "wooden-door", "left": 81.5, "top": 18.0, "width": 8.5, "height": 16.0, "bottom_y": 34.0, "anchor": "bottom", "z": 2},
+    {"id": "doorway", "left": 90.4, "top": 18.0, "width": 9.1, "height": 16.0, "bottom_y": 34.0, "anchor": "bottom", "z": 2},
+    {"id": "houseplant", "left": 68.2, "top": 58.5, "width": 6.1, "height": 13.0, "bottom_y": 71.5, "anchor": "bottom", "z": 2},
+    {"id": "rug", "left": 33.5, "top": 62.0, "width": 32.6, "height": 18.0, "bottom_y": 80.0, "anchor": "bottom", "z": 0},
+    {"id": "sofa", "left": 39.8, "top": 56.0, "width": 20.4, "height": 15.0, "bottom_y": 71.0, "anchor": "bottom", "z": 1},
+    {"id": "coffee-table", "left": 15.5, "top": 60.0, "width": 14.5, "height": 8.0, "bottom_y": 68.0, "anchor": "bottom", "z": 2},
+    {"id": "floor-lamp", "left": 90.5, "top": 73.0, "width": 6.8, "height": 22.0, "bottom_y": 95.0, "anchor": "bottom", "z": 2}
+  ]
+}

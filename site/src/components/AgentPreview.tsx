@@ -1,10 +1,134 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { FurniturePiece, GearItem } from "@/adapters/api";
 import { overlaysFromManifest } from "@/assets/gear/catalog";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { RoomFurniture } from "@/components/RoomFurniture";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
+import { equippedFurniture, furnitureFitsRoom, stageSrc } from "@/domain/rooms";
+
+const SELECT_CLASS =
+  "voxel-press w-full rounded-[14px] border-[2.5px] border-cocoa bg-white px-2 py-1 shadow-toy-sm";
+
+const WARDROBE_CATEGORIES = [
+  { id: "tattoos", label: "Tattoos" },
+  { id: "outfits_hats", label: "Hats" },
+  { id: "desk_objects", label: "Desk objects" },
+  { id: "hobbies", label: "Hobbies" },
+] as const;
+
+function pickExclusive(
+  catalog: GearItem[],
+  nextId: string,
+  current: GearItem | undefined,
+  toggleItem: (item: { id: string }) => Promise<void>,
+) {
+  if (!nextId) {
+    return current ? toggleItem(current) : Promise.resolve();
+  }
+  const next = catalog.find((item) => item.id === nextId);
+  if (next && !next.equipped) return toggleItem(next);
+  return Promise.resolve();
+}
+
+function FurnitureMenu({
+  label,
+  items,
+  onToggle,
+}: {
+  label: string;
+  items: GearItem[];
+  onToggle: (item: GearItem) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const equippedCount = items.filter((item) => item.equipped).length;
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: MouseEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    window.addEventListener("mousedown", onPointer);
+    return () => window.removeEventListener("mousedown", onPointer);
+  }, [open]);
+
+  return (
+    <div className="relative flex flex-col gap-1 text-sm font-bold" ref={root}>
+      <span>{label}</span>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className={`${SELECT_CLASS} text-left`}
+        data-testid="avatar-furniture-pick"
+        onClick={() => setOpen((current) => !current)}
+      >
+        {equippedCount ? `${equippedCount} equipped` : "None"}
+      </button>
+      {open ? (
+        <ul
+          className="absolute left-0 right-0 top-full z-10 mt-1 max-h-56 overflow-auto rounded-[14px] border-[2.5px] border-cocoa bg-white p-1 shadow-toy-sm"
+          role="listbox"
+        >
+          {items.length === 0 ? (
+            <li className="px-2 py-1 text-cocoa/60">No objects owned</li>
+          ) : (
+            items.map((item) => (
+              <li key={item.id}>
+                <label className="flex cursor-pointer items-center gap-2 rounded-[10px] px-2 py-1 hover:bg-cream">
+                  <input
+                    checked={item.equipped}
+                    className="peer sr-only"
+                    data-testid={`avatar-furniture-${item.id}`}
+                    type="checkbox"
+                    onChange={() => onToggle(item)}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border-[2.5px] border-cocoa shadow-toy-sm peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-arcade ${
+                      item.equipped ? "bg-frosting text-white" : "bg-cream"
+                    }`}
+                  >
+                    {item.equipped ? (
+                      <svg className="h-3 w-3" fill="none" viewBox="0 0 12 12">
+                        <path
+                          d="M2 6.2 4.7 9 10 3"
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2.2"
+                        />
+                      </svg>
+                    ) : null}
+                  </span>
+                  {item.name}
+                </label>
+              </li>
+            ))
+          )}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function roomObjects(
+  catalog: GearItem[],
+  furniture: FurniturePiece[],
+  room: string,
+): GearItem[] {
+  return catalog.filter((item) => {
+    if (item.category !== "furniture" || !item.owned) return false;
+    return furnitureFitsRoom(
+      furniture.find((row) => row.id === item.id),
+      room,
+    );
+  });
+}
 
 export function AgentPreview() {
-  const { equipped, balanceInfo, balanceLabel, items, gearManifest, wishlistId, pinWishlist, toggleItem, online, avatarKey, avatarCharacters, avatarCharacter, pickCharacter, confettiKey, treatIds } = useCake();
+  const { equipped, balanceInfo, balanceLabel, items, gearManifest, wishlistId, pinWishlist, toggleItem, online, avatarKey, avatarCharacters, avatarCharacter, avatarStage, avatarFurniture, pickCharacter, confettiKey, treatIds } = useCake();
   const currentAvatar = avatarCharacters.find((row) => row.id === avatarCharacter);
   const catalog = items;
   const unowned = catalog.filter((it) => !it.owned);
@@ -14,9 +138,34 @@ export function AgentPreview() {
   const slots = Array.from({ length: balanceInfo.slices_per_cake || 7 }, (_, i) => i < balanceInfo.cake_progress);
   const equippedIds = [...equipped];
   const gearItems = overlaysFromManifest(equippedIds, gearManifest);
+  const plateSrc = stageSrc(avatarStage);
+  const roomPieces = equippedFurniture(items, avatarFurniture, avatarStage);
+  const ownedRooms = useMemo(
+    () => catalog.filter((item) => item.category === "rooms" && item.owned),
+    [catalog],
+  );
+  const currentRoom = ownedRooms.find((item) => item.equipped);
+  const roomName = currentRoom?.name ?? "Room";
+  const furnitureChoices = useMemo(
+    () => roomObjects(catalog, avatarFurniture, avatarStage),
+    [avatarFurniture, avatarStage, catalog],
+  );
+  const [pendingPicks, setPendingPicks] = useState<Record<string, string>>({});
+  const shownPick = (key: string, actual: string) =>
+    Object.prototype.hasOwnProperty.call(pendingPicks, key) ? pendingPicks[key] : actual;
+  const choose = (key: string, nextId: string, current: GearItem | undefined, empty = "") => {
+    setPendingPicks((picks) => ({ ...picks, [key]: nextId || empty }));
+    void pickExclusive(catalog, nextId, current, toggleItem).finally(() => {
+      setPendingPicks((picks) => {
+        const next = { ...picks };
+        delete next[key];
+        return next;
+      });
+    });
+  };
 
   return (
-    <aside className="toy-card w-full overflow-hidden bg-cream p-5 sm:p-6">
+    <aside className="toy-card w-full overflow-visible bg-cream p-5 sm:p-6">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-display text-xs font-bold uppercase tracking-wide text-frosting">
@@ -29,7 +178,7 @@ export function AgentPreview() {
         <div className="voxel-chip bg-candle">{balanceLabel}</div>
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="avatar-stage-hud mb-3 flex flex-wrap gap-2">
         <span className="voxel-chip bg-frosting text-white">
           Rank {balanceInfo.baker_rank} · {balanceInfo.baker_rank_title}
         </span>
@@ -43,13 +192,12 @@ export function AgentPreview() {
         </span>
       </div>
 
-      <div className="avatar-stage mb-4">
-        <div className="voxel-pedestal" aria-hidden="true">
-          <span className="voxel-pedestal-top" />
-          <span className="voxel-pedestal-front" />
-          <span className="voxel-pedestal-side" />
-        </div>
-        <div className="voxel-contact" aria-hidden="true" />
+      <div className={`avatar-stage mb-4${plateSrc ? " staged" : ""}${avatarStage === "bedroom" ? " bedroom" : ""}${avatarStage === "bathroom" ? " bathroom" : ""}${avatarStage === "living_room" ? " living-room" : ""}`}>
+        {plateSrc ? (
+          <img alt="" className="avatar-stage-plate" data-testid="avatar-stage-plate" src={plateSrc} />
+        ) : null}
+        {plateSrc ? <RoomFurniture pieces={roomPieces} room={avatarStage} /> : null}
+        {plateSrc ? null : <div className="voxel-contact" aria-hidden="true" />}
         {online && avatarCharacter ? (
           <AgentAvatar
             anchorOffsets={currentAvatar?.anchor_offsets}
@@ -160,27 +308,53 @@ export function AgentPreview() {
         </div>
       )}
 
-      <ul className="flex flex-wrap gap-2">
-        {equippedIds.length === 0 ? (
-          <li className="voxel-chip bg-tile">No gear equipped</li>
-        ) : (
-          equippedIds.map((id) => {
-            const item = catalog.find((row) => row.id === id);
-            return (
-              <li key={id}>
-                <button
-                  type="button"
-                  className="voxel-chip voxel-press bg-white"
-                  onClick={() => item && toggleItem(item)}
-                >
-                  <VoxelGlyph id={id} className="h-4 w-4" />
-                  {item?.name ?? id}
-                </button>
-              </li>
-            );
-          })
-        )}
-      </ul>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {WARDROBE_CATEGORIES.map((category) => {
+          const choices = catalog.filter((item) => item.category === category.id && item.owned);
+          const current = choices.find((item) => item.equipped);
+          return (
+            <label key={category.id} className="flex flex-col gap-1 text-sm font-bold">
+              {category.label}
+              <select
+                className={SELECT_CLASS}
+                data-testid={`avatar-${category.id}-pick`}
+                value={shownPick(category.id, current?.id ?? "")}
+                onChange={(event) => choose(category.id, event.target.value, current)}
+              >
+                <option value="">None</option>
+                {choices.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        })}
+        <label className="flex flex-col gap-1 text-sm font-bold">
+          Room
+          <select
+            className={SELECT_CLASS}
+            data-testid="avatar-stage-pick"
+            value={shownPick("rooms", currentRoom?.id ?? "none")}
+            onChange={(event) => choose("rooms", event.target.value === "none" ? "" : event.target.value, currentRoom, "none")}
+          >
+            <option value="none">Plain</option>
+            {ownedRooms.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {avatarStage && avatarStage !== "none" ? (
+          <FurnitureMenu
+            items={furnitureChoices}
+            label={`${roomName} objects`}
+            onToggle={toggleItem}
+          />
+        ) : null}
+      </div>
     </aside>
   );
 }

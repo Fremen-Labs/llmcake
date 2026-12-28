@@ -34,46 +34,7 @@ func RenderAvatar(av gear.Avatar) ([]byte, error) {
 
 	leg := "#5c4a3a"
 	shoe := "#241824"
-	switch av.EquippedItems.Bottoms {
-	case "cargo-pants":
-		leg = "#3d4f3a"
-	case "pleated-skirt":
-		leg = "#6b3a2a"
-	case "apron-skirt", "baker-trousers", "painter-pants", "tennis-skirt":
-		leg = "#f4e1c1"
-	case "cozy-joggers":
-		leg = "#8d7b68"
-	case "jean-shorts", "overall-pants", "denim-skirt", "wide-leg-jeans":
-		leg = "#3a5c8c"
-	case "track-pants":
-		leg = "#3a3a42"
-	case "cargo-shorts":
-		leg = "#3d4f3a"
-	case "tutu", "skater-skirt":
-		leg = "#e07a8a"
-	case "culottes", "maxi-skirt":
-		leg = "#6b4423"
-	}
-
 	shirt := "#f4e1c1"
-	switch av.EquippedItems.Clothing {
-	case "cozy-apron":
-		shirt = "#f4e1c1"
-	case "strawberry-bomber":
-		shirt = "#e07a8a"
-	case "jean-vest", "overalls-bib":
-		shirt = "#3a5c8c"
-	case "work-shirt":
-		shirt = "#5a6a7a"
-	case "hoodie", "cape", "puffer-vest":
-		shirt = "#e07a8a"
-	case "cardigan", "trench-coat":
-		shirt = "#6b4423"
-	case "baker-coat", "varsity-letter", "pinafore":
-		shirt = "#fffaf3"
-	case "raincoat":
-		shirt = "#2ec4ff"
-	}
 
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>`)
@@ -89,45 +50,8 @@ func RenderAvatar(av gear.Avatar) ([]byte, error) {
 	isoCube(&b, 90, 122, 10, 5, 22, leg)
 	isoCube(&b, 70, 142, 10, 5, 6, shoe)
 	isoCube(&b, 90, 142, 10, 5, 6, shoe)
-	if av.EquippedItems.Bottoms == "pleated-skirt" {
-		isoCube(&b, 80, 116, 24, 12, 14, "#6b3a2a")
-	}
-	if av.EquippedItems.Bottoms == "apron-skirt" {
-		isoCube(&b, 80, 116, 24, 12, 14, "#fffaf3")
-		isoCube(&b, 80, 112, 8, 4, 5, "#c9a227")
-	}
-	if av.EquippedItems.Bottoms == "cargo-pants" {
-		isoCube(&b, 64, 128, 5, 2.5, 8, "#2c3a2a")
-		isoCube(&b, 96, 128, 5, 2.5, 8, "#2c3a2a")
-	}
-	switch av.EquippedItems.Bottoms {
-	case "denim-skirt", "tennis-skirt", "tutu", "skater-skirt", "maxi-skirt":
-		isoCube(&b, 80, 116, 24, 12, 14, leg)
-	case "jean-shorts", "cargo-shorts", "culottes":
-		isoCube(&b, 70, 128, 8, 4, 8, leg)
-		isoCube(&b, 90, 128, 8, 4, 8, leg)
-	}
 
 	isoCube(&b, 80, 78, 22, 11, 36, shirt)
-	if av.EquippedItems.Clothing == "cozy-apron" {
-		isoCube(&b, 80, 86, 16, 8, 26, "#fffaf3")
-		isoCube(&b, 80, 80, 8, 4, 6, "#c9a227")
-	}
-	if av.EquippedItems.Clothing == "strawberry-bomber" {
-		isoCube(&b, 80, 108, 18, 9, 5, "#8e1b2c")
-		isoCube(&b, 68, 86, 4, 2, 10, "#fffaf3")
-	}
-	if av.EquippedItems.Clothing == "jean-vest" {
-		isoCube(&b, 80, 86, 16, 8, 22, "#3a5c8c")
-		isoCube(&b, 80, 80, 10, 5, 5, "#fffaf3")
-		isoCube(&b, 80, 92, 2, 1, 2, "#c9a227")
-	}
-	switch av.EquippedItems.Clothing {
-	case "hoodie", "raincoat", "baker-coat", "trench-coat", "cardigan", "work-shirt", "varsity-letter", "puffer-vest", "overalls-bib", "pinafore":
-		isoCube(&b, 80, 86, 16, 8, 24, shirt)
-	case "cape":
-		isoCube(&b, 80, 90, 20, 10, 18, "#e07a8a")
-	}
 
 	isoCube(&b, 52, 92+nudge, 9, 4.5, 26, shirt)
 	isoCube(&b, 52, 114+nudge, 8, 4, 10, skin)

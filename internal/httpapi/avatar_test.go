@@ -220,7 +220,7 @@ func TestAvatarSpriteByID(t *testing.T) {
 	t.Cleanup(ts.Close)
 	for _, path := range []string{
 		"/v1/avatar/sprites/aesthetica/idle.png",
-		"/v1/avatar/sprites/amazonas/wave.png",
+		"/v1/avatar/sprites/amazonas/celebrate.png",
 		"/v1/avatar/sprites/zombie/celebrate.png",
 		"/v1/avatar/sprites/aesthetica/floss.png",
 		"/v1/avatar/sprites/jimmy/shuffle.png",

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { AvatarAnimations, AvatarClip } from "@/adapters/api";
-import { boundsOK, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc, type AnchorNudge, type AvatarFit, type GearOverlayItem, type SilhouetteBounds } from "@/assets/gear/catalog";
+import { boundsOK, groundShiftPct, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc, type AnchorNudge, type AvatarFit, type GearOverlayItem, type SilhouetteBounds } from "@/assets/gear/catalog";
 import { GearLayers } from "@/components/GearLayers";
 
-type SpriteClip = "idle" | "wave" | "celebrate" | "floss" | "shuffle" | "victory";
-type MoveClip = "hop" | "bounce" | "sway" | "nod" | "dance" | "spin" | "wiggle" | "squash" | "floss" | "shuffle" | "victory";
+type SpriteClip = "idle" | "celebrate" | "floss" | "shuffle" | "victory";
+type MoveClip = "hop" | "bounce" | "sway" | "nod" | "dance" | "wiggle" | "squash" | "floss" | "shuffle" | "victory";
 type ClipName = SpriteClip | MoveClip;
 
 const MOVES: Record<MoveClip, number> = {
@@ -13,15 +13,15 @@ const MOVES: Record<MoveClip, number> = {
   sway: 1100,
   nod: 900,
   dance: 1200,
-  spin: 900,
   wiggle: 800,
   squash: 700,
   floss: 1280,
   shuffle: 960,
   victory: 1100,
 };
-const HOVER_ORDER: ClipName[] = ["wave", "floss", "hop", "shuffle", "celebrate", "victory", "sway", "dance", "nod", "bounce", "spin", "wiggle", "squash", "idle"];
+const HOVER_ORDER: ClipName[] = ["floss", "hop", "shuffle", "celebrate", "victory", "sway", "dance", "nod", "bounce", "wiggle", "squash", "idle"];
 const SHADOW_CLIPS: Partial<Record<ClipName, boolean>> = { hop: true, bounce: true, dance: true, victory: true };
+const IDLE_REST_MS = 4000;
 
 function hasSprite(animations: AvatarAnimations | undefined, clip: string) {
   const row = animations?.[clip as keyof AvatarAnimations];
@@ -53,7 +53,6 @@ export function AgentAvatar({
   animations,
   celebrateToken,
   cacheKey,
-  autoCycle = false,
   className = "agent-avatar-sprite mx-auto h-44 w-40",
   equippedIds = [],
   treatIds = [],
@@ -66,7 +65,6 @@ export function AgentAvatar({
   animations?: AvatarAnimations;
   celebrateToken: number;
   cacheKey: number;
-  autoCycle?: boolean;
   className?: string;
   equippedIds?: string[];
   treatIds?: string[];
@@ -77,6 +75,7 @@ export function AgentAvatar({
 }) {
   const [clip, setClip] = useState<ClipName>("idle");
   const [playKey, setPlayKey] = useState(0);
+  const [idleRest, setIdleRest] = useState(true);
   const [fit, setFit] = useState<AvatarFit | null>(null);
   const [baseline, setBaseline] = useState<AvatarFit | null>(null);
   const [failedGear, setFailedGear] = useState<Record<string, boolean>>({});
@@ -89,12 +88,19 @@ export function AgentAvatar({
   const hovering = useRef(false);
   const hoverTimer = useRef<number | null>(null);
   const moveTimer = useRef<number | null>(null);
+  const idleRestTimer = useRef<number | null>(null);
+  const idleRestRef = useRef(true);
+  idleRestRef.current = idleRest;
   const hoverIndex = useRef(0);
   const frameFits = useRef<(AvatarFit | null)[] | null>(null);
   const fitRaf = useRef<number | null>(null);
   const fitStarted = useRef(0);
   const spec = clipSpec(animations, clip);
   const spriteClip: SpriteClip = hasSprite(animations, clip) ? (clip as SpriteClip) : "idle";
+  const planted = clip === "idle" ? (fit || baseline || bounds) : (baseline || bounds);
+  const sil = boundsOK(planted) ? Number(planted.height_ratio) : 0.7;
+  const groundStyle = { "--ground-shift": `${groundShiftPct(planted)}%`, "--sil-h": String(sil > 0.2 ? sil : 0.7) } as CSSProperties;
+  const idleHolding = clip === "idle" && idleRest && !hovering.current;
 
   function stopHover() {
     if (hoverTimer.current !== null) {
@@ -110,6 +116,29 @@ export function AgentAvatar({
     }
   }
 
+  function stopIdleRest() {
+    if (idleRestTimer.current !== null) {
+      window.clearTimeout(idleRestTimer.current);
+      idleRestTimer.current = null;
+    }
+  }
+
+  function enterIdleRest() {
+    stopIdleRest();
+    idleRestRef.current = true;
+    setIdleRest(true);
+    setClip("idle");
+    setPlayKey((n) => n + 1);
+    if (reducedMotion() || hovering.current) return;
+    idleRestTimer.current = window.setTimeout(() => {
+      idleRestTimer.current = null;
+      if (hovering.current || clipRef.current !== "idle" || !idleRestRef.current) return;
+      idleRestRef.current = false;
+      setIdleRest(false);
+      setPlayKey((n) => n + 1);
+    }, IDLE_REST_MS);
+  }
+
   function play(name: ClipName) {
     if (hasSprite(animations, name)) {
       if (reducedMotion() && name !== "idle") return;
@@ -119,14 +148,20 @@ export function AgentAvatar({
       return;
     }
     stopMove();
+    stopIdleRest();
+    if (name === "idle" && !hovering.current) {
+      enterIdleRest();
+      return;
+    }
+    idleRestRef.current = false;
+    setIdleRest(false);
     setClip(name);
     setPlayKey((n) => n + 1);
-    if (name === "idle" || hovering.current) return;
+    if (hovering.current) return;
     moveTimer.current = window.setTimeout(() => {
       moveTimer.current = null;
       if (hovering.current) return;
-      setClip("idle");
-      setPlayKey((n) => n + 1);
+      enterIdleRest();
     }, clipDuration(animations, name));
   }
 
@@ -139,26 +174,15 @@ export function AgentAvatar({
   }
 
   function nextHoverClip() {
-    hoverIndex.current = (hoverIndex.current + 1) % HOVER_ORDER.length;
     const next = HOVER_ORDER[hoverIndex.current];
+    hoverIndex.current = (hoverIndex.current + 1) % HOVER_ORDER.length;
     play(next);
     return next;
   }
 
-  function queueHoverAdvance() {
-    stopHover();
-    hoverTimer.current = window.setTimeout(() => {
-      hoverTimer.current = null;
-      if (!hovering.current) return;
-      const next = nextHoverClip();
-      queueHoverAdvance();
-      return next;
-    }, clipDuration(animations, clipRef.current));
-  }
-
   useEffect(() => {
-    setClip("idle");
-    setPlayKey((n) => n + 1);
+    enterIdleRest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [character]);
 
   useEffect(() => {
@@ -222,21 +246,35 @@ export function AgentAvatar({
         }
         const frames = spec?.frames || fits.length;
         const duration = spec?.duration_ms || 900;
-        const loop = Boolean(spec && (spec.loop || (hovering.current && hasSprite(animations, clip) && clip !== "idle")));
+        const holding = clip === "idle" && idleRestRef.current && !hovering.current;
+        if (holding) {
+          const still = fits[0] || baseline;
+          if (still) setFit((cur) => (cur === still ? cur : still));
+          return;
+        }
+        const loop = Boolean(spec && ((hovering.current && hasSprite(animations, clip)) || (clip !== "idle" && spec.loop)));
         const i = spriteFrameIndex(now - fitStarted.current, duration, frames, loop);
         const next = fits[i] || fits[0];
         if (next) setFit((cur) => (cur === next ? cur : next));
       }
-      if (!reducedMotion()) fitRaf.current = window.requestAnimationFrame(tick);
+      if (!reducedMotion() && !(clip === "idle" && idleRestRef.current && !hovering.current)) {
+        fitRaf.current = window.requestAnimationFrame(tick);
+      }
     };
-    if (!reducedMotion()) fitRaf.current = window.requestAnimationFrame(tick);
+    if (reducedMotion() || (clip === "idle" && idleRest && !hovering.current)) {
+      const still = frameFits.current && frameFits.current[0];
+      if (still) setFit(still);
+      else if (baseline) setFit(baseline);
+    } else if (!reducedMotion()) {
+      fitRaf.current = window.requestAnimationFrame(tick);
+    }
     return () => {
       if (fitRaf.current !== null) {
         window.cancelAnimationFrame(fitRaf.current);
         fitRaf.current = null;
       }
     };
-  }, [playKey, clip, spec, animations, baseline]);
+  }, [playKey, clip, spec, animations, baseline, idleRest]);
 
   useEffect(() => {
     if (!celebrateToken) return;
@@ -245,44 +283,32 @@ export function AgentAvatar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [celebrateToken, animations]);
 
-  useEffect(() => {
-    if (!autoCycle) return;
-    startHover();
-    return () => endHover();
-    // startHover/endHover close over the current character clip state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoCycle, character]);
-
   useEffect(() => () => {
     stopHover();
     stopMove();
+    stopIdleRest();
   }, []);
 
   const stripStyle = useMemo<CSSProperties>(() => {
     if (!spec || !character) return {};
     const frames = spec.frames;
-    const loop = spec.loop || (hovering.current && hasSprite(animations, clip) && clip !== "idle") ? "infinite" : "1";
+    const src = `url(/v1/avatar/sprites/${character}/${spriteClip}.png?v=${cacheKey})`;
+    if (idleHolding || reducedMotion()) {
+      return {
+        width: `${frames * 100}%`,
+        backgroundImage: src,
+        animation: "none",
+      };
+    }
+    const loop = hovering.current && hasSprite(animations, clip)
+      ? "infinite"
+      : (clip !== "idle" && spec.loop ? "infinite" : "1");
     return {
       width: `${frames * 100}%`,
-      backgroundImage: `url(/v1/avatar/sprites/${character}/${spriteClip}.png?v=${cacheKey})`,
+      backgroundImage: src,
       animation: `agent-avatar-play ${spec.duration_ms}ms steps(${frames}) ${loop} both`,
     };
-  }, [spec, character, spriteClip, cacheKey, animations, clip]);
-
-  function startHover() {
-    hovering.current = true;
-    hoverIndex.current = 0;
-    play("wave");
-    queueHoverAdvance();
-  }
-
-  function endHover() {
-    hovering.current = false;
-    stopHover();
-    stopMove();
-    setClip("idle");
-    setPlayKey((n) => n + 1);
-  }
+  }, [spec, character, spriteClip, cacheKey, animations, clip, idleHolding]);
 
   if (!spec) {
     return (
@@ -318,23 +344,20 @@ export function AgentAvatar({
       aria-label="Agent avatar"
       className={className}
       data-clip={clip}
+      data-idle-rest={idleHolding ? "1" : "0"}
       data-testid="agent-avatar"
       role="img"
+      style={groundStyle}
       onClick={() => {
-        if (!hovering.current) startHover();
-        else {
-          nextHoverClip();
-          queueHoverAdvance();
-        }
+        nextHoverClip();
       }}
-      onMouseEnter={startHover}
-      onMouseLeave={endHover}
     >
       <div className={`agent-avatar-shadow${SHADOW_CLIPS[clip] ? " pulse" : ""}`} />
       <div
         key={`${character}-${clip}-${playKey}`}
         className={`agent-avatar-motion${isCssMove(animations, clip) ? ` agent-avatar-move-${clip}` : ""}`}
       >
+        <div className="agent-avatar-ground">
         <GearLayers clip={clip} equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} />
         {pngGear.map((row) => (
           <img
@@ -352,14 +375,19 @@ export function AgentAvatar({
             data-play={playKey}
             style={stripStyle}
             onAnimationEnd={(event) => {
-              if (clip === "idle" || isCssMove(animations, clip)) return;
+              if (isCssMove(animations, clip)) return;
               if (event.currentTarget.dataset.play !== String(playRef.current)) return;
               if (hovering.current) return;
+              if (clip === "idle") {
+                if (idleRestRef.current) return;
+                enterIdleRest();
+                return;
+              }
               if (spec.loop) return;
-              setClip("idle");
-              setPlayKey((n) => n + 1);
+              enterIdleRest();
             }}
           />
+        </div>
         </div>
       </div>
     </div>

@@ -11,7 +11,7 @@ func TestGearLibraryEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) < 92 {
+	if len(items) < 61 {
 		t.Fatalf("gear catalog %d", len(items))
 	}
 	found := false
@@ -54,9 +54,7 @@ func TestGearLibraryEmbedded(t *testing.T) {
 	want := map[string]GearShop{
 		"ball-cap":      {SKU: "ball-cap", Price: 2, Category: "outfits_hats", WardrobeSlot: "hair", MinRank: 1},
 		"round-glasses": {SKU: "round-glasses", Price: 2, Category: "outfits_hats", WardrobeSlot: "hair", MinRank: 1},
-		"jean-vest":     {SKU: "jean-vest", Price: 3, Category: "outfits_hats", WardrobeSlot: "clothing", MinRank: 1},
 		"crumb-tattoo":  {SKU: "crumb-tattoo", Price: 2, Category: "tattoos", WardrobeSlot: "neck_tattoo", MinRank: 1},
-		"apron-skirt":   {SKU: "apron-skirt", Price: 5, Category: "pants_skirts", WardrobeSlot: "bottoms", MinRank: 2},
 		"coffee-mug":    {SKU: "coffee-mug", Price: 3, Category: "desk_objects", WardrobeSlot: "held_prop", MinRank: 1},
 		"spatula":       {SKU: "spatula", Price: 3, Category: "hobbies", WardrobeSlot: "held_prop", MinRank: 1},
 	}
@@ -77,7 +75,7 @@ func TestGearLibraryEmbedded(t *testing.T) {
 	if !ok || crumb.Slot != "neck" || crumb.OffsetX != -22 || crumb.Scale != 0.85 {
 		t.Fatalf("crumb overlay %+v", crumb)
 	}
-	need := []string{"beanie", "sleep-mask", "hoodie", "tutu", "star-stamp", "recipe-book", "trophy-cup"}
+	need := []string{"beanie", "sleep-mask", "star-stamp", "recipe-book", "trophy-cup"}
 	have := map[string]bool{}
 	for _, it := range items {
 		have[it.SKU] = true

@@ -27,6 +27,8 @@ llmcake version
 
 `serve` defaults to `127.0.0.1:8787`. `LLMCAKE_BIND` overrides it. An empty host is rejected. `health` dials loopback only.
 
+Local developers can award 1000 slices with `LLMCAKE_DEV=1 llmcake [--home DIR] dev-grant`. The command refuses to run unless `LLMCAKE_DEV=1`. It is omitted from the default usage line.
+
 Success from `claim` is one stdout line:
 
 ```text

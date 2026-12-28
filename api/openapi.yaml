@@ -215,6 +215,29 @@ paths:
           description: Unknown slot, path traversal, or non-png filename.
         "404":
           description: Unknown overlay SKU.
+  /v1/stages/manifest:
+    get:
+      responses:
+        "200":
+          description: Baked room plate catalog. Raw tileset sheets are not served.
+  /v1/stages/furniture/{id}:
+    get:
+      responses:
+        "200":
+          description: Embedded furniture PNG with CSP default-src none, nosniff, and no-store.
+        "400":
+          description: Bad furniture id or path traversal.
+        "404":
+          description: Unknown furniture id.
+  /v1/stages/{id}:
+    get:
+      responses:
+        "200":
+          description: Embedded stage PNG with CSP default-src none, nosniff, and no-store.
+        "400":
+          description: Bad stage id or path traversal.
+        "404":
+          description: Plain stage or unknown id.
   /v1/avatar/options:
     get:
       responses:
@@ -368,6 +391,15 @@ paths:
       responses:
         "200":
           description: The local claim log. Same body as GET /v1/claims.
+  /v1/dev/grant:
+    post:
+      summary: Award 1000 slices on a local developer install.
+      description: Present only when the server was started with LLMCAKE_DEV=1. Otherwise the route returns 404.
+      responses:
+        "201":
+          description: 1000 slices awarded.
+        "404":
+          description: Developer grant is disabled.
   /v1/health:
     get:
       responses:
@@ -966,6 +998,8 @@ components:
           $ref: "#/components/schemas/AvatarProfile"
         equipped_items:
           $ref: "#/components/schemas/AvatarEquipped"
+        stage:
+          type: string
     AvatarProfile:
       type: object
       properties:
@@ -1001,6 +1035,8 @@ components:
           $ref: "#/components/schemas/AvatarProfile"
         equipped_items:
           $ref: "#/components/schemas/AvatarEquipped"
+        stage:
+          type: string
     AvatarClip:
       type: object
       properties:
@@ -1121,6 +1157,12 @@ components:
                 type: number
               rotation_deg:
                 type: number
+        stage:
+          type: string
+        stage_url:
+          type: string
+        furniture:
+          type: array
         state_hash:
           type: string
     AvatarOptions:
@@ -1136,5 +1178,34 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AvatarCharacter"
+        stages:
+          type: array
+        furniture:
+          type: array
+          items:
+            $ref: "#/components/schemas/Furniture"
         avatar:
           $ref: "#/components/schemas/Avatar"
+    Furniture:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        url:
+          type: string
+        width:
+          type: integer
+        height:
+          type: integer
+        rooms:
+          type: array
+        x:
+          type: number
+        y:
+          type: number
+        fixture:
+          type: boolean
+        slots:
+          type: object

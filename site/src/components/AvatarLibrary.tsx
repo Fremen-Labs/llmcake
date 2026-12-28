@@ -30,7 +30,7 @@ export function AvatarLibrary() {
         </p>
         <h1 className="font-display text-3xl font-bold sm:text-4xl">Choose a portrait</h1>
         <p className="mt-3 text-lg font-semibold text-cocoa/80">
-          {online ? `${avatarCharacters.length} vendored CC0 characters. Hover to preview moves, then click one to wear it.` : "The bakery API is not reachable."}
+          {online ? `${avatarCharacters.length} vendored CC0 characters. Hover to preview, then click one to wear it.` : "The bakery API is not reachable."}
         </p>
         <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {avatarCharacters.map((row) => (
@@ -51,7 +51,6 @@ export function AvatarLibrary() {
                   <AgentAvatar
                     animations={row.animations}
                     anchorOffsets={row.anchor_offsets}
-                    autoCycle
                     bounds={row.bounds}
                     boundsSource={row.bounds_source}
                     cacheKey={0}

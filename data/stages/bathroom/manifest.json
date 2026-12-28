@@ -1,0 +1,26 @@
+{
+  "id": "bathroom",
+  "aspect": 1.103,
+  "datums": {
+    "wall_top_y": 0,
+    "floor_y": 0.425,
+    "floor_bottom_y": 0.965
+  },
+  "avatar": {
+    "left": 50.0,
+    "bottom_y": 88.0
+  },
+  "objects": [
+    {"id": "towel-bar-left", "left": 27.0, "top": 26.5, "width": 7.5, "height": 10.5, "anchor": "center", "z": -1},
+    {"id": "towel-bar-right", "left": 57.0, "top": 22.5, "width": 7.5, "height": 18.5, "anchor": "center", "z": -1},
+    {"id": "curtain-rod", "left": 74.5, "top": 25.0, "width": 20.0, "height": 2.5, "anchor": "center", "z": 2},
+    {"id": "shower-curtain", "left": 76.0, "top": 27.0, "width": 17.5, "height": 22.0, "anchor": "center", "z": 1},
+    {"id": "linen-cabinet", "left": 4.0, "top": 22.0, "width": 8.0, "height": 28.5, "bottom_y": 50.5, "anchor": "bottom", "z": 0},
+    {"id": "toilet", "left": 14.0, "top": 22.5, "width": 10.5, "height": 25.5, "bottom_y": 48.0, "anchor": "bottom", "z": 0},
+    {"id": "vanity-sink", "left": 38.5, "top": 30.0, "width": 15.5, "height": 20.5, "bottom_y": 50.5, "anchor": "bottom", "z": 0},
+    {"id": "bathtub", "left": 64.5, "top": 31.5, "width": 30.0, "height": 19.0, "bottom_y": 50.5, "anchor": "bottom", "z": 0},
+    {"id": "bathmat-toilet", "left": 11.5, "top": 45.0, "width": 15.5, "height": 12.5, "bottom_y": 57.5, "anchor": "bottom", "z": -1},
+    {"id": "bathmat-sink", "left": 39.0, "top": 51.0, "width": 14.5, "height": 9.5, "bottom_y": 60.5, "anchor": "bottom", "z": -1},
+    {"id": "bathmat-tub", "left": 64.5, "top": 51.5, "width": 29.5, "height": 16.5, "bottom_y": 68.0, "anchor": "bottom", "z": -1}
+  ]
+}

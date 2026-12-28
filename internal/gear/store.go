@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"llmcake/data"
 	"llmcake/internal/jsonx"
 )
 
@@ -94,6 +95,9 @@ func Load(home string) (State, error) {
 		return State{}, err
 	}
 	st = collapse(doc)
+	if roomFurniturePending(st) {
+		return ensureRoomFurniture(home)
+	}
 	st.Avatar = avatarFromDoc(doc, home, st)
 	return st, nil
 }
@@ -147,7 +151,55 @@ func ApplyWithCounter(ctx context.Context, home, id string, equip bool, countSli
 		} else {
 			doc.Buys = append(doc.Buys, buy{ID: id, Price: 0, Equipped: equip})
 		}
+		unlockOwnedRoomFurniture(doc)
 		syncAvatarEquip(doc)
+		return nil
+	})
+}
+
+func unlockExclusiveFurniture(doc *fileDoc, room string) {
+	st := collapse(*doc)
+	for _, id := range data.ExclusiveFurniture(room) {
+		if st.Owned[id] {
+			continue
+		}
+		if _, err := Lookup(id); err != nil {
+			continue
+		}
+		doc.Buys = append(doc.Buys, buy{ID: id, Price: 0, Equipped: true})
+		st.Owned[id] = true
+	}
+}
+
+func unlockOwnedRoomFurniture(doc *fileDoc) {
+	st := collapse(*doc)
+	for _, room := range data.RoomIDs() {
+		if st.Owned[room] {
+			unlockExclusiveFurniture(doc, room)
+		}
+	}
+}
+
+func roomFurniturePending(st State) bool {
+	for _, room := range data.RoomIDs() {
+		if !st.Owned[room] {
+			continue
+		}
+		for _, id := range data.ExclusiveFurniture(room) {
+			if st.Owned[id] {
+				continue
+			}
+			if _, err := Lookup(id); err == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func ensureRoomFurniture(home string) (State, error) {
+	return withLockedDoc(context.Background(), home, func(doc *fileDoc) error {
+		unlockOwnedRoomFurniture(doc)
 		return nil
 	})
 }
@@ -158,6 +210,16 @@ func syncAvatarEquip(doc *fileDoc) {
 	}
 	st := collapse(*doc)
 	doc.Avatar.EquippedItems = equippedFromGear(st)
+	doc.Avatar.Stage = equippedRoom(st)
+}
+
+func equippedRoom(st State) string {
+	for _, id := range data.RoomIDs() {
+		if st.Equipped[id] {
+			return id
+		}
+	}
+	return "none"
 }
 
 // SetWishlist pins an item id to the wishlist, or clears the pin when itemID is empty.
@@ -321,10 +383,19 @@ func readDoc(root *os.Root) (fileDoc, error) {
 	return doc, nil
 }
 
+func wearSlot(it Item) string {
+	switch it.Category {
+	case "desk_objects", "hobbies":
+		return "held_prop"
+	default:
+		return it.Category
+	}
+}
+
 func collapse(doc fileDoc) State {
 	st := emptyState()
 	first := map[string]int{}
-	equippedByCategory := map[string]string{}
+	equippedBySlot := map[string]string{}
 	for _, b := range doc.Buys {
 		it, err := Lookup(b.ID)
 		if err != nil {
@@ -335,15 +406,18 @@ func collapse(doc fileDoc) State {
 			st.Spent += b.Price
 		}
 		st.Owned[b.ID] = true
+		slot := wearSlot(it)
 		if b.Equipped {
-			if prev, ok := equippedByCategory[it.Category]; ok && prev != b.ID {
-				st.Equipped[prev] = false
+			if it.Category != "furniture" {
+				if prev, ok := equippedBySlot[slot]; ok && prev != b.ID {
+					st.Equipped[prev] = false
+				}
+				equippedBySlot[slot] = b.ID
 			}
-			equippedByCategory[it.Category] = b.ID
 			st.Equipped[b.ID] = true
 		} else {
-			if equippedByCategory[it.Category] == b.ID {
-				delete(equippedByCategory, it.Category)
+			if equippedBySlot[slot] == b.ID {
+				delete(equippedBySlot, slot)
 			}
 			st.Equipped[b.ID] = false
 		}

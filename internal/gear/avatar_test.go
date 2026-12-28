@@ -10,7 +10,7 @@ import (
 
 func TestOldGearJSONLoadsWithoutAvatar(t *testing.T) {
 	home := t.TempDir()
-	raw := []byte(`{"v":1,"buys":[{"id":"cozy-apron","price":2,"equipped":true}]}` + "\n")
+	raw := []byte(`{"v":1,"buys":[{"id":"ball-cap","price":2,"equipped":true}]}` + "\n")
 	if err := os.WriteFile(filepath.Join(home, "gear.json"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestOldGearJSONLoadsWithoutAvatar(t *testing.T) {
 		t.Fatalf("expected no saved avatar, got %+v", st.Avatar)
 	}
 	av := ResolveAvatar(home, st)
-	if av.Style != AvatarStyle || av.EquippedItems.Clothing != "cozy-apron" {
+	if av.Style != AvatarStyle || av.EquippedItems.Hair != "ball-cap" {
 		t.Fatalf("default %+v", av)
 	}
 	if av.Character == "" || av.Character != DefaultCharacter(home) {
@@ -122,16 +122,16 @@ func TestApplyAvatarRejectsUnknownUnownedRankAndColor(t *testing.T) {
 	}
 
 	unowned := base
-	unowned.EquippedItems.Clothing = "cozy-apron"
+	unowned.EquippedItems.Hair = "ball-cap"
 	if _, err := ApplyAvatar(context.Background(), home, unowned, func() (int, error) { return 20, nil }); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unowned: %v", err)
 	}
 
-	if _, err := Apply(context.Background(), home, "cargo-pants", true, 6); err != nil {
+	if _, err := Apply(context.Background(), home, "pixel-heart-tattoo", true, 6); err != nil {
 		t.Fatal(err)
 	}
 	locked := ResolveAvatar(home, mustLoad(t, home))
-	locked.EquippedItems.Bottoms = "cargo-pants"
+	locked.EquippedItems.NeckTattoo = "pixel-heart-tattoo"
 	_, err := ApplyAvatar(context.Background(), home, locked, func() (int, error) { return 4, nil })
 	var rl *RankLockedError
 	if !errors.As(err, &rl) {
@@ -150,18 +150,18 @@ func TestApplyAvatarSavesOwnedLoadout(t *testing.T) {
 	if _, err := Apply(context.Background(), home, "sparkle-tattoo", true, 3); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply(context.Background(), home, "cozy-apron", true, 3); err != nil {
+	if _, err := Apply(context.Background(), home, "ball-cap", true, 3); err != nil {
 		t.Fatal(err)
 	}
 	av := ResolveAvatar(home, mustLoad(t, home))
 	av.Seed = "abc123"
 	av.EquippedItems.NeckTattoo = "sparkle-tattoo"
-	av.EquippedItems.Clothing = "cozy-apron"
+	av.EquippedItems.Hair = "ball-cap"
 	saved, err := ApplyAvatar(context.Background(), home, av, func() (int, error) { return 3, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.Seed != "abc123" || saved.EquippedItems.Clothing != "cozy-apron" {
+	if saved.Seed != "abc123" || saved.EquippedItems.Hair != "ball-cap" {
 		t.Fatalf("%+v", saved)
 	}
 	st := mustLoad(t, home)

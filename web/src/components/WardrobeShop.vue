@@ -28,11 +28,12 @@ const emit = defineEmits(['action', 'pin', 'preview'])
 
 const categories = [
   { id: 'all', label: 'All' },
-  { id: 'pants_skirts', label: 'Pants & Skirts' },
   { id: 'tattoos', label: 'Tattoos' },
-  { id: 'outfits_hats', label: 'Outfits & Hats' },
+  { id: 'outfits_hats', label: 'Hats' },
   { id: 'desk_objects', label: 'Desk Objects' },
   { id: 'hobbies', label: 'Hobbies' },
+  { id: 'rooms', label: 'Rooms' },
+  { id: 'furniture', label: 'Furniture' },
 ]
 
 const activeCategory = ref('all')

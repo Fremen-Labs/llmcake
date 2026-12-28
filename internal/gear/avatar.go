@@ -24,10 +24,10 @@ var AvatarSlots = []string{"hair", "neck_tattoo", "clothing", "held_prop", "bott
 
 var slotItems = map[string][]string{
 	"hair":        {"chef-hat", "studio-headphones", "ball-cap", "round-glasses", "beanie", "bucket-hat", "visor", "bandana", "paper-toque", "beret", "headband-ears", "party-cone", "chef-cloche", "crown-crumb", "sleep-mask", "pixel-shades", "safety-goggles", "visor-tint", "heart-frames", "earmuffs", "gold-monocle", "aviators"},
-	"clothing":    {"cozy-apron", "strawberry-bomber", "jean-vest", "work-shirt", "hoodie", "cardigan", "baker-coat", "overalls-bib", "pinafore", "raincoat", "puffer-vest", "varsity-letter", "cape", "trench-coat"},
+	"clothing":    {},
 	"neck_tattoo": {"sparkle-tattoo", "pixel-heart-tattoo", "arcade-sleeve-tattoo", "crumb-tattoo", "sprinkle-mark", "star-stamp", "whisk-tattoo", "controller-tattoo", "doughnut-crest", "arcade-cuff", "rolling-pin-sleeve", "frosting-sleeve"},
 	"held_prop":   {"desk-plant", "golden-whisk", "skateboard", "arcade-cabinet", "bonsai-kit", "electric-guitar", "coffee-mug", "spatula", "recipe-book", "rolling-pin", "timer-egg", "piping-bag", "cartridge", "desk-lamp", "mug-warmer", "floppy-disk", "donut-box", "yarn-ball", "jump-rope", "stylus-pen", "handheld-console", "paint-palette", "ukulele", "fishing-rod", "keytar", "trophy-cup"},
-	"bottoms":     {"cargo-pants", "pleated-skirt", "cozy-joggers", "apron-skirt", "jean-shorts", "baker-trousers", "track-pants", "overall-pants", "denim-skirt", "tennis-skirt", "cargo-shorts", "painter-pants", "tutu", "culottes", "skater-skirt", "wide-leg-jeans", "maxi-skirt"},
+	"bottoms":     {},
 }
 
 var itemSlot = map[string]string{}
@@ -83,6 +83,7 @@ type Avatar struct {
 	Character     string        `json:"character"`
 	ProfileConfig ProfileConfig `json:"profile_config"`
 	EquippedItems EquippedItems `json:"equipped_items"`
+	Stage         string        `json:"stage"`
 }
 
 // AvatarPatch is a partial PATCH /v1/avatar body. Nil fields keep the current value.
@@ -92,6 +93,7 @@ type AvatarPatch struct {
 	Character     *string             `json:"character"`
 	ProfileConfig *ProfilePatch       `json:"profile_config"`
 	EquippedItems *EquippedItemsPatch `json:"equipped_items"`
+	Stage         *string             `json:"stage"`
 }
 
 // ProfilePatch updates only the color fields that are present.
@@ -143,11 +145,13 @@ type CatalogView struct {
 
 // AvatarOptions is GET /v1/avatar/options.
 type AvatarOptions struct {
-	Slots      []string            `json:"slots"`
-	Items      map[string][]string `json:"items"`
-	Palette    Palette             `json:"palette"`
-	Characters []AvatarCharacter   `json:"characters"`
-	Avatar     Avatar              `json:"avatar"`
+	Slots      []string               `json:"slots"`
+	Items      map[string][]string    `json:"items"`
+	Palette    Palette                `json:"palette"`
+	Characters []AvatarCharacter      `json:"characters"`
+	Stages     []data.StagePublic     `json:"stages"`
+	Furniture  []data.FurniturePublic `json:"furniture"`
+	Avatar     Avatar                 `json:"avatar"`
 }
 
 func SlotForItem(id string) string {
@@ -310,6 +314,7 @@ func defaultAvatar(home string, st State) Avatar {
 		Character:     DefaultCharacter(home),
 		ProfileConfig: defaultProfile(),
 		EquippedItems: equippedFromGear(st),
+		Stage:         "none",
 	}
 }
 
@@ -375,6 +380,16 @@ func ValidateAvatar(av Avatar, st State, slices int) error {
 			return &RankLockedError{RequiredRank: it.MinRank, CurrentRank: rank}
 		}
 	}
+	stage := av.Stage
+	if stage == "" {
+		stage = "none"
+	}
+	if !data.StageOK(stage) {
+		return fmt.Errorf("%w", ErrInvalid)
+	}
+	if stage != "none" && !st.Owned[stage] {
+		return fmt.Errorf("%w", ErrInvalid)
+	}
 	return nil
 }
 
@@ -398,15 +413,24 @@ func normalizeAvatar(av Avatar, home string) Avatar {
 	if av.ProfileConfig.BG == "" {
 		av.ProfileConfig.BG = defaultProfile().BG
 	}
+	if av.Stage == "" {
+		av.Stage = "none"
+	}
 	return av
 }
 
 // ResolveAvatar returns the saved avatar or a default derived from equipped gear.
 func ResolveAvatar(home string, st State) Avatar {
+	av := defaultAvatar(home, st)
 	if st.Avatar != nil {
-		return *st.Avatar
+		av = *st.Avatar
 	}
-	return defaultAvatar(home, st)
+	if room := equippedRoom(st); room != "none" {
+		av.Stage = room
+	} else if av.Stage != "none" && !st.Owned[av.Stage] {
+		av.Stage = "none"
+	}
+	return av
 }
 
 // OptionsFor returns unlocked owned items and the current avatar.
@@ -426,11 +450,27 @@ func OptionsFor(home string, st State, slices int) AvatarOptions {
 		}
 		items[slot] = ids
 	}
+	stages, err := data.StageCatalog()
+	if err != nil {
+		stages = []data.StagePublic{}
+	}
+	ownedStages := make([]data.StagePublic, 0, len(stages))
+	for _, row := range stages {
+		if row.ID == "none" || st.Owned[row.ID] {
+			ownedStages = append(ownedStages, row)
+		}
+	}
+	furniture, err := data.FurnitureCatalog()
+	if err != nil {
+		furniture = []data.FurniturePublic{}
+	}
 	return AvatarOptions{
 		Slots:      append([]string(nil), AvatarSlots...),
 		Items:      items,
 		Palette:    PaletteColors(),
 		Characters: characterChoices(),
+		Stages:     ownedStages,
+		Furniture:  furniture,
 		Avatar:     ResolveAvatar(home, st),
 	}
 }
@@ -445,6 +485,9 @@ func MergeAvatar(cur Avatar, patch AvatarPatch) Avatar {
 	}
 	if patch.Character != nil {
 		cur.Character = *patch.Character
+	}
+	if patch.Stage != nil {
+		cur.Stage = *patch.Stage
 	}
 	if patch.ProfileConfig != nil {
 		if patch.ProfileConfig.Skin != nil {
@@ -508,6 +551,10 @@ func ApplyAvatar(ctx context.Context, home string, av Avatar, countSlices func()
 		if err := ValidateAvatar(av, st, slices); err != nil {
 			return err
 		}
+		syncRoomBuys(doc, av.Stage, st)
+		unlockOwnedRoomFurniture(doc)
+		st = collapse(*doc)
+		av.Stage = equippedRoom(st)
 		cp := av
 		doc.Avatar = &cp
 		saved = cp
@@ -519,11 +566,29 @@ func ApplyAvatar(ctx context.Context, home string, av Avatar, countSlices func()
 	return saved, nil
 }
 
+func syncRoomBuys(doc *fileDoc, stage string, st State) {
+	for _, id := range data.RoomIDs() {
+		if !st.Owned[id] {
+			continue
+		}
+		want := id == stage
+		if st.Equipped[id] == want {
+			continue
+		}
+		doc.Buys = append(doc.Buys, buy{ID: id, Price: 0, Equipped: want})
+	}
+}
+
 func avatarFromDoc(doc fileDoc, home string, st State) *Avatar {
 	if doc.Avatar == nil {
 		return nil
 	}
 	av := normalizeAvatar(*doc.Avatar, home)
+	if room := equippedRoom(st); room != "none" {
+		av.Stage = room
+	} else if av.Stage != "none" && !st.Owned[av.Stage] {
+		av.Stage = "none"
+	}
 	if err := ValidateAvatar(av, st, 1<<30); err != nil {
 		// Keep loading old or partially invalid files; drop to derived default.
 		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrUnknown) || errors.Is(err, ErrUnknownCharacter) || errors.Is(err, ErrRankLocked) {

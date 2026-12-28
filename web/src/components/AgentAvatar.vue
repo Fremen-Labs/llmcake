@@ -1,19 +1,16 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { boundsOK, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
+import { boundsOK, groundShiftPct, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
 import GearLayers from './GearLayers.vue'
 
 const props = defineProps({
   character: { type: String, default: '' },
   animations: { type: Object, default: null },
   celebrateToken: { type: Number, default: 0 },
-  waveToken: { type: Number, default: 0 },
   clipRequest: { type: String, default: '' },
   clipToken: { type: Number, default: 0 },
   cacheKey: { type: [Number, String], default: 0 },
   currentSprite: { type: Boolean, default: false },
-  cycleOnHover: { type: Boolean, default: false },
-  autoPlay: { type: Boolean, default: false },
   equippedIds: { type: Array, default: () => [] },
   treatIds: { type: Array, default: () => [] },
   anchorOffsets: { type: Object, default: null },
@@ -22,32 +19,32 @@ const props = defineProps({
   gearItems: { type: Array, default: () => [] },
 })
 
-const emit = defineEmits(['hover'])
-
 const MOVES = {
   hop: 800,
   bounce: 1000,
   sway: 1100,
   nod: 900,
   dance: 1200,
-  spin: 900,
   wiggle: 800,
   squash: 700,
   floss: 1280,
   shuffle: 960,
   victory: 1100,
 }
-const hoverOrder = ['wave', 'floss', 'hop', 'shuffle', 'celebrate', 'victory', 'sway', 'dance', 'nod', 'bounce', 'spin', 'wiggle', 'squash', 'idle']
+const hoverOrder = ['floss', 'hop', 'shuffle', 'celebrate', 'victory', 'sway', 'dance', 'nod', 'bounce', 'wiggle', 'squash', 'idle']
 const shadowClips = { hop: true, bounce: true, dance: true, victory: true }
+const IDLE_REST_MS = 4000
 
 const clip = ref('idle')
 const playKey = ref(0)
+const idleRest = ref(true)
 const fit = ref(null)
 const baseline = ref(null)
 const hovering = ref(false)
 const failedGear = ref({})
 let hoverTimer = null
 let moveTimer = null
+let idleRestTimer = null
 let hoverIndex = 0
 let frameFits = null
 let fitRaf = null
@@ -87,21 +84,44 @@ const spec = computed(() => {
   return row
 })
 
+const groundStyle = computed(() => {
+  const planted = clip.value === 'idle'
+    ? (fit.value || baseline.value || props.bounds)
+    : (baseline.value || props.bounds)
+  const sil = boundsOK(planted) ? Number(planted.height_ratio) : 0.7
+  return {
+    '--ground-shift': `${groundShiftPct(planted)}%`,
+    '--sil-h': String(sil > 0.2 ? sil : 0.7),
+  }
+})
+
 const clipDuration = computed(() => {
   if (hasSprite(clip.value)) return props.animations[clip.value].duration_ms
   return MOVES[clip.value] || (spec.value && spec.value.duration_ms) || 900
 })
 
+const idleHolding = computed(() => clip.value === 'idle' && idleRest.value && !hovering.value)
+
 const stripStyle = computed(() => {
   if (!spec.value || !props.character) return {}
   const frames = spec.value.frames
-  const loop = spec.value.loop || (hovering.value && hasSprite(clip.value) && clip.value !== 'idle') ? 'infinite' : '1'
   const action = spriteClip.value
+  const src = props.currentSprite
+    ? `url(/v1/avatar/sprite.png?action=${action}&v=${props.cacheKey})`
+    : `url(/v1/avatar/sprites/${props.character}/${action}.png?v=${props.cacheKey})`
+  if (idleHolding.value || reducedMotion()) {
+    return {
+      width: `${frames * 100}%`,
+      backgroundImage: src,
+      animation: 'none',
+    }
+  }
+  const loop = hovering.value && hasSprite(clip.value)
+    ? 'infinite'
+    : (clip.value !== 'idle' && spec.value.loop ? 'infinite' : '1')
   return {
     width: `${frames * 100}%`,
-    backgroundImage: props.currentSprite
-      ? `url(/v1/avatar/sprite.png?action=${action}&v=${props.cacheKey})`
-      : `url(/v1/avatar/sprites/${props.character}/${action}.png?v=${props.cacheKey})`,
+    backgroundImage: src,
     animation: `agent-avatar-play ${spec.value.duration_ms}ms steps(${frames}) ${loop} both`,
   }
 })
@@ -118,11 +138,12 @@ function stopFitLoop() {
 }
 
 function clipLoops() {
-  return Boolean(spec.value && (spec.value.loop || (hovering.value && hasSprite(clip.value) && clip.value !== 'idle')))
+  if (idleHolding.value) return false
+  return Boolean(spec.value && ((hovering.value && hasSprite(clip.value)) || (clip.value !== 'idle' && spec.value.loop)))
 }
 
 function applyFrameFit(now) {
-  if (reducedMotion()) {
+  if (reducedMotion() || idleHolding.value) {
     fit.value = (frameFits && frameFits[0]) || baseline.value || fit.value
     return
   }
@@ -137,7 +158,7 @@ function applyFrameFit(now) {
 function tickFit(now) {
   fitRaf = null
   applyFrameFit(now)
-  if (reducedMotion() || !frameFits || frameFits.length < 2) return
+  if (reducedMotion() || idleHolding.value || !frameFits || frameFits.length < 2) return
   fitRaf = globalThis.requestAnimationFrame(tickFit)
 }
 
@@ -145,7 +166,7 @@ function startFitLoop() {
   stopFitLoop()
   fitStarted = globalThis.performance.now()
   applyFrameFit(fitStarted)
-  if (reducedMotion() || !frameFits || frameFits.length < 2) return
+  if (reducedMotion() || idleHolding.value || !frameFits || frameFits.length < 2) return
   fitRaf = globalThis.requestAnimationFrame(tickFit)
 }
 
@@ -161,6 +182,26 @@ function stopMoveTimer() {
   moveTimer = null
 }
 
+function stopIdleRest() {
+  if (idleRestTimer === null) return
+  globalThis.clearTimeout(idleRestTimer)
+  idleRestTimer = null
+}
+
+function enterIdleRest() {
+  stopIdleRest()
+  idleRest.value = true
+  clip.value = 'idle'
+  playKey.value += 1
+  if (reducedMotion() || hovering.value) return
+  idleRestTimer = globalThis.setTimeout(() => {
+    idleRestTimer = null
+    if (hovering.value || clip.value !== 'idle' || !idleRest.value) return
+    idleRest.value = false
+    playKey.value += 1
+  }, IDLE_REST_MS)
+}
+
 function play(name) {
   if (hasSprite(name)) {
     if (reducedMotion() && name !== 'idle') return
@@ -170,14 +211,19 @@ function play(name) {
     return
   }
   stopMoveTimer()
+  stopIdleRest()
+  if (name === 'idle' && !hovering.value) {
+    enterIdleRest()
+    return
+  }
+  idleRest.value = false
   clip.value = name
   playKey.value += 1
-  if (name === 'idle' || hovering.value) return
+  if (hovering.value) return
   moveTimer = globalThis.setTimeout(() => {
     moveTimer = null
     if (hovering.value || clip.value !== name) return
-    clip.value = 'idle'
-    playKey.value += 1
+    enterIdleRest()
   }, clipDuration.value)
 }
 
@@ -189,80 +235,36 @@ function playCelebrate() {
   play('celebrate')
 }
 
-function onWave() {
-  if (clip.value === 'celebrate' || clip.value === 'victory') return
-  play('wave')
-}
-
 function nextHoverClip() {
+  const name = hoverOrder[hoverIndex]
   hoverIndex = (hoverIndex + 1) % hoverOrder.length
-  play(hoverOrder[hoverIndex])
-}
-
-function queueHoverAdvance() {
-  stopHoverCycle()
-  hoverTimer = globalThis.setTimeout(() => {
-    hoverTimer = null
-    if (!hovering.value || !props.cycleOnHover) return
-    nextHoverClip()
-    queueHoverAdvance()
-  }, clipDuration.value)
-}
-
-function startHoverCycle() {
-  hovering.value = true
-  emit('hover', true)
-  hoverIndex = 0
-  play('wave')
-  queueHoverAdvance()
-}
-
-function onEnter() {
-  if (props.cycleOnHover) {
-    startHoverCycle()
-    return
-  }
-  onWave()
-}
-
-function onLeave() {
-  if (!props.cycleOnHover) return
-  hovering.value = false
-  emit('hover', false)
-  stopHoverCycle()
-  stopMoveTimer()
-  clip.value = 'idle'
-  playKey.value += 1
+  play(name)
 }
 
 function onClick() {
-  if (props.cycleOnHover) {
-    if (!hovering.value) startHoverCycle()
-    else {
-      nextHoverClip()
-      queueHoverAdvance()
-    }
-    return
-  }
-  onWave()
+  nextHoverClip()
 }
 
 function onEnd(event) {
-  if (clip.value === 'idle' || isCssMove(clip.value)) return
+  if (isCssMove(clip.value)) return
   if (String(event.currentTarget.dataset.play) !== String(playKey.value)) return
-  if (props.cycleOnHover && hovering.value) return
+  if (clip.value === 'idle') {
+    if (idleRest.value) return
+    enterIdleRest()
+    return
+  }
   if (spec.value && spec.value.loop) return
-  clip.value = 'idle'
-  playKey.value += 1
+  enterIdleRest()
 }
 
 onMounted(() => {
-  if (props.autoPlay && props.cycleOnHover) startHoverCycle()
+  enterIdleRest()
 })
 
 onUnmounted(() => {
   stopHoverCycle()
   stopMoveTimer()
+  stopIdleRest()
   stopFitLoop()
 })
 
@@ -271,14 +273,6 @@ watch(
   (next, prev) => {
     if (!next || next === prev) return
     playCelebrate()
-  },
-)
-
-watch(
-  () => props.waveToken,
-  (next, prev) => {
-    if (!next || next === prev) return
-    play('wave')
   },
 )
 
@@ -330,7 +324,7 @@ watch(
 )
 
 watch(
-  () => [playKey.value, clip.value],
+  () => [playKey.value, clip.value, idleRest.value],
   () => {
     if (frameFits) startFitLoop()
   },
@@ -338,15 +332,10 @@ watch(
 
 watch(
   () => props.character,
-  (next, prev) => {
+  () => {
     // First award can change the default character in the same tick as last_seq.
     if (clip.value === 'celebrate' || clip.value === 'victory') return
-    if (prev && next && next !== prev && hasSprite('wave')) {
-      play('wave')
-      return
-    }
-    clip.value = 'idle'
-    playKey.value += 1
+    enterIdleRest()
   },
 )
 </script>
@@ -357,11 +346,11 @@ watch(
     aria-label="Agent avatar"
     class="agent-avatar agent-avatar-sprite"
     :data-clip="clip"
+    :data-idle-rest="idleHolding ? '1' : '0'"
     data-testid="agent-avatar"
     role="img"
+    :style="groundStyle"
     @click="onClick"
-    @mouseenter="onEnter"
-    @mouseleave="onLeave"
   >
     <div
       class="agent-avatar-shadow"
@@ -372,32 +361,34 @@ watch(
       class="agent-avatar-motion"
       :class="isCssMove(clip) ? `agent-avatar-move-${clip}` : ''"
     >
-      <GearLayers
-        :clip="clip"
-        :equipped-ids="equippedIds"
-        :baseline="baseline"
-        :fit="fit"
-        :offsets="anchorOffsets"
-        :skip-ids="pngSkipIds"
-        :treat-ids="treatIds"
-      />
-      <img
-        v-for="row in pngGear"
-        :key="row.url"
-        alt=""
-        class="agent-avatar-gear"
-        :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
-        :src="row.url"
-        :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
-        @error="hideGear(row.url)"
-      >
-      <div class="agent-avatar-viewport">
-        <div
-          class="agent-avatar-strip"
-          :data-play="playKey"
-          :style="stripStyle"
-          @animationend="onEnd"
+      <div class="agent-avatar-ground">
+        <GearLayers
+          :clip="clip"
+          :equipped-ids="equippedIds"
+          :baseline="baseline"
+          :fit="fit"
+          :offsets="anchorOffsets"
+          :skip-ids="pngSkipIds"
+          :treat-ids="treatIds"
         />
+        <img
+          v-for="row in pngGear"
+          :key="row.url"
+          alt=""
+          class="agent-avatar-gear"
+          :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
+          :src="row.url"
+          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
+          @error="hideGear(row.url)"
+        >
+        <div class="agent-avatar-viewport">
+          <div
+            class="agent-avatar-strip"
+            :data-play="playKey"
+            :style="stripStyle"
+            @animationend="onEnd"
+          />
+        </div>
       </div>
     </div>
   </div>
@@ -405,32 +396,35 @@ watch(
     v-else
     class="agent-avatar agent-avatar-sprite"
     data-testid="agent-avatar"
+    :style="groundStyle"
   >
     <div class="agent-avatar-motion">
-      <GearLayers
-        clip="idle"
-        :equipped-ids="equippedIds"
-        :baseline="baseline"
-        :fit="fit"
-        :offsets="anchorOffsets"
-        :skip-ids="pngSkipIds"
-        :treat-ids="treatIds"
-      />
-      <img
-        v-for="row in pngGear"
-        :key="row.url"
-        alt=""
-        class="agent-avatar-gear"
-        :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
-        :src="row.url"
-        :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
-        @error="hideGear(row.url)"
-      >
-      <img
-        alt="Agent avatar"
-        class="agent-avatar-fallback"
-        :src="`/v1/avatar.png?v=${cacheKey}`"
-      >
+      <div class="agent-avatar-ground">
+        <GearLayers
+          clip="idle"
+          :equipped-ids="equippedIds"
+          :baseline="baseline"
+          :fit="fit"
+          :offsets="anchorOffsets"
+          :skip-ids="pngSkipIds"
+          :treat-ids="treatIds"
+        />
+        <img
+          v-for="row in pngGear"
+          :key="row.url"
+          alt=""
+          class="agent-avatar-gear"
+          :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
+          :src="row.url"
+          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
+          @error="hideGear(row.url)"
+        >
+        <img
+          alt="Agent avatar"
+          class="agent-avatar-fallback"
+          :src="`/v1/avatar.png?v=${cacheKey}`"
+        >
+      </div>
     </div>
   </div>
 </template>

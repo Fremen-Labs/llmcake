@@ -1,12 +1,3 @@
-function escapeXml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-}
-
 function triggerDownload(blob, filename) {
   const url = globalThis.URL.createObjectURL(blob)
   const link = globalThis.document.createElement('a')
@@ -18,8 +9,18 @@ function triggerDownload(blob, filename) {
   globalThis.setTimeout(() => globalThis.URL.revokeObjectURL(url), 1000)
 }
 
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.arcTo(x + w, y, x + w, y + h, r)
+  ctx.arcTo(x + w, y + h, x, y + h, r)
+  ctx.arcTo(x, y + h, x, y, r)
+  ctx.arcTo(x, y, x + w, y, r)
+  ctx.closePath()
+}
+
 export async function exportMascotCard({
-  svgEl,
+  mascotEl,
   rank,
   rankTitle,
   slices,
@@ -27,14 +28,7 @@ export async function exportMascotCard({
   streakDays,
   equippedNames,
 }) {
-  if (!svgEl) return false
-  const clone = svgEl.cloneNode(true)
-  const serializer = new globalThis.XMLSerializer()
-  const rawViewBox = svgEl.getAttribute('viewBox') || '0 0 320 300'
-  let innerMarkup = ''
-  for (const child of Array.from(clone.childNodes)) {
-    innerMarkup += serializer.serializeToString(child)
-  }
+  if (!mascotEl) return false
 
   const rankLine = `Rank ${rank} · ${rankTitle}`
   const statsParts = [
@@ -49,57 +43,89 @@ export async function exportMascotCard({
     ? `Wearing: ${equippedNames.slice(0, 3).join(', ')}${equippedNames.length > 3 ? ` +${equippedNames.length - 3}` : ''}`
     : 'Fresh out of the oven'
 
-  const cardSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="640" viewBox="0 0 560 640">
-  <rect x="0" y="0" width="560" height="640" rx="34" fill="#FFF7EA" />
-  <rect x="18" y="18" width="520" height="600" rx="28" fill="#2A1B2E" />
-  <rect x="10" y="10" width="520" height="600" rx="28" fill="#FFFDF9" stroke="#2A1B2E" stroke-width="6" />
-  <rect x="34" y="34" width="136" height="36" rx="18" fill="#FF4D8D" stroke="#2A1B2E" stroke-width="4" />
-  <text x="102" y="58" text-anchor="middle" font-family="ui-rounded, 'Nunito', system-ui, sans-serif" font-weight="900" font-size="18" fill="#FFFFFF">llmcake</text>
-  <rect x="336" y="34" width="170" height="36" rx="18" fill="#2EC4FF" stroke="#2A1B2E" stroke-width="4" />
-  <text x="421" y="58" text-anchor="middle" font-family="ui-rounded, 'Nunito', system-ui, sans-serif" font-weight="800" font-size="15" fill="#2A1B2E">${escapeXml(rankLine)}</text>
-  <svg x="60" y="84" width="420" height="380" viewBox="${escapeXml(rawViewBox)}">
-    ${innerMarkup}
-  </svg>
-  <rect x="34" y="476" width="472" height="106" rx="20" fill="#FFF7EA" stroke="#2A1B2E" stroke-width="4" />
-  <text x="270" y="514" text-anchor="middle" font-family="ui-rounded, 'Nunito', system-ui, sans-serif" font-weight="900" font-size="22" fill="#2A1B2E">${escapeXml(statsLine)}</text>
-  <text x="270" y="550" text-anchor="middle" font-family="ui-rounded, 'Nunito', system-ui, sans-serif" font-weight="700" font-size="16" fill="#6B566E">${escapeXml(gearLine)}</text>
-</svg>`
-
-  const svgBlob = new globalThis.Blob([cardSvg], { type: 'image/svg+xml;charset=utf-8' })
-
-  // Try PNG export via offscreen canvas, falling back cleanly to SVG.
   try {
-    const svgUrl = globalThis.URL.createObjectURL(svgBlob)
+    if (typeof mascotEl.decode === 'function') {
+      await mascotEl.decode()
+    }
+    const canvas = globalThis.document.createElement('canvas')
+    canvas.width = 1120
+    canvas.height = 1280
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return false
+    ctx.scale(2, 2)
+
+    ctx.fillStyle = '#FFF7EA'
+    roundRect(ctx, 0, 0, 560, 640, 34)
+    ctx.fill()
+    ctx.fillStyle = '#2A1B2E'
+    roundRect(ctx, 18, 18, 520, 600, 28)
+    ctx.fill()
+    ctx.fillStyle = '#FFFDF9'
+    roundRect(ctx, 10, 10, 520, 600, 28)
+    ctx.fill()
+    ctx.lineWidth = 6
+    ctx.strokeStyle = '#2A1B2E'
+    ctx.stroke()
+
+    ctx.fillStyle = '#FF4D8D'
+    roundRect(ctx, 34, 34, 136, 36, 18)
+    ctx.fill()
+    ctx.lineWidth = 4
+    ctx.stroke()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.font = '900 18px ui-rounded, Nunito, system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('llmcake', 102, 52)
+
+    ctx.fillStyle = '#2EC4FF'
+    roundRect(ctx, 336, 34, 170, 36, 18)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#2A1B2E'
+    ctx.font = '800 15px ui-rounded, Nunito, system-ui, sans-serif'
+    ctx.fillText(rankLine, 421, 52)
+
+    const boxX = 60
+    const boxY = 84
+    const boxW = 420
+    const boxH = 380
+    const srcW = mascotEl.naturalWidth || 439
+    const srcH = mascotEl.naturalHeight || 390
+    const scale = Math.min(boxW / srcW, boxH / srcH)
+    const drawW = srcW * scale
+    const drawH = srcH * scale
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(
+      mascotEl,
+      boxX + (boxW - drawW) / 2,
+      boxY + (boxH - drawH) / 2,
+      drawW,
+      drawH,
+    )
+
+    ctx.fillStyle = '#FFF7EA'
+    roundRect(ctx, 34, 476, 472, 106, 20)
+    ctx.fill()
+    ctx.lineWidth = 4
+    ctx.strokeStyle = '#2A1B2E'
+    ctx.stroke()
+    ctx.fillStyle = '#2A1B2E'
+    ctx.font = '900 22px ui-rounded, Nunito, system-ui, sans-serif'
+    ctx.fillText(statsLine, 270, 514)
+    ctx.fillStyle = '#6B566E'
+    ctx.font = '700 16px ui-rounded, Nunito, system-ui, sans-serif'
+    ctx.fillText(gearLine, 270, 550)
+
     const pngBlob = await new Promise((resolve, reject) => {
-      const img = new globalThis.Image()
-      img.onload = () => {
-        try {
-          const canvas = globalThis.document.createElement('canvas')
-          canvas.width = 1120
-          canvas.height = 1280
-          const ctx = canvas.getContext('2d')
-          if (!ctx) {
-            reject(new Error('no-2d'))
-            return
-          }
-          ctx.scale(2, 2)
-          ctx.drawImage(img, 0, 0, 560, 640)
-          canvas.toBlob((blob) => {
-            if (blob) resolve(blob)
-            else reject(new Error('no-blob'))
-          }, 'image/png')
-        } catch (err) {
-          reject(err)
-        }
-      }
-      img.onerror = () => reject(new Error('img-load'))
-      img.src = svgUrl
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob)
+        else reject(new Error('no-blob'))
+      }, 'image/png')
     })
-    globalThis.URL.revokeObjectURL(svgUrl)
     triggerDownload(pngBlob, 'llmcake-mascot.png')
     return true
   } catch {
-    triggerDownload(svgBlob, 'llmcake-mascot.svg')
-    return true
+    return false
   }
 }

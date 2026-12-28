@@ -117,7 +117,7 @@ func (s *Server) avatarPortraitByID(w http.ResponseWriter, r *http.Request) {
 
 func knownAvatarClip(clip string) bool {
 	switch clip {
-	case "idle", "wave", "celebrate", "floss", "shuffle", "victory":
+	case "idle", "celebrate", "floss", "shuffle", "victory":
 		return true
 	default:
 		return false

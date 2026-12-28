@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AgentAvatar from './components/AgentAvatar.vue'
+import RoomFurniture from './components/RoomFurniture.vue'
 import AvatarLibrary from './components/AvatarLibrary.vue'
 import LiveAvatarStage from './components/LiveAvatarStage.vue'
 import CakeDex from './components/CakeDex.vue'
@@ -29,6 +30,7 @@ import {
   postWishlist,
 } from './adapters/api.js'
 import { overlaysFromManifest } from './assets/gear/catalog.js'
+import { previewFurniture, previewRoom, previewStageSrc } from './domain/rooms.js'
 import { unverifiedCount } from './domain/claims.js'
 import { readQuery, writeQuery } from './domain/query.js'
 import { exportMascotCard } from './domain/exportMascot.js'
@@ -86,6 +88,9 @@ const gates = [
 const avatarTick = ref(0)
 const avatarCharacters = ref([])
 const avatarCharacter = ref('')
+const avatarStages = ref([])
+const avatarStage = ref('none')
+const avatarFurniture = ref([])
 const gearItems = ref([])
 const gearManifest = ref([])
 const treats = ref([])
@@ -105,6 +110,13 @@ let eventSource = null
 let lastLocalAwardAt = 0
 
 const currentAvatar = computed(() => avatarCharacters.value.find((row) => row.id === avatarCharacter.value) || null)
+const avatarStageSrc = computed(() => {
+  const row = avatarStages.value.find((item) => item.id === avatarStage.value)
+  const saved = row && typeof row.url === 'string' ? row.url : ''
+  return previewStageSrc(saved, previewItem.value, avatarFurniture.value, avatarStage.value)
+})
+const benchFurniture = computed(() => previewFurniture(gearItems.value, previewItem.value, avatarFurniture.value, avatarStage.value))
+const benchRoom = computed(() => previewRoom(avatarStage.value, previewItem.value, avatarFurniture.value))
 
 const query = ref(readQuery())
 const libraryPage = computed(() => {
@@ -134,8 +146,15 @@ const displayEquippedIds = computed(() => {
   if (!preview) {
     return equippedItems.value.map((item) => item.id)
   }
+  if (preview.category === 'furniture' || preview.category === 'rooms') {
+    return equippedItems.value.map((item) => item.id)
+  }
+  const previewHand = preview.category === 'desk_objects' || preview.category === 'hobbies'
   const merged = equippedItems.value
-    .filter((item) => item.category !== preview.category)
+    .filter((item) => {
+      if (previewHand && (item.category === 'desk_objects' || item.category === 'hobbies')) return false
+      return item.category !== preview.category
+    })
     .map((item) => item.id)
   merged.push(preview.id)
   return merged
@@ -202,6 +221,9 @@ async function loadEconomy() {
       const options = await getAvatarOptions()
       avatarCharacters.value = Array.isArray(options.characters) ? options.characters : []
       avatarCharacter.value = options.avatar && typeof options.avatar.character === 'string' ? options.avatar.character : ''
+      avatarStages.value = Array.isArray(options.stages) ? options.stages : []
+      avatarFurniture.value = Array.isArray(options.furniture) ? options.furniture : []
+      avatarStage.value = options.avatar && typeof options.avatar.stage === 'string' && options.avatar.stage ? options.avatar.stage : 'none'
     } catch {
       // Portrait picker stays on the last loaded character list.
     }
@@ -376,6 +398,9 @@ async function syncAvatarFromGear() {
     if (options.avatar && typeof options.avatar.character === 'string') {
       avatarCharacter.value = options.avatar.character
     }
+    if (options.avatar && typeof options.avatar.stage === 'string' && options.avatar.stage) {
+      avatarStage.value = options.avatar.stage
+    }
   } catch {
     // Avatar stays on the last saved loadout if the patch fails.
   }
@@ -389,6 +414,28 @@ async function pickCharacter(id) {
   const outcome = await patchAvatar({ character: id })
   if (!outcome.ok) return
   avatarCharacter.value = id
+  avatarTick.value += 1
+}
+
+async function onPickStage(event) {
+  const id = event.target.value
+  if (!id) return
+  if (id === 'none') {
+    const current = gearItems.value.find((item) => item.category === 'rooms' && item.equipped)
+    if (current) {
+      const unequip = await postGear(current.id, false)
+      if (!unequip.ok) return
+    }
+  } else {
+    const outcome = await postGear(id, true)
+    if (!outcome.ok) {
+      shopNotice.value = outcome.error === 'insufficient'
+        ? 'Not enough slices yet — keep shipping clean work!'
+        : 'Buy this room in the shop first.'
+      return
+    }
+  }
+  await loadEconomy()
   avatarTick.value += 1
 }
 
@@ -475,10 +522,10 @@ function connectEvents() {
 }
 
 async function onSaveMascotCard() {
-  const svgEl = heroStage.value ? heroStage.value.querySelector('svg.mascot-svg') : null
-  if (!svgEl) return
+  const mascotEl = heroStage.value ? heroStage.value.querySelector('img.mascot-img') : null
+  if (!mascotEl) return
   const ok = await exportMascotCard({
-    svgEl,
+    mascotEl,
     rank: balanceInfo.value.baker_rank,
     rankTitle: balanceInfo.value.baker_rank_title,
     slices: balanceInfo.value.slices,
@@ -497,7 +544,9 @@ async function onShuffleLook() {
   try {
     const byCat = new Map()
     for (const item of ownedItems.value) {
-      const cat = item.category || 'other'
+      const raw = item.category || 'other'
+      if (raw === 'rooms' || raw === 'furniture') continue
+      const cat = raw === 'desk_objects' || raw === 'hobbies' ? 'held_prop' : raw
       if (!byCat.has(cat)) byCat.set(cat, [])
       byCat.get(cat).push(item)
     }
@@ -718,19 +767,34 @@ onUnmounted(() => {
           :preview-name="previewItem ? previewItem.name : ''"
           :wishlist-name="wishlistTarget ? wishlistTarget.name : ''"
         />
-        <AgentAvatar
-          :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
-          :animations="currentAvatar ? currentAvatar.animations : null"
-          :bounds="currentAvatar ? currentAvatar.bounds : null"
-          :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
-          :cache-key="avatarTick"
-          :celebrate-token="celebrateToken"
-          :character="avatarCharacter"
-          cycle-on-hover
-          :equipped-ids="displayEquippedIds"
-          :gear-items="displayGearItems"
-          :treat-ids="activeTreatIds"
-        />
+        <div
+          class="bench-avatar-scene"
+          :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', 'living-room': benchRoom === 'living_room' }"
+        >
+          <img
+            v-if="avatarStageSrc"
+            alt=""
+            class="bench-avatar-plate"
+            data-testid="bench-avatar-plate"
+            :src="avatarStageSrc"
+          >
+          <RoomFurniture
+            :pieces="benchFurniture"
+            :room="benchRoom"
+          />
+          <AgentAvatar
+            :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
+            :animations="currentAvatar ? currentAvatar.animations : null"
+            :bounds="currentAvatar ? currentAvatar.bounds : null"
+            :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
+            :cache-key="avatarTick"
+            :celebrate-token="celebrateToken"
+            :character="avatarCharacter"
+            :equipped-ids="displayEquippedIds"
+            :gear-items="displayGearItems"
+            :treat-ids="activeTreatIds"
+          />
+        </div>
         <label
           v-if="avatarCharacters.length"
           class="avatar-picker"
@@ -750,6 +814,31 @@ onUnmounted(() => {
             </option>
           </select>
         </label>
+        <label
+          v-if="avatarStages.length"
+          class="avatar-picker"
+        >
+          Room
+          <select
+            data-testid="avatar-stage-pick"
+            :value="avatarStage"
+            @change="onPickStage"
+          >
+            <option
+              v-for="row in avatarStages"
+              :key="row.id"
+              :value="row.id"
+            >
+              {{ row.label }}
+            </option>
+          </select>
+        </label>
+        <p
+          v-if="avatarStages.length && avatarStages.every((row) => row.id === 'none')"
+          class="avatar-picker"
+        >
+          Buy a room in the shop to furnish the stage.
+        </p>
         <a
           class="avatar-library-link"
           href="/app/avatars"
@@ -770,17 +859,32 @@ onUnmounted(() => {
       >
         Try-On: {{ previewItem.name }}
       </div>
-      <AgentAvatar
-        :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
-        :animations="currentAvatar ? currentAvatar.animations : null"
-        :bounds="currentAvatar ? currentAvatar.bounds : null"
-        :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
-        :cache-key="avatarTick"
-        :character="avatarCharacter"
-        :equipped-ids="displayEquippedIds"
-        :gear-items="displayGearItems"
-        :treat-ids="activeTreatIds"
-      />
+      <div
+        class="tryon-dock-scene"
+        :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', 'living-room': benchRoom === 'living_room' }"
+      >
+        <img
+          v-if="avatarStageSrc"
+          alt=""
+          class="tryon-dock-plate"
+          :src="avatarStageSrc"
+        >
+        <RoomFurniture
+          :pieces="benchFurniture"
+          :room="benchRoom"
+        />
+        <AgentAvatar
+          :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
+          :animations="currentAvatar ? currentAvatar.animations : null"
+          :bounds="currentAvatar ? currentAvatar.bounds : null"
+          :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
+          :cache-key="avatarTick"
+          :character="avatarCharacter"
+          :equipped-ids="displayEquippedIds"
+          :gear-items="displayGearItems"
+          :treat-ids="activeTreatIds"
+        />
+      </div>
     </aside>
 
     <CartridgeArcade

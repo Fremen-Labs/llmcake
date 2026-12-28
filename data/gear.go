@@ -243,7 +243,7 @@ func gearShop(it GearItem) GearShop {
 
 func shopCategoryOK(category string) bool {
 	switch category {
-	case "pants_skirts", "tattoos", "outfits_hats", "desk_objects", "hobbies":
+	case "tattoos", "outfits_hats", "desk_objects", "hobbies":
 		return true
 	default:
 		return false
@@ -261,8 +261,6 @@ func wardrobeSlotOK(slot string) bool {
 
 func defaultShopCategory(slot string) string {
 	switch slot {
-	case "feet":
-		return "pants_skirts"
 	case "hand":
 		return "hobbies"
 	default:
