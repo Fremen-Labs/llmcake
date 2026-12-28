@@ -26,7 +26,7 @@ func TestStageManifestAndPNG(t *testing.T) {
 	if err := json.Unmarshal(body, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.Version != 1 || len(doc.Stages) != 6 || len(doc.Furniture) < 13 {
+	if doc.Version != 1 || len(doc.Stages) != 5 || len(doc.Furniture) < 13 {
 		t.Fatalf("manifest %+v", doc)
 	}
 	if strings.Contains(string(body), "floorswalls") || strings.Contains(string(body), "LRK") || strings.Contains(string(body), "beds_BR") || strings.Contains(string(body), "cabinets_BA") || strings.Contains(string(body), "fixtures_BA") || strings.Contains(string(body), "textiles_BA") {

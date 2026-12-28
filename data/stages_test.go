@@ -11,7 +11,7 @@ func TestStagesEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 6 {
+	if len(list) != 5 {
 		t.Fatalf("stage count %d", len(list))
 	}
 	if list[0].ID != "none" || list[0].URL != "" {
@@ -20,7 +20,6 @@ func TestStagesEmbedded(t *testing.T) {
 	want := map[string]string{
 		"living_room": "/v1/stages/living_room.png",
 		"kitchen":     "/v1/stages/kitchen.png",
-		"hallway":     "/v1/stages/hallway.png",
 		"bedroom":     "/v1/stages/bedroom.png",
 		"bathroom":    "/v1/stages/bathroom.png",
 	}
@@ -40,19 +39,6 @@ func TestStagesEmbedded(t *testing.T) {
 		wantW, wantH := 512, 290
 		if b.Dx() != wantW || b.Dy() != wantH {
 			t.Fatalf("%s size %dx%d", row.ID, b.Dx(), b.Dy())
-		}
-		if row.ID == "bedroom" || row.ID == "bathroom" || row.ID == "living_room" || row.ID == "kitchen" {
-			continue
-		}
-		seen := map[[3]uint32]struct{}{}
-		for y := 0; y < b.Dy(); y++ {
-			for x := 128; x < 384; x++ {
-				r, g, bl, _ := img.At(x, y).RGBA()
-				seen[[3]uint32{r, g, bl}] = struct{}{}
-			}
-		}
-		if len(seen) > 8 {
-			t.Fatalf("%s center colors %d", row.ID, len(seen))
 		}
 	}
 	if StagePNG("none") != nil || StagePNG("missing") != nil {
@@ -101,7 +87,7 @@ func TestStagesEmbedded(t *testing.T) {
 		}
 		if row.ID == "bed" {
 			slot, ok := row.Slots["bedroom"]
-			if !ok || slot.Anchor != "bottom" || slot.BottomY != 61 || slot.Left != 38 {
+			if !ok || slot.Anchor != "bottom" || slot.BottomY != 61 || slot.Left != 42.2 {
 				t.Fatalf("bedroom bed slot %+v", row.Slots)
 			}
 		}

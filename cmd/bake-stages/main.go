@@ -25,12 +25,6 @@ type sprite struct {
 	w, h   int
 }
 
-type room struct {
-	id    string
-	wall  color.NRGBA
-	floor color.NRGBA
-}
-
 func main() {
 	src := flag.String("src", "", "unzipped pixelinterior_LRK directory")
 	br := flag.String("br", "", "unzipped pixelinterior_BR directory")
@@ -85,11 +79,6 @@ func bake(src, out string) error {
 		sheets[name] = img
 	}
 	floors := sheets["floorswalls_LRK.png"]
-	rooms := []room{
-		{id: "living_room", wall: nrgba(0xf2, 0xe5, 0xaf, 255), floor: nrgba(0xb8, 0x88, 0x4b, 255)},
-		{id: "kitchen", wall: nrgba(0xac, 0xb8, 0x9e, 255), floor: nrgba(0xde, 0xdb, 0xd6, 255)},
-		{id: "hallway", wall: nrgba(0xd9, 0xd7, 0xd7, 255), floor: nrgba(0xd6, 0xcd, 0xca, 255)},
-	}
 	furniture := []sprite{
 		{"window", "doorswindowsstairs_LRK.png", 208, 17, 48, 30},
 		{"pizza-oven", "livingroom_LRK.png", 432, 16, 32, 48},
@@ -102,25 +91,15 @@ func bake(src, out string) error {
 		{"potted-tree", "decorations_LRK.png", 16, 81, 15, 30},
 		{"doorway", "doorswindowsstairs_LRK.png", 17, 16, 30, 48},
 		{"wooden-door", "doorswindowsstairs_LRK.png", 161, 16, 30, 51},
-		{"stairs", "doorswindowsstairs_LRK.png", 432, 7, 58, 73},
 		{"floor-lamp", "decorations_LRK.png", 48, 15, 16, 47},
 		{"rug", "livingroom_LRK.png", 144, 256, 64, 32},
 	}
 	if err := os.MkdirAll(filepath.Join(out, "furniture"), 0o755); err != nil {
 		return err
 	}
-	for _, rm := range rooms {
-		if rm.id == "kitchen" {
-			continue
-		}
-		srcPlate := composeRoom(rm)
-		if rm.id == "living_room" {
-			srcPlate = composeLivingRoom(floors)
-		}
-		plate := nearest(darkenOpaque(srcPlate, 75), plateScale)
-		if err := writePNG(filepath.Join(out, rm.id+".png"), plate); err != nil {
-			return err
-		}
+	plate := nearest(darkenOpaque(composeLivingRoom(floors), 75), plateScale)
+	if err := writePNG(filepath.Join(out, "living_room.png"), plate); err != nil {
+		return err
 	}
 	for _, sp := range furniture {
 		srcImg := sheets[sp.sheet]
@@ -589,26 +568,6 @@ func flipH(src *image.NRGBA) *image.NRGBA {
 	return dst
 }
 
-func composeRoom(rm room) *image.NRGBA {
-	const h = 145
-	hh := h
-	base := image.NewNRGBA(image.Rect(0, 0, cell, h))
-	wallRows := int(float64(hh)*0.4375 + 0.5)
-	for y := 0; y < h; y++ {
-		c := rm.floor
-		if y < wallRows {
-			c = rm.wall
-		}
-		if y >= wallRows-2 && y < wallRows {
-			c = shade(c, 70)
-		}
-		for x := 0; x < cell; x++ {
-			base.SetNRGBA(x, y, c)
-		}
-	}
-	return base
-}
-
 func crop(src *image.NRGBA, sp sprite) (*image.NRGBA, error) {
 	sb := src.Bounds()
 	if sp.sx < 0 || sp.sy < 0 || sp.sx+sp.w > sb.Dx() || sp.sy+sp.h > sb.Dy() {
@@ -733,15 +692,6 @@ func clamp8(v int) uint8 {
 		return 255
 	}
 	return uint8(v)
-}
-
-func shade(c color.NRGBA, pct int) color.NRGBA {
-	return color.NRGBA{
-		R: uint8(int(c.R) * pct / 100),
-		G: uint8(int(c.G) * pct / 100),
-		B: uint8(int(c.B) * pct / 100),
-		A: c.A,
-	}
 }
 
 func nrgba(r, g, b, a uint8) color.NRGBA {

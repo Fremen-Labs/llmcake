@@ -20,7 +20,6 @@ export function furnitureFitsRoom(row, room) {
 const STAGE_PX = {
   living_room: [512, 290],
   kitchen: [512, 290],
-  hallway: [512, 290],
   bedroom: [512, 290],
   bathroom: [512, 290],
 }

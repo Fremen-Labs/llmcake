@@ -146,7 +146,6 @@ var items = []Item{
 	// Rooms and furniture. One room may be equipped; furniture pieces stack.
 	{ID: "living_room", Name: "Living Room", Price: 7, Cost: 7, Rarity: "uncommon", Category: "rooms", MinRank: 1, Blurb: "Warm wall and wood floor behind your avatar.", URL: "/v1/stages/living_room.png"},
 	{ID: "kitchen", Name: "Kitchen", Price: 7, Cost: 7, Rarity: "uncommon", Category: "rooms", MinRank: 1, Blurb: "Light grey wall and dark tile for the live stage.", URL: "/v1/stages/kitchen.png"},
-	{ID: "hallway", Name: "Hallway", Price: 5, Cost: 5, Rarity: "common", Category: "rooms", MinRank: 1, Blurb: "Quiet plaster hall with a stone floor.", URL: "/v1/stages/hallway.png"},
 	{ID: "bedroom", Name: "Bedroom", Price: 7, Cost: 7, Rarity: "uncommon", Category: "rooms", MinRank: 1, Blurb: "Burgundy wall, wood floor, bed, and warm string lights.", URL: "/v1/stages/bedroom.png"},
 	{ID: "bathroom", Name: "Bathroom", Price: 7, Cost: 7, Rarity: "uncommon", Category: "rooms", MinRank: 1, Blurb: "Grey tile bath with a tub, vanity, and mint mats.", URL: "/v1/stages/bathroom.png"},
 	{ID: "houseplant", Name: "Houseplant", Price: 20, Cost: 20, Rarity: "common", Category: "furniture", MinRank: 1, Blurb: "A small potted plant for the left floor.", URL: "/v1/stages/furniture/houseplant.png"},
@@ -161,7 +160,6 @@ var items = []Item{
 	{ID: "sofa", Name: "Sofa", Price: 36, Cost: 36, Rarity: "uncommon", Category: "furniture", MinRank: 1, Blurb: "Grey couch with two pillows.", URL: "/v1/stages/furniture/sofa.png"},
 	{ID: "fridge", Name: "Fridge", Price: 36, Cost: 36, Rarity: "uncommon", Category: "furniture", MinRank: 1, Blurb: "Tall fridge with a few magnets.", URL: "/v1/stages/furniture/fridge.png"},
 	{ID: "pizza-oven", Name: "Pizza Oven", Price: 38, Cost: 38, Rarity: "uncommon", Category: "furniture", MinRank: 1, Blurb: "Brick oven that stands as tall as the avatar.", URL: "/v1/stages/furniture/pizza-oven.png"},
-	{ID: "stairs", Name: "Stairs", Price: 40, Cost: 40, Rarity: "uncommon", Category: "furniture", MinRank: 1, Blurb: "Carpeted stair run for the hallway.", URL: "/v1/stages/furniture/stairs.png"},
 	{ID: "string-lights", Name: "String Lights", Price: 22, Cost: 22, Rarity: "common", Category: "furniture", MinRank: 1, Blurb: "Three warm rows of fairy lights for the bedroom wall.", URL: "/v1/stages/furniture/string-lights.png"},
 	{ID: "nightstand-left", Name: "Left Nightstand", Price: 22, Cost: 22, Rarity: "common", Category: "furniture", MinRank: 1, Blurb: "Two-drawer bedside table for the left of the bed.", URL: "/v1/stages/furniture/nightstand-left.png"},
 	{ID: "nightstand-right", Name: "Right Nightstand", Price: 22, Cost: 22, Rarity: "common", Category: "furniture", MinRank: 1, Blurb: "Two-drawer bedside table for the right of the bed.", URL: "/v1/stages/furniture/nightstand-right.png"},

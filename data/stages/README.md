@@ -10,7 +10,7 @@ Credit: Bitglow.
 
 ## Plates
 
-Each room plate is a 512x290 nearest-neighbor scale of a 256x145 wall-and-floor composition, the same frame as the kitchen. `kitchen.png` uses a light grey wall and dark tile from 39.5%. `living_room.png` uses a cream wall, white wainscot from 22.5%, and wood floor from 43.5%. `bedroom.png` uses a burgundy wall and wood floor from 34%. `bathroom.png` uses a grey wall and tile from 42.5%. `hallway.png` uses a plaster wall and stone floor from 43.75%. Brightness is reduced by 25% so avatar outlines stay readable.
+Each room plate is a 512x290 nearest-neighbor scale of a 256x145 wall-and-floor composition, the same frame as the kitchen. `kitchen.png` uses a light grey wall and dark tile from 39.5%. `living_room.png` uses a cream wall, white wainscot from 22.5%, and wood floor from 43.5%. `bedroom.png` uses a burgundy wall and wood floor from 34%. `bathroom.png` uses a grey wall and tile from 42.5%. Brightness is reduced by 25% so avatar outlines stay readable.
 
 `none` is the plain stage. It has no PNG.
 

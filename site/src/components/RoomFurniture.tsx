@@ -43,13 +43,15 @@ export function RoomFurniture({ pieces, room }: { pieces: FurniturePiece[]; room
         const top = slot.anchor === "bottom" && Number.isFinite(Number(slot.bottom_y))
           ? Number(slot.bottom_y) - slot.height
           : slot.top;
+        const fitted = room === "bedroom" || room === "living_room" || room === "bathroom" || room === "kitchen";
+        const width = fitted ? slotWidth(row, slot, box) : null;
         return {
           ...row,
           style: {
-            left: `${slot.left}%`,
+            left: `${width == null ? slot.left : slot.left + (slot.width - width) / 2}%`,
             top: `${top}%`,
             height: `${slot.height}%`,
-            width: room === "bedroom" || room === "living_room" || room === "bathroom" || room === "kitchen" ? `${slotWidth(row, slot, box)}%` : "auto",
+            width: width == null ? "auto" : `${width}%`,
             zIndex: Number.isFinite(slot.z) ? slot.z : 2,
           },
         };

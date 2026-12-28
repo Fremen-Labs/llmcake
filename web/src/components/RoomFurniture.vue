@@ -59,13 +59,15 @@ const placed = computed(() => {
       const top = slot.anchor === 'bottom' && Number.isFinite(Number(slot.bottom_y))
         ? Number(slot.bottom_y) - Number(slot.height)
         : Number(slot.top)
+      const fitted = props.room === 'bedroom' || props.room === 'living_room' || props.room === 'bathroom' || props.room === 'kitchen'
+      const width = fitted ? slotWidth(row, slot) : null
       return {
         ...row,
         style: {
-          left: `${slot.left}%`,
+          left: `${width == null ? Number(slot.left) : Number(slot.left) + (Number(slot.width) - width) / 2}%`,
           top: `${top}%`,
           height: `${slot.height}%`,
-          width: props.room === 'bedroom' || props.room === 'living_room' || props.room === 'bathroom' || props.room === 'kitchen' ? `${slotWidth(row, slot)}%` : 'auto',
+          width: width == null ? 'auto' : `${width}%`,
           zIndex: Number.isFinite(Number(slot.z)) ? Number(slot.z) : 2,
         },
       }
