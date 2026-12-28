@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TastingCard from './TastingCard.vue'
+import ThemedSelect from './ThemedSelect.vue'
 import { sizeLabel, unverifiedSentence } from '../domain/claims.js'
 import { isoTime, localTime, relativeTime } from '../domain/time.js'
 
@@ -49,6 +50,13 @@ const search = ref('')
 const botFilter = ref('')
 const sizeFilter = ref('')
 const sort = ref('newest')
+const CASE_SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'biggest', label: 'Biggest portion' },
+  { value: 'cake', label: 'Cake name (A–Z)' },
+  { value: 'origin', label: 'Origin (A–Z)' },
+]
 const visibleCount = ref(PAGE)
 const selected = ref(null)
 const copied = ref(false)
@@ -533,16 +541,11 @@ const resultLine = computed(() => {
         </label>
         <label class="case-sort">
           <span class="control-label">Sort</span>
-          <select
+          <ThemedSelect
             v-model="sort"
-            data-testid="case-sort"
-          >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="biggest">Biggest portion</option>
-            <option value="cake">Cake name (A–Z)</option>
-            <option value="origin">Origin (A–Z)</option>
-          </select>
+            test-id="case-sort"
+            :options="CASE_SORT_OPTIONS"
+          />
         </label>
         <fieldset class="case-filter">
           <legend class="control-label">
@@ -987,16 +990,9 @@ const resultLine = computed(() => {
 }
 
 .case-search input,
-.case-sort select {
+.case-sort .themed-select  {
   width: 100%;
   max-width: none;
-  min-height: 2.6rem;
-  padding: 0 0.85rem;
-  border: 3px solid var(--border);
-  border-radius: 0.9rem;
-  background: var(--surface);
-  color: var(--fg);
-  font: inherit;
 }
 
 .case-search input::placeholder {

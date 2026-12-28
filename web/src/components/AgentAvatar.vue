@@ -11,6 +11,7 @@ const props = defineProps({
   clipToken: { type: Number, default: 0 },
   cacheKey: { type: [Number, String], default: 0 },
   currentSprite: { type: Boolean, default: false },
+  botId: { type: String, default: '' },
   equippedIds: { type: Array, default: () => [] },
   treatIds: { type: Array, default: () => [] },
   anchorOffsets: { type: Object, default: null },
@@ -60,6 +61,11 @@ function isCssMove(name) {
   return Boolean(MOVES[name]) && !hasSprite(name)
 }
 
+function currentSpriteUrl(action) {
+  const bot = props.botId ? `&bot_id=${encodeURIComponent(props.botId)}` : ''
+  return `/v1/avatar/sprite.png?action=${action}&v=${props.cacheKey}${bot}`
+}
+
 const spriteClip = computed(() => (hasSprite(clip.value) ? clip.value : 'idle'))
 
 const pngGear = computed(() =>
@@ -107,7 +113,7 @@ const stripStyle = computed(() => {
   const frames = spec.value.frames
   const action = spriteClip.value
   const src = props.currentSprite
-    ? `url(/v1/avatar/sprite.png?action=${action}&v=${props.cacheKey})`
+    ? `url(${currentSpriteUrl(action)})`
     : `url(/v1/avatar/sprites/${props.character}/${action}.png?v=${props.cacheKey})`
   if (idleHolding.value || reducedMotion()) {
     return {
@@ -304,10 +310,12 @@ watch(
 )
 
 watch(
-  () => [props.character, props.cacheKey, spriteClip.value, spec.value && spec.value.frames, props.currentSprite],
+  () => [props.character, props.cacheKey, spriteClip.value, spec.value && spec.value.frames, props.currentSprite, props.botId],
   async () => {
     const frames = spec.value && spec.value.frames
-    const src = spriteSrc(props.character, spriteClip.value, props.cacheKey, props.currentSprite)
+    const src = props.currentSprite
+      ? currentSpriteUrl(spriteClip.value)
+      : spriteSrc(props.character, spriteClip.value, props.cacheKey, props.currentSprite)
     const load = ++fitLoad
     if (!src || !frames) {
       frameFits = null

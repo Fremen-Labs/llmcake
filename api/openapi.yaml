@@ -1195,9 +1195,15 @@ components:
           $ref: "#/components/schemas/StageLayout"
         state_hash:
           type: string
+        refunded_retired_slices:
+          type: integer
     AvatarOptions:
       type: object
       properties:
+        bot_id:
+          type: string
+        bot_name:
+          type: string
         slots:
           type: array
         items:
@@ -1210,6 +1216,19 @@ components:
             $ref: "#/components/schemas/AvatarCharacter"
         stages:
           type: array
+        all_stages:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+              owned:
+                type: boolean
+              price:
+                type: integer
         furniture:
           type: array
           items:

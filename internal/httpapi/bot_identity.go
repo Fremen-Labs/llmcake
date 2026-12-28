@@ -6,6 +6,9 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"llmcake/internal/gear"
+	"llmcake/internal/ledger"
 )
 
 // maxBotIdentityLen bounds bot ids and names accepted on a claim.
@@ -151,4 +154,69 @@ func shortHash(s string) string {
 		h >>= 4
 	}
 	return string(out)
+}
+
+// requestBotIdentity resolves the target bot for wallet/gear/avatar endpoints
+// from query parameters (?bot_id=, ?bot_name=), JSON body fields, or headers
+// (X-Bot-Id / X-LLMCake-Bot-Id / X-Bot-Name / X-Bot).
+// Returns a normalized botID ("default" when unspecified) and any explicit name.
+func requestBotIdentity(r *http.Request, body []byte) (string, string) {
+	var id, name string
+	if r != nil && r.URL != nil {
+		q := r.URL.Query()
+		id = firstNonEmpty(q.Get("bot_id"), q.Get("botId"))
+		name = firstNonEmpty(q.Get("bot_name"), q.Get("botName"))
+	}
+	if id == "" && name == "" {
+		var h http.Header
+		if r != nil {
+			h = r.Header
+		}
+		id, name = claimBotIdentity(body, h)
+	} else {
+		id = cleanIdentity(id)
+		name = cleanIdentity(name)
+		if id == "" && name != "" {
+			id = slugBotID(name)
+		} else if id != "" {
+			id = slugBotID(id)
+		}
+	}
+	return gear.NormalizeBotID(id), name
+}
+
+// recordsForBot filters ledger records belonging to botID ("default" matches unnamed records too).
+func recordsForBot(records []ledger.Record, botID string) []ledger.Record {
+	target := gear.NormalizeBotID(botID)
+	out := make([]ledger.Record, 0, len(records))
+	for _, rec := range records {
+		if gear.NormalizeBotID(rec.BotID) == target {
+			out = append(out, rec)
+		}
+	}
+	return out
+}
+
+// resolveBotDisplayName finds the display name for botID from explicit input or ledger history.
+func resolveBotDisplayName(records []ledger.Record, botID, explicit string) string {
+	if strings.TrimSpace(explicit) != "" {
+		return strings.TrimSpace(explicit)
+	}
+	target := gear.NormalizeBotID(botID)
+	best := ""
+	for _, rec := range records {
+		if gear.NormalizeBotID(rec.BotID) != target {
+			continue
+		}
+		if n := strings.TrimSpace(rec.BotName); n != "" && n != target && n != "Primary Baker" {
+			best = n
+		}
+	}
+	if best != "" {
+		return best
+	}
+	if target == gear.DefaultBotID {
+		return "Primary Baker"
+	}
+	return target
 }

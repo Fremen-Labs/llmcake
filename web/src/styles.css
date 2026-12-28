@@ -2410,15 +2410,7 @@ main.live-avatar-stage {
   font-weight: 700;
 }
 
-.live-avatar-room select {
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  border: 3px solid var(--border);
-  border-radius: 0.9rem;
-  background: var(--surface-alt);
-  color: inherit;
-  font: inherit;
-}
+
 
 .live-avatar-emotes {
   display: flex;
@@ -2499,15 +2491,7 @@ main.live-avatar-stage {
   margin-top: 0.6rem;
 }
 
-.live-avatar-drawer select {
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  border: 3px solid var(--border);
-  border-radius: 0.9rem;
-  background: var(--surface-alt);
-  color: inherit;
-  font: inherit;
-}
+
 
 .live-avatar-drawer .top-nav {
   margin: 0.85rem 0 0;
@@ -2886,4 +2870,127 @@ main.live-avatar-stage {
   border-radius: 0.5rem;
   background: var(--surface-alt);
   border: 1px solid var(--border);
+}
+
+/* Per-bot switcher, starter shelf, refund notice, camaraderie avatars */
+.bot-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-2) 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface);
+  border: 3px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+
+.bot-switcher-editing {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.bot-switcher-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.bot-switch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem 0.25rem 0.3rem;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bot-switch-chip.active {
+  background: var(--accent-gold);
+  color: #2a1b2e;
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.bot-switch-avatar,
+.baker-avatar {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border-radius: 50%;
+  background: var(--surface-alt);
+  border: 2px solid var(--border);
+}
+
+.baker-avatar {
+  width: 3rem;
+  height: 3rem;
+}
+
+.live-bot-switcher {
+  justify-content: center;
+}
+
+.bot-switcher-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+}
+
+.shop-for-label {
+  margin: 0.35rem 0 0;
+  font-weight: 700;
+  color: var(--pink-text);
+}
+
+.refund-notice,
+.room-lock-notice {
+  margin: 0.5rem 0 0;
+  padding: 0.45rem 0.75rem;
+  border: 2px solid var(--good-border);
+  border-radius: 12px;
+  background: var(--good-bg);
+  color: var(--fg);
+}
+
+.room-lock-notice {
+  border-color: var(--pending-border);
+  background: var(--surface-alt);
+}
+
+.shop-card.starter {
+  border-color: var(--accent-gold);
+}
+
+.starter-pill {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--accent-gold);
+  color: #2a1b2e;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.baker-card.is-active-bot {
+  outline: 3px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.baker-customize {
+  margin-top: 0.5rem;
+}
+
+.shop-card-actions {
+  flex-wrap: wrap;
 }

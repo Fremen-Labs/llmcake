@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AgentAvatar from './AgentAvatar.vue'
 import RoomFurniture from './RoomFurniture.vue'
+import ThemedSelect from './ThemedSelect.vue'
 import { equippedIdsFromState, overlaysFromState } from '../assets/gear/catalog.js'
 import { furnitureForRoom, stageAvatarStyle } from '../domain/rooms.js'
 import { getAvatarOptions, getAvatarState, patchAvatar, postGear } from '../adapters/api.js'
@@ -19,6 +20,57 @@ const rankFlash = ref(false)
 const drawerOpen = ref(false)
 const minimal = ref(false)
 const pickBusy = ref(false)
+const roomNotice = ref('')
+const roomNoticeShop = ref(false)
+const BOT_KEY = 'llmcake.activeBotId'
+const localBotId = ref(storedBotSafe())
+const botChoices = ref([])
+
+const props = defineProps({
+  botId: { type: String, default: '' },
+  botName: { type: String, default: '' },
+  walletBalance: { type: Number, default: null },
+})
+
+const emit = defineEmits(['select-bot'])
+
+function storedBotSafe() {
+  try {
+    return storedBot()
+  } catch {
+    return 'default'
+  }
+}
+
+function storedBot() {
+  try {
+    const q = new globalThis.URLSearchParams(globalThis.location.search).get('bot_id')
+    if (q) return q
+    return globalThis.localStorage.getItem(BOT_KEY) || 'default'
+  } catch {
+    return 'default'
+  }
+}
+
+const activeBot = computed(() => props.botId || localBotId.value || 'default')
+
+const activeBotLabel = computed(() => {
+  if (props.botName) return props.botName
+  const row = botChoices.value.find((bot) => bot.bot_id === activeBot.value)
+  if (row && row.bot_name) return row.bot_name
+  if (state.value && state.value.bot_name) return state.value.bot_name
+  return activeBot.value === 'default' ? 'Bimble' : activeBot.value
+})
+
+const walletSlices = computed(() => {
+  if (typeof props.walletBalance === 'number') return props.walletBalance
+  return state.value && state.value.ledger ? state.value.ledger.balance_slices : 0
+})
+
+function shopRoomsHref() {
+  const bot = activeBot.value && activeBot.value !== 'default' ? `?bot_id=${encodeURIComponent(activeBot.value)}&` : '?'
+  return `/app/${bot}shop=rooms#wardrobe-heading`
+}
 
 let alive = true
 let source = null
@@ -105,9 +157,10 @@ function applyState(next) {
 }
 
 async function refresh() {
+  const bot = activeBot.value
   try {
-    const next = await getAvatarState()
-    if (!alive) return
+    const next = await getAvatarState(bot)
+    if (!alive || bot !== activeBot.value) return
     applyState(next)
   } catch {
     if (alive) connection.value = 'reconnecting'
@@ -148,38 +201,104 @@ function connectEvents() {
 }
 
 async function loadCharacters() {
+  const bot = activeBot.value
   try {
-    const options = await getAvatarOptions()
-    if (!alive) return
+    const options = await getAvatarOptions(bot)
+    if (!alive || bot !== activeBot.value) return
     characters.value = Array.isArray(options.characters) ? options.characters : []
-    stages.value = Array.isArray(options.stages) ? options.stages : []
+    // all_stages lists locked rooms with prices; stages only lists owned rooms.
+    if (Array.isArray(options.all_stages) && options.all_stages.length) {
+      stages.value = options.all_stages
+    } else {
+      stages.value = Array.isArray(options.stages) ? options.stages : []
+    }
   } catch {
     // Picker stays empty until the next successful options fetch.
   }
 }
 
-async function onPick(event) {
-  const id = event.target.value
+async function onPick(id) {
   if (!id || pickBusy.value) return
   pickBusy.value = true
   try {
-    const saved = await patchAvatar({ character: id })
+    const saved = await patchAvatar({ character: id }, activeBot.value)
     if (saved.ok) await refresh()
   } finally {
     pickBusy.value = false
   }
 }
 
-async function onPickStage(event) {
-  const id = event.target.value
+function stageLocked(row) {
+  return Boolean(row && row.id !== 'none' && row.owned === false)
+}
+
+function stageOptionLabel(row) {
+  const name = row.label || row.name || row.id
+  if (!stageLocked(row)) return name
+  const price = Number(row.price) || 0
+  return `🔒 ${name} · ${price} ${price === 1 ? 'slice' : 'slices'}`
+}
+
+const characterSelectOptions = computed(() =>
+  characters.value.map((row) => ({ value: row.id, label: row.display_name })),
+)
+
+const stageSelectOptions = computed(() =>
+  stages.value.map((row) => ({ value: row.id, label: stageOptionLabel(row), locked: stageLocked(row) })),
+)
+
+const botSelectOptions = computed(() => {
+  const rows = botChoices.value.map((bot) => ({
+    value: bot.bot_id,
+    label: bot.bot_name,
+    badge: typeof bot.balance === 'number' ? bot.balance + ' ' + (bot.balance === 1 ? 'slice' : 'slices') : '',
+  }))
+  if (!botChoices.value.some((bot) => bot.bot_id === activeBot.value)) {
+    rows.unshift({ value: activeBot.value, label: activeBotLabel.value, badge: '' })
+  }
+  return rows
+})
+
+async function onPickStage(id) {
   if (!id || pickBusy.value) return
+  const row = stages.value.find((item) => item.id === id)
+  roomNotice.value = ''
+  roomNoticeShop.value = false
+  if (stageLocked(row)) {
+    const price = Number(row.price) || 0
+    const name = row.label || row.name || row.id
+    if (walletSlices.value < price) {
+      const need = price - walletSlices.value
+      roomNotice.value = `${name} is locked. ${activeBotLabel.value} needs ${need} more ${need === 1 ? 'slice' : 'slices'} (${price} total).`
+      roomNoticeShop.value = true
+      return
+    }
+    // Affordable locked room: unlock and step into it for this bot.
+    pickBusy.value = true
+    try {
+      const bought = await postGear(id, true, activeBot.value)
+      if (!bought.ok) {
+        roomNotice.value = bought.error === 'insufficient'
+          ? `${name} is locked. Not enough slices yet.`
+          : `Could not unlock ${name} right now.`
+        roomNoticeShop.value = true
+        return
+      }
+      showToast(`Unlocked ${name}!`)
+      await refresh()
+      await loadCharacters()
+    } finally {
+      pickBusy.value = false
+    }
+    return
+  }
   pickBusy.value = true
   try {
     if (id === 'none') {
       const current = state.value && state.value.stage && state.value.stage !== 'none' ? state.value.stage : ''
-      if (current) await postGear(current, false)
+      if (current) await postGear(current, false, activeBot.value)
     } else {
-      await postGear(id, true)
+      await postGear(id, true, activeBot.value)
     }
     await refresh()
     await loadCharacters()
@@ -187,6 +306,45 @@ async function onPickStage(event) {
     pickBusy.value = false
   }
 }
+
+async function loadBotChoices() {
+  try {
+    const response = await globalThis.fetch('/v1/bots', { headers: { Accept: 'application/json' } })
+    if (!response.ok) return
+    const body = await response.json()
+    if (alive && body && Array.isArray(body.bots)) botChoices.value = body.bots
+  } catch {
+    // Switcher falls back to the current bot only.
+  }
+}
+
+function onSwitchBot(value) {
+  const id = value || 'default'
+  localBotId.value = id
+  try {
+    globalThis.localStorage.setItem(BOT_KEY, id)
+  } catch {
+    // Selection still applies for this page view.
+  }
+  emit('select-bot', id)
+}
+
+function resetForBot() {
+  lastHash = ''
+  lastSeq = 0
+  lastRank = 0
+  lastGear = ''
+  seenState = false
+  state.value = null
+  roomNotice.value = ''
+  roomNoticeShop.value = false
+  cacheKey.value += 1
+}
+
+watch(activeBot, async () => {
+  resetForBot()
+  await Promise.all([refresh(), loadCharacters()])
+})
 
 function playEmote(clip) {
   clipRequest.value = clip
@@ -196,7 +354,8 @@ function playEmote(clip) {
 onMounted(async () => {
   const params = new globalThis.URLSearchParams(globalThis.location.search)
   minimal.value = params.get('minimal') === '1'
-  await Promise.all([refresh(), loadCharacters()])
+  if (!props.botId) localBotId.value = storedBot()
+  await Promise.all([refresh(), loadCharacters(), loadBotChoices()])
   connectEvents()
   treatTimer = globalThis.setInterval(() => {
     nowMs.value = Date.now()
@@ -235,6 +394,26 @@ onUnmounted(() => {
         class="top-nav"
         href="/app/avatars"
       >Avatar library</a>
+    </div>
+    <div
+      v-if="!minimal"
+      class="bot-switcher live-bot-switcher"
+      data-testid="live-bot-switcher"
+    >
+      <label class="bot-switcher-label">
+        Editing
+        <ThemedSelect
+          test-id="live-bot-select"
+          size="compact"
+          :model-value="activeBot"
+          :options="botSelectOptions"
+          @change="onSwitchBot"
+        />
+      </label>
+      <span
+        class="pill pill-wallet"
+        data-testid="live-bot-editing"
+      >{{ walletSlices }} {{ walletSlices === 1 ? 'slice' : 'slices' }} available</span>
     </div>
     <p
       class="live-avatar-status"
@@ -301,6 +480,7 @@ onUnmounted(() => {
           :clip-request="clipRequest"
           :clip-token="clipToken"
           current-sprite
+          :bot-id="activeBot"
           :equipped-ids="equippedIds"
           :gear-items="gearItems"
           :treat-ids="treatIds"
@@ -314,21 +494,27 @@ onUnmounted(() => {
         class="live-avatar-room"
       >
         Room
-        <select
-          data-testid="live-avatar-stage-pick"
+        <ThemedSelect
+          test-id="live-avatar-stage-pick"
+          size="stage"
           :disabled="pickBusy"
-          :value="state && state.stage ? state.stage : 'none'"
+          :model-value="state && state.stage ? state.stage : 'none'"
+          :options="stageSelectOptions"
           @change="onPickStage"
-        >
-          <option
-            v-for="row in stages"
-            :key="row.id"
-            :value="row.id"
-          >
-            {{ row.label }}
-          </option>
-        </select>
+        />
       </label>
+      <p
+        v-if="!minimal && roomNotice"
+        class="room-lock-notice"
+        data-testid="live-room-lock-notice"
+        role="status"
+      >
+        {{ roomNotice }}
+        <a
+          v-if="roomNoticeShop"
+          :href="shopRoomsHref()"
+        >Open the Shop's Rooms tab</a>
+      </p>
       <div
         v-if="!minimal"
         class="live-avatar-emotes"
@@ -378,20 +564,14 @@ onUnmounted(() => {
       <summary>Controls</summary>
       <label v-if="characters.length">
         Character
-        <select
-          data-testid="live-avatar-character"
+        <ThemedSelect
+          test-id="live-avatar-character"
+          size="stage"
           :disabled="pickBusy"
-          :value="state ? state.character.id : ''"
+          :model-value="state ? state.character.id : ''"
+          :options="characterSelectOptions"
           @change="onPick"
-        >
-          <option
-            v-for="row in characters"
-            :key="row.id"
-            :value="row.id"
-          >
-            {{ row.display_name }}
-          </option>
-        </select>
+        />
       </label>
       <label class="live-avatar-minimal">
         <input

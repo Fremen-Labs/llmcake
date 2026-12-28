@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps({
   items: {
@@ -26,12 +26,25 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
+  botName: {
+    type: String,
+    default: '',
+  },
+  refundedRetiredSlices: {
+    type: Number,
+    default: 0,
+  },
+  requestedCategory: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits(['action', 'pin', 'preview'])
 
 const categories = [
   { id: 'all', label: 'All' },
+  { id: 'starters', label: '1-Slice Starters' },
   { id: 'tattoos', label: 'Tattoos' },
   { id: 'outfits_hats', label: 'Hats' },
   { id: 'desk_objects', label: 'Desk Objects' },
@@ -42,8 +55,23 @@ const categories = [
 
 const activeCategory = ref('all')
 
+watch(() => props.requestedCategory, (next) => {
+  if (next && categories.some((cat) => cat.id === next)) activeCategory.value = next
+}, { immediate: true })
+
+const shoppingLabel = computed(() => {
+  const who = props.botName || 'this bot'
+  const n = props.balance
+  return `Shopping for ${who} · ${n} ${n === 1 ? 'slice' : 'slices'} available`
+})
+
+function isStarter(item) {
+  return item.price === 1
+}
+
 const filteredItems = computed(() => {
   if (activeCategory.value === 'all') return props.items
+  if (activeCategory.value === 'starters') return props.items.filter((item) => item.price === 1)
   return props.items.filter((item) => item.category === activeCategory.value)
 })
 
@@ -61,10 +89,12 @@ function canAfford(item) {
 }
 
 const confirmId = ref('')
+const confirmMode = ref('equip')
 let confirmTimer = null
 
 function clearConfirm() {
   confirmId.value = ''
+  confirmMode.value = 'equip'
   if (confirmTimer !== null) {
     globalThis.clearTimeout(confirmTimer)
     confirmTimer = null
@@ -78,9 +108,10 @@ function onPrimaryClick(item) {
     emit('action', item)
     return
   }
-  if (confirmId.value !== item.id) {
+  if (confirmId.value !== item.id || confirmMode.value !== 'equip') {
     clearConfirm()
     confirmId.value = item.id
+    confirmMode.value = 'equip'
     confirmTimer = globalThis.setTimeout(() => {
       confirmId.value = ''
       confirmTimer = null
@@ -88,7 +119,29 @@ function onPrimaryClick(item) {
     return
   }
   clearConfirm()
-  emit('action', item)
+  emit('action', item, { equip: true })
+}
+
+function onBuyOnlyClick(item) {
+  if (item.owned) return
+  if (confirmId.value !== item.id || confirmMode.value !== 'buy') {
+    clearConfirm()
+    confirmId.value = item.id
+    confirmMode.value = 'buy'
+    confirmTimer = globalThis.setTimeout(() => {
+      confirmId.value = ''
+      confirmMode.value = 'equip'
+      confirmTimer = null
+    }, 4000)
+    return
+  }
+  clearConfirm()
+  emit('action', item, { equip: false })
+}
+
+function buyOnlyText(item) {
+  if (confirmId.value === item.id && confirmMode.value === 'buy') return 'Confirm buy only'
+  return 'Buy only'
 }
 
 function slotLabel(item) {
@@ -112,8 +165,8 @@ function primaryButtonText(item) {
   if (item.owned) return item.equipped ? 'Unequip' : 'Equip'
   if (isRankLocked(item)) return `Rank ${item.min_rank} Locked`
   if (!canAfford(item)) return `Need ${item.price - props.balance} more`
-  if (confirmId.value === item.id) return `Confirm · ${item.price} ${item.price === 1 ? 'slice' : 'slices'}`
-  return `Buy · ${item.price} ${item.price === 1 ? 'slice' : 'slices'}`
+  if (confirmId.value === item.id && confirmMode.value === 'equip') return `Confirm · ${item.price} ${item.price === 1 ? 'slice' : 'slices'}`
+  return `Buy & Equip · ${item.price} ${item.price === 1 ? 'slice' : 'slices'}`
 }
 </script>
 
@@ -130,6 +183,20 @@ function primaryButtonText(item) {
         <h2 id="wardrobe-heading">
           Dress the Cake Mascot
         </h2>
+        <p
+          class="shop-for-label"
+          data-testid="shop-for-label"
+        >
+          {{ shoppingLabel }}
+        </p>
+        <p
+          v-if="refundedRetiredSlices > 0"
+          class="refund-notice"
+          data-testid="refund-notice"
+          role="status"
+        >
+          {{ refundedRetiredSlices }} {{ refundedRetiredSlices === 1 ? 'slice' : 'slices' }} from retired catalog items {{ refundedRetiredSlices === 1 ? 'was' : 'were' }} refunded back to {{ botName || 'this bot' }}'s wallet.
+        </p>
         <p class="tryon-hint">
           Wardrobe gear is worn by the Cake Mascot. Hover or focus any item to try it on live.
           One item per slot: a new hat replaces the current hat, but hats and outfits stay on together.
@@ -158,7 +225,7 @@ function primaryButtonText(item) {
       <article
         v-for="item in filteredItems"
         :key="item.id"
-        :class="['shop-card', { equipped: item.equipped, locked: isRankLocked(item) }]"
+        :class="['shop-card', { equipped: item.equipped, locked: isRankLocked(item), starter: isStarter(item) }]"
         tabindex="0"
         @focusin="emit('preview', item)"
         @focusout="emit('preview', null)"
@@ -172,6 +239,10 @@ function primaryButtonText(item) {
             class="shop-card-icon"
             :src="item.url"
           >
+          <span
+            v-if="isStarter(item)"
+            class="starter-pill"
+          >1-slice starter</span>
           <span :class="['rarity-pill', `rarity-${item.rarity}`]">
             {{ rarityLabel(item.rarity) }}
           </span>
@@ -223,6 +294,17 @@ function primaryButtonText(item) {
             @click="onPrimaryClick(item)"
           >
             {{ primaryButtonText(item) }}
+          </button>
+
+          <button
+            v-if="!item.owned && !isRankLocked(item) && canAfford(item)"
+            :class="['arcade-btn', 'btn-secondary', { 'is-confirm': confirmId === item.id && confirmMode === 'buy' }]"
+            :disabled="busyId === item.id"
+            type="button"
+            :title="'Buy into inventory without changing what is worn'"
+            @click="onBuyOnlyClick(item)"
+          >
+            {{ buyOnlyText(item) }}
           </button>
 
           <button

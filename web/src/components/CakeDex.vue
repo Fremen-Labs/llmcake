@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { REGIONS, labelFor } from '../domain/gallery.js'
 import { sizeLabel } from '../domain/claims.js'
+import ThemedSelect from './ThemedSelect.vue'
 import { isoTime, localTime, relativeTime } from '../domain/time.js'
 
 const PAGE_SIZE = 24
@@ -32,6 +33,13 @@ const searchText = ref('')
 const regionFilter = ref('')
 const originFilter = ref('')
 const sortBy = ref('discovered')
+const DEX_SORT_OPTIONS = [
+  { value: 'discovered', label: 'Discovered first' },
+  { value: 'slices', label: 'Most slices' },
+  { value: 'alpha', label: 'Alphabetical (A–Z)' },
+  { value: 'origin', label: 'By origin' },
+  { value: 'recent', label: 'Most recently tasted' },
+]
 const view = ref('showcase')
 const visibleLimit = ref(PAGE_SIZE)
 const selectedId = ref('')
@@ -223,6 +231,11 @@ const originOptions = computed(() => {
     .map(([origin, count]) => ({ origin, count }))
     .sort((a, b) => a.origin.localeCompare(b.origin))
 })
+
+const originSelectOptions = computed(() => [
+  { value: '', label: `All origins (${originOptions.value.length})` },
+  ...originOptions.value.map((o) => ({ value: o.origin, label: `${o.origin} (${o.count})` })),
+])
 
 watch(regionFilter, () => {
   if (originFilter.value && !originOptions.value.some((o) => o.origin === originFilter.value)) {
@@ -533,16 +546,11 @@ const portionBreakdown = computed(() => {
       </label>
       <label class="case-sort">
         <span class="control-label">Sort</span>
-        <select
+        <ThemedSelect
           v-model="sortBy"
-          data-testid="dex-sort"
-        >
-          <option value="discovered">Discovered first</option>
-          <option value="slices">Most slices</option>
-          <option value="alpha">Alphabetical (A–Z)</option>
-          <option value="origin">By origin</option>
-          <option value="recent">Most recently tasted</option>
-        </select>
+          test-id="dex-sort"
+          :options="DEX_SORT_OPTIONS"
+        />
       </label>
       <fieldset class="case-filter">
         <legend class="control-label">
@@ -604,17 +612,12 @@ const portionBreakdown = computed(() => {
           </button>
           <label class="origin-select">
             <span class="control-label">Origin</span>
-            <select
+            <ThemedSelect
               v-model="originFilter"
-              data-testid="dex-origin"
-            >
-              <option value="">All origins ({{ originOptions.length }})</option>
-              <option
-                v-for="o in originOptions"
-                :key="o.origin"
-                :value="o.origin"
-              >{{ o.origin }} ({{ o.count }})</option>
-            </select>
+              test-id="dex-origin"
+              size="compact"
+              :options="originSelectOptions"
+            />
           </label>
         </div>
       </fieldset>
@@ -1172,19 +1175,11 @@ const portionBreakdown = computed(() => {
 }
 
 .case-search input,
-.case-sort select,
-.origin-select select {
+.case-sort .themed-select,
+.origin-select .themed-select  {
   width: 100%;
   max-width: none;
   min-width: 0;
-  min-height: 2.6rem;
-  padding: 0 0.85rem;
-  border: 3px solid var(--border);
-  border-radius: 0.9rem;
-  background: var(--surface);
-  color: var(--fg);
-  font: inherit;
-  font-weight: 600;
 }
 
 .case-search input::placeholder {
@@ -1240,13 +1235,9 @@ const portionBreakdown = computed(() => {
   max-width: 100%;
 }
 
-.origin-select select {
+.origin-select .themed-select  {
   width: auto;
   max-width: 18rem;
-  min-height: 2.3rem;
-  border-width: 2px;
-  border-radius: 999px;
-  font-size: 0.85rem;
 }
 
 .case-status {
@@ -1690,7 +1681,7 @@ const portionBreakdown = computed(() => {
     width: 100%;
   }
 
-  .origin-select select {
+  .origin-select .themed-select  {
     flex: 1 1 auto;
     max-width: none;
   }

@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"llmcake/data"
 	"llmcake/internal/cartridge"
 	"llmcake/internal/engine"
 	"llmcake/internal/gear"
@@ -31,6 +33,14 @@ type botLeaderboardRow struct {
 	BestMudScore      int    `json:"best_mud_score"`
 	MilestonesEarned  int    `json:"milestones_earned"`
 	AwardsUnlocked    int    `json:"awards_unlocked"`
+	CharacterID       string `json:"character_id,omitempty"`
+	CharacterName     string `json:"character_name,omitempty"`
+	AvatarURL         string `json:"avatar_url,omitempty"`
+	AvatarSVGURL      string `json:"avatar_svg_url,omitempty"`
+	Stage             string `json:"stage,omitempty"`
+	Spent             int    `json:"spent"`
+	Balance           int    `json:"balance"`
+	EquippedCount     int    `json:"equipped_count"`
 }
 
 type botsResponseJSON struct {
@@ -161,9 +171,50 @@ func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
 		recentShoutouts = []social.Shoutout{}
 	}
 
+	charNames := map[string]string{}
+	if chars, cerr := data.AvatarCharacters(); cerr == nil {
+		for _, c := range chars {
+			charNames[c.ID] = sanitizeDisplayName(c.DisplayName)
+		}
+	}
+	defaultCartSpent, _ := s.cartridges.Store().ExpansionSpent()
+
 	rows := make([]botLeaderboardRow, 0, len(byID))
-	for _, r := range byID {
-		rows = append(rows, *r)
+	for _, row := range byID {
+		bid := gear.NormalizeBotID(row.BotID)
+		gst, _ := gear.LoadForBot(s.backend.Home(), bid)
+		av := gear.ResolveAvatarForBot(s.backend.Home(), bid, gst)
+		row.CharacterID = av.Character
+		if dn := charNames[av.Character]; dn != "" {
+			row.CharacterName = dn
+		} else {
+			row.CharacterName = sanitizeDisplayName(av.Character)
+		}
+		q := ""
+		if bid != gear.DefaultBotID {
+			q = "?bot_id=" + url.QueryEscape(bid)
+		}
+		row.AvatarURL = "/v1/avatar.png" + q
+		row.AvatarSVGURL = "/v1/avatar.svg" + q
+		row.Stage = av.Stage
+		spent := gst.Spent
+		if bid == gear.DefaultBotID {
+			spent += defaultCartSpent
+		}
+		row.Spent = spent
+		bal := row.Slices - spent
+		if bal < 0 {
+			bal = 0
+		}
+		row.Balance = bal
+		eqCount := 0
+		for _, eq := range gst.Equipped {
+			if eq {
+				eqCount++
+			}
+		}
+		row.EquippedCount = eqCount
+		rows = append(rows, *row)
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		if rows[i].Slices != rows[j].Slices {
