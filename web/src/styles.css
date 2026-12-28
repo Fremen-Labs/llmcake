@@ -1280,7 +1280,7 @@ fieldset {
   place-items: end center;
   width: min(100%, 38.7rem);
   height: auto;
-  aspect-ratio: 1.76 / 1;
+  aspect-ratio: var(--stage-w, 512) / var(--stage-h, 290);
   margin: 0 auto;
   overflow: hidden;
   border: 2.5px solid #1f1b18;
@@ -1294,7 +1294,7 @@ fieldset {
   z-index: 0;
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: contain;
   image-rendering: pixelated;
   pointer-events: none;
 }
@@ -2037,7 +2037,7 @@ fieldset {
   place-items: end center;
   width: min(36rem, 96vw);
   height: auto;
-  aspect-ratio: 1.76 / 1;
+  aspect-ratio: var(--stage-w, 512) / var(--stage-h, 290);
   overflow: hidden;
   border: 2.5px solid #1f1b18;
   border-radius: 14px;
@@ -2050,7 +2050,7 @@ fieldset {
   z-index: 0;
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: contain;
   image-rendering: pixelated;
   pointer-events: none;
 }
@@ -2164,23 +2164,154 @@ main.live-avatar-stage {
   place-items: end center;
   width: 100%;
   height: auto;
-  aspect-ratio: 1.76 / 1;
+  aspect-ratio: var(--stage-w, 512) / var(--stage-h, 290);
   overflow: hidden;
   border: 2.5px solid #1f1b18;
   border-radius: 14px;
   image-rendering: pixelated;
 }
 
-.live-avatar-frame.staged.bedroom .live-avatar-scene,
-.live-avatar-frame.staged.bathroom .live-avatar-scene,
+.live-avatar-frame.staged .live-avatar-scene,
+.bench-avatar-scene.staged,
+.tryon-dock-scene.staged {
+  align-self: center;
+  justify-self: center;
+  max-width: 100%;
+}
+
 .live-avatar-frame.staged.living-room .live-avatar-scene,
-.bench-avatar-scene.staged.bedroom,
-.bench-avatar-scene.staged.bathroom,
 .bench-avatar-scene.staged.living-room,
-.tryon-dock-scene.staged.bedroom,
-.tryon-dock-scene.staged.bathroom,
 .tryon-dock-scene.staged.living-room {
-  aspect-ratio: 512 / 464;
+  isolation: isolate;
+}
+
+.live-avatar-scene.living-room .live-avatar-plate,
+.bench-avatar-scene.staged.living-room .bench-avatar-plate,
+.tryon-dock-scene.staged.living-room .tryon-dock-plate {
+  z-index: -2;
+}
+
+.live-avatar-scene.living-room .room-furniture-layer,
+.bench-avatar-scene.staged.living-room .room-furniture-layer,
+.tryon-dock-scene.staged.living-room .room-furniture-layer {
+  z-index: 0;
+}
+
+.live-avatar-frame.staged .live-avatar-scene.living-room .agent-avatar,
+.live-avatar-frame.staged .live-avatar-scene.living-room .agent-avatar-sprite,
+.bench-avatar-scene.staged.living-room .agent-avatar,
+.bench-avatar-scene.staged.living-room .agent-avatar-sprite,
+.tryon-dock-scene.staged.living-room .agent-avatar,
+.tryon-dock-scene.staged.living-room .agent-avatar-sprite {
+  position: absolute;
+  left: var(--stage-avatar-left, 48%);
+  bottom: var(--stage-avatar-bottom, 16%);
+  z-index: 2;
+  width: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.live-avatar-frame.staged .live-avatar-scene.living-room .agent-avatar-shadow,
+.bench-avatar-scene.staged.living-room .agent-avatar-shadow,
+.tryon-dock-scene.staged.living-room .agent-avatar-shadow {
+  background: #1f1b18;
+  opacity: 0.38;
+}
+
+.live-avatar-scene.living-room .gear-layer-aura,
+.bench-avatar-scene.staged.living-room .gear-layer-aura,
+.tryon-dock-scene.staged.living-room .gear-layer-aura {
+  z-index: 1;
+}
+
+.live-avatar-scene.living-room .agent-avatar-viewport,
+.live-avatar-scene.living-room .agent-avatar-fallback,
+.bench-avatar-scene.staged.living-room .agent-avatar-viewport,
+.bench-avatar-scene.staged.living-room .agent-avatar-fallback,
+.tryon-dock-scene.staged.living-room .agent-avatar-viewport,
+.tryon-dock-scene.staged.living-room .agent-avatar-fallback {
+  z-index: 2;
+}
+
+.live-avatar-scene.living-room .gear-layer-body,
+.live-avatar-scene.living-room .agent-avatar-gear,
+.bench-avatar-scene.staged.living-room .gear-layer-body,
+.bench-avatar-scene.staged.living-room .agent-avatar-gear,
+.tryon-dock-scene.staged.living-room .gear-layer-body,
+.tryon-dock-scene.staged.living-room .agent-avatar-gear {
+  z-index: 3;
+}
+
+.live-avatar-scene.living-room .gear-layer-fx,
+.bench-avatar-scene.staged.living-room .gear-layer-fx,
+.tryon-dock-scene.staged.living-room .gear-layer-fx {
+  z-index: 4;
+}
+
+.live-avatar-frame.staged.kitchen .live-avatar-scene,
+.bench-avatar-scene.staged.kitchen,
+.tryon-dock-scene.staged.kitchen {
+  isolation: isolate;
+}
+
+.live-avatar-scene.kitchen .live-avatar-plate,
+.bench-avatar-scene.staged.kitchen .bench-avatar-plate,
+.tryon-dock-scene.staged.kitchen .tryon-dock-plate {
+  z-index: -2;
+}
+
+.live-avatar-scene.kitchen .room-furniture-layer,
+.bench-avatar-scene.staged.kitchen .room-furniture-layer,
+.tryon-dock-scene.staged.kitchen .room-furniture-layer {
+  z-index: 0;
+}
+
+.live-avatar-frame.staged .live-avatar-scene.kitchen .agent-avatar,
+.live-avatar-frame.staged .live-avatar-scene.kitchen .agent-avatar-sprite,
+.bench-avatar-scene.staged.kitchen .agent-avatar,
+.bench-avatar-scene.staged.kitchen .agent-avatar-sprite,
+.tryon-dock-scene.staged.kitchen .agent-avatar,
+.tryon-dock-scene.staged.kitchen .agent-avatar-sprite {
+  position: absolute;
+  left: var(--stage-avatar-left, 70%);
+  bottom: var(--stage-avatar-bottom, 20%);
+  z-index: 2;
+  width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.live-avatar-scene.kitchen .gear-layer-aura,
+.bench-avatar-scene.staged.kitchen .gear-layer-aura,
+.tryon-dock-scene.staged.kitchen .gear-layer-aura {
+  z-index: 1;
+}
+
+.live-avatar-scene.kitchen .agent-avatar-viewport,
+.live-avatar-scene.kitchen .agent-avatar-fallback,
+.bench-avatar-scene.staged.kitchen .agent-avatar-viewport,
+.bench-avatar-scene.staged.kitchen .agent-avatar-fallback,
+.tryon-dock-scene.staged.kitchen .agent-avatar-viewport,
+.tryon-dock-scene.staged.kitchen .agent-avatar-fallback {
+  z-index: 2;
+}
+
+.live-avatar-scene.kitchen .gear-layer-body,
+.live-avatar-scene.kitchen .agent-avatar-gear,
+.bench-avatar-scene.staged.kitchen .gear-layer-body,
+.bench-avatar-scene.staged.kitchen .agent-avatar-gear,
+.tryon-dock-scene.staged.kitchen .gear-layer-body,
+.tryon-dock-scene.staged.kitchen .agent-avatar-gear {
+  z-index: 3;
+}
+
+.live-avatar-scene.kitchen .gear-layer-fx,
+.bench-avatar-scene.staged.kitchen .gear-layer-fx,
+.tryon-dock-scene.staged.kitchen .gear-layer-fx {
+  z-index: 4;
 }
 
 .live-avatar-plate {
@@ -2189,7 +2320,7 @@ main.live-avatar-stage {
   z-index: 0;
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: contain;
   image-rendering: pixelated;
   pointer-events: none;
   border-radius: 1.1rem;

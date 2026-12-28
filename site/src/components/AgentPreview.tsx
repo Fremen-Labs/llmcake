@@ -5,7 +5,7 @@ import { AgentAvatar } from "@/components/AgentAvatar";
 import { RoomFurniture } from "@/components/RoomFurniture";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
-import { equippedFurniture, furnitureFitsRoom, stageSrc } from "@/domain/rooms";
+import { equippedFurniture, furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
 
 const SELECT_CLASS =
   "voxel-press w-full rounded-[14px] border-[2.5px] border-cocoa bg-white px-2 py-1 shadow-toy-sm";
@@ -128,7 +128,7 @@ function roomObjects(
 }
 
 export function AgentPreview() {
-  const { equipped, balanceInfo, balanceLabel, items, gearManifest, wishlistId, pinWishlist, toggleItem, online, avatarKey, avatarCharacters, avatarCharacter, avatarStage, avatarFurniture, pickCharacter, confettiKey, treatIds } = useCake();
+  const { equipped, balanceInfo, balanceLabel, items, gearManifest, wishlistId, pinWishlist, toggleItem, online, avatarKey, avatarCharacters, avatarCharacter, avatarStage, avatarFurniture, avatarLayouts, pickCharacter, confettiKey, treatIds } = useCake();
   const currentAvatar = avatarCharacters.find((row) => row.id === avatarCharacter);
   const catalog = items;
   const unowned = catalog.filter((it) => !it.owned);
@@ -192,7 +192,10 @@ export function AgentPreview() {
         </span>
       </div>
 
-      <div className={`avatar-stage mb-4${plateSrc ? " staged" : ""}${avatarStage === "bedroom" ? " bedroom" : ""}${avatarStage === "bathroom" ? " bathroom" : ""}${avatarStage === "living_room" ? " living-room" : ""}`}>
+      <div
+        className={`avatar-stage mb-4${plateSrc ? " staged" : ""}${avatarStage === "bedroom" ? " bedroom" : ""}${avatarStage === "bathroom" ? " bathroom" : ""}${avatarStage === "kitchen" ? " kitchen" : ""}${avatarStage === "living_room" ? " living-room" : ""}`}
+        style={stageAvatarStyle(avatarLayouts[avatarStage], avatarStage)}
+      >
         {plateSrc ? (
           <img alt="" className="avatar-stage-plate" data-testid="avatar-stage-plate" src={plateSrc} />
         ) : null}

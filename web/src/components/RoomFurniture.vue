@@ -26,6 +26,13 @@ function measure() {
   if (w > 0 && h > 0) box.value = { w, h }
 }
 
+function slotWidth(row, slot) {
+  const stageAspect = box.value.h > 0 ? box.value.w / box.value.h : 0
+  const spriteAspect = Number(row.width) > 0 && Number(row.height) > 0 ? Number(row.width) / Number(row.height) : 0
+  if (!(spriteAspect > 0) || !(stageAspect > 0)) return Number(slot.width)
+  return Number(slot.height) * spriteAspect / stageAspect
+}
+
 function slotFor(row) {
   const slot = row && row.slots && props.room ? row.slots[props.room] : null
   if (!slot || !(Number(slot.width) > 0) || !(Number(slot.height) > 0)) return null
@@ -58,7 +65,7 @@ const placed = computed(() => {
           left: `${slot.left}%`,
           top: `${top}%`,
           height: `${slot.height}%`,
-          width: props.room === 'bedroom' || props.room === 'living_room' || props.room === 'bathroom' ? `${slot.width}%` : 'auto',
+          width: props.room === 'bedroom' || props.room === 'living_room' || props.room === 'bathroom' || props.room === 'kitchen' ? `${slotWidth(row, slot)}%` : 'auto',
           zIndex: Number.isFinite(Number(slot.z)) ? Number(slot.z) : 2,
         },
       }

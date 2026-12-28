@@ -178,6 +178,21 @@ func TestRoomUnlocksExclusiveFurniture(t *testing.T) {
 	if !st.Owned["bed"] || st.Equipped["bedroom"] || !st.Equipped["bathroom"] {
 		t.Fatalf("bathroom swap after unlock: %+v", st.Equipped)
 	}
+	st, err = Apply(context.Background(), home, "kitchen", true, 120)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"refrigerator", "sink-cabinet", "stove-oven", "counter-drawers", "dining-table-kitchen", "chair-front"} {
+		if !st.Owned[id] || !st.Equipped[id] {
+			t.Fatalf("kitchen exclusive %s: %+v", id, st.Equipped)
+		}
+	}
+	if st.Owned["window"] || st.Owned["fridge"] || st.Owned["kitchen-cabinet"] || st.Owned["potted-tree"] {
+		t.Fatalf("legacy kitchen furniture unlocked: %+v", st.Owned)
+	}
+	if !st.Owned["bathtub"] || st.Equipped["bathroom"] || !st.Equipped["kitchen"] {
+		t.Fatalf("kitchen swap after unlock: %+v", st.Equipped)
+	}
 	st, err = Apply(context.Background(), home, "bed", false, 120)
 	if err != nil {
 		t.Fatal(err)

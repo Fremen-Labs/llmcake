@@ -10,7 +10,45 @@ export function equippedFurnitureIds(items) {
 }
 
 export function furnitureFitsRoom(row, room) {
-  return Boolean(row && room && room !== 'none' && Array.isArray(row.rooms) && row.rooms.includes(room))
+  if (!row || !room || room === 'none' || !Array.isArray(row.rooms) || !row.rooms.includes(room)) return false
+  if (room === 'living_room' || room === 'bedroom' || room === 'bathroom' || room === 'kitchen') {
+    return Boolean(row.slots && row.slots[room])
+  }
+  return true
+}
+
+const STAGE_PX = {
+  living_room: [512, 290],
+  kitchen: [512, 290],
+  hallway: [512, 290],
+  bedroom: [512, 290],
+  bathroom: [512, 290],
+}
+
+export function stagePixels(stage, catalog) {
+  const row = Array.isArray(catalog) ? catalog.find((item) => item && item.id === stage) : null
+  const width = row && Number(row.width)
+  const height = row && Number(row.height)
+  if (width > 0 && height > 0) return { width, height }
+  const pair = STAGE_PX[stage]
+  return pair ? { width: pair[0], height: pair[1] } : null
+}
+
+export function stageAvatarStyle(layout, stage, catalog) {
+  const style = {}
+  const px = stagePixels(stage, catalog)
+  if (px) {
+    style['--stage-w'] = String(px.width)
+    style['--stage-h'] = String(px.height)
+  }
+  const avatar = layout && layout.avatar ? layout.avatar : null
+  const left = avatar ? Number(avatar.left) : NaN
+  const bottomY = avatar ? Number(avatar.bottom_y) : NaN
+  if (Number.isFinite(left) && Number.isFinite(bottomY)) {
+    style['--stage-avatar-left'] = `${left}%`
+    style['--stage-avatar-bottom'] = `${100 - bottomY}%`
+  }
+  return Object.keys(style).length ? style : undefined
 }
 
 export function previewRoom(stage, preview, catalog) {

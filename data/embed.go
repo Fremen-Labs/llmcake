@@ -24,7 +24,7 @@ var avatarPortraits embed.FS
 //go:embed gear/manifest.json gear/*/*.png
 var gearFS embed.FS
 
-//go:embed stages/manifest.json stages/*.png stages/furniture/*.png stages/living_room/manifest.json stages/bedroom/manifest.json stages/bathroom/manifest.json
+//go:embed stages/manifest.json stages/*.png stages/furniture/*.png stages/living_room/manifest.json stages/bedroom/manifest.json stages/bathroom/manifest.json stages/kitchen/manifest.json
 var stageFS embed.FS
 
 // AvatarClip is one offline-baked sprite strip.

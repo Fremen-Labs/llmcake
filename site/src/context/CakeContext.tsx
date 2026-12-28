@@ -66,6 +66,7 @@ type CakeContextValue = {
   avatarCharacter: string;
   avatarStage: string;
   avatarFurniture: FurniturePiece[];
+  avatarLayouts: Record<string, { avatar?: { left?: number; bottom_y?: number } }>;
   pickCharacter: (id: string) => void;
   feed: FeedEntry[];
   toast: ToastState;
@@ -103,6 +104,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
   const [avatarCharacter, setAvatarCharacter] = useState("");
   const [avatarStage, setAvatarStage] = useState("none");
   const [avatarFurniture, setAvatarFurniture] = useState<FurniturePiece[]>([]);
+  const [avatarLayouts, setAvatarLayouts] = useState<Record<string, { avatar?: { left?: number; bottom_y?: number } }>>({});
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<ToastState>({ message: "", visible: false });
   const [confettiKey, setConfettiKey] = useState(0);
@@ -135,6 +137,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
         setAvatarCharacter(typeof options.avatar.character === "string" ? options.avatar.character : "");
         setAvatarStage(typeof options.avatar.stage === "string" && options.avatar.stage ? options.avatar.stage : "none");
         setAvatarFurniture(options.furniture);
+        setAvatarLayouts(options.layouts);
       } catch {
         // Portrait picker stays on the last loaded character list.
       }
@@ -285,6 +288,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
       avatarCharacter,
       avatarStage,
       avatarFurniture,
+      avatarLayouts,
       pickCharacter,
       feed,
       toast,
@@ -296,7 +300,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
           ? `${balance.toLocaleString("en-US")} ${balance === 1 ? "Slice" : "Slices"}`
           : "Cake off-line",
     }),
-    [balance, balanceInfo, online, error, owned, equipped, wishlistId, items, gearManifest, treats, nowMs, avatarKey, avatarCharacters, avatarCharacter, avatarStage, avatarFurniture, pickCharacter, feed, toast, confettiKey, toggleItem, pinWishlist],
+    [balance, balanceInfo, online, error, owned, equipped, wishlistId, items, gearManifest, treats, nowMs, avatarKey, avatarCharacters, avatarCharacter, avatarStage, avatarFurniture, avatarLayouts, pickCharacter, feed, toast, confettiKey, toggleItem, pinWishlist],
   );
 
   return <CakeContext.Provider value={value}>{children}</CakeContext.Provider>;

@@ -30,7 +30,7 @@ import {
   postWishlist,
 } from './adapters/api.js'
 import { overlaysFromManifest } from './assets/gear/catalog.js'
-import { previewFurniture, previewRoom, previewStageSrc } from './domain/rooms.js'
+import { previewFurniture, previewRoom, previewStageSrc, stageAvatarStyle } from './domain/rooms.js'
 import { unverifiedCount } from './domain/claims.js'
 import { readQuery, writeQuery } from './domain/query.js'
 import { exportMascotCard } from './domain/exportMascot.js'
@@ -91,6 +91,7 @@ const avatarCharacter = ref('')
 const avatarStages = ref([])
 const avatarStage = ref('none')
 const avatarFurniture = ref([])
+const avatarLayouts = ref({})
 const gearItems = ref([])
 const gearManifest = ref([])
 const treats = ref([])
@@ -117,6 +118,7 @@ const avatarStageSrc = computed(() => {
 })
 const benchFurniture = computed(() => previewFurniture(gearItems.value, previewItem.value, avatarFurniture.value, avatarStage.value))
 const benchRoom = computed(() => previewRoom(avatarStage.value, previewItem.value, avatarFurniture.value))
+const benchStageStyle = computed(() => stageAvatarStyle(avatarLayouts.value[benchRoom.value], benchRoom.value, avatarStages.value))
 
 const query = ref(readQuery())
 const libraryPage = computed(() => {
@@ -223,6 +225,7 @@ async function loadEconomy() {
       avatarCharacter.value = options.avatar && typeof options.avatar.character === 'string' ? options.avatar.character : ''
       avatarStages.value = Array.isArray(options.stages) ? options.stages : []
       avatarFurniture.value = Array.isArray(options.furniture) ? options.furniture : []
+      avatarLayouts.value = options.layouts && typeof options.layouts === 'object' ? options.layouts : {}
       avatarStage.value = options.avatar && typeof options.avatar.stage === 'string' && options.avatar.stage ? options.avatar.stage : 'none'
     } catch {
       // Portrait picker stays on the last loaded character list.
@@ -769,7 +772,8 @@ onUnmounted(() => {
         />
         <div
           class="bench-avatar-scene"
-          :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', 'living-room': benchRoom === 'living_room' }"
+          :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
+          :style="benchStageStyle"
         >
           <img
             v-if="avatarStageSrc"
@@ -861,7 +865,8 @@ onUnmounted(() => {
       </div>
       <div
         class="tryon-dock-scene"
-        :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', 'living-room': benchRoom === 'living_room' }"
+        :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
+        :style="benchStageStyle"
       >
         <img
           v-if="avatarStageSrc"

@@ -37,14 +37,11 @@ func TestStagesEmbedded(t *testing.T) {
 			t.Fatal(err)
 		}
 		b := img.Bounds()
-		wantW, wantH := 512, 512
-		if row.ID == "bedroom" || row.ID == "bathroom" || row.ID == "living_room" {
-			wantH = 464
-		}
+		wantW, wantH := 512, 290
 		if b.Dx() != wantW || b.Dy() != wantH {
 			t.Fatalf("%s size %dx%d", row.ID, b.Dx(), b.Dy())
 		}
-		if row.ID == "bedroom" || row.ID == "bathroom" {
+		if row.ID == "bedroom" || row.ID == "bathroom" || row.ID == "living_room" || row.ID == "kitchen" {
 			continue
 		}
 		seen := map[[3]uint32]struct{}{}
@@ -90,10 +87,16 @@ func TestStagesEmbedded(t *testing.T) {
 		if len(row.Rooms) == 0 || row.X < 0 || row.Y < 0 {
 			t.Fatalf("slot %+v", row)
 		}
-		if row.ID == "sofa" {
+		if row.ID == "couch-front" {
 			slot, ok := row.Slots["living_room"]
-			if !ok || slot.Anchor != "bottom" || slot.BottomY <= 0 {
-				t.Fatalf("living room sofa slot %+v", row.Slots)
+			if !ok || slot.Anchor != "bottom" || slot.BottomY != 87 || slot.Left != 12.5 {
+				t.Fatalf("living room couch-front slot %+v", row.Slots)
+			}
+		}
+		if row.ID == "bookshelf" {
+			slot, ok := row.Slots["living_room"]
+			if !ok || slot.Anchor != "bottom" || slot.BottomY != 50 || slot.Left != 33.5 {
+				t.Fatalf("living room bookshelf slot %+v", row.Slots)
 			}
 		}
 		if row.ID == "bed" {
@@ -108,6 +111,12 @@ func TestStagesEmbedded(t *testing.T) {
 				t.Fatalf("bathroom bathtub slot %+v", row.Slots)
 			}
 		}
+		if row.ID == "refrigerator" {
+			slot, ok := row.Slots["kitchen"]
+			if !ok || slot.Anchor != "bottom" || slot.BottomY != 60 || slot.Left != 44 || slot.Width != 11 {
+				t.Fatalf("kitchen refrigerator slot %+v", row.Slots)
+			}
+		}
 		for _, room := range row.Rooms {
 			key := room + ":" + row.ID
 			if prev, ok := slots[key]; ok {
@@ -115,5 +124,24 @@ func TestStagesEmbedded(t *testing.T) {
 			}
 			slots[key] = row.ID
 		}
+	}
+	layout, ok := StageLayoutFor("living_room")
+	if !ok || layout.Datums.WainscotTopY != 0.225 || layout.Datums.FloorY != 0.435 || layout.Avatar.Left != 48 || layout.Avatar.BottomY != 84 {
+		t.Fatalf("living room layout %+v", layout)
+	}
+	kitchen, ok := StageLayoutFor("kitchen")
+	if !ok || kitchen.Datums.FloorY != 0.395 || kitchen.Avatar.Left != 70 || kitchen.Avatar.BottomY != 80 {
+		t.Fatalf("kitchen layout %+v", kitchen)
+	}
+	exclusive := ExclusiveFurniture("kitchen")
+	wantExclusive := map[string]bool{"refrigerator": true, "sink-cabinet": true, "stove-oven": true, "dining-table-kitchen": true}
+	for _, id := range exclusive {
+		delete(wantExclusive, id)
+		if id == "window" || id == "fridge" || id == "kitchen-cabinet" || id == "potted-tree" {
+			t.Fatalf("legacy kitchen furniture unlocked: %s", id)
+		}
+	}
+	if len(wantExclusive) != 0 {
+		t.Fatalf("kitchen exclusive missing %+v from %v", wantExclusive, exclusive)
 	}
 }

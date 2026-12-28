@@ -8,9 +8,10 @@ import (
 )
 
 type stageManifestJSON struct {
-	Version   int                    `json:"version"`
-	Stages    []data.StagePublic     `json:"stages"`
-	Furniture []data.FurniturePublic `json:"furniture"`
+	Version   int                         `json:"version"`
+	Stages    []data.StagePublic          `json:"stages"`
+	Furniture []data.FurniturePublic      `json:"furniture"`
+	Layouts   map[string]data.StageLayout `json:"layouts,omitempty"`
 }
 
 func (s *Server) stageManifest(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +35,12 @@ func (s *Server) stageManifest(w http.ResponseWriter, r *http.Request) {
 	if furniture == nil {
 		furniture = []data.FurniturePublic{}
 	}
-	s.writeJSON(w, http.StatusOK, stageManifestJSON{Version: 1, Stages: stages, Furniture: furniture}, "")
+	layouts, err := data.StageLayouts()
+	if err != nil {
+		s.writeErr(w, http.StatusInternalServerError, "internal", "")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, stageManifestJSON{Version: 1, Stages: stages, Furniture: furniture, Layouts: layouts}, "")
 }
 
 func (s *Server) furniturePNG(w http.ResponseWriter, r *http.Request) {

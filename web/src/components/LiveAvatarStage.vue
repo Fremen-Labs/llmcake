@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AgentAvatar from './AgentAvatar.vue'
 import RoomFurniture from './RoomFurniture.vue'
 import { equippedIdsFromState, overlaysFromState } from '../assets/gear/catalog.js'
-import { furnitureForRoom } from '../domain/rooms.js'
+import { furnitureForRoom, stageAvatarStyle } from '../domain/rooms.js'
 import { getAvatarOptions, getAvatarState, patchAvatar, postGear } from '../adapters/api.js'
 
 const state = ref(null)
@@ -54,6 +54,7 @@ const furniture = computed(() => {
   const room = state.value && typeof state.value.stage === 'string' ? state.value.stage : 'none'
   return furnitureForRoom(pieces, room)
 })
+const stageStyle = computed(() => stageAvatarStyle(state.value && state.value.stage_layout, state.value && state.value.stage, stages.value))
 const equippedIds = computed(() => equippedIdsFromState(state.value && state.value.equipped_items))
 const gearItems = computed(() => overlaysFromState(state.value && state.value.equipped_items))
 const treatIds = computed(() => treats.value.map((row) => row.id))
@@ -271,11 +272,12 @@ onUnmounted(() => {
     <div
       v-if="state"
       class="live-avatar-frame"
-      :class="{ staged: Boolean(stageSrc), bedroom: state.stage === 'bedroom', bathroom: state.stage === 'bathroom', 'living-room': state.stage === 'living_room' }"
+      :class="{ staged: Boolean(stageSrc), bedroom: state.stage === 'bedroom', bathroom: state.stage === 'bathroom', kitchen: state.stage === 'kitchen', 'living-room': state.stage === 'living_room' }"
     >
       <div
         class="live-avatar-scene"
-        :class="{ bedroom: state.stage === 'bedroom', bathroom: state.stage === 'bathroom', 'living-room': state.stage === 'living_room' }"
+        :class="{ bedroom: state.stage === 'bedroom', bathroom: state.stage === 'bathroom', kitchen: state.stage === 'kitchen', 'living-room': state.stage === 'living_room' }"
+        :style="stageStyle"
       >
         <img
           v-if="stageSrc"

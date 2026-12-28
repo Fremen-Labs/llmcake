@@ -3,6 +3,13 @@ import type { FurniturePiece, FurnitureSlot } from "@/adapters/api";
 
 const PLATE = 512;
 
+function slotWidth(row: FurniturePiece, slot: FurnitureSlot, box: { w: number; h: number }): number {
+  const stageAspect = box.h > 0 ? box.w / box.h : 0;
+  const spriteAspect = Number(row.width) > 0 && Number(row.height) > 0 ? Number(row.width) / Number(row.height) : 0;
+  if (!(spriteAspect > 0) || !(stageAspect > 0)) return slot.width;
+  return slot.height * spriteAspect / stageAspect;
+}
+
 function slotFor(row: FurniturePiece, room: string): FurnitureSlot | null {
   const slot = row.slots && room ? row.slots[room] : undefined;
   if (!slot || !(slot.width > 0) || !(slot.height > 0)) return null;
@@ -42,7 +49,7 @@ export function RoomFurniture({ pieces, room }: { pieces: FurniturePiece[]; room
             left: `${slot.left}%`,
             top: `${top}%`,
             height: `${slot.height}%`,
-            width: room === "bedroom" || room === "living_room" || room === "bathroom" ? `${slot.width}%` : "auto",
+            width: room === "bedroom" || room === "living_room" || room === "bathroom" || room === "kitchen" ? `${slotWidth(row, slot, box)}%` : "auto",
             zIndex: Number.isFinite(slot.z) ? slot.z : 2,
           },
         };

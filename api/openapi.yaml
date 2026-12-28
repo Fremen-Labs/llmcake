@@ -1163,6 +1163,8 @@ components:
           type: string
         furniture:
           type: array
+        stage_layout:
+          $ref: "#/components/schemas/StageLayout"
         state_hash:
           type: string
     AvatarOptions:
@@ -1184,8 +1186,33 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Furniture"
+        layouts:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/StageLayout"
         avatar:
           $ref: "#/components/schemas/Avatar"
+    StageLayout:
+      type: object
+      properties:
+        datums:
+          type: object
+          properties:
+            wall_top_y:
+              type: number
+            wainscot_top_y:
+              type: number
+            floor_y:
+              type: number
+            floor_bottom_y:
+              type: number
+        avatar:
+          type: object
+          properties:
+            left:
+              type: number
+            bottom_y:
+              type: number
     Furniture:
       type: object
       properties:

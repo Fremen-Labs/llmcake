@@ -81,6 +81,22 @@ func TestStageManifestAndPNG(t *testing.T) {
 		t.Fatal("bathroom not a png")
 	}
 
+	kitPNG, err := http.Get(ts.URL + "/v1/stages/kitchen.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kitRaw, _ := io.ReadAll(kitPNG.Body)
+	kitPNG.Body.Close()
+	if kitPNG.StatusCode != 200 || kitPNG.Header.Get("Content-Type") != "image/png" {
+		t.Fatalf("kitchen png %d %s", kitPNG.StatusCode, kitPNG.Header.Get("Content-Type"))
+	}
+	if kitPNG.Header.Get("Content-Security-Policy") != "default-src 'none'" || kitPNG.Header.Get("X-Content-Type-Options") != "nosniff" || kitPNG.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("kitchen headers %+v", kitPNG.Header)
+	}
+	if len(kitRaw) < 8 || string(kitRaw[:8]) != "\x89PNG\r\n\x1a\n" {
+		t.Fatal("kitchen not a png")
+	}
+
 	none, err := http.Get(ts.URL + "/v1/stages/none.png")
 	if err != nil {
 		t.Fatal(err)

@@ -23,9 +23,11 @@ type Stage struct {
 
 // StagePublic is the catalog row served to the UI.
 type StagePublic struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	URL   string `json:"url,omitempty"`
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	URL    string `json:"url,omitempty"`
+	Width  int    `json:"width,omitempty"`
+	Height int    `json:"height,omitempty"`
 }
 
 // Furniture is one cropped room object.
@@ -81,6 +83,7 @@ var (
 	furnitureList []Furniture
 	furnitureByID map[string]Furniture
 	roomSlots     map[string]map[string]FurnitureSlot
+	stageLayouts  map[string]StageLayout
 	stageErr      error
 )
 
@@ -124,10 +127,9 @@ func loadStages() {
 					stageErr = fmt.Errorf("data: stage file %q", st.ID)
 					return
 				}
-				wantW, wantH := 512, 512
-				switch st.ID {
-				case "bedroom", "bathroom", "living_room":
-					wantH = 464
+				wantW, wantH := 512, 290
+				if st.ID == "none" {
+					wantH = 512
 				}
 				if st.Width != wantW || st.Height != wantH {
 					stageErr = fmt.Errorf("data: stage file %q", st.ID)
@@ -207,16 +209,53 @@ func loadStages() {
 			stageErr = err
 			return
 		}
+		if err := loadKitchenSlots(furnByID, slots); err != nil {
+			stageErr = err
+			return
+		}
 		stageList = doc.Stages
 		stageByID = byID
 		furnitureList = doc.Furniture
 		furnitureByID = furnByID
 		roomSlots = slots
+		if stageLayouts == nil {
+			stageLayouts = map[string]StageLayout{}
+		}
 	})
 }
 
+// StageLayout is the plate datums and default avatar stand for one room.
+type StageLayout struct {
+	Datums StageDatums `json:"datums"`
+	Avatar StageAvatar `json:"avatar"`
+}
+
+// StageDatums are normalized plate seams, 0 at the top of the inner frame.
+type StageDatums struct {
+	WallTopY     float64 `json:"wall_top_y"`
+	WainscotTopY float64 `json:"wainscot_top_y,omitempty"`
+	FloorY       float64 `json:"floor_y"`
+	FloorBottomY float64 `json:"floor_bottom_y"`
+}
+
+// StageAvatar is the default standing point on a room plate.
+type StageAvatar struct {
+	Left    float64 `json:"left"`
+	BottomY float64 `json:"bottom_y"`
+}
+
 type livingRoomDoc struct {
-	ID      string `json:"id"`
+	ID     string `json:"id"`
+	Datums struct {
+		WallTopY     float64 `json:"wall_top_y"`
+		WainscotTopY float64 `json:"wainscot_top_y"`
+		FloorY       float64 `json:"floor_y"`
+		FloorBottomY float64 `json:"floor_bottom_y"`
+	} `json:"datums"`
+	Avatar struct {
+		Left    float64 `json:"left"`
+		BottomY float64 `json:"bottom_y"`
+	} `json:"avatar"`
 	Objects []struct {
 		ID      string  `json:"id"`
 		Left    float64 `json:"left"`
@@ -240,6 +279,23 @@ func loadLivingRoomSlots(furn map[string]Furniture) (map[string]map[string]Furni
 	}
 	if doc.ID != "living_room" || len(doc.Objects) == 0 {
 		return nil, fmt.Errorf("data: living room manifest header")
+	}
+	if doc.Datums.WainscotTopY != 0.225 || doc.Datums.FloorY != 0.435 {
+		return nil, fmt.Errorf("data: living room datums")
+	}
+	if doc.Avatar.Left <= 0 || doc.Avatar.Left > 100 || doc.Avatar.BottomY <= 0 || doc.Avatar.BottomY > 100 {
+		return nil, fmt.Errorf("data: living room avatar")
+	}
+	stageLayouts = map[string]StageLayout{
+		"living_room": {
+			Datums: StageDatums{
+				WallTopY:     doc.Datums.WallTopY,
+				WainscotTopY: doc.Datums.WainscotTopY,
+				FloorY:       doc.Datums.FloorY,
+				FloorBottomY: doc.Datums.FloorBottomY,
+			},
+			Avatar: StageAvatar{Left: doc.Avatar.Left, BottomY: doc.Avatar.BottomY},
+		},
 	}
 	out := map[string]map[string]FurnitureSlot{}
 	for _, obj := range doc.Objects {
@@ -377,6 +433,95 @@ func loadBathroomSlots(furn map[string]Furniture, out map[string]map[string]Furn
 	return nil
 }
 
+func loadKitchenSlots(furn map[string]Furniture, out map[string]map[string]FurnitureSlot) error {
+	raw, err := fs.ReadFile(stageFS, "stages/kitchen/manifest.json")
+	if err != nil {
+		return fmt.Errorf("data: kitchen manifest: %w", err)
+	}
+	var doc livingRoomDoc
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return fmt.Errorf("data: kitchen manifest: %w", err)
+	}
+	if doc.ID != "kitchen" || len(doc.Objects) == 0 {
+		return fmt.Errorf("data: kitchen manifest header")
+	}
+	if doc.Datums.FloorY != 0.395 {
+		return fmt.Errorf("data: kitchen datums")
+	}
+	if doc.Avatar.Left <= 0 || doc.Avatar.Left > 100 || doc.Avatar.BottomY <= 0 || doc.Avatar.BottomY > 100 {
+		return fmt.Errorf("data: kitchen avatar")
+	}
+	if stageLayouts == nil {
+		stageLayouts = map[string]StageLayout{}
+	}
+	stageLayouts["kitchen"] = StageLayout{
+		Datums: StageDatums{
+			WallTopY:     doc.Datums.WallTopY,
+			FloorY:       doc.Datums.FloorY,
+			FloorBottomY: doc.Datums.FloorBottomY,
+		},
+		Avatar: StageAvatar{Left: doc.Avatar.Left, BottomY: doc.Avatar.BottomY},
+	}
+	for _, obj := range doc.Objects {
+		it, ok := furn[obj.ID]
+		if !ok {
+			return fmt.Errorf("data: kitchen object %q", obj.ID)
+		}
+		allowed := false
+		for _, room := range it.Rooms {
+			if room == "kitchen" {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return fmt.Errorf("data: kitchen object room %q", obj.ID)
+		}
+		if obj.Width <= 0 || obj.Height <= 0 || obj.Left < 0 || obj.Top < 0 || obj.Left > 100 || obj.Top > 100 {
+			return fmt.Errorf("data: kitchen slot %q", obj.ID)
+		}
+		if obj.Anchor != "bottom" && obj.Anchor != "center" {
+			return fmt.Errorf("data: kitchen anchor %q", obj.ID)
+		}
+		if out[obj.ID] == nil {
+			out[obj.ID] = map[string]FurnitureSlot{}
+		}
+		out[obj.ID]["kitchen"] = FurnitureSlot{
+			Left:    obj.Left,
+			Top:     obj.Top,
+			Width:   obj.Width,
+			Height:  obj.Height,
+			BottomY: obj.BottomY,
+			Anchor:  obj.Anchor,
+			Z:       obj.Z,
+		}
+	}
+	return nil
+}
+
+// StageLayouts returns plate datums and avatar stands keyed by room id.
+func StageLayouts() (map[string]StageLayout, error) {
+	loadStages()
+	if stageErr != nil {
+		return nil, stageErr
+	}
+	out := make(map[string]StageLayout, len(stageLayouts))
+	for id, layout := range stageLayouts {
+		out[id] = layout
+	}
+	return out, nil
+}
+
+// StageLayout returns the layout for one room, or false if the room has none.
+func StageLayoutFor(id string) (StageLayout, bool) {
+	loadStages()
+	if stageErr != nil || id == "" {
+		return StageLayout{}, false
+	}
+	layout, ok := stageLayouts[id]
+	return layout, ok
+}
+
 // StageCatalog returns the baked room plates.
 func StageCatalog() ([]StagePublic, error) {
 	loadStages()
@@ -385,7 +530,7 @@ func StageCatalog() ([]StagePublic, error) {
 	}
 	out := make([]StagePublic, 0, len(stageList))
 	for _, st := range stageList {
-		row := StagePublic{ID: st.ID, Label: st.Label}
+		row := StagePublic{ID: st.ID, Label: st.Label, Width: st.Width, Height: st.Height}
 		if st.File != "" {
 			row.URL = "/v1/stages/" + st.ID + ".png"
 		}
@@ -422,6 +567,9 @@ func FurnitureCatalog() ([]FurniturePublic, error) {
 				row.X = slot.Left
 				row.Y = slot.Top
 			} else if slot, ok := slots["bathroom"]; ok {
+				row.X = slot.Left
+				row.Y = slot.Top
+			} else if slot, ok := slots["kitchen"]; ok {
 				row.X = slot.Left
 				row.Y = slot.Top
 			}
@@ -509,6 +657,11 @@ func ExclusiveFurniture(room string) []string {
 	for _, it := range furnitureList {
 		if it.Fixture || len(it.Rooms) != 1 || it.Rooms[0] != room {
 			continue
+		}
+		if room == "kitchen" {
+			if slot, ok := roomSlots[it.ID][room]; !ok || slot.Width <= 0 {
+				continue
+			}
 		}
 		out = append(out, it.ID)
 	}

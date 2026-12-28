@@ -230,7 +230,10 @@
   width: 100%;
   min-height: 0;
   height: auto;
-  aspect-ratio: 1.76 / 1;
+  aspect-ratio: var(--stage-w, 512) / var(--stage-h, 290);
+  align-self: center;
+  justify-self: center;
+  max-width: 100%;
   margin-inline: 0;
   padding: 0;
   overflow: hidden;
@@ -238,10 +241,91 @@
   background: #8a6230;
 }
 
-.avatar-stage.staged.bedroom,
-.avatar-stage.staged.bathroom,
 .avatar-stage.staged.living-room {
-  aspect-ratio: 512 / 464;
+  isolation: isolate;
+}
+
+.avatar-stage.staged.living-room .avatar-stage-plate {
+  z-index: -2;
+}
+
+.avatar-stage.staged.living-room .room-furniture-layer {
+  z-index: 0;
+}
+
+.avatar-stage.staged.living-room .agent-avatar-sprite {
+  position: absolute;
+  left: var(--stage-avatar-left, 48%);
+  bottom: var(--stage-avatar-bottom, 16%);
+  z-index: 2;
+  width: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.avatar-stage.staged.living-room .agent-avatar-shadow {
+  background: #1f1b18;
+  opacity: 0.38;
+}
+
+.avatar-stage.staged.living-room .gear-layer-aura {
+  z-index: 1;
+}
+
+.avatar-stage.staged.living-room .agent-avatar-viewport,
+.avatar-stage.staged.living-room .agent-avatar-fallback {
+  z-index: 2;
+}
+
+.avatar-stage.staged.living-room .gear-layer-body,
+.avatar-stage.staged.living-room .agent-avatar-gear {
+  z-index: 3;
+}
+
+.avatar-stage.staged.living-room .gear-layer-fx {
+  z-index: 4;
+}
+
+.avatar-stage.staged.kitchen {
+  isolation: isolate;
+}
+
+.avatar-stage.staged.kitchen .avatar-stage-plate {
+  z-index: -2;
+}
+
+.avatar-stage.staged.kitchen .room-furniture-layer {
+  z-index: 0;
+}
+
+.avatar-stage.staged.kitchen .agent-avatar-sprite {
+  position: absolute;
+  left: var(--stage-avatar-left, 70%);
+  bottom: var(--stage-avatar-bottom, 20%);
+  z-index: 2;
+  width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.avatar-stage.staged.kitchen .gear-layer-aura {
+  z-index: 1;
+}
+
+.avatar-stage.staged.kitchen .agent-avatar-viewport,
+.avatar-stage.staged.kitchen .agent-avatar-fallback {
+  z-index: 2;
+}
+
+.avatar-stage.staged.kitchen .gear-layer-body,
+.avatar-stage.staged.kitchen .agent-avatar-gear {
+  z-index: 3;
+}
+
+.avatar-stage.staged.kitchen .gear-layer-fx {
+  z-index: 4;
 }
 
 .avatar-stage-plate {
@@ -250,7 +334,7 @@
   z-index: 0;
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: contain;
   image-rendering: pixelated;
   pointer-events: none;
 }

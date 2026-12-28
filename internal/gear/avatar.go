@@ -145,13 +145,14 @@ type CatalogView struct {
 
 // AvatarOptions is GET /v1/avatar/options.
 type AvatarOptions struct {
-	Slots      []string               `json:"slots"`
-	Items      map[string][]string    `json:"items"`
-	Palette    Palette                `json:"palette"`
-	Characters []AvatarCharacter      `json:"characters"`
-	Stages     []data.StagePublic     `json:"stages"`
-	Furniture  []data.FurniturePublic `json:"furniture"`
-	Avatar     Avatar                 `json:"avatar"`
+	Slots      []string                    `json:"slots"`
+	Items      map[string][]string         `json:"items"`
+	Palette    Palette                     `json:"palette"`
+	Characters []AvatarCharacter           `json:"characters"`
+	Stages     []data.StagePublic          `json:"stages"`
+	Furniture  []data.FurniturePublic      `json:"furniture"`
+	Layouts    map[string]data.StageLayout `json:"layouts,omitempty"`
+	Avatar     Avatar                      `json:"avatar"`
 }
 
 func SlotForItem(id string) string {
@@ -425,6 +426,9 @@ func ResolveAvatar(home string, st State) Avatar {
 	if st.Avatar != nil {
 		av = *st.Avatar
 	}
+	if av.Character == "" || !knownCharacter(av.Character) {
+		av.Character = DefaultCharacter(home)
+	}
 	if room := equippedRoom(st); room != "none" {
 		av.Stage = room
 	} else if av.Stage != "none" && !st.Owned[av.Stage] {
@@ -464,6 +468,10 @@ func OptionsFor(home string, st State, slices int) AvatarOptions {
 	if err != nil {
 		furniture = []data.FurniturePublic{}
 	}
+	layouts, err := data.StageLayouts()
+	if err != nil {
+		layouts = map[string]data.StageLayout{}
+	}
 	return AvatarOptions{
 		Slots:      append([]string(nil), AvatarSlots...),
 		Items:      items,
@@ -471,6 +479,7 @@ func OptionsFor(home string, st State, slices int) AvatarOptions {
 		Characters: characterChoices(),
 		Stages:     ownedStages,
 		Furniture:  furniture,
+		Layouts:    layouts,
 		Avatar:     ResolveAvatar(home, st),
 	}
 }

@@ -30,6 +30,18 @@ func TestOldGearJSONLoadsWithoutAvatar(t *testing.T) {
 	}
 }
 
+func TestRemovedCharacterFallsBackToDefault(t *testing.T) {
+	home := t.TempDir()
+	st := mustLoad(t, home)
+	saved := ResolveAvatar(home, st)
+	saved.Character = "always-watching"
+	st.Avatar = &saved
+	av := ResolveAvatar(home, st)
+	if av.Character != DefaultCharacter(home) {
+		t.Fatalf("removed character %q", av.Character)
+	}
+}
+
 func TestUnknownCharacterRejected(t *testing.T) {
 	home := t.TempDir()
 	av := ResolveAvatar(home, mustLoad(t, home))

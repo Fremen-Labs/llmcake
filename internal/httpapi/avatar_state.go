@@ -60,6 +60,7 @@ type avatarStateJSON struct {
 	Stage         string                            `json:"stage"`
 	StageURL      string                            `json:"stage_url,omitempty"`
 	Furniture     []data.FurniturePublic            `json:"furniture,omitempty"`
+	StageLayout   *data.StageLayout                 `json:"stage_layout,omitempty"`
 	StateHash     string                            `json:"state_hash"`
 }
 
@@ -190,6 +191,9 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 				out.Furniture = append(out.Furniture, row)
 			}
 		}
+	}
+	if layout, ok := data.StageLayoutFor(av.Stage); ok {
+		out.StageLayout = &layout
 	}
 	out.StateHash = avatarStateHash(out)
 	return out, nil
