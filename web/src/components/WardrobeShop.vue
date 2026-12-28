@@ -95,6 +95,22 @@ function setView(next) {
   }
 }
 
+function previewNode(node) {
+  return node && typeof node.closest === 'function' ? node : null
+}
+
+function onCardLeave(event) {
+  const next = previewNode(event.relatedTarget)
+  // The dock covers the card under the cursor; leaving onto it must not clear the try-on.
+  if (next && (next.closest('.tryon-dock') || next.closest('.shop-card'))) return
+  emit('preview', null)
+}
+
+function onCardFocusOut(event) {
+  if (event.currentTarget.matches(':hover')) return
+  onCardLeave(event)
+}
+
 watch(() => props.requestedCategory, (next) => {
   if (next && categories.some((cat) => cat.id === next)) activeCategory.value = next
 }, { immediate: true })
@@ -120,7 +136,7 @@ function canAfford(item) {
   return props.balance >= item.price
 }
 
-const visibleCategories = computed(() => categories.filter((cat) => cat.id === 'all' || cat.id === 'starters' || categoryCount(cat.id) > 0))
+const visibleCategories = computed(() => categories.filter((cat) => cat.id === 'all' || categoryCount(cat.id) > 0))
 
 function categoryCount(catId) {
   if (catId === 'all') return props.items.length
@@ -306,11 +322,8 @@ function primaryButtonText(item) {
   >
     <div class="case-header">
       <div class="case-heading-block">
-        <p class="case-kicker">
-          Agent Wardrobe &amp; Shop
-        </p>
         <h2 id="wardrobe-heading">
-          Dress the Cake Mascot
+          Agent Wardrobe &amp; Shop
         </h2>
         <div class="wardrobe-stats-row">
           <p
@@ -478,9 +491,9 @@ function primaryButtonText(item) {
         ]"
         tabindex="0"
         @focusin="emit('preview', item)"
-        @focusout="emit('preview', null)"
+        @focusout="onCardFocusOut"
         @mouseenter="emit('preview', item)"
-        @mouseleave="emit('preview', null)"
+        @mouseleave="onCardLeave"
       >
         <div
           class="wardrobe-art-frame"

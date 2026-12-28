@@ -21,8 +21,14 @@ func TestRenderRejectsUnsafeMarkup(t *testing.T) {
 	if strings.Contains(s, "<script") || strings.Contains(s, "foreignObject") || strings.Contains(s, c.Name) {
 		t.Fatalf("markup leaked user text: %s", s)
 	}
-	if !strings.Contains(s, `fill="#3b2414"`) || !strings.Contains(s, `stroke="#241824"`) {
+	if !strings.Contains(s, `fill="#3b2414"`) || !strings.Contains(s, `fill="#241824"`) {
 		t.Fatalf("missing sticker colors: %s", s)
+	}
+	if strings.Contains(s, "<circle") || strings.Contains(s, "<ellipse") || strings.Contains(s, "<path") {
+		t.Fatalf("cake sticker is not pixel art: %s", s)
+	}
+	if !strings.Contains(s, `shape-rendering="crispEdges"`) {
+		t.Fatalf("missing crisp pixel edges: %s", s)
 	}
 }
 
@@ -32,6 +38,26 @@ func TestRenderEveryShape(t *testing.T) {
 		c.Shape = shape
 		if _, err := Render(c); err != nil {
 			t.Fatalf("%s: %v", shape, err)
+		}
+	}
+}
+
+func TestRenderCatalog(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "data", "cakes.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, err := catalog.Load(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cat.Cakes {
+		body, err := Render(c)
+		if err != nil {
+			t.Fatalf("%s: %v", c.ID, err)
+		}
+		if !strings.Contains(string(body), `fill="#241824"`) {
+			t.Fatalf("%s missing outline", c.ID)
 		}
 	}
 }

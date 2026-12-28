@@ -1,6 +1,6 @@
 export const STAGE_ZOOM_MIN = 1
 export const STAGE_ZOOM_MAX = 3
-export const STAGE_ZOOM_DEFAULT = 1.75
+export const STAGE_ZOOM_DEFAULT = 1
 export const STAGE_ZOOM_STEP = 0.25
 
 export function stageFocus(layout) {

@@ -65,13 +65,6 @@ function Glyph({ id }: { id: string }) {
           <rect x="7" y="8" width="2" height="1" fill="#201c28" />
         </>
       );
-    case "spatula":
-      return (
-        <>
-          <rect x="4" y="1" width="8" height="6" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="6" y="7" width="3" height="8" fill="#6b4423" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
     case "bucket-hat":
       return (
         <>

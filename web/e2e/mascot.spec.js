@@ -33,14 +33,13 @@ async function expectVisibleMascot(page, selector) {
   expect(box.height).toBeGreaterThan(0)
 }
 
-test('/app/ renders the cake mascot with no runtime errors and hover try-on works', async ({ page }) => {
+test('/app/ renders the avatar preview with no runtime errors and hover try-on works', async ({ page }) => {
   const errors = collectErrors(page)
   const gear = page.waitForResponse((res) => new URL(res.url()).pathname === '/v1/gear' && res.ok())
   await page.goto(`${ctx.origin}/app/`)
   await gear
 
-  await expect(page.locator('.hero-stage img.mascot-img')).toHaveCount(1)
-  await expectVisibleMascot(page, '.hero-stage img.mascot-img')
+  await expect(page.locator('.hero-stage img.mascot-img')).toHaveCount(0)
   await expect(page.getByTestId('agent-avatar')).toBeVisible()
   await expect(page.getByTestId('agent-avatar')).toHaveAttribute('data-clip', 'idle')
   await expect(page.getByTestId('avatar-character')).toBeVisible()
@@ -75,12 +74,6 @@ test('/app/ renders the cake mascot with no runtime errors and hover try-on work
   await page.mouse.move(0, 0)
   await expect(pill).toHaveCount(0)
 
-  // Poking the mascot shows a mood bubble without errors.
-  await page.locator('.hero-stage .mascot-wrap').click()
-  await expect(page.locator('.hero-stage .mascot-bubble')).toBeVisible()
-
-  // Save Mascot Card button and Cake-Dex render cleanly without errors.
-  await expect(page.getByTestId('save-mascot-btn')).toBeVisible()
   const dex = page.getByTestId('cake-dex')
   await dex.scrollIntoViewIfNeeded()
   await expect(dex).toBeVisible()
