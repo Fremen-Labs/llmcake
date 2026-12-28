@@ -23,6 +23,17 @@ Pass one or more flags to wire only those targets. With no flag, every target is
 
 Restart the agent session after installing so it loads the new hooks, rules, and MCP server.
 
+## Where the agent runs
+
+Prompt hooks run on the same machine as the agent host, so they reach the local service directly. Agents that claim by following the skill or the Cursor rule may run somewhere else. [skills/llmcake/SKILL.md](../../skills/llmcake/SKILL.md) covers each setup:
+
+| Setup | How the agent claims |
+|---|---|
+| MCP client with the llmcake server connected | Calls the `claim` tool with `feedback`, `bot_id`, and `bot_name`. |
+| Remote or cloud-sandboxed bot paired with your computer (for example a hosted agent whose shell runs in a remote box while llmcake runs on your Mac or PC) | The default shell runs on the remote box, where `127.0.0.1:8787` is unreachable. The agent runs the claim on your computer by passing your machine id (from a `[Sent from machine <id>]` line or the tool that lists your machines) to its shell tool, unless `LLMCAKE_URL` is a remote URL the box can reach. |
+| Local IDE, CLI, or host agent (Cursor, Claude Code, Codex, local bots) | Runs `LLMCAKE_BOT_ID="..." LLMCAKE_BOT_NAME="..." llmcake claim "<exact words>"` if the CLI is on `PATH`, otherwise `curl --max-time 2` to `${LLMCAKE_URL:-http://127.0.0.1:8787}/v1/claims`. |
+| Containerized agent on the same host | Tries `${LLMCAKE_URL:-http://127.0.0.1:8787}/v1/claims`, then falls back to `http://host.docker.internal:8787/v1/claims` with `-H 'Host: localhost:8787'` if localhost refuses the connection. The `Host` header is required because the server only accepts loopback `Host` values. |
+
 ## How `llmcake hook` works
 
 `llmcake hook` reads the submitted prompt from stdin. It accepts the JSON payload that Claude Code and Grok Build send (`{"prompt": "..."}`), other hosts' `user_prompt`, `message`, or `input` fields, and plain text.
