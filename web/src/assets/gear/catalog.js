@@ -1038,11 +1038,6 @@ export const gearGlyphs = {
     [12, 6, 2, 3, '#f8ecd0', true],
     [3, 9, 10, 3, '#e4d4b4', true],
   ],
-  'desk-plant': [
-    [5, 2, 6, 4, '#2ec4ff', true],
-    [7, 6, 2, 3, '#6b4423', false],
-    [4, 9, 8, 5, '#ff4d8d', true],
-  ],
   'golden-whisk': [
     [7, 2, 2, 8, '#ffc82c', true],
     [4, 3, 8, 1, '#ffc82c', false],
@@ -1075,11 +1070,6 @@ export const gearGlyphs = {
     [1, 6, 6, 5, '#3868b0', true],
     [9, 6, 6, 5, '#3868b0', true],
     [7, 8, 2, 1, '#201c28', false],
-  ],
-  'coffee-mug': [
-    [3, 4, 8, 10, '#fff7ea', true],
-    [4, 5, 6, 3, '#6b4423', false],
-    [11, 6, 3, 5, '#ffc82c', true],
   ],
   spatula: [
     [4, 1, 8, 6, '#fff7ea', true],

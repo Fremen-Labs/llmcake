@@ -406,7 +406,7 @@ func TestMCPPerBotShopAndSafeEquipDefault(t *testing.T) {
 		`{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"claim","arguments":{"feedback":"nice work","bot_id":"alpha","bot_name":"Alpha"}}}`,
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"claim","arguments":{"feedback":"thank you so much","bot_id":"beta","bot_name":"Beta"}}}`,
 		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"browse_shop","arguments":{"bot_id":"beta"}}}`,
-		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"buy_or_equip_gear","arguments":{"item_id":"desk-plant","bot_id":"beta"}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"buy_or_equip_gear","arguments":{"item_id":"ball-cap","bot_id":"beta"}}}`,
 		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"buy_or_equip_gear","arguments":{"item_id":"ball-cap","equip":true,"bot_id":"alpha"}}}`,
 		`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"buy_or_equip_gear","arguments":{"item_id":"round-glasses","bot_id":"alpha"}}}`,
 		`{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"browse_shop","arguments":{"bot_id":"alpha"}}}`,

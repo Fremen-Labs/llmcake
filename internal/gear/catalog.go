@@ -74,12 +74,9 @@ type Item struct {
 
 var items = []Item{
 	// Common (Day 1-2 immediate hook, min_rank: 1, 1-3 slices)
-	{ID: "sparkle-tattoo", Name: "Tiny Sparkle Tattoo", Price: 1, Cost: 1, Rarity: "common", Category: "tattoos", MinRank: 1, Blurb: "Crisp golden star ink for your very first thank-you."},
 	{ID: "crumb-tattoo", Name: "Crumb Tattoo", Price: 1, Cost: 1, Rarity: "common", Category: "tattoos", MinRank: 1, Blurb: "Tiny gold crumb inked on the left chest."},
 	{ID: "ball-cap", Name: "Baseball Cap", Price: 2, Cost: 2, Rarity: "common", Category: "outfits_hats", MinRank: 1, Blurb: "Red cap with a curved brim."},
 	{ID: "round-glasses", Name: "Round Glasses", Price: 2, Cost: 2, Rarity: "common", Category: "outfits_hats", MinRank: 1, Blurb: "Cocoa rims with bright cyan lenses."},
-	{ID: "desk-plant", Name: "Potted Desk Plant", Price: 3, Cost: 3, Rarity: "common", Category: "desk_objects", MinRank: 1, Blurb: "A cheerful little sprout keeping the counter lively."},
-	{ID: "coffee-mug", Name: "Coffee Mug", Price: 1, Cost: 1, Rarity: "common", Category: "desk_objects", MinRank: 1, Blurb: "Cream mug, cocoa coffee, and a gold handle."},
 	{ID: "spatula", Name: "Bakery Spatula", Price: 1, Cost: 1, Rarity: "common", Category: "hobbies", MinRank: 1, Blurb: "Cream blade on a cocoa handle for counter flips."},
 
 	// Uncommon (Week 1-2 identity, min_rank: 2, 4-7 slices)

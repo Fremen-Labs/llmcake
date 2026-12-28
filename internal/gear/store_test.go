@@ -348,7 +348,7 @@ func TestEquipOnePerSlotKeepsHatAndHeldProp(t *testing.T) {
 
 func TestLegacyGearMigrationAndPerBotIsolation(t *testing.T) {
 	home := t.TempDir()
-	raw := `{"v":1,"buys":[{"id":"sparkle-tattoo","price":1,"equipped":true},{"id":"cozy-apron","price":2,"equipped":true},{"id":"cargo-pants","price":5,"equipped":true},{"id":"desk-plant","price":3,"equipped":true}],"treats":{"frosting-refill":1798491529511},"treat_spends":1,"avatar":{"style":"voxel-art","seed":"53536bc3","character":"cool-ramen","profile_config":{"skin":"#f1c27d","hair":"#3b2414","bg":"#fffaf3"},"equipped_items":{"hair":"","neck_tattoo":"sparkle-tattoo","clothing":"","held_prop":"desk-plant","bottoms":""},"stage":"none"}}`
+	raw := `{"v":1,"buys":[{"id":"crumb-tattoo","price":1,"equipped":true},{"id":"cozy-apron","price":2,"equipped":true},{"id":"cargo-pants","price":5,"equipped":true},{"id":"spatula","price":1,"equipped":true}],"treats":{"frosting-refill":1798491529511},"treat_spends":1,"avatar":{"style":"voxel-art","seed":"53536bc3","character":"cool-ramen","profile_config":{"skin":"#f1c27d","hair":"#3b2414","bg":"#fffaf3"},"equipped_items":{"hair":"","neck_tattoo":"crumb-tattoo","clothing":"","held_prop_left":"spatula","bottoms":""},"stage":"none"}}`
 	if err := os.WriteFile(filepath.Join(home, "gear.json"), []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -357,11 +357,11 @@ func TestLegacyGearMigrationAndPerBotIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !defSt.Owned["sparkle-tattoo"] || !defSt.Owned["desk-plant"] || !defSt.Equipped["desk-plant"] {
+	if !defSt.Owned["crumb-tattoo"] || !defSt.Owned["spatula"] || !defSt.Equipped["spatula"] {
 		t.Fatalf("default bot lost V1 gear: %+v", defSt)
 	}
-	if defSt.Spent != 5 {
-		t.Fatalf("default Spent = %d, want 5 (retired items excluded)", defSt.Spent)
+	if defSt.Spent != 3 {
+		t.Fatalf("default Spent = %d, want 3 (retired items excluded)", defSt.Spent)
 	}
 	if defSt.RefundedRetiredSlices != 7 {
 		t.Fatalf("RefundedRetiredSlices = %d, want 7", defSt.RefundedRetiredSlices)
@@ -409,7 +409,7 @@ func TestLegacyGearMigrationAndPerBotIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if defAfter.Owned["ball-cap"] || !defAfter.Equipped["desk-plant"] || defAfter.Spent != 5 {
+	if defAfter.Owned["ball-cap"] || !defAfter.Equipped["spatula"] || defAfter.Spent != 3 {
 		t.Fatalf("default bot mutated by llmcake purchase: %+v", defAfter)
 	}
 	if ResolveAvatarForBot(home, DefaultBotID, defAfter).Character != "cool-ramen" {
@@ -434,8 +434,8 @@ func TestStarterShelfAndGentlerFurniturePricing(t *testing.T) {
 			}
 		}
 	}
-	if starters < 4 {
-		t.Fatalf("starter shelf has only %d 1-slice items, want >= 4", starters)
+	if starters < 2 {
+		t.Fatalf("starter shelf has only %d 1-slice items, want >= 2", starters)
 	}
 	if minFurn < 20 || maxFurn > 38 {
 		t.Fatalf("furniture pricing range [%d, %d] should stay within this branch's 20-38 slice shelf", minFurn, maxFurn)

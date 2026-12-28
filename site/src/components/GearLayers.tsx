@@ -11,14 +11,6 @@ function Glyph({ id }: { id: string }) {
           <rect x="3" y="9" width="10" height="3" fill="#e4d4b4" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "desk-plant":
-      return (
-        <>
-          <rect x="5" y="2" width="6" height="4" fill="#2ec4ff" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="7" y="6" width="2" height="3" fill="#6b4423" />
-          <rect x="4" y="9" width="8" height="5" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
-        </>
-      );
     case "golden-whisk":
       return (
         <>
@@ -71,14 +63,6 @@ function Glyph({ id }: { id: string }) {
           <rect x="1" y="6" width="6" height="5" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
           <rect x="9" y="6" width="6" height="5" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
           <rect x="7" y="8" width="2" height="1" fill="#201c28" />
-        </>
-      );
-    case "coffee-mug":
-      return (
-        <>
-          <rect x="3" y="4" width="8" height="10" fill="#fff7ea" stroke="#2a1b2e" strokeWidth="1" />
-          <rect x="4" y="5" width="6" height="3" fill="#6b4423" />
-          <rect x="11" y="6" width="3" height="5" fill="#ffc82c" stroke="#2a1b2e" strokeWidth="1" />
         </>
       );
     case "spatula":

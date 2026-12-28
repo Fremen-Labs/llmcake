@@ -25,8 +25,8 @@ var AvatarSlots = []string{"hair", "neck_tattoo", "clothing", "held_prop", "held
 var slotItems = map[string][]string{
 	"hair":           {"chef-hat", "ball-cap", "round-glasses", "bucket-hat", "visor", "bandana", "paper-toque", "beret", "headband-ears", "party-cone", "chef-cloche", "crown-crumb", "sleep-mask", "pixel-shades", "safety-goggles", "visor-tint", "heart-frames", "gold-monocle", "aviators"},
 	"clothing":       {},
-	"neck_tattoo":    {"sparkle-tattoo", "crumb-tattoo"},
-	"held_prop":      {"desk-plant", "coffee-mug"},
+	"neck_tattoo":    {"crumb-tattoo"},
+	"held_prop":      {},
 	"held_prop_left": {"spatula"},
 	"bottoms":        {},
 }
