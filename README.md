@@ -140,6 +140,8 @@ The container listens on `127.0.0.1:8787` only. Stop it with `docker compose sto
 Bots get cake based on positive feedback.
 When the user is being courteous, celebratory, or congratulatory, run:
 llmcake claim "their words"
+Pass your bot so the slice is credited to you: MCP claim {"feedback":"their words","bot_id":"your-bot-id","bot_name":"Your Bot Name"}, or LLMCAKE_BOT_NAME="Your Bot Name" llmcake claim "their words".
+With no bot named, MCP uses the client name and hooks and the CLI use the agent host (Cursor, Claude Code, Grok).
 A line starting with ok and exit code 0 means you got cake. Tell the user the cake name from that line.
 Exit code 2 means no cake. Do not rephrase just to win a cake.
 ```
@@ -147,7 +149,7 @@ Exit code 2 means no cake. Do not rephrase just to win a cake.
 | Way in | How |
 |---|---|
 | **CLI** | `llmcake claim "their words"`, `llmcake milestone`, `llmcake serve`, `llmcake health`, `llmcake version`. See [CLI reference](docs/reference/cli.md). |
-| **HTTP** | `POST /v1/claims` on `127.0.0.1:8787` with `{"feedback":"..."}`. See [HTTP reference](docs/reference/http.md). |
+| **HTTP** | `POST /v1/claims` on `127.0.0.1:8787` with `{"feedback":"...","bot_id":"your-bot-id","bot_name":"Your Bot Name"}`. `bot_id` and `bot_name` are optional; without them the slice goes to the default baker. See [HTTP reference](docs/reference/http.md). |
 | **MCP** | `llmcake mcp` serves 6 tools: `claim`, `get_status`, `get_awards`, `get_daily_challenge`, `record_milestone`, `list_bots`. See [Connect a bot with MCP](docs/how-to/connect-mcp.md). |
 | **Prompt hooks** | `make install-hooks` wires fail-silent hooks for Claude Code, Cursor, and Grok Build. See [Claim slices automatically](docs/how-to/auto-claim.md). |
 

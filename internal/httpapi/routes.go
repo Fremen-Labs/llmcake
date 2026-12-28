@@ -31,6 +31,8 @@ type ClaimJSON struct {
 	SizeLabel     string `json:"size_label"`
 	Description   string `json:"description"`
 	Origin        string `json:"origin"`
+	BotID         string `json:"bot_id,omitempty"`
+	BotName       string `json:"bot_name,omitempty"`
 }
 
 type claimsJSON struct {
@@ -139,19 +141,18 @@ func (s *Server) postClaim(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, status, token, reason)
 		return
 	}
-	var botMeta struct {
-		BotID   string `json:"bot_id"`
-		BotName string `json:"bot_name"`
-	}
-	_ = json.Unmarshal(body, &botMeta)
+	// Resolve the claiming bot from body fields, aliases, or headers. A new
+	// bot needs no registration step: GET /v1/bots derives the roster from
+	// the bot ids recorded on ledger lines.
+	botID, botName := claimBotIdentity(body, r.Header)
 	var (
 		res engine.Result
 	)
-	if botMeta.BotID != "" || botMeta.BotName != "" {
+	if botID != "" || botName != "" {
 		if bEng, ok := s.backend.(interface {
 			ClaimAsBot(ctx context.Context, feedback, botID, botName string) (engine.Result, error)
 		}); ok {
-			res, err = bEng.ClaimAsBot(r.Context(), text, botMeta.BotID, botMeta.BotName)
+			res, err = bEng.ClaimAsBot(r.Context(), text, botID, botName)
 		} else {
 			res, err = s.backend.Claim(r.Context(), text)
 		}
@@ -162,8 +163,15 @@ func (s *Server) postClaim(w http.ResponseWriter, r *http.Request) {
 		s.claimErr(w, err)
 		return
 	}
-	s.broker.publish(liveEvent{Kind: "claim", CakeName: res.CakeName})
-	s.writeJSON(w, http.StatusCreated, claimFromResult(res), "")
+	s.noteLedgerSeq(res.Seq)
+	evID, evName := botID, botName
+	if evID == "" {
+		evID, evName = "default", ""
+	}
+	s.broker.publish(liveEvent{Kind: "claim", CakeName: res.CakeName, BotID: evID, BotName: evName, Seq: res.Seq})
+	out := claimFromResult(res)
+	out.BotID, out.BotName = normalizeBotIdentity(botID, botName)
+	s.writeJSON(w, http.StatusCreated, out, "")
 }
 
 func parseFeedback(body []byte) (text string, status int, token, reason string) {
@@ -426,6 +434,9 @@ func claimFromRecord(rec ledger.Record, cat *catalog.Catalog) ClaimJSON {
 			cj.Description = ck.Description
 			cj.Origin = ck.Origin
 		}
+	}
+	if rec.BotID != "" || rec.BotName != "" {
+		cj.BotID, cj.BotName = normalizeBotIdentity(rec.BotID, rec.BotName)
 	}
 	return cj
 }

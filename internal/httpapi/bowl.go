@@ -162,6 +162,7 @@ func (s *Server) bowlBake(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
+	s.noteLedgerSeq(res.Seq)
 	s.broker.publish(liveEvent{Kind: "bowl", CakeName: res.CakeName})
 	s.writeJSON(w, http.StatusCreated, bakeResultJSON{
 		Claim:        claimFromResult(res),

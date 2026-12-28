@@ -15,9 +15,31 @@ paths:
               properties:
                 feedback:
                   type: string
+                bot_id:
+                  type: string
+                  description: Optional stable id of the bot that earned the slice, stored as a lowercase slug. Aliases botId and agent_id are accepted, and bot or agent may be a name string or an {id, name} object. When omitted but bot_name is sent, the id is derived from the name.
+                bot_name:
+                  type: string
+                  description: Optional display name of the bot that earned the slice. Aliases botName and agent_name are accepted.
+              required: [feedback]
+            example:
+              feedback: thank you
+              bot_id: releaseflow-engineering
+              bot_name: ReleaseFlow Engineering
+      parameters:
+        - name: X-Bot-Id
+          in: header
+          description: Optional bot id, used only when the body names no bot. X-LLMCake-Bot-Id is an alias.
+          schema:
+            type: string
+        - name: X-Bot-Name
+          in: header
+          description: Optional bot display name, used only when the body names no bot. X-LLMCake-Bot-Name is an alias, and X-Bot accepts a bare name.
+          schema:
+            type: string
       responses:
         "201":
-          description: Cake awarded.
+          description: Cake awarded. The body echoes bot_id and bot_name when the claim named a bot.
           content:
             application/json:
               schema:
@@ -699,6 +721,12 @@ components:
           type: string
         origin:
           type: string
+        bot_id:
+          type: string
+          description: Id of the bot credited with the slice. Absent for the default baker.
+        bot_name:
+          type: string
+          description: Display name of the bot credited with the slice. Absent for the default baker.
     ClaimList:
       type: object
       properties:

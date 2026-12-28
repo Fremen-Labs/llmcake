@@ -26,11 +26,12 @@ func runMCP(ctx context.Context, opt Options, p parsed) int {
 		return 4
 	}
 	if err := mcp.Serve(ctx, mcp.Options{
-		Engine:  eng,
-		Stdin:   opt.Stdin,
-		Stdout:  opt.Stdout,
-		Version: opt.Version,
-		Profile: profile,
+		Engine:    eng,
+		Stdin:     opt.Stdin,
+		Stdout:    opt.Stdout,
+		Version:   opt.Version,
+		Profile:   profile,
+		LookupEnv: opt.LookupEnv,
 	}); err != nil {
 		fmt.Fprintf(opt.Stderr, "llmcake: %s\n", err)
 		return 3
@@ -41,12 +42,12 @@ func runMCP(ctx context.Context, opt Options, p parsed) int {
 // claimLocal awards feedback directly in home, without the HTTP service.
 // awarded is false when the words earn no slice; balanceOK reports whether
 // the spendable wallet balance could be read.
-func (opt Options) claimLocal(ctx context.Context, home, text string) (cake string, balance int, balanceOK bool, awarded bool) {
+func (opt Options) claimLocal(ctx context.Context, home, text, botID, botName string) (cake string, balance int, balanceOK bool, awarded bool) {
 	eng, err := opt.load(home)
 	if err != nil {
 		return "", 0, false, false
 	}
-	res, err := eng.Claim(ctx, text)
+	res, err := eng.ClaimAsBot(ctx, text, botID, botName)
 	if err != nil {
 		return "", 0, false, false
 	}
