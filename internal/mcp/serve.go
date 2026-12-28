@@ -852,6 +852,31 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 				info.lastPraise = rec.Feedback
 			}
 		}
+		// Prefer the arcade leaderboard name for a bot (for example the default
+		// baker playing as "Bimble"), matching GET /v1/bots and GET /v1/balance.
+		lbNames := map[string]map[string]int{}
+		for _, e := range cartridge.NewStore(eng.Home()).AllLeaderboardEntries() {
+			id := gear.NormalizeBotID(strings.TrimSpace(e.BotID))
+			name := strings.TrimSpace(e.PlayerName)
+			if name == "" || name == id || name == "Primary Baker" {
+				continue
+			}
+			if lbNames[id] == nil {
+				lbNames[id] = map[string]int{}
+			}
+			lbNames[id][name]++
+		}
+		for id, info := range byID {
+			best, bestN := "", 0
+			for name, n := range lbNames[gear.NormalizeBotID(id)] {
+				if n > bestN || (n == bestN && name < best) {
+					best, bestN = name, n
+				}
+			}
+			if best != "" {
+				info.name = best
+			}
+		}
 		rows := make([]*botInfo, 0, len(byID))
 		for _, info := range byID {
 			rows = append(rows, info)

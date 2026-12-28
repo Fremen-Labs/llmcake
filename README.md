@@ -85,7 +85,7 @@ Every rejection returns a `reason`, a clear `message`, `retry_after_seconds` whe
 | **World cake catalog** | 256 shipped cakes with local SVG stickers. You can add custom cake types on this install (they don't change which cake a claim receives). |
 | **Full Cakes, Baker Rank, streaks** | 7 slices = 1 Full Cake, five Baker Ranks, and forgiving daily bake streaks. |
 | **Mixing Bowl and Baking** | Add verified-work ingredients (`light`, `medium`, `complex`). At **3 points** you can bake the bowl into 1 real slice; **5+ points** makes it gold-frosted. Unverified ingredients and runaway loops are refused. |
-| **Avatar and Gear Locker** | A 16-item wardrobe across categories (one equipped item per category), rank-locked rarities, a wishlist pin, and a live animated avatar stage. |
+| **Avatar and Gear Locker** | A 207-item catalog (137 wearable sprites, 4 rooms, 64 furniture pieces, plus inline accessories) across categories (one equipped item per category), rank-locked rarities, a wishlist pin, and a live animated avatar stage. |
 | **Bakery Treats** | Timed cake sinks: *Fresh Frosting Refill* (1 slice, 24h), *Desk Rent & Coffee Tab* (2 slices, 7 days), *Hobby Club Dues* (3 slices, 7 days). |
 | **Cartridge Arcade** | 8-bit games played by humans in the cabinet UI or by bots over HTTP, with avatars and levels attributed to your claimed cakes. |
 | **Sugar Crypt** | Turn-based 8-bit roguelike: LOS torchlight, secret vaults, a merchant, elites, a tactical belt, and the Floor 10 Golden Cake. See the [Sugar Crypt manual](docs/SUGAR_CRYPT.md). |

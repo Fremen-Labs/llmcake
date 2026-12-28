@@ -255,7 +255,7 @@ func (s *Server) gearStateAndSlicesForBot(r *http.Request, botID, explicitName s
 		return gear.State{}, 0, "", err
 	}
 	botRecs := recordsForBot(list.Records, botID)
-	return st, len(botRecs), resolveBotDisplayName(list.Records, botID, explicitName), nil
+	return st, len(botRecs), s.botDisplayName(list.Records, botID, explicitName), nil
 }
 
 func (s *Server) avatarErr(w http.ResponseWriter, err error) {

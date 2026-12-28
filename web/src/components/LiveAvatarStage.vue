@@ -61,7 +61,7 @@ const activeBotLabel = computed(() => {
   const row = botChoices.value.find((bot) => bot.bot_id === activeBot.value)
   if (row && row.bot_name) return row.bot_name
   if (state.value && state.value.bot_name) return state.value.bot_name
-  return activeBot.value === 'default' ? 'Bimble' : activeBot.value
+  return activeBot.value === 'default' ? 'Primary Baker' : activeBot.value
 })
 
 const walletSlices = computed(() => {

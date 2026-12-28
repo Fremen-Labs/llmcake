@@ -198,7 +198,8 @@ func CatalogMeta() CatalogView {
 	}
 	slotCopy := map[string][]string{}
 	for _, slot := range AvatarSlots {
-		slotCopy[slot] = append([]string(nil), slotItems[slot]...)
+		ids := append([]string{}, slotItems[slot]...)
+		slotCopy[slot] = ids
 	}
 	return CatalogView{
 		Items:   out,

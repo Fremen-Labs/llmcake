@@ -116,7 +116,7 @@ const activeBotRow = computed(() => crewBots.value.find((bot) => bot.bot_id === 
 const activeBotName = computed(() => {
   if (activeBotRow.value && activeBotRow.value.bot_name) return activeBotRow.value.bot_name
   if (balanceInfo.value && balanceInfo.value.bot_name && balanceInfo.value.bot_id === activeBotId.value) return balanceInfo.value.bot_name
-  return activeBotId.value === 'default' ? 'Bimble' : activeBotId.value
+  return activeBotId.value === 'default' ? 'Primary Baker' : activeBotId.value
 })
 
 function persistActiveBot(id) {

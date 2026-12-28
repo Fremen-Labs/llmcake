@@ -113,7 +113,7 @@ func (s *Server) buildAvatarState(r *http.Request) (avatarStateJSON, error) {
 		return avatarStateJSON{}, err
 	}
 	botRecords := recordsForBot(list.Records, botID)
-	botName := resolveBotDisplayName(list.Records, botID, explicitName)
+	botName := s.botDisplayName(list.Records, botID, explicitName)
 	gst, err := gear.LoadForBot(s.backend.Home(), botID)
 	if err != nil {
 		return avatarStateJSON{}, err

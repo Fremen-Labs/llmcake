@@ -83,6 +83,9 @@ func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
 		return row
 	}
 
+	// The default baker always has a row, even on a fresh install with no claims,
+	// so /v1/bots and /v1/balance can agree on its display name.
+	ensure(gear.DefaultBotID, "")
 	for recIdx, rec := range list.Records {
 		row := ensure(rec.BotID, rec.BotName)
 		row.Slices++
@@ -214,6 +217,7 @@ func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		row.EquippedCount = eqCount
+		row.BotName = s.botDisplayName(list.Records, bid, "")
 		rows = append(rows, *row)
 	}
 	sort.Slice(rows, func(i, j int) bool {
