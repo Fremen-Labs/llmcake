@@ -252,7 +252,13 @@ func characterChoices() []AvatarCharacter {
 	for _, c := range chars {
 		out = append(out, AvatarCharacter{ID: c.ID, DisplayName: c.DisplayName, Animations: c.Animations, AnchorOffsets: c.AnchorOffsets, Bounds: c.Bounds, BoundsSource: c.BoundsSource})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		a, b := strings.ToLower(out[i].DisplayName), strings.ToLower(out[j].DisplayName)
+		if a != b {
+			return a < b
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out
 }
 
