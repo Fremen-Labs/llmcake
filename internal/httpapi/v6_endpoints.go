@@ -13,20 +13,29 @@ import (
 
 	"llmcake/internal/cartridge"
 	"llmcake/internal/engine"
+	"llmcake/internal/gear"
+	"llmcake/internal/social"
 )
 
 type botLeaderboardRow struct {
-	BotID            string `json:"bot_id"`
-	BotName          string `json:"bot_name"`
-	Slices           int    `json:"slices"`
-	BestCryptScore   int    `json:"best_crypt_score"`
-	BestMudScore     int    `json:"best_mud_score"`
-	MilestonesEarned int    `json:"milestones_earned"`
-	AwardsUnlocked   int    `json:"awards_unlocked"`
+	BotID             string `json:"bot_id"`
+	BotName           string `json:"bot_name"`
+	Slices            int    `json:"slices"`
+	FullCakes         int    `json:"full_cakes"`
+	FavoriteCake      string `json:"favorite_cake,omitempty"`
+	LastPraise        string `json:"last_praise,omitempty"`
+	LastCake          string `json:"last_cake,omitempty"`
+	LastSeenUnixMs    int64  `json:"last_seen_unix_ms,omitempty"`
+	ShoutoutsReceived int    `json:"shoutouts_received"`
+	BestCryptScore    int    `json:"best_crypt_score"`
+	BestMudScore      int    `json:"best_mud_score"`
+	MilestonesEarned  int    `json:"milestones_earned"`
+	AwardsUnlocked    int    `json:"awards_unlocked"`
 }
 
 type botsResponseJSON struct {
-	Bots []botLeaderboardRow `json:"bots"`
+	Bots      []botLeaderboardRow `json:"bots"`
+	Shoutouts []social.Shoutout   `json:"shoutouts"`
 }
 
 func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
@@ -40,6 +49,9 @@ func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	byID := map[string]*botLeaderboardRow{}
+	cakeCounts := map[string]map[string]int{}
+	cakeLastSeen := map[string]map[string]int{}
+
 	ensure := func(id, name string) *botLeaderboardRow {
 		if id == "" {
 			id = "default"
@@ -55,16 +67,52 @@ func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
 			}
 			row = &botLeaderboardRow{BotID: id, BotName: name}
 			byID[id] = row
-		} else if name != "" && (row.BotName == "" || row.BotName == id || row.BotName == "Primary Baker") {
+		} else if name != "" && name != id && name != "Primary Baker" {
 			row.BotName = name
 		}
 		return row
 	}
 
-	for _, rec := range list.Records {
+	for recIdx, rec := range list.Records {
 		row := ensure(rec.BotID, rec.BotName)
 		row.Slices++
+		if rec.CakeName != "" {
+			if cakeCounts[row.BotID] == nil {
+				cakeCounts[row.BotID] = map[string]int{}
+				cakeLastSeen[row.BotID] = map[string]int{}
+			}
+			cakeCounts[row.BotID][rec.CakeName]++
+			cakeLastSeen[row.BotID][rec.CakeName] = recIdx
+			row.LastCake = rec.CakeName
+		}
+		if rec.Feedback != "" {
+			row.LastPraise = rec.Feedback
+		}
+		if rec.CreatedUnixMs > row.LastSeenUnixMs {
+			row.LastSeenUnixMs = rec.CreatedUnixMs
+		}
 	}
+
+	perCake := gear.SlicesPerCake
+	if perCake <= 0 {
+		perCake = 7
+	}
+	for id, row := range byID {
+		row.FullCakes = row.Slices / perCake
+		bestCake := ""
+		bestCount := 0
+		bestIdx := -1
+		for cname, cnt := range cakeCounts[id] {
+			lastIdx := cakeLastSeen[id][cname]
+			if cnt > bestCount || (cnt == bestCount && lastIdx > bestIdx) {
+				bestCake = cname
+				bestCount = cnt
+				bestIdx = lastIdx
+			}
+		}
+		row.FavoriteCake = bestCake
+	}
+
 	if bEng, ok := s.backend.(*engine.Engine); ok {
 		if ms, err := bEng.ListMilestones(); err == nil {
 			for _, m := range ms {
@@ -97,6 +145,22 @@ func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
 		row.AwardsUnlocked = unlocked
 	}
 
+	allShoutouts, _ := social.ListShoutouts(s.backend.Home(), 0)
+	for _, sh := range allShoutouts {
+		for _, row := range byID {
+			if strings.EqualFold(sh.ToBot, row.BotID) || strings.EqualFold(sh.ToBot, row.BotName) {
+				row.ShoutoutsReceived++
+			}
+		}
+	}
+	recentShoutouts := allShoutouts
+	if len(recentShoutouts) > 10 {
+		recentShoutouts = recentShoutouts[:10]
+	}
+	if recentShoutouts == nil {
+		recentShoutouts = []social.Shoutout{}
+	}
+
 	rows := make([]botLeaderboardRow, 0, len(byID))
 	for _, r := range byID {
 		rows = append(rows, *r)
@@ -105,9 +169,14 @@ func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
 		if rows[i].Slices != rows[j].Slices {
 			return rows[i].Slices > rows[j].Slices
 		}
-		return (rows[i].BestCryptScore + rows[i].BestMudScore) > (rows[j].BestCryptScore + rows[j].BestMudScore)
+		si := rows[i].BestCryptScore + rows[i].BestMudScore
+		sj := rows[j].BestCryptScore + rows[j].BestMudScore
+		if si != sj {
+			return si > sj
+		}
+		return rows[i].BotID < rows[j].BotID
 	})
-	s.writeJSON(w, http.StatusOK, botsResponseJSON{Bots: rows}, "")
+	s.writeJSON(w, http.StatusOK, botsResponseJSON{Bots: rows, Shoutouts: recentShoutouts}, "")
 }
 
 type milestonesListJSON struct {

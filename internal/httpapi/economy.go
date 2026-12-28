@@ -179,13 +179,13 @@ func (s *Server) applyGearAction(w http.ResponseWriter, r *http.Request, id stri
 		s.writeErr(w, http.StatusNotFound, "not-found", "")
 		return
 	}
-	st, err := gear.ApplyWithCounter(r.Context(), s.backend.Home(), id, equip, func() (int, error) {
+	st, err := gear.ApplyWithWalletCounter(r.Context(), s.backend.Home(), id, equip, func() (int, error) {
 		list, err := s.backend.List(r.Context())
 		if err != nil {
 			return 0, err
 		}
 		return len(list.Records), nil
-	})
+	}, s.cartridges.Store().ExpansionSpent)
 	if err != nil {
 		if errors.Is(err, gear.ErrUnknown) {
 			s.writeErr(w, http.StatusNotFound, "not-found", "")
@@ -318,13 +318,13 @@ func (s *Server) gearTreat(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
 		return
 	}
-	_, tr, err := gear.ApplyTreatWithCounter(r.Context(), s.backend.Home(), req.TreatID, time.Now(), func() (int, error) {
+	_, tr, err := gear.ApplyTreatWithWalletCounter(r.Context(), s.backend.Home(), req.TreatID, time.Now(), func() (int, error) {
 		list, lerr := s.backend.List(r.Context())
 		if lerr != nil {
 			return 0, lerr
 		}
 		return len(list.Records), nil
-	})
+	}, s.cartridges.Store().ExpansionSpent)
 	if err != nil {
 		if errors.Is(err, gear.ErrUnknown) {
 			s.writeErr(w, http.StatusNotFound, "not-found", "")

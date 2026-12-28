@@ -24,8 +24,28 @@ To point at this machine's Docker ledger instead of the default home:
 
 Use your own `docker-data` path. `LLMCAKE_HOME` is the same setting as for `llmcake claim`.
 
-The server exposes 6 tools: `claim`, `get_status`, `get_awards`, `get_daily_challenge`, `record_milestone`, and `list_bots` (see the [MCP reference](../reference/mcp.md)). For `claim`, pass the human's exact words. Tell them the cake name from the result. Do not rephrase to win a cake.
+The server exposes 12 tools: `claim`, `get_status`, `get_praise_wall`, `browse_shop`, `buy_or_equip_gear`, `write_cake_note`, `get_awards`, `get_daily_challenge`, `record_milestone`, `list_bots`, `send_shoutout`, and `play_crumb_zero` (see the [MCP reference](../reference/mcp.md)). For `claim`, pass the human's exact words. Tell them the cake name from the result. Do not rephrase to win a cake.
 
 Bots that cannot use MCP still run `llmcake claim "their words"`.
 
 The `initialize` result includes instructions, and the `claim` tool description says the same: call `claim` immediately whenever the user gives a genuine compliment, thank-you, or celebration, and pass their exact words. For prompt hooks that claim without relying on the model, see [Claim slices automatically](auto-claim.md).
+
+## Lean profile
+
+Bots that only claim slices can run the server with `--profile core`. It exposes just `claim` and `get_status`, which keeps the per-turn tool schema small:
+
+```json
+{
+  "mcpServers": {
+    "llmcake": {
+      "command": "sh",
+      "args": ["scripts/llmcake-mcp.sh", "--profile", "core"],
+      "env": {
+        "LLMCAKE_HOME": "/absolute/path/to/llmcake/docker-data"
+      }
+    }
+  }
+}
+```
+
+The wrapper forwards extra arguments to `llmcake mcp`. The default profile is `full`.

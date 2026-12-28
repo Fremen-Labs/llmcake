@@ -157,13 +157,18 @@ func (s *Server) bowlBake(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
+	cartSpent, err := s.cartridges.Store().ExpansionSpent()
+	if err != nil {
+		s.writeErr(w, http.StatusInternalServerError, "internal", "")
+		return
+	}
 	s.broker.publish(liveEvent{Kind: "bowl", CakeName: res.CakeName})
 	s.writeJSON(w, http.StatusCreated, bakeResultJSON{
 		Claim:        claimFromResult(res),
 		SliceQuality: baked.SliceQuality,
 		Points:       baked.Points,
 		GoldenCandle: baked.GoldenCandle,
-		Balance:      buildBalance(list.Records, gst.Spent, time.Now()),
+		Balance:      buildBalance(list.Records, gst.Spent+cartSpent, time.Now()),
 		Bowl:         after,
 	}, "")
 }

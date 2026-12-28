@@ -206,6 +206,9 @@ func (l *Lexicon) Match(norm string) Reason {
 	for i := range l.accept {
 		phrase := l.accept[i].tokens
 		for _, start := range spanStarts(tokens, phrase) {
+			if imperativePerfect(infos, start, phrase) {
+				continue
+			}
 			matched = true
 			if negatedAt(infos, start, l.negate) {
 				continue
@@ -342,4 +345,28 @@ func hasContrastiveComplaint(tokens []string) bool {
 		}
 	}
 	return false
+}
+
+// perfectObjects are determiners that mark "perfect" as an imperative verb
+// ("perfect the pipeline") rather than praise ("perfect!", "that's perfect").
+var perfectObjects = map[string]struct{}{
+	"the": {}, "this": {}, "that": {}, "these": {}, "those": {},
+	"our": {}, "my": {}, "your": {}, "a": {}, "an": {},
+	"his": {}, "her": {}, "their": {}, "its": {},
+}
+
+// imperativePerfect reports a bare "perfect" span used as a verb. A clause-ending
+// "perfect" ("perfect! the rest...") stays praise.
+func imperativePerfect(infos []tokenInfo, start int, phrase []string) bool {
+	if len(phrase) != 1 || phrase[0] != "perfect" {
+		return false
+	}
+	if start < 0 || start >= len(infos) || infos[start].endsClause {
+		return false
+	}
+	if start+1 >= len(infos) {
+		return false
+	}
+	_, ok := perfectObjects[infos[start+1].text]
+	return ok
 }

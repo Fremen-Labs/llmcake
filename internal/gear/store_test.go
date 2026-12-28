@@ -312,3 +312,39 @@ func TestApplyConcurrentNoOverspend(t *testing.T) {
 		t.Fatal("expected at least one purchase to succeed")
 	}
 }
+
+func TestEquipOnePerSlotKeepsHatAndTattoo(t *testing.T) {
+	home := t.TempDir()
+	ctx := context.Background()
+	if _, err := Apply(ctx, home, "sparkle-tattoo", true, 30); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Apply(ctx, home, "chef-hat", true, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["sparkle-tattoo"] || !st.Equipped["chef-hat"] {
+		t.Fatalf("chef-hat and sparkle-tattoo should both stay equipped: %+v", st.Equipped)
+	}
+	st, err = Apply(ctx, home, "paper-toque", true, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["paper-toque"] || st.Equipped["chef-hat"] {
+		t.Fatalf("second hat should replace chef-hat: %+v", st.Equipped)
+	}
+	if !st.Equipped["sparkle-tattoo"] {
+		t.Fatalf("tattoo should stay equipped after a hat swap: %+v", st.Equipped)
+	}
+	st, err = Load(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Equipped["paper-toque"] || st.Equipped["chef-hat"] || !st.Equipped["sparkle-tattoo"] {
+		t.Fatalf("reloaded state lost category exclusivity: %+v", st.Equipped)
+	}
+	av := ResolveAvatar(home, st)
+	if av.EquippedItems.Hair != "paper-toque" || av.EquippedItems.NeckTattoo != "sparkle-tattoo" {
+		t.Fatalf("avatar slots mismatch: %+v", av.EquippedItems)
+	}
+}

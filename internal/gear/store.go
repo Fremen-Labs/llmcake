@@ -112,6 +112,14 @@ func Apply(ctx context.Context, home, id string, equip bool, slices int) (State,
 // ApplyWithCounter purchases or toggles equip while computing the awarded slice
 // count inside the exclusive lock so concurrent purchases cannot overspend.
 func ApplyWithCounter(ctx context.Context, home, id string, equip bool, countSlices func() (int, error)) (State, error) {
+	return ApplyWithWalletCounter(ctx, home, id, equip, countSlices, nil)
+}
+
+// ApplyWithWalletCounter is ApplyWithCounter with otherSpent reporting slices
+// already spent outside the gear ledger (for example cartridge expansions).
+// Affordability uses lifetime slices minus gear spend minus otherSpent, while
+// baker rank still uses lifetime slices.
+func ApplyWithWalletCounter(ctx context.Context, home, id string, equip bool, countSlices func() (int, error), otherSpent func() (int, error)) (State, error) {
 	if err := ctx.Err(); err != nil {
 		return State{}, fmt.Errorf("gear: %w", err)
 	}
@@ -141,7 +149,11 @@ func ApplyWithCounter(ctx context.Context, home, id string, equip bool, countSli
 			if rank < item.MinRank {
 				return &RankLockedError{RequiredRank: item.MinRank, CurrentRank: rank}
 			}
-			if slices-st.Spent < item.Price {
+			other, err := readOtherSpent(otherSpent)
+			if err != nil {
+				return err
+			}
+			if slices-st.Spent-other < item.Price {
 				return fmt.Errorf("%w", ErrInsufficient)
 			}
 			doc.Buys = append(doc.Buys, buy{ID: id, Price: item.Price, Equipped: true})
@@ -204,6 +216,21 @@ func ensureRoomFurniture(home string) (State, error) {
 	})
 }
 
+// readOtherSpent returns spend recorded outside the gear ledger, or 0 when nil.
+func readOtherSpent(otherSpent func() (int, error)) (int, error) {
+	if otherSpent == nil {
+		return 0, nil
+	}
+	other, err := otherSpent()
+	if err != nil {
+		return 0, err
+	}
+	if other < 0 {
+		other = 0
+	}
+	return other, nil
+}
+
 func syncAvatarEquip(doc *fileDoc) {
 	if doc.Avatar == nil {
 		return
@@ -250,6 +277,12 @@ func ApplyTreat(ctx context.Context, home, treatID string, now time.Time, slices
 
 // ApplyTreatWithCounter atomically spends slices for a bakery treat inside the exclusive lock.
 func ApplyTreatWithCounter(ctx context.Context, home, treatID string, now time.Time, countSlices func() (int, error)) (State, Treat, error) {
+	return ApplyTreatWithWalletCounter(ctx, home, treatID, now, countSlices, nil)
+}
+
+// ApplyTreatWithWalletCounter is ApplyTreatWithCounter with otherSpent reporting
+// slices already spent outside the gear ledger (for example cartridge expansions).
+func ApplyTreatWithWalletCounter(ctx context.Context, home, treatID string, now time.Time, countSlices func() (int, error), otherSpent func() (int, error)) (State, Treat, error) {
 	if err := ctx.Err(); err != nil {
 		return State{}, Treat{}, fmt.Errorf("gear: %w", err)
 	}
@@ -275,7 +308,11 @@ func ApplyTreatWithCounter(ctx context.Context, home, treatID string, now time.T
 		if err != nil {
 			return err
 		}
-		if slices-st.Spent < tr.Price {
+		other, err := readOtherSpent(otherSpent)
+		if err != nil {
+			return err
+		}
+		if slices-st.Spent-other < tr.Price {
 			return fmt.Errorf("%w", ErrInsufficient)
 		}
 		if doc.Treats == nil {

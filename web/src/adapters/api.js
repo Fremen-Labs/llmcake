@@ -410,9 +410,9 @@ export async function getBots() {
   const response = await globalThis.fetch('/v1/bots', {
     headers: { Accept: 'application/json' },
   })
-  if (!response.ok) return { bots: [], total_bots: 0 }
+  if (!response.ok) return { bots: [], shoutouts: [] }
   const body = await readJson(response)
-  return body || { bots: [], total_bots: 0 }
+  return body || { bots: [], shoutouts: [] }
 }
 
 export async function getMilestones() {
@@ -446,5 +446,61 @@ export async function postDungeonFloorNote(payload) {
   return {
     ok: false,
     error: body && typeof body.error === 'string' ? body.error : 'note-failed',
+  }
+}
+
+export async function getPraise(limit = 10) {
+  const response = await globalThis.fetch('/v1/praise?limit=' + encodeURIComponent(String(limit)), {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) return { praise: [], total: 0 }
+  const body = await readJson(response)
+  return body && Array.isArray(body.praise) ? body : { praise: [], total: 0 }
+}
+
+export async function getCakesGallery() {
+  const response = await globalThis.fetch('/v1/cakes/gallery', {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) {
+    return { cakes: [], total_full_cakes: 0, current_cake_progress: 0, slices_per_cake: 7 }
+  }
+  const body = await readJson(response)
+  return body && Array.isArray(body.cakes)
+    ? body
+    : { cakes: [], total_full_cakes: 0, current_cake_progress: 0, slices_per_cake: 7 }
+}
+
+export async function postCakeNote(payload) {
+  const response = await globalThis.fetch('/v1/cakes/notes', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+  const body = await readJson(response)
+  if (response.ok) return { ok: true, note: body && body.note ? body.note : null }
+  return {
+    ok: false,
+    error: body && typeof body.message === 'string' && body.message ? body.message : 'Could not save dedication note.',
+  }
+}
+
+export async function postBotShoutout(payload) {
+  const response = await globalThis.fetch('/v1/bots/shoutouts', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+  const body = await readJson(response)
+  if (response.ok) return { ok: true, shoutout: body && body.shoutout ? body.shoutout : null }
+  return {
+    ok: false,
+    error: body && typeof body.message === 'string' && body.message ? body.message : 'Could not send shoutout.',
   }
 }
