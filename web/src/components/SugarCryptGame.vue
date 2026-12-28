@@ -2945,6 +2945,14 @@ onUnmounted(() => {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+/* Retry / continue buttons on end-of-run banners: cream fill, dark plum ink (>= 14:1) in every theme and layout. */
+.gameover-banner .arcade-btn,
+.is-fullscreen .gameover-banner .arcade-btn {
+  background: #fffdf9;
+  color: #18111c;
+  border-color: #18111c;
+}
+
 .gameover-banner {
   width: 100%;
   background: #ff4d8d;
@@ -3105,7 +3113,7 @@ onUnmounted(() => {
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--primary);
+  color: var(--pink-text);
   font-weight: 800;
 }
 .combat-log {
@@ -3160,6 +3168,11 @@ onUnmounted(() => {
   display: flex;
   gap: 0.35rem;
 }
+.puzzle-input::placeholder {
+  color: #cbd5e1;
+  opacity: 1;
+}
+
 .puzzle-input {
   flex: 1;
   background: #1e293b;
@@ -3178,7 +3191,11 @@ onUnmounted(() => {
 .diff-badge.diff-casual { border-color: #4ade80; color: #dcfce7; background: #14532d; }
 .diff-badge.diff-nightmare { border-color: #f472b6; color: #fce7f3; background: #581c3f; }
 .diff-badge.diff-burnt_batch { border-color: #f87171; color: #fee2e2; background: #5f1e1e; }
-.gameover-difficulty { margin: 4px 0 0; font-family: monospace; font-size: 12px; color: #fcd34d; }
+/* Pink game-over banner: dark ink. Dark banners (victory, burnt batch, fullscreen) override to gold below. */
+.gameover-difficulty { margin: 4px 0 0; font-family: monospace; font-size: 12px; color: #18111c; }
+.victory-banner .gameover-difficulty,
+.burnt-epitaph .gameover-difficulty,
+.is-fullscreen .gameover-banner .gameover-difficulty { color: #fcd34d; }
 
 .quick-belt {
   display: flex;
@@ -3290,7 +3307,8 @@ onUnmounted(() => {
 }
 .victory-banner {
   border-color: #facc15;
-  background: linear-gradient(135deg, rgba(113, 63, 18, 0.9), rgba(23, 37, 84, 0.92));
+  background: linear-gradient(135deg, #713f12, #172554);
+  color: #fff5e8;
 }
 .dot.merchant {
   background: #10b981;
@@ -3559,7 +3577,7 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 .fs-biome-sep {
-  opacity: 0.45;
+  opacity: 0.85;
 }
 .fs-biome-name {
   text-transform: uppercase;
@@ -4082,7 +4100,7 @@ onUnmounted(() => {
   font-weight: 700;
 }
 .fs-feed-line.faded {
-  opacity: 0.56;
+  opacity: 0.8;
 }
 .fs-feed-line.notice {
   color: #fde047;

@@ -1191,7 +1191,7 @@ onUnmounted(() => {
 .cart-genre {
   font-size: 0.7rem;
   letter-spacing: 0.08em;
-  color: var(--primary);
+  color: var(--pink-text);
   font-weight: 800;
 }
 .cart-pill {
@@ -1421,7 +1421,10 @@ onUnmounted(() => {
 .v6-seed-input { flex: 1; min-width: 0; font-family: monospace; text-transform: uppercase; }
 .v6-mini-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .v6-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,0.04); font-size: 0.84rem; font-family: monospace; }
-.badge-cyan { padding: 3px 8px; border-radius: 999px; background: rgba(56,189,248,0.16); color: #7dd3fc; font-size: 0.78rem; font-weight: 700; }
+.badge-cyan { padding: 3px 8px; border-radius: 999px; background: rgba(56,189,248,0.16); color: #0c4a6e; font-size: 0.78rem; font-weight: 700; }
+@media (prefers-color-scheme: dark) {
+  .badge-cyan { color: #7dd3fc; }
+}
 .btn-crimson { background: linear-gradient(135deg, #9f1239, #e11d48); color: #fff1f2; border-color: #fb7185; box-shadow: 0 0 14px rgba(244, 63, 94, 0.45); }
 .crypt-difficulty { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 2px solid #3b3352; border-radius: 6px; background: #15111f; }
 .crypt-difficulty-label { font-family: monospace; font-size: 10px; letter-spacing: 0.08em; color: #94a3b8; margin-right: 4px; }

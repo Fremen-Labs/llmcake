@@ -14,7 +14,8 @@
   --border: #2a1b2e;
   --shadow: #2a1b2e;
   --primary: #ff4d8d;
-  --primary-fg: #ffffff;
+  --primary-fg: #2a1b2e;
+  --pink-text: #b5175a;
   --accent-gold: #ffc82c;
   --accent-cyan: #2ec4ff;
   --focus: #2ec4ff;
@@ -46,6 +47,7 @@
     --shadow: #120c14;
     --primary: #ff5d98;
     --primary-fg: #1d1520;
+    --pink-text: #ff5d98;
     --accent-gold: #ffd24d;
     --accent-cyan: #57d2ff;
     --focus: #57d2ff;
@@ -677,7 +679,7 @@ fieldset {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--primary);
+  color: var(--pink-text);
 }
 
 .arcade-card h2 {
@@ -724,7 +726,7 @@ fieldset {
 
 .slice-pip.filled {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-fg);
   box-shadow: 2px 2px 0 var(--shadow);
 }
 
@@ -758,7 +760,7 @@ fieldset {
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 0.85rem;
-  color: var(--primary);
+  color: var(--pink-text);
   cursor: pointer;
   text-decoration: underline;
 }
@@ -816,7 +818,7 @@ fieldset {
 
 .tab-pill.active {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-fg);
 }
 
 .tab-pill:active {
@@ -876,7 +878,7 @@ fieldset {
 
 .rarity-common { background: #f3e6d3; color: #2a1b2e; }
 .rarity-uncommon { background: var(--accent-cyan); color: #2a1b2e; }
-.rarity-epic { background: var(--primary); color: #ffffff; }
+.rarity-epic { background: var(--primary); color: var(--primary-fg); }
 .rarity-legendary { background: var(--accent-gold); color: #2a1b2e; }
 
 .rank-chip {
@@ -909,6 +911,12 @@ fieldset {
 
 .shop-card.equipped .shop-card-blurb {
   color: #4f3a54;
+}
+
+.shop-card.equipped .rank-chip,
+.shop-card.equipped .slot-chip {
+  background: #f3e2a6;
+  color: #2a1b2e;
 }
 
 .shop-card-meta {
@@ -964,7 +972,7 @@ fieldset {
   opacity: 0.7;
 }
 
-.btn-primary { background: var(--primary); color: #ffffff; }
+.btn-primary { background: var(--primary); color: var(--primary-fg); }
 .btn-cyan { background: var(--accent-cyan); color: #2a1b2e; }
 .btn-secondary { background: var(--surface); color: var(--fg); }
 .btn-muted { background: var(--surface-alt); color: var(--muted); }
@@ -1098,7 +1106,7 @@ fieldset {
 .tryon-hint {
   margin: 0.25rem 0 0;
   font-size: 0.88rem;
-  color: #5a4361;
+  color: var(--muted);
   font-weight: 600;
 }
 
@@ -1133,6 +1141,7 @@ fieldset {
   border: 2px solid #2A1B2E;
   border-radius: 0.6rem;
   background: #FFF7EA;
+  color: #2a1b2e;
   font-size: 0.82rem;
   font-weight: 600;
 }
@@ -1200,6 +1209,7 @@ fieldset {
 
 .treat-card {
   background: #FFFFFF;
+  color: #2a1b2e;
   border: 3px solid #2A1B2E;
   border-radius: 1.15rem;
   padding: 1rem;
@@ -1207,6 +1217,15 @@ fieldset {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+}
+
+.treat-card .shop-card-blurb {
+  color: #5f4b64;
+}
+
+.treat-card .rank-chip {
+  background: #fff7ea;
+  color: #2a1b2e;
 }
 
 .treat-card.active {
@@ -1276,8 +1295,8 @@ fieldset {
 }
 
 .pill-streak {
-  background: var(--accent-pink, #ff4d8d);
-  color: #ffffff;
+  background: #ff4d8d;
+  color: #2a1b2e;
 }
 
 .equipped-chip.muted {
@@ -1384,10 +1403,17 @@ fieldset {
   border-radius: 999px;
   border: 2.5px solid var(--border);
   background: var(--surface-alt);
-  color: var(--ink);
+  color: var(--fg);
   font-family: inherit;
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+/* Browser-default placeholder gray fails on the dark-mode input surface; use the muted token in both themes. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 .dex-grid {
@@ -1412,6 +1438,14 @@ fieldset {
 .dex-card.is-mystery {
   background: var(--surface-alt);
   opacity: 0.86;
+}
+
+.dex-card.is-discovered {
+  color: #2a1b2e;
+}
+
+.dex-card.is-discovered .dex-origin {
+  color: #5f4b64;
 }
 
 .dex-art {
@@ -1439,7 +1473,7 @@ fieldset {
   font-family: var(--font-display);
   font-weight: 900;
   font-size: 1.6rem;
-  color: var(--muted);
+  color: #5f4b64;
 }
 
 .dex-count {

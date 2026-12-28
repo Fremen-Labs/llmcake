@@ -812,7 +812,7 @@ onUnmounted(() => {
 }
 .mud-topbar h3 {
   margin: 0.15rem 0 0;
-  color: #111827;
+  color: var(--fg);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -933,6 +933,11 @@ onUnmounted(() => {
   margin-top: 0.25rem;
 }
 .prompt-glyph { font-weight: 800; }
+.crt-input::placeholder {
+  color: var(--crt-dim);
+  opacity: 1;
+}
+
 .crt-input {
   flex: 1;
   background: transparent;
