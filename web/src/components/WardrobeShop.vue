@@ -120,7 +120,7 @@ function canAfford(item) {
   return props.balance >= item.price
 }
 
-const visibleCategories = computed(() => categories.filter((cat) => cat.id === 'all' || cat.id === 'starters' || categoryCount(cat.id) > 0))
+const visibleCategories = computed(() => categories.filter((cat) => cat.id === 'all' || categoryCount(cat.id) > 0))
 
 function categoryCount(catId) {
   if (catId === 'all') return props.items.length
@@ -306,11 +306,8 @@ function primaryButtonText(item) {
   >
     <div class="case-header">
       <div class="case-heading-block">
-        <p class="case-kicker">
-          Agent Wardrobe &amp; Shop
-        </p>
         <h2 id="wardrobe-heading">
-          Dress the Cake Mascot
+          Agent Wardrobe &amp; Shop
         </h2>
         <div class="wardrobe-stats-row">
           <p

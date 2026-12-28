@@ -1134,6 +1134,7 @@ const portionBreakdown = computed(() => {
   height: 2.5rem;
   object-fit: contain;
   flex: 0 0 auto;
+  image-rendering: pixelated;
 }
 
 .favorite-name span {
@@ -1396,6 +1397,7 @@ const portionBreakdown = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  image-rendering: pixelated;
 }
 
 .dex-mystery-art {

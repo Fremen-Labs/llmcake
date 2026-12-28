@@ -129,66 +129,6 @@ watch(
       loading="lazy"
       :src="croppedSrc || item.url"
     >
-    <svg
-      v-else-if="item.id === 'crumb-tattoo'"
-      class="wardrobe-art-svg"
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-    >
-      <circle
-        cx="16"
-        cy="17"
-        r="7"
-        fill="#e2b23a"
-        stroke="#8a5a12"
-        stroke-width="1.6"
-      />
-      <circle
-        cx="13.2"
-        cy="14.4"
-        r="1.5"
-        fill="#fff1b8"
-      />
-      <circle
-        cx="18.6"
-        cy="18.8"
-        r="1.1"
-        fill="#c48a1a"
-      />
-    </svg>
-    <svg
-      v-else-if="item.id === 'spatula'"
-      class="wardrobe-art-svg"
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-    >
-      <rect
-        x="9"
-        y="3"
-        width="14"
-        height="13"
-        rx="3"
-        fill="#fff7ea"
-        stroke="#c9b49a"
-        stroke-width="1.4"
-      />
-      <rect
-        x="14"
-        y="15"
-        width="4"
-        height="13"
-        rx="1.6"
-        fill="#6b4423"
-      />
-      <rect
-        x="14.6"
-        y="16.2"
-        width="1.4"
-        height="9"
-        rx="0.6"
-        fill="#8a5a32"
-      />
-    </svg>
     <span
       v-else
       class="wardrobe-art-fallback"

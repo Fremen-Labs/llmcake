@@ -381,6 +381,7 @@ fieldset {
   border-radius: 1rem;
   background: var(--surface-alt);
   padding: 0.25rem;
+  image-rendering: pixelated;
 }
 
 .claim-body {
@@ -461,6 +462,11 @@ fieldset {
   border-radius: 1.15rem;
   background: var(--surface-alt);
   padding: 0.25rem;
+  image-rendering: pixelated;
+}
+
+img[src^="/v1/cakes/"] {
+  image-rendering: pixelated;
 }
 
 .cake-card.is-selected {
@@ -1536,7 +1542,7 @@ fieldset {
   left: 50%;
   top: 4.5rem;
   z-index: 30;
-  width: min(calc(100vw - 2.5rem), 100%);
+  width: min(74rem, calc(100vw - 2.5rem));
   padding: 1.35rem 0.75rem 0.5rem;
   border: 3px solid #2A1B2E;
   border-radius: 1.25rem;
@@ -1558,7 +1564,7 @@ fieldset {
   position: relative;
   display: grid;
   place-items: end center;
-  width: 100%;
+  width: min(100%, 38.7rem);
   height: auto;
   aspect-ratio: var(--stage-w, 512) / var(--stage-h, 290);
   margin: 0 auto;

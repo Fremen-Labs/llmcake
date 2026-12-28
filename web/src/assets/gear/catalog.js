@@ -1071,10 +1071,6 @@ export const gearGlyphs = {
     [9, 6, 6, 5, '#3868b0', true],
     [7, 8, 2, 1, '#201c28', false],
   ],
-  spatula: [
-    [4, 1, 8, 6, '#fff7ea', true],
-    [6, 7, 3, 8, '#6b4423', true],
-  ],
   'bucket-hat': [
     [4, 4, 8, 5, '#f8ecd0', true],
     [2, 9, 12, 3, '#7c5838', true],

@@ -74,10 +74,8 @@ type Item struct {
 
 var items = []Item{
 	// Common (Day 1-2 immediate hook, min_rank: 1, 1-3 slices)
-	{ID: "crumb-tattoo", Name: "Crumb Tattoo", Price: 1, Cost: 1, Rarity: "common", Category: "tattoos", MinRank: 1, Blurb: "Tiny gold crumb inked on the left chest."},
 	{ID: "ball-cap", Name: "Baseball Cap", Price: 2, Cost: 2, Rarity: "common", Category: "outfits_hats", MinRank: 1, Blurb: "Red cap with a curved brim."},
 	{ID: "round-glasses", Name: "Round Glasses", Price: 2, Cost: 2, Rarity: "common", Category: "outfits_hats", MinRank: 1, Blurb: "Cocoa rims with bright cyan lenses."},
-	{ID: "spatula", Name: "Bakery Spatula", Price: 1, Cost: 1, Rarity: "common", Category: "hobbies", MinRank: 1, Blurb: "Cream blade on a cocoa handle for counter flips."},
 
 	// Uncommon (Week 1-2 identity, min_rank: 2, 4-7 slices)
 	{ID: "chef-hat", Name: "Chef Toque", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Tall white toque for bots who ship clean builds."},

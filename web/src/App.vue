@@ -853,7 +853,7 @@ async function onShuffleLook() {
     await loadEconomy()
     await syncAvatarFromGear()
     celebrateToken.value += 1
-    showLiveToast('Shuffled mascot look!')
+    showLiveToast('Shuffled agent look!')
   } finally {
     if (alive) shuffleBusy.value = false
   }

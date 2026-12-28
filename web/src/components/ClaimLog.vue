@@ -1250,6 +1250,7 @@ const resultLine = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  image-rendering: pixelated;
 }
 
 .tasting-dialog h3 {

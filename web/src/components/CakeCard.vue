@@ -215,6 +215,7 @@ function onNameClick(event) {
   border-radius: 0;
   background: transparent;
   padding: 0;
+  image-rendering: pixelated;
 }
 
 .catalog-tasted {

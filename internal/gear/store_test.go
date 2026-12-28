@@ -348,7 +348,7 @@ func TestEquipOnePerSlotKeepsHatAndHeldProp(t *testing.T) {
 
 func TestLegacyGearMigrationAndPerBotIsolation(t *testing.T) {
 	home := t.TempDir()
-	raw := `{"v":1,"buys":[{"id":"crumb-tattoo","price":1,"equipped":true},{"id":"cozy-apron","price":2,"equipped":true},{"id":"cargo-pants","price":5,"equipped":true},{"id":"spatula","price":1,"equipped":true}],"treats":{"frosting-refill":1798491529511},"treat_spends":1,"avatar":{"style":"voxel-art","seed":"53536bc3","character":"cool-ramen","profile_config":{"skin":"#f1c27d","hair":"#3b2414","bg":"#fffaf3"},"equipped_items":{"hair":"","neck_tattoo":"crumb-tattoo","clothing":"","held_prop_left":"spatula","bottoms":""},"stage":"none"}}`
+	raw := `{"v":1,"buys":[{"id":"ball-cap","price":2,"equipped":true},{"id":"cozy-apron","price":2,"equipped":true},{"id":"cargo-pants","price":5,"equipped":true},{"id":"coffee_mediumroast","price":3,"equipped":true}],"treats":{"frosting-refill":1798491529511},"treat_spends":1,"avatar":{"style":"voxel-art","seed":"53536bc3","character":"cool-ramen","profile_config":{"skin":"#f1c27d","hair":"#3b2414","bg":"#fffaf3"},"equipped_items":{"hair":"ball-cap","neck_tattoo":"","clothing":"","held_prop":"coffee_mediumroast","bottoms":""},"stage":"none"}}`
 	if err := os.WriteFile(filepath.Join(home, "gear.json"), []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -357,11 +357,11 @@ func TestLegacyGearMigrationAndPerBotIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !defSt.Owned["crumb-tattoo"] || !defSt.Owned["spatula"] || !defSt.Equipped["spatula"] {
+	if !defSt.Owned["ball-cap"] || !defSt.Owned["coffee_mediumroast"] || !defSt.Equipped["coffee_mediumroast"] {
 		t.Fatalf("default bot lost V1 gear: %+v", defSt)
 	}
-	if defSt.Spent != 3 {
-		t.Fatalf("default Spent = %d, want 3 (retired items excluded)", defSt.Spent)
+	if defSt.Spent != 6 {
+		t.Fatalf("default Spent = %d, want 6 (retired items excluded)", defSt.Spent)
 	}
 	if defSt.RefundedRetiredSlices != 7 {
 		t.Fatalf("RefundedRetiredSlices = %d, want 7", defSt.RefundedRetiredSlices)
@@ -383,23 +383,23 @@ func TestLegacyGearMigrationAndPerBotIsolation(t *testing.T) {
 		t.Fatalf("llmcake 7-slice room with 3 slices: got %v, want ErrInsufficient", err)
 	}
 
-	botSt, err = ApplyForBot(context.Background(), home, "llmcake", "ball-cap", true, 4)
+	botSt, err = ApplyForBot(context.Background(), home, "llmcake", "round-glasses", true, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !botSt.Owned["ball-cap"] || !botSt.Equipped["ball-cap"] || botSt.Spent != 2 {
-		t.Fatalf("llmcake ball-cap: %+v", botSt)
+	if !botSt.Owned["round-glasses"] || !botSt.Equipped["round-glasses"] || botSt.Spent != 2 {
+		t.Fatalf("llmcake round-glasses: %+v", botSt)
 	}
 
-	botSt, err = ApplyForBot(context.Background(), home, "llmcake", "round-glasses", false, 4)
+	botSt, err = ApplyForBot(context.Background(), home, "llmcake", "sleep-mask", false, 4)
 	if err != nil {
 		t.Fatalf("buy-without-equip failed: %v", err)
 	}
-	if !botSt.Owned["round-glasses"] || botSt.Equipped["round-glasses"] {
-		t.Fatalf("round-glasses should be owned and unequipped: %+v", botSt)
+	if !botSt.Owned["sleep-mask"] || botSt.Equipped["sleep-mask"] {
+		t.Fatalf("sleep-mask should be owned and unequipped: %+v", botSt)
 	}
-	if !botSt.Equipped["ball-cap"] {
-		t.Fatalf("ball-cap should remain equipped after buy-without-equip: %+v", botSt)
+	if !botSt.Equipped["round-glasses"] {
+		t.Fatalf("round-glasses should remain equipped after buy-without-equip: %+v", botSt)
 	}
 	if botSt.Spent != 4 {
 		t.Fatalf("llmcake Spent = %d, want 4", botSt.Spent)
@@ -409,7 +409,7 @@ func TestLegacyGearMigrationAndPerBotIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if defAfter.Owned["ball-cap"] || !defAfter.Equipped["spatula"] || defAfter.Spent != 3 {
+	if defAfter.Owned["round-glasses"] || !defAfter.Equipped["coffee_mediumroast"] || defAfter.Spent != 6 {
 		t.Fatalf("default bot mutated by llmcake purchase: %+v", defAfter)
 	}
 	if ResolveAvatarForBot(home, DefaultBotID, defAfter).Character != "cool-ramen" {
@@ -418,12 +418,11 @@ func TestLegacyGearMigrationAndPerBotIsolation(t *testing.T) {
 }
 
 func TestStarterShelfAndGentlerFurniturePricing(t *testing.T) {
-	starters := 0
 	minFurn := 1 << 30
 	maxFurn := 0
 	for _, it := range Catalog() {
-		if it.Price == 1 && it.MinRank == 1 {
-			starters++
+		if it.ID == "crumb-tattoo" || it.ID == "spatula" {
+			t.Fatalf("retired item still listed: %s", it.ID)
 		}
 		if it.Category == "furniture" {
 			if it.Price < minFurn {
@@ -433,9 +432,6 @@ func TestStarterShelfAndGentlerFurniturePricing(t *testing.T) {
 				maxFurn = it.Price
 			}
 		}
-	}
-	if starters < 2 {
-		t.Fatalf("starter shelf has only %d 1-slice items, want >= 2", starters)
 	}
 	if minFurn < 20 || maxFurn > 38 {
 		t.Fatalf("furniture pricing range [%d, %d] should stay within this branch's 20-38 slice shelf", minFurn, maxFurn)
