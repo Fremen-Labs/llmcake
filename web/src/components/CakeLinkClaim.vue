@@ -254,3 +254,14 @@ watch(() => props.paramD, runClaim)
     </div>
   </main>
 </template>
+
+<style scoped>
+@media (max-width: 600px) {
+  .cake-link-awarded .cake-link-actions {
+    flex-direction: column;
+  }
+  .cake-link-awarded .cake-link-actions > button {
+    width: 100%;
+  }
+}
+</style>
