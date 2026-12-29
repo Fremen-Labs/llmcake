@@ -34,6 +34,7 @@ import {
   postWishlist,
 } from './adapters/api.js'
 import { overlaysFromManifest } from './assets/gear/catalog.js'
+import { presentCombos, readActiveCombo, readAuraOn, writeActiveCombo, writeAuraOn } from './domain/combos.js'
 import { furnitureFitsRoom, previewFurniture, previewRoom, previewStageSrc, stageAvatarStyle } from './domain/rooms.js'
 import { stageFocus } from './domain/stageView.js'
 import { unverifiedCount } from './domain/claims.js'
@@ -163,6 +164,10 @@ const avatarStage = ref('none')
 const avatarFurniture = ref([])
 const avatarLayouts = ref({})
 const gearItems = ref([])
+const gearCombos = ref([])
+const highlightSetId = ref('')
+const activeSetId = ref('')
+const setAuraOn = ref(true)
 const gearManifest = ref([])
 const treats = ref([])
 const nowMs = ref(Date.now())
@@ -245,6 +250,37 @@ const activeTreatIds = computed(() =>
     .map((tr) => tr.id),
 )
 
+const ownedIds = computed(() => gearItems.value.filter((item) => item.owned).map((item) => item.id))
+const equippedIds = computed(() => gearItems.value.filter((item) => item.equipped).map((item) => item.id))
+const setLook = computed(() => presentCombos(
+  gearCombos.value,
+  ownedIds.value,
+  equippedIds.value,
+  avatarStage.value,
+  activeSetId.value,
+  setAuraOn.value,
+  gearSlotById.value,
+))
+
+function toggleSetAura() {
+  if (!setLook.value.badge) return
+  setAuraOn.value = !setAuraOn.value
+  writeAuraOn(activeBotId.value, setAuraOn.value)
+}
+
+function selectSet(id) {
+  activeSetId.value = id
+  writeActiveCombo(activeBotId.value, id)
+  setAuraOn.value = true
+  writeAuraOn(activeBotId.value, true)
+}
+
+async function huntSet(row) {
+  highlightSetId.value = row && row.id ? row.id : ''
+  const missing = row && Array.isArray(row.missing) ? row.missing[0] : ''
+  if (missing) await onPinWishlist(missing)
+}
+
 const wishlistTarget = computed(() => {
   const unowned = gearItems.value.filter((item) => !item.owned)
   if (unowned.length === 0) return null
@@ -302,8 +338,11 @@ async function loadEconomy() {
     if (!alive || gen !== economyGen || bot !== activeBotId.value) return
     balanceInfo.value = bal
     gearItems.value = gear.items
+    gearCombos.value = Array.isArray(gear.combos) ? gear.combos : []
     wishlistId.value = gear.wishlistId
     treats.value = gear.treats
+    activeSetId.value = readActiveCombo(bot)
+    setAuraOn.value = readAuraOn(bot)
     refundedRetiredSlices.value = typeof gear.refundedRetiredSlices === 'number'
       ? gear.refundedRetiredSlices
       : (typeof bal.refunded_retired_slices === 'number' ? bal.refunded_retired_slices : 0)
@@ -990,6 +1029,24 @@ onUnmounted(() => {
           </button>
           <span class="pill pill-rank">
             Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+            <template v-if="setLook.badge"> · {{ setLook.badge }}</template>
+          </span>
+          <button
+            v-if="setLook.badge"
+            class="set-badge-pill"
+            data-testid="set-badge-pill"
+            type="button"
+            :aria-pressed="setAuraOn ? 'true' : 'false'"
+            @click="toggleSetAura"
+          >
+            {{ setLook.badge }}
+          </button>
+          <span
+            v-if="setLook.roomVibe"
+            class="set-vibe-pill"
+            data-testid="set-vibe-pill"
+          >
+            {{ setLook.roomVibe }}
           </span>
           <span class="pill pill-wallet">
             {{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}
@@ -1070,6 +1127,22 @@ onUnmounted(() => {
         <div class="hero-preview-hud">
           <span class="hero-preview-chip rank">
             Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+            <template v-if="setLook.badge"> · {{ setLook.badge }}</template>
+          </span>
+          <button
+            v-if="setLook.badge"
+            class="set-badge-pill"
+            data-testid="hero-set-badge"
+            type="button"
+            @click="toggleSetAura"
+          >
+            {{ setLook.badge }}
+          </button>
+          <span
+            v-if="setLook.roomVibe"
+            class="set-vibe-pill"
+          >
+            {{ setLook.roomVibe }}
           </span>
           <span class="hero-preview-chip">
             {{ balanceInfo.balance }} slices
@@ -1111,6 +1184,9 @@ onUnmounted(() => {
               :equipped-ids="displayEquippedIds"
               :gear-items="displayGearItems"
               :treat-ids="activeTreatIds"
+              :set-aura="setLook.activeAura"
+              :set-fx="setLook.activeFx"
+              :room-vibe="Boolean(setLook.roomVibe)"
             />
           </StageViewport>
         </div>
@@ -1319,6 +1395,9 @@ onUnmounted(() => {
             :equipped-ids="displayEquippedIds"
             :gear-items="displayGearItems"
             :treat-ids="activeTreatIds"
+            :set-aura="setLook.activeAura"
+            :set-fx="setLook.activeFx"
+            :room-vibe="Boolean(setLook.roomVibe)"
           />
         </StageViewport>
       </div>
@@ -1514,9 +1593,16 @@ onUnmounted(() => {
         :busy-id="gearBusyId"
         :items="gearItems"
         :wishlist-id="wishlistId"
+        :sets="gearCombos"
+        :equipped-ids="equippedIds"
+        :room="avatarStage"
+        :owned-ids="ownedIds"
+        :highlight-set-id="highlightSetId"
         @action="onGearAction"
         @pin="onPinWishlist"
         @preview="onPreviewItem"
+        @hunt-set="huntSet"
+        @select-set="selectSet"
       />
 
       <section

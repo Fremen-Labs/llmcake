@@ -31,6 +31,18 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  setAura: {
+    type: String,
+    default: '',
+  },
+  setFx: {
+    type: String,
+    default: '',
+  },
+  roomVibe: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const worn = computed(() =>
@@ -51,6 +63,18 @@ const showFx = computed(() => props.clip === 'celebrate' || props.clip === 'vict
 </script>
 
 <template>
+  <div
+    v-if="setAura"
+    class="gear-layer set-layer-aura"
+    :data-aura="setAura"
+    aria-hidden="true"
+  >
+    <div
+      class="set-aura"
+      :class="`set-aura-${setAura}`"
+      :data-aura="setAura"
+    />
+  </div>
   <div
     class="gear-layer gear-layer-aura"
     aria-hidden="true"
@@ -123,5 +147,27 @@ const showFx = computed(() => props.clip === 'celebrate' || props.clip === 'vict
     <span class="gear-spark gear-spark-a" />
     <span class="gear-spark gear-spark-b" />
     <span class="gear-spark gear-spark-c" />
+  </div>
+  <div
+    v-if="setFx || roomVibe"
+    class="gear-layer set-layer-fx"
+    :data-fx="setFx || 'room_vibe'"
+    aria-hidden="true"
+  >
+    <span
+      class="set-fx-pixel set-fx-a"
+      :data-fx="setFx || 'room_vibe'"
+      :class="setFx ? `set-fx-${setFx}` : 'set-fx-room'"
+    />
+    <span
+      class="set-fx-pixel set-fx-b"
+      :data-fx="setFx || 'room_vibe'"
+      :class="setFx ? `set-fx-${setFx}` : 'set-fx-room'"
+    />
+    <span
+      class="set-fx-pixel set-fx-c"
+      :data-fx="setFx || 'room_vibe'"
+      :class="setFx ? `set-fx-${setFx}` : 'set-fx-room'"
+    />
   </div>
 </template>
