@@ -446,6 +446,28 @@ function onGlobalKeyDown(e) {
 
 watch(selectedAvatar, () => drawAvatarPreview(), { flush: 'post' })
 
+const resetClock = ref(Date.now())
+let resetClockTimer = null
+let lastResetRefresh = ''
+
+const nextResetLabel = computed(() => {
+  const at = Date.parse(dailyData.value?.next_reset_at || '')
+  if (!Number.isFinite(at)) return ''
+  const totalMinutes = Math.max(0, Math.ceil((at - resetClock.value) / 60000))
+  return 'Next reset in ' + Math.floor(totalMinutes / 60) + 'h ' + (totalMinutes % 60) + 'm'
+})
+
+onMounted(() => {
+  resetClockTimer = globalThis.setInterval(() => {
+    resetClock.value = Date.now()
+    const reset = dailyData.value?.next_reset_at
+    if (reset && Date.parse(reset) <= resetClock.value && lastResetRefresh !== reset) {
+      lastResetRefresh = reset
+      loadV6Panels()
+    }
+  }, 15000)
+})
+
 onMounted(async () => {
   await Promise.all([loadCatalog(), loadV6Panels()])
   drawAvatarPreview()
@@ -453,6 +475,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  if (resetClockTimer !== null) globalThis.clearInterval(resetClockTimer)
   globalThis.window.removeEventListener('keydown', onGlobalKeyDown)
   chiptune.stopTrack()
   clearExpandConfirm()
@@ -814,10 +837,20 @@ onUnmounted(() => {
           <div class="card-head">
             <div>
               <p class="eyebrow">
-                Daily Seeded Challenge · {{ dailyData?.date_utc || 'TODAY UTC' }}
+                Daily Seeded Challenge · {{ dailyData?.date_utc || 'TODAY' }}
               </p>
               <p class="card-sub">
                 Everyone plays the exact same procedural dungeon &amp; outbreak today. 1st run is Official Ranked; retries are Practice.
+              </p>
+              <p
+                v-if="nextResetLabel"
+                class="daily-reset"
+              >
+                <span
+                  class="badge-cyan daily-reset-badge"
+                  data-testid="daily-reset"
+                  :title="'Resets at midnight (' + (dailyData.reset_tz || 'UTC') + ')'"
+                >{{ nextResetLabel }}</span>
               </p>
             </div>
             <span class="badge-gold">👑 DAILY CROWN</span>
@@ -1421,6 +1454,19 @@ onUnmounted(() => {
 .v6-seed-input { flex: 1; min-width: 0; font-family: monospace; text-transform: uppercase; }
 .v6-mini-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .v6-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,0.04); font-size: 0.84rem; font-family: monospace; }
+.daily-reset { margin: 8px 0 0; }
+.daily-reset-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .badge-cyan { padding: 3px 8px; border-radius: 999px; background: rgba(56,189,248,0.16); color: #0c4a6e; font-size: 0.78rem; font-weight: 700; }
 @media (prefers-color-scheme: dark) {
   .badge-cyan { color: #7dd3fc; }

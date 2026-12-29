@@ -39,15 +39,15 @@ The server binds loopback unless `LLMCAKE_BIND` names an exact opt-in host. Requ
 | `GET /v1/cartridges` | Cartridge Arcade catalog: unlock progress, slices earned, wallet balance, expansions, and avatar presets. Hidden cartridges appear only with `?include_hidden=true`. |
 | `POST /v1/cartridges/{id}/unlock` | Unlock a cartridge once lifetime slices reach its threshold (Sugar Crypt 5, Crumb Zero 10). Spends nothing. 402 `insufficient-slices` if too early. |
 | `POST /v1/cartridges/{id}/expand` | Body `{"upgrade":"<track>"}`. Spend wallet slices on the next tier of an expansion track (3, then 6, then 10). 402 `insufficient-slices` if the wallet is short. |
-| `POST /v1/cartridges/{id}/sessions` | Start a session. Optional `player_name`, `avatar_id`, `bot_id`, `seed_code` (`CRYPT-XXXX-XXXX` / `CRUMB-XXXX-XXXX`), `daily`, and for Sugar Crypt `difficulty` (`casual`, `standard`, `nightmare`, `burnt_batch`) or `hardcore`. 403 `cartridge-locked` if locked. |
-| `GET /v1/cartridges/{id}/sessions/{sessionId}` | Current session state. |
-| `POST /v1/cartridges/{id}/sessions/{sessionId}/actions` | One turn or command: `{"type":"move","dir":"e"}` in Sugar Crypt, `{"command":"look"}` in Crumb Zero. |
+| `POST /v1/cartridges/{id}/sessions` | Start a session. Optional `player_name`, `avatar_id`, `bot_id`, `seed_code` (`CRYPT-XXXX-XXXX` / `CRUMB-XXXX-XXXX`), `daily`, and for Sugar Crypt `difficulty` (`casual`, `standard`, `nightmare`, `burnt_batch`) or `hardcore`. 403 `cartridge-locked` if locked. Optional `tz` (query parameter or JSON field): IANA timezone such as `America/New_York`; the daily seed and attempt tracking use that local date. Missing or invalid values fall back to UTC. Responses include `next_reset_at` (RFC3339) and `reset_tz`. |
+| `GET /v1/cartridges/{id}/sessions/{sessionId}` | Current session state. Sugar Crypt tiles and entities that are neither explored nor visible are hidden by fog of war. Accepts optional `tz` and returns `next_reset_at` and `reset_tz`. |
+| `POST /v1/cartridges/{id}/sessions/{sessionId}/actions` | One turn or command: `{"type":"move","dir":"e"}` in Sugar Crypt, `{"command":"look"}` in Crumb Zero. Crumb Zero `look` is free, and better weapons are equipped automatically. Accepts optional `tz` (query parameter or JSON field) and returns `next_reset_at` and `reset_tz`. |
 | `GET /v1/cartridges/{id}/leaderboard` | Top scores for a cartridge. |
 | `GET /v1/cartridges/awards` | The 27-award Arcade Trophy Case with progress and lifetime stats. |
-| `GET /v1/cartridges/daily` | Today's UTC Daily Seeded Challenge codes and ranked daily leaderboards for both cartridges. |
+| `GET /v1/cartridges/daily` | Today's Daily Seeded Challenge codes in the player's local timezone and ranked daily leaderboards for both cartridges. Optional query parameter `tz`: IANA timezone such as `America/New_York`. Missing or invalid values fall back to UTC. Response includes `next_reset_at` (RFC3339) and `reset_tz`. |
 | `GET /v1/cartridges/dungeon-crawler/notes` | Sugar Crypt floor notes (`?floor=N`). |
 | `POST /v1/cartridges/dungeon-crawler/notes` | Etch a sanitized Dark Souls-style floor note. |
-| `POST /v1/cartridges/dungeon-crawler/auto-delve` | Run the server-side Auto-Delve bot and return a Spectator Replay. Optional `daily`, `hardcore`, `difficulty`, `max_turns` (default 96). |
+| `POST /v1/cartridges/dungeon-crawler/auto-delve` | Run the server-side Auto-Delve bot and return a Spectator Replay. Optional `daily`, `hardcore`, `difficulty`, `max_turns` (default 96). Optional `tz` (query parameter or JSON field) selects the local date for daily runs; defaults to UTC. |
 | `GET /v1/bots` | Multi-Bot Bakery Leaderboard: per-bot slices, trophies, milestones, and best scores. |
 | `GET /v1/milestones` | Verified engineering milestones (Release Cakes and Bug-Squash Tarts). |
 | `POST /v1/milestones` | Record a `release_cake` or `bug_squash_tart` milestone. 409 `duplicate-milestone` for repeats; 429 `daily-cap` after 6 per UTC day. |
