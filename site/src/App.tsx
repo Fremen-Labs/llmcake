@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AvatarLibrary } from "@/components/AvatarLibrary";
 import { DocsApiSection } from "@/components/DocsApiSection";
 import { EconomySection } from "@/components/EconomySection";
@@ -8,10 +9,12 @@ import { HeroSection } from "@/components/HeroSection";
 import { ShopSection } from "@/components/ShopSection";
 import { Toast } from "@/components/Toast";
 import { CakeProvider, useCake } from "@/context/CakeContext";
-import { bakeryPath } from "@/lib/utils";
+import { bakeryPath, siteBase } from "@/lib/utils";
 
 function isLibraryPath() {
-  return window.location.pathname.replace(/\/$/, "") === "/avatars";
+  const path = window.location.pathname.replace(/\/$/, "");
+  const base = siteBase.replace(/\/$/, "");
+  return path === "/avatars" || path === `${base}/avatars` || window.location.hash.startsWith("#/avatars");
 }
 
 function ApiNotice() {
@@ -25,6 +28,12 @@ function ApiNotice() {
 }
 
 export default function App() {
+  const [, setHashTick] = useState(0);
+  useEffect(() => {
+    const onHash = () => setHashTick((n) => n + 1);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   if (typeof window !== 'undefined' && (window.location.hash.startsWith('#/claim') || window.location.hash.startsWith('#/setup') || window.location.hash.startsWith('#/onboarding'))) {
     window.location.replace(bakeryPath + window.location.hash);
     return null;

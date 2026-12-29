@@ -7,6 +7,7 @@ import { StageViewport } from "@/components/StageViewport";
 import { ThemedSelect } from "@/components/ThemedSelect";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
+import { avatarLibraryPath, bakeryPath, isStaticSite } from "@/lib/utils";
 import { equippedFurniture, furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
 import { stageFocus } from "@/domain/stageView";
 
@@ -245,14 +246,14 @@ export function AgentPreview() {
           <a
             className="mt-3 inline-block text-sm font-bold underline"
             data-testid="avatar-library-link"
-            href="/avatars"
+            href={avatarLibraryPath}
           >
             Browse avatar library
           </a>
           <a
             className="mt-2 block text-sm font-bold underline"
             data-testid="live-avatar-link"
-            href="/app/avatar"
+            href={isStaticSite ? bakeryPath : "/app/avatar"}
           >
             Open live avatar
           </a>

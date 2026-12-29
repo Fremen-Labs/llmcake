@@ -82,15 +82,8 @@ type evalResponse struct {
 	Claim         *claimWire `json:"claim,omitempty"`
 }
 
-type cakeWire struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Origin      string `json:"origin"`
-}
-
 type catalogResponse struct {
-	Cakes  []cakeWire `json:"cakes"`
+	Cakes  []catalog.Cake `json:"cakes"`
 	SHA256 string     `json:"sha256"`
 }
 
@@ -201,17 +194,12 @@ func evaluateJSON(text, botID, botName, historyJSON string, nowMs int64, install
 func catalogJSON() string {
 	deps, err := loadDeps()
 	if err != nil {
-		return encodeResponse(catalogResponse{Cakes: []cakeWire{}})
+		return encodeResponse(catalogResponse{Cakes: []catalog.Cake{}})
 	}
-	cakes := make([]cakeWire, len(deps.cat.Cakes))
-	for i, c := range deps.cat.Cakes {
-		cakes[i] = cakeWire{
-			ID:          c.ID,
-			Name:        c.Name,
-			Description: c.Description,
-			Origin:      c.Origin,
-		}
-	}
+	// Ship the full cake record (base, region, colors, source, ...) so the
+	// public gallery's base/region filters and card labels work like /v1/cakes.
+	cakes := make([]catalog.Cake, len(deps.cat.Cakes))
+	copy(cakes, deps.cat.Cakes)
 	return encodeResponse(catalogResponse{
 		Cakes:  cakes,
 		SHA256: deps.cat.SHA256,

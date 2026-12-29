@@ -14,7 +14,7 @@ import { generateQrSvg } from '../utils/qr.js'
 
 const emit = defineEmits(['synced'])
 
-const localStatus = ref('probing') // 'probing' | 'found' | 'blocked' | 'unreachable' | 'local-app'
+const localStatus = ref('idle') // 'idle' | 'probing' | 'found' | 'blocked' | 'unreachable' | 'local-app'
 const autoSync = ref(getAutoSyncEnabled())
 const syncing = ref(false)
 const syncSummary = ref('')
@@ -175,6 +175,13 @@ async function onImportCode() {
 }
 
 onMounted(() => {
+  // Only contact localhost when the visitor opted in to auto-sync. Otherwise the
+  // probe would log a CORS/connection error for everyone without a local bakery.
+  // Anyone else can press "Check for Local Bakery" to start the live bridge.
+  if (isStaticMode && !autoSync.value) {
+    localStatus.value = 'idle'
+    return
+  }
   checkLocalBridge(true)
 })
 </script>
@@ -282,9 +289,10 @@ onMounted(() => {
         v-if="isStaticMode && localStatus !== 'found'"
         class="arcade-btn btn-sm btn-muted"
         type="button"
+        data-testid="check-local-bridge-btn"
         @click="checkLocalBridge(false)"
       >
-        Retry Local Bridge
+        {{ localStatus === 'idle' ? 'Check for Local Bakery' : 'Retry Local Bridge' }}
       </button>
     </div>
 

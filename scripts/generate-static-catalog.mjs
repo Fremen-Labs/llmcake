@@ -18,6 +18,14 @@ for (const f of readdirSync('data/svg')) {
 }
 
 // 2. Copy avatar portraits (*.png directly under data/avatars/)
+const avatarMeta = new Map()
+try {
+  for (const c of JSON.parse(readFileSync('data/avatars/manifest.json', 'utf8')).characters || []) {
+    avatarMeta.set(c.id, c)
+  }
+} catch {
+  // Portraits still ship without bounds metadata.
+}
 const characters = []
 for (const f of readdirSync('data/avatars').sort()) {
   if (!f.endsWith('.png')) continue
@@ -28,10 +36,17 @@ for (const f of readdirSync('data/avatars').sort()) {
     .filter(Boolean)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ')
+  const meta = avatarMeta.get(id) || {}
   characters.push({
     id,
     name: label,
+    display_name: meta.display_name || label,
     portrait_url: `./static-assets/avatars/${f}`,
+    // Animations are intentionally omitted: sprite strips are not shipped
+    // statically, so clients draw the portrait still instead.
+    ...(meta.anchor_offsets ? { anchor_offsets: meta.anchor_offsets } : {}),
+    ...(meta.bounds ? { bounds: meta.bounds } : {}),
+    ...(meta.bounds_source ? { bounds_source: meta.bounds_source } : {}),
   })
 }
 

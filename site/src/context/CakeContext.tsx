@@ -81,7 +81,7 @@ const CakeContext = createContext<CakeContextValue | null>(null);
 function claimsToFeed(claims: Claim[]): FeedEntry[] {
   return claims.map((claim) => ({
     id: claim.id,
-    agent: "You",
+    agent: claim.bot_name ? claim.bot_name : "You",
     action: `got ${claim.cake_name}`,
     reward: claim.size_label,
   }));
