@@ -99,6 +99,47 @@ func TestAvatarPortraitsEmbedded(t *testing.T) {
 	}
 }
 
+func TestAvatarAliasesResolveLegacyVoxelIDs(t *testing.T) {
+	aliases, err := AvatarAliases()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(aliases) != 31 {
+		t.Fatalf("alias count %d", len(aliases))
+	}
+	chars, err := AvatarCharacters()
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]bool{}
+	for _, c := range chars {
+		known[c.ID] = true
+		if len(c.ID) >= 6 && c.ID[len(c.ID)-6:] == "-voxel" {
+			t.Fatalf("manifest still uses legacy id %q", c.ID)
+		}
+	}
+	for old, next := range aliases {
+		if CanonicalAvatarID(old) != next {
+			t.Fatalf("%s -> %s, got %s", old, next, CanonicalAvatarID(old))
+		}
+		if !known[next] {
+			t.Fatalf("alias %s points at missing id %s", old, next)
+		}
+		if known[old] {
+			t.Fatalf("legacy id %s is still a manifest id", old)
+		}
+		if len(AvatarPortrait(old)) < 8 {
+			t.Fatalf("legacy portrait %s missing", old)
+		}
+		if len(AvatarSprite(old, "idle")) < 8 {
+			t.Fatalf("legacy sprite %s missing", old)
+		}
+	}
+	if CanonicalAvatarID("witch") != "witch" {
+		t.Fatal("canonical id should stay put")
+	}
+}
+
 func pngSize(b []byte) (int, int) {
 	w := int(b[16])<<24 | int(b[17])<<16 | int(b[18])<<8 | int(b[19])
 	h := int(b[20])<<24 | int(b[21])<<16 | int(b[22])<<8 | int(b[23])
