@@ -151,6 +151,16 @@ func loadGear() {
 		gearItems = items
 		gearBySKU = bySKU
 		gearByFile = byFile
+		for old, next := range GearAliases() {
+			if _, ok := bySKU[next]; !ok {
+				gearErr = fmt.Errorf("data: gear alias %q -> missing %q", old, next)
+				return
+			}
+			if _, ok := bySKU[old]; ok {
+				gearErr = fmt.Errorf("data: gear alias %q is still a catalog sku", old)
+				return
+			}
+		}
 	})
 }
 
@@ -300,6 +310,7 @@ func GearLookup(sku string) (GearPublic, bool) {
 	if gearErr != nil || sku == "" {
 		return GearPublic{}, false
 	}
+	sku = CanonicalGearID(sku)
 	it, ok := gearBySKU[sku]
 	if !ok {
 		return GearPublic{}, false
