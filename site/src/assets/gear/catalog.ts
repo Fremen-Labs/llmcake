@@ -779,6 +779,77 @@ function findEyes(data: Uint8ClampedArray, w: number, h: number, full: Box, bh: 
   return upper.length ? eyeBox(upper[0]) : null;
 }
 
+// Tall narrow blades (cool-sword) have dark hilt marks that read as eyes.
+// A face on that sprite sits on the upper blade, so drop a low hit and use the blade face.
+function keepFaceEyes(
+  data: Uint8ClampedArray,
+  w: number,
+  full: Box,
+  bh: number,
+  eyes: { minx: number; maxx: number; miny: number; maxy: number } | null,
+) {
+  if (!eyes) return null;
+  let upperMax = 0;
+  const yEnd = Math.min(full.maxy, full.miny + Math.round(bh * 0.34));
+  for (let y = full.miny; y <= yEnd; y += 1) upperMax = Math.max(upperMax, rowWidth(data, w, y));
+  const cy = (eyes.miny + eyes.maxy + 1) / 2;
+  if (upperMax > 0 && upperMax <= 22 && cy > full.miny + bh * 0.30) return null;
+  return eyes;
+}
+
+function hatCrownFit(
+  data: Uint8ClampedArray,
+  w: number,
+  full: Box,
+  bh: number,
+  eyes: { minx: number; maxx: number; miny: number; maxy: number } | null,
+  fallbackW: number,
+  fallbackCX: number,
+) {
+  const eyeY = eyes
+    ? Math.round((eyes.miny + eyes.maxy + 1) / 2)
+    : full.miny + Math.round(bh * 0.22);
+  const limit = Math.max(full.miny + 2, Math.min(full.maxy - 1, eyeY - 3));
+  const topW = rowWidth(data, w, full.miny);
+  let nearPeak = topW;
+  const look = Math.min(limit, full.miny + 4);
+  for (let y = full.miny; y <= look; y += 1) nearPeak = Math.max(nearPeak, rowWidth(data, w, y));
+  const thinTip = topW > 0 && topW <= 9;
+  const suddenCrown = topW > 0 && topW < 28 && nearPeak >= 40 && nearPeak >= topW * 2.2;
+  if (!thinTip && !suddenCrown) return null;
+  // Seat just under a tip or star. Do not walk down to the widest row above the eyes:
+  // a triangle or fruit slice keeps widening through the face.
+  const localEnd = Math.min(limit, full.miny + Math.max(14, Math.round(bh * 0.10)));
+  let localHead = topW;
+  for (let y = full.miny; y <= localEnd; y += 1) localHead = Math.max(localHead, rowWidth(data, w, y));
+  const need = thinTip
+    ? Math.max(12, Math.round(localHead * 0.70))
+    : Math.max(topW + 3, Math.round(nearPeak * 0.72));
+  let seat = full.miny;
+  while (seat < limit && rowWidth(data, w, seat) < need) seat += 1;
+  // Keep the brim above the lenses so a hat and glasses still stack.
+  if (eyes) seat = Math.min(seat, Math.max(full.miny, eyeY - 16));
+  const bandBot = Math.min(limit, seat + Math.max(5, Math.round(bh * 0.05)));
+  const widths: number[] = [];
+  const cxs: number[] = [];
+  for (let y = seat; y <= bandBot; y += 1) {
+    const span = rowSpanAt(data, w, y);
+    if (!span) continue;
+    widths.push(span.w);
+    cxs.push(span.cx);
+  }
+  const crownW = widths.length ? medianNum(widths) : fallbackW;
+  const hatW = Math.min(64, Math.max(24, Math.round(crownW * 1.38)));
+  const hatH = Math.max(15, Math.round(hatW * 1.04 / 1.62));
+  const cx = cxs.length ? medianNum(cxs) : fallbackCX;
+  return {
+    top: pct(seat - Math.round(hatH * 0.62)),
+    left: pct(cx),
+    width: pct(hatW),
+    height: pct(hatH),
+  };
+}
+
 function faceAtEyes(data: Uint8ClampedArray, w: number, full: Box, eyes: { minx: number; maxx: number; miny: number; maxy: number }) {
   const cy = Math.round((eyes.miny + eyes.maxy + 1) / 2);
   const widths: number[] = [];
@@ -828,7 +899,7 @@ export function eyewearAnchorFromImageData(data: Uint8ClampedArray, w: number, h
   const bh = full.maxy - full.miny + 1;
   const face = findFaceBox(data, w, h, full);
   if (!face) return null;
-  const eyes = findEyes(data, w, h, full, bh);
+  const eyes = keepFaceEyes(data, w, full, bh, findEyes(data, w, h, full, bh));
   const eyeFace = eyes ? faceAtEyes(data, w, full, eyes) : null;
   const fullW = full.maxx - full.minx + 1;
   const fitted = eyeFace && face && eyeFace.w > face.w * 1.25 && face.w < fullW * 0.55
@@ -895,17 +966,18 @@ export function fitFromImageData(data: Uint8ClampedArray, w: number, h: number):
   const hatH = Math.max(15, Math.round(hatW * 1.04 / 1.62));
   const phonesH = Math.max(10, Math.round(Math.max(headW * 0.46, headH * 0.36)));
   const face = findFaceBox(data, w, h, full);
-  const eyes = findEyes(data, w, h, full, bh);
+  const eyes = keepFaceEyes(data, w, full, bh, findEyes(data, w, h, full, bh));
   const eyeFace = eyes ? faceAtEyes(data, w, full, eyes) : null;
   const fullW = full.maxx - full.minx + 1;
   const fitted = eyeFace && face && eyeFace.w > face.w * 1.25 && face.w < fullW * 0.55
     ? eyeFace
     : (face || eyeFace);
   const glasses = fitted ? glassesFitFromFace(fitted, eyes) : undefined;
+  const crown = hatCrownFit(data, w, full, bh, eyes, headW, boxCX(head));
   return {
     ...bounds,
     glasses,
-    head: {
+    head: crown || {
       top: pct(full.miny - Math.round(hatH * 0.80)),
       left: pct(boxCX(head)),
       width: pct(hatW),
@@ -1244,11 +1316,20 @@ function garmentBoxStyle(sku: string, fitted: SlotFit) {
   if (!content || !fitted.height || !fitted.top) return null;
   const boxW = pctNum(fitted.width);
   const boxH = pctNum(fitted.height);
-  if (GLASS_SKUS[sku]) {
+  if (GLASS_SKUS[sku] || HEAD_SKUS[sku]) {
     const targetPx = (boxW / 100) * FRAME;
     const scale = Math.max(1, Math.round(targetPx / content.w));
     const imgW = pxToPct(GARMENT_CANVAS * scale);
     const imgH = pxToPct(GARMENT_CANVAS * scale);
+    if (HEAD_SKUS[sku]) {
+      const contentBottom = content.y + content.h;
+      const fittedBottom = pctNum(fitted.top) + boxH;
+      return {
+        top: `${fittedBottom - (contentBottom / GARMENT_CANVAS) * imgH}%`,
+        width: `${imgW}%`,
+        height: `${imgH}%`,
+      };
+    }
     const contentCY = content.y + content.h / 2;
     const fittedCY = pctNum(fitted.top) + boxH / 2;
     return {
