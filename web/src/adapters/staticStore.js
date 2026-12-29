@@ -1,6 +1,7 @@
 // Browser-local llmcake ledger powered by Go WebAssembly + localStorage.
 import { decodeCakeLinkPayload, hashLinkPayload } from './cakeLinks.js'
 import { evaluatePraise, getWasmCatalog } from './wasm.js'
+import { getOwnerKeysMap, importOwnerKeysMap } from './registry.js'
 
 const STORAGE_KEY = 'llmcake.publicLedger.v1'
 const SLICES_PER_CAKE = 7
@@ -439,7 +440,9 @@ export async function staticPostBotShoutout(payload) {
 
 export function exportLedgerCode() {
   const ledger = loadLedger()
-  const json = JSON.stringify(ledger)
+  const ownerKeys = getOwnerKeysMap()
+  const payload = Object.keys(ownerKeys).length ? { ...ledger, owner_keys: ownerKeys } : ledger
+  const json = JSON.stringify(payload)
   const bytes = new globalThis.TextEncoder().encode(json)
   let bin = ''
   for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i])
@@ -465,6 +468,9 @@ export function importLedgerCode(code, { replace = false } = {}) {
   }
   if (!imported || typeof imported !== 'object' || !Array.isArray(imported.claims)) {
     return { ok: false, error: 'Ledger code does not contain a valid claims list.' }
+  }
+  if (imported.owner_keys && typeof imported.owner_keys === 'object') {
+    importOwnerKeysMap(imported.owner_keys)
   }
 
   if (replace) {

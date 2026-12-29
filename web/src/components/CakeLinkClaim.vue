@@ -3,7 +3,9 @@ import { isStaticMode } from '../adapters/mode.js'
 import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { shareSliceCard } from '../utils/shareCard.js'
 import { onMounted, ref, watch } from 'vue'
-import { claimFromCakeLink, staticGetBalance } from '../adapters/staticStore.js'
+import { claimFromCakeLink, loadLedger, staticGetAvatarOptions, staticGetBalance } from '../adapters/staticStore.js'
+import { autoPublishClaimIfEnabled } from '../adapters/registry.js'
+import RegistryPublishControl from './RegistryPublishControl.vue'
 import { sentenceForReason } from '../domain/reasons.js'
 
 const props = defineProps({
@@ -13,7 +15,9 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['open-bench', 'open-setup', 'claimed'])
+const emit = defineEmits(['open-bench', 'open-setup', 'open-bot', 'claimed'])
+const botAvatarConfig = ref({})
+const localClaims = ref([])
 
 const state = ref('loading')
 const claim = ref(null)
@@ -37,6 +41,14 @@ async function runClaim() {
       claim.value = res.claim
       state.value = 'awarded'
       botBalance.value = await staticGetBalance(res.claim.bot_id)
+      localClaims.value = loadLedger().claims || []
+      try {
+        const av = await staticGetAvatarOptions(res.claim.bot_id)
+        botAvatarConfig.value = (av && av.avatar) || {}
+      } catch {
+        botAvatarConfig.value = {}
+      }
+      autoPublishClaimIfEnabled(res.claim, { avatarConfig: botAvatarConfig.value }).catch(() => {})
       emit('claimed', res.claim)
     } else {
       reason.value = res.reason || 'refused'
@@ -194,6 +206,15 @@ watch(() => props.paramD, runClaim)
             Add Cake Links to another AI
           </button>
         </div>
+        <RegistryPublishControl
+          v-if="claim"
+          :avatar-config="botAvatarConfig"
+          :bot-id="claim.bot_id"
+          :bot-name="claim.bot_name"
+          :claims="localClaims"
+          compact
+          @open-profile="(id) => emit('open-bot', id)"
+        />
       </section>
 
       <section

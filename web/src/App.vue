@@ -19,6 +19,11 @@ import CakeLinkOnboarding from './components/CakeLinkOnboarding.vue'
 import SyncHubCard from './components/SyncHubCard.vue'
 import SyncHandoffView from './components/SyncHandoffView.vue'
 import BotProfileCard from './components/BotProfileCard.vue'
+import RegistryLeaderboardView from './components/RegistryLeaderboardView.vue'
+import RegistryGalleryView from './components/RegistryGalleryView.vue'
+import RegistryBotProfileView from './components/RegistryBotProfileView.vue'
+import RegistryPublishControl from './components/RegistryPublishControl.vue'
+import { autoPublishClaimIfEnabled } from './adapters/registry.js'
 import { isStaticMode } from './adapters/mode.js'
 import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
 import { parseHashRoute } from './adapters/cakeLinks.js'
@@ -238,6 +243,23 @@ function openBench(botId = '') {
 function openSetup() {
   if (globalThis.location) globalThis.location.hash = '#/setup'
   hashRoute.value = { route: 'setup', paramD: '' }
+}
+
+function openLeaderboard() {
+  if (globalThis.location) globalThis.location.hash = '#/leaderboard'
+  hashRoute.value = { route: 'leaderboard', paramD: '' }
+}
+
+function openGallery() {
+  if (globalThis.location) globalThis.location.hash = '#/bots'
+  hashRoute.value = { route: 'bots', paramD: '' }
+}
+
+function openBotProfile(botId) {
+  const id = String(botId || '').trim()
+  if (!id) return openGallery()
+  if (globalThis.location) globalThis.location.hash = '#/bot/' + encodeURIComponent(id)
+  hashRoute.value = { route: 'bot', paramD: id }
 }
 
 function onLinkClaimed(claim) {
@@ -479,6 +501,13 @@ async function onGive(feedback) {
     lastLocalAwardAt = Date.now()
     celebrateToken.value += 1
     feedbackPending.value = false
+    autoPublishClaimIfEnabled(outcome.claim, {
+      avatarConfig: {
+        style: 'voxel-art',
+        character: avatarCharacter.value || 'bacondude',
+        stage: avatarStage.value || 'none',
+      },
+    }).catch(() => {})
     await Promise.all([loadClaims(), loadEconomy(), loadSocialMirror()])
     return
   }
@@ -986,11 +1015,32 @@ onUnmounted(() => {
     :param-d="hashRoute.paramD"
     @claimed="onLinkClaimed"
     @open-bench="openBench"
+    @open-bot="openBotProfile"
     @open-setup="openSetup"
   />
   <CakeLinkOnboarding
     v-else-if="hashRoute.route === 'setup'"
     @open-bench="openBench"
+  />
+  <RegistryLeaderboardView
+    v-else-if="hashRoute.route === 'leaderboard'"
+    @open-bench="openBench"
+    @open-bot="openBotProfile"
+    @open-gallery="openGallery"
+  />
+  <RegistryGalleryView
+    v-else-if="hashRoute.route === 'bots'"
+    :local-claims="claims"
+    @open-bench="openBench"
+    @open-bot="openBotProfile"
+    @open-leaderboard="openLeaderboard"
+  />
+  <RegistryBotProfileView
+    v-else-if="hashRoute.route === 'bot'"
+    :bot-id="hashRoute.paramD"
+    @open-bench="openBench"
+    @open-gallery="openGallery"
+    @open-leaderboard="openLeaderboard"
   />
   <main
     v-else-if="hashRoute.route === 'sync'"
@@ -1053,6 +1103,22 @@ onUnmounted(() => {
           @click="openSetup"
         >
           🍰 Cake Links Setup
+        </button>
+        <button
+          class="top-nav-btn"
+          data-testid="leaderboard-nav-link"
+          type="button"
+          @click="openLeaderboard"
+        >
+          🏆 Leaderboard
+        </button>
+        <button
+          class="top-nav-btn"
+          data-testid="bots-gallery-nav-link"
+          type="button"
+          @click="openGallery"
+        >
+          🤖 Bots
         </button>
         <a
           v-if="!isStaticMode"
@@ -1630,6 +1696,14 @@ onUnmounted(() => {
         :bot-name="activeBotName"
         :claims="claims"
         @open-setup="openSetup"
+      />
+
+      <RegistryPublishControl
+        :avatar-config="{ style: 'voxel-art', character: avatarCharacter || 'bacondude', stage: avatarStage || 'none' }"
+        :bot-id="activeBotId"
+        :bot-name="activeBotName"
+        :claims="claims"
+        @open-profile="openBotProfile"
       />
 
       <WardrobeShop

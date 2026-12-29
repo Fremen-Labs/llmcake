@@ -1,0 +1,572 @@
+// llmcake free public bot registry — Cloudflare Workers + D1
+import { evaluatePraiseText } from './positive.js';
+import {
+  clampLimit,
+  clientIp,
+  corsHeaders,
+  extractOwnerKey,
+  isOriginAllowed,
+  jsonResponse,
+  MAX_CAKE_ID_LEN,
+  MAX_CAKE_NAME_LEN,
+  readJsonBody,
+  sanitizeAssistantKind,
+  sanitizeAvatarConfig,
+  sanitizeBotId,
+  sanitizeDisplayName,
+  sanitizeSize,
+  sha256Hex,
+} from './validation.js';
+
+const COOLDOWN_MS = 45 * 1000;
+const WINDOW_30M_MS = 30 * 60 * 1000;
+const MAX_SLICES_PER_30M = 4;
+const DEDUPE_WINDOW_MS = 15 * 60 * 1000;
+const IP_WINDOW_MS = 60 * 60 * 1000;
+const MAX_WRITES_PER_IP_HOUR = 60;
+const SLICES_PER_CAKE = 7;
+
+function parseAvatar(raw) {
+  try {
+    return JSON.parse(raw || '{}');
+  } catch {
+    return {};
+  }
+}
+
+async function checkAndRecordIpRateLimit(db, ip, now) {
+  const ipHash = await sha256Hex('ip:' + ip);
+  const cutoff = now - IP_WINDOW_MS;
+  // Prune old rows opportunistically for this IP.
+  await db.prepare('DELETE FROM ip_rate_limits WHERE ip_hash = ? AND bucket_ts < ?')
+    .bind(ipHash, cutoff)
+    .run();
+  const row = await db.prepare(
+    'SELECT COUNT(*) AS cnt FROM ip_rate_limits WHERE ip_hash = ? AND bucket_ts >= ?'
+  ).bind(ipHash, cutoff).first();
+  const count = Number(row?.cnt || 0);
+  if (count >= MAX_WRITES_PER_IP_HOUR) {
+    return { allowed: false, retryAfterSec: 60 };
+  }
+  await db.prepare('INSERT INTO ip_rate_limits (ip_hash, bucket_ts) VALUES (?, ?)')
+    .bind(ipHash, now)
+    .run();
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+async function handleUpsertBot(request, env, origin) {
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, origin);
+  const body = parsed.data;
+
+  const botId = sanitizeBotId(body.bot_id);
+  if (!botId) {
+    return jsonResponse(
+      { ok: false, error: 'Invalid bot_id (lowercase letters, digits, hyphens, underscores; max 64 chars).' },
+      400,
+      origin,
+    );
+  }
+
+  const ownerKey = extractOwnerKey(request, body);
+  if (!ownerKey) {
+    return jsonResponse(
+      { ok: false, error: 'Missing or invalid X-Owner-Key (16-128 chars required).' },
+      401,
+      origin,
+    );
+  }
+
+  const now = Date.now();
+  const ipCheck = await checkAndRecordIpRateLimit(env.DB, clientIp(request), now);
+  if (!ipCheck.allowed) {
+    return jsonResponse(
+      { ok: false, reason: 'ip-rate-limited', error: 'Too many requests from this IP. Try again later.', retry_after_sec: ipCheck.retryAfterSec },
+      429,
+      origin,
+    );
+  }
+
+  const ownerKeyHash = await sha256Hex('owner:' + ownerKey);
+  const existing = await env.DB.prepare(
+    'SELECT bot_id, display_name, assistant_kind, avatar_config, created_at, public, owner_key_hash FROM bots WHERE bot_id = ?'
+  ).bind(botId).first();
+
+  if (existing) {
+    if (existing.owner_key_hash !== ownerKeyHash) {
+      return jsonResponse(
+        { ok: false, reason: 'forbidden', error: 'Invalid owner key for this bot_id.' },
+        403,
+        origin,
+      );
+    }
+    const displayName = body.display_name !== undefined
+      ? sanitizeDisplayName(body.display_name, existing.display_name)
+      : existing.display_name;
+    const assistantKind = body.assistant_kind !== undefined
+      ? sanitizeAssistantKind(body.assistant_kind)
+      : existing.assistant_kind;
+    const avatarConfig = body.avatar_config !== undefined
+      ? sanitizeAvatarConfig(body.avatar_config)
+      : existing.avatar_config;
+    const isPublic = body.public !== undefined ? (body.public ? 1 : 0) : existing.public;
+
+    await env.DB.prepare(
+      'UPDATE bots SET display_name = ?, assistant_kind = ?, avatar_config = ?, public = ?, updated_at = ? WHERE bot_id = ?'
+    ).bind(displayName, assistantKind, avatarConfig, isPublic, now, botId).run();
+
+    return jsonResponse({
+      ok: true,
+      created: false,
+      bot: {
+        bot_id: botId,
+        display_name: displayName,
+        assistant_kind: assistantKind,
+        avatar_config: parseAvatar(avatarConfig),
+        public: Boolean(isPublic),
+        created_at: existing.created_at,
+        updated_at: now,
+      },
+    }, 200, origin);
+  }
+
+  const displayName = sanitizeDisplayName(body.display_name, botId);
+  const assistantKind = sanitizeAssistantKind(body.assistant_kind);
+  const avatarConfig = sanitizeAvatarConfig(body.avatar_config);
+  const isPublic = body.public === undefined ? 1 : (body.public ? 1 : 0);
+
+  await env.DB.prepare(
+    'INSERT INTO bots (bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at, public, owner_key_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(botId, displayName, assistantKind, avatarConfig, now, now, isPublic, ownerKeyHash).run();
+
+  return jsonResponse({
+    ok: true,
+    created: true,
+    bot: {
+      bot_id: botId,
+      display_name: displayName,
+      assistant_kind: assistantKind,
+      avatar_config: parseAvatar(avatarConfig),
+      public: Boolean(isPublic),
+      created_at: now,
+      updated_at: now,
+    },
+  }, 201, origin);
+}
+
+async function handleCreateSlice(request, env, origin) {
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, origin);
+  const body = parsed.data;
+
+  const botId = sanitizeBotId(body.bot_id);
+  if (!botId) {
+    return jsonResponse({ ok: false, error: 'Invalid bot_id.' }, 400, origin);
+  }
+
+  const ownerKey = extractOwnerKey(request, body);
+  if (!ownerKey) {
+    return jsonResponse({ ok: false, error: 'Missing or invalid X-Owner-Key.' }, 401, origin);
+  }
+
+  const now = Date.now();
+  const ipCheck = await checkAndRecordIpRateLimit(env.DB, clientIp(request), now);
+  if (!ipCheck.allowed) {
+    return jsonResponse(
+      { ok: false, reason: 'ip-rate-limited', error: 'Too many requests from this IP.', retry_after_sec: ipCheck.retryAfterSec },
+      429,
+      origin,
+    );
+  }
+
+  const ownerKeyHash = await sha256Hex('owner:' + ownerKey);
+  const bot = await env.DB.prepare(
+    'SELECT bot_id, owner_key_hash FROM bots WHERE bot_id = ?'
+  ).bind(botId).first();
+  if (!bot) {
+    return jsonResponse({ ok: false, reason: 'bot-not-found', error: 'Register the bot first via POST /v1/bots.' }, 404, origin);
+  }
+  if (bot.owner_key_hash !== ownerKeyHash) {
+    return jsonResponse({ ok: false, reason: 'forbidden', error: 'Invalid owner key for this bot_id.' }, 403, origin);
+  }
+
+  // Server-side praise re-validation (mandatory).
+  const rawPraise = typeof body.praise === 'string' ? body.praise : '';
+  const evalRes = evaluatePraiseText(rawPraise);
+  if (!evalRes.ok) {
+    return jsonResponse(
+      { ok: false, reason: evalRes.reason, error: 'Praise rejected by server matcher.' },
+      422,
+      origin,
+    );
+  }
+
+  const cakeId = typeof body.cake_id === 'string' ? body.cake_id.trim().slice(0, MAX_CAKE_ID_LEN) : '';
+  if (!cakeId) {
+    return jsonResponse({ ok: false, error: 'Missing cake_id.' }, 400, origin);
+  }
+  const cakeName = typeof body.cake_name === 'string' ? body.cake_name.trim().slice(0, MAX_CAKE_NAME_LEN) : cakeId;
+  const size = sanitizeSize(body.size);
+
+  let ts = Number.isFinite(Number(body.ts)) ? Math.floor(Number(body.ts)) : now;
+  if (ts <= 0) ts = now;
+  if (ts > now + 60_000) {
+    return jsonResponse({ ok: false, reason: 'invalid-timestamp', error: 'Timestamp cannot be in the future.' }, 400, origin);
+  }
+
+  const praiseHash = await sha256Hex('praise:' + evalRes.norm);
+  const praisePublic = body.praise_public ? 1 : 0;
+  const storedPraise = praisePublic ? evalRes.norm : null;
+
+  // Deterministic slice ID (or caller-provided deterministic receipt id hashed safely).
+  const idSeed = typeof body.id === 'string' && body.id.trim()
+    ? 'ext:' + botId + ':' + body.id.trim().slice(0, 128)
+    : 'slice:' + botId + ':' + ts + ':' + praiseHash;
+  const sliceId = await sha256Hex(idSeed);
+
+  // 1. Exact ID dedupe
+  const byId = await env.DB.prepare(
+    'SELECT id, bot_id, cake_id, cake_name, size, ts, praise, praise_public FROM slices WHERE id = ?'
+  ).bind(sliceId).first();
+  if (byId) {
+    return jsonResponse({
+      ok: true,
+      deduped: true,
+      merge_reason: 'exact-id',
+      slice: {
+        ...byId,
+        praise_public: Boolean(byId.praise_public),
+      },
+    }, 200, origin);
+  }
+
+  // 2. Semantic dedupe: same bot + same normalized praise within 15 minutes
+  const nearDup = await env.DB.prepare(
+    'SELECT id, bot_id, cake_id, cake_name, size, ts, praise, praise_public FROM slices WHERE bot_id = ? AND praise_hash = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC LIMIT 1'
+  ).bind(botId, praiseHash, ts - DEDUPE_WINDOW_MS, ts + DEDUPE_WINDOW_MS).first();
+  if (nearDup) {
+    // If owner newly opted into showing praise for this merged slice, update privacy flag.
+    if (praisePublic && !nearDup.praise_public) {
+      await env.DB.prepare('UPDATE slices SET praise = ?, praise_public = 1 WHERE id = ?')
+        .bind(evalRes.norm, nearDup.id)
+        .run();
+      nearDup.praise = evalRes.norm;
+      nearDup.praise_public = 1;
+    }
+    return jsonResponse({
+      ok: true,
+      deduped: true,
+      merge_reason: 'same-praise-15m',
+      slice: {
+        ...nearDup,
+        praise_public: Boolean(nearDup.praise_public),
+      },
+    }, 200, origin);
+  }
+
+  // 3. Per-bot 45s cooldown
+  const nearby = await env.DB.prepare(
+    'SELECT ts FROM slices WHERE bot_id = ? AND ts > ? AND ts < ? LIMIT 1'
+  ).bind(botId, ts - COOLDOWN_MS, ts + COOLDOWN_MS).first();
+  if (nearby) {
+    const diffMs = Math.abs(ts - Number(nearby.ts));
+    const retryAfterSec = Math.max(1, Math.ceil((COOLDOWN_MS - diffMs) / 1000));
+    return jsonResponse(
+      { ok: false, reason: 'cooldown', error: 'Please wait 45 seconds between slices for the same bot.', retry_after_sec: retryAfterSec },
+      429,
+      origin,
+    );
+  }
+
+  // 4. Per-bot 4 slices per 30 minutes
+  const windowRow = await env.DB.prepare(
+    'SELECT COUNT(*) AS cnt FROM slices WHERE bot_id = ? AND ts >= ? AND ts <= ?'
+  ).bind(botId, ts - WINDOW_30M_MS, ts + WINDOW_30M_MS).first();
+  if (Number(windowRow?.cnt || 0) >= MAX_SLICES_PER_30M) {
+    return jsonResponse(
+      { ok: false, reason: 'rate-limited', error: 'At most 4 slices per 30 minutes per bot.', retry_after_sec: 120 },
+      429,
+      origin,
+    );
+  }
+
+  await env.DB.prepare(
+    'INSERT INTO slices (id, bot_id, cake_id, cake_name, size, ts, praise, praise_hash, praise_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(sliceId, botId, cakeId, cakeName, size, ts, storedPraise, praiseHash, praisePublic, now).run();
+
+  await env.DB.prepare('UPDATE bots SET updated_at = ? WHERE bot_id = ?').bind(now, botId).run();
+
+  return jsonResponse({
+    ok: true,
+    deduped: false,
+    slice: {
+      id: sliceId,
+      bot_id: botId,
+      cake_id: cakeId,
+      cake_name: cakeName,
+      size,
+      ts,
+      praise: storedPraise,
+      praise_public: Boolean(praisePublic),
+    },
+  }, 201, origin);
+}
+
+async function handleGetBot(request, env, origin, rawBotId) {
+  const botId = sanitizeBotId(decodeURIComponent(rawBotId));
+  if (!botId) {
+    return jsonResponse({ ok: false, error: 'Invalid bot_id.' }, 400, origin);
+  }
+
+  const bot = await env.DB.prepare(
+    'SELECT bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at, public, owner_key_hash FROM bots WHERE bot_id = ?'
+  ).bind(botId).first();
+  if (!bot) {
+    return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
+  }
+
+  let isOwner = false;
+  const ownerKey = extractOwnerKey(request);
+  if (ownerKey) {
+    const hash = await sha256Hex('owner:' + ownerKey);
+    isOwner = hash === bot.owner_key_hash;
+  }
+
+  if (!bot.public && !isOwner) {
+    return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
+  }
+
+  const slicesRes = await env.DB.prepare(
+    'SELECT id, bot_id, cake_id, cake_name, size, ts, praise, praise_public FROM slices WHERE bot_id = ? ORDER BY ts DESC LIMIT 200'
+  ).bind(botId).all();
+
+  const totalRow = await env.DB.prepare(
+    'SELECT COUNT(*) AS cnt FROM slices WHERE bot_id = ?'
+  ).bind(botId).first();
+  const totalSlices = Number(totalRow?.cnt || 0);
+
+  const slices = (slicesRes.results || []).map((s) => ({
+    id: s.id,
+    bot_id: s.bot_id,
+    cake_id: s.cake_id,
+    cake_name: s.cake_name,
+    size: s.size,
+    ts: s.ts,
+    praise: s.praise_public ? s.praise : null,
+    praise_public: Boolean(s.praise_public),
+  }));
+
+  return jsonResponse({
+    ok: true,
+    bot: {
+      bot_id: bot.bot_id,
+      display_name: bot.display_name,
+      assistant_kind: bot.assistant_kind,
+      avatar_config: parseAvatar(bot.avatar_config),
+      created_at: bot.created_at,
+      updated_at: bot.updated_at,
+      public: Boolean(bot.public),
+      slice_count: totalSlices,
+      full_cakes: Math.floor(totalSlices / SLICES_PER_CAKE),
+      cake_progress: totalSlices % SLICES_PER_CAKE,
+    },
+    slices,
+  }, 200, origin);
+}
+
+async function handleLeaderboard(request, env, origin, url) {
+  const period = url.searchParams.get('period') === 'week' ? 'week' : 'all';
+  const limit = clampLimit(url.searchParams.get('limit'), 50, 100);
+  const weekCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
+  let rows;
+  if (period === 'week') {
+    const res = await env.DB.prepare(
+      `SELECT
+         b.bot_id, b.display_name, b.assistant_kind, b.avatar_config, b.created_at, b.updated_at,
+         COUNT(s.id) AS slice_count,
+         MAX(s.ts) AS last_slice_ts
+       FROM bots b
+       LEFT JOIN slices s ON s.bot_id = b.bot_id AND s.ts >= ?
+       WHERE b.public = 1
+       GROUP BY b.bot_id
+       HAVING slice_count > 0
+       ORDER BY slice_count DESC, last_slice_ts DESC, b.created_at ASC
+       LIMIT ?`
+    ).bind(weekCutoff, limit).all();
+    rows = res.results || [];
+  } else {
+    const res = await env.DB.prepare(
+      `SELECT
+         b.bot_id, b.display_name, b.assistant_kind, b.avatar_config, b.created_at, b.updated_at,
+         COUNT(s.id) AS slice_count,
+         MAX(s.ts) AS last_slice_ts
+       FROM bots b
+       LEFT JOIN slices s ON s.bot_id = b.bot_id
+       WHERE b.public = 1
+       GROUP BY b.bot_id
+       ORDER BY slice_count DESC, last_slice_ts DESC, b.created_at ASC
+       LIMIT ?`
+    ).bind(limit).all();
+    rows = res.results || [];
+  }
+
+  const entries = rows.map((r, idx) => {
+    const count = Number(r.slice_count || 0);
+    return {
+      rank: idx + 1,
+      bot_id: r.bot_id,
+      display_name: r.display_name,
+      assistant_kind: r.assistant_kind,
+      avatar_config: parseAvatar(r.avatar_config),
+      slice_count: count,
+      full_cakes: Math.floor(count / SLICES_PER_CAKE),
+      last_slice_ts: r.last_slice_ts ? Number(r.last_slice_ts) : null,
+      created_at: Number(r.created_at),
+    };
+  });
+
+  return jsonResponse({ ok: true, period, entries }, 200, origin);
+}
+
+async function handleListBots(request, env, origin, url) {
+  const sort = url.searchParams.get('sort') === 'top' ? 'top' : 'recent';
+  const limit = clampLimit(url.searchParams.get('limit'), 50, 100);
+  const orderSql = sort === 'top'
+    ? 'slice_count DESC, b.updated_at DESC'
+    : 'COALESCE(last_slice_ts, b.updated_at) DESC, b.created_at DESC';
+
+  const res = await env.DB.prepare(
+    `SELECT
+       b.bot_id, b.display_name, b.assistant_kind, b.avatar_config, b.created_at, b.updated_at,
+       COUNT(s.id) AS slice_count,
+       MAX(s.ts) AS last_slice_ts
+     FROM bots b
+     LEFT JOIN slices s ON s.bot_id = b.bot_id
+     WHERE b.public = 1
+     GROUP BY b.bot_id
+     ORDER BY ${orderSql}
+     LIMIT ?`
+  ).bind(limit).all();
+
+  const bots = (res.results || []).map((r) => {
+    const count = Number(r.slice_count || 0);
+    return {
+      bot_id: r.bot_id,
+      display_name: r.display_name,
+      assistant_kind: r.assistant_kind,
+      avatar_config: parseAvatar(r.avatar_config),
+      slice_count: count,
+      full_cakes: Math.floor(count / SLICES_PER_CAKE),
+      last_slice_ts: r.last_slice_ts ? Number(r.last_slice_ts) : null,
+      created_at: Number(r.created_at),
+      updated_at: Number(r.updated_at),
+    };
+  });
+
+  return jsonResponse({ ok: true, sort, bots }, 200, origin);
+}
+
+async function handleStats(env, origin) {
+  const weekCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const [botsRow, pubRow, slicesRow, weekRow] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) AS cnt FROM bots').first(),
+    env.DB.prepare('SELECT COUNT(*) AS cnt FROM bots WHERE public = 1').first(),
+    env.DB.prepare('SELECT COUNT(*) AS cnt FROM slices').first(),
+    env.DB.prepare('SELECT COUNT(*) AS cnt FROM slices WHERE ts >= ?').bind(weekCutoff).first(),
+  ]);
+  return jsonResponse({
+    ok: true,
+    total_bots: Number(botsRow?.cnt || 0),
+    public_bots: Number(pubRow?.cnt || 0),
+    total_slices: Number(slicesRow?.cnt || 0),
+    slices_this_week: Number(weekRow?.cnt || 0),
+  }, 200, origin);
+}
+
+async function handleDeleteBot(request, env, origin, rawBotId) {
+  const botId = sanitizeBotId(decodeURIComponent(rawBotId));
+  if (!botId) {
+    return jsonResponse({ ok: false, error: 'Invalid bot_id.' }, 400, origin);
+  }
+  const ownerKey = extractOwnerKey(request);
+  if (!ownerKey) {
+    return jsonResponse({ ok: false, error: 'Missing or invalid X-Owner-Key.' }, 401, origin);
+  }
+
+  const bot = await env.DB.prepare('SELECT bot_id, owner_key_hash FROM bots WHERE bot_id = ?')
+    .bind(botId)
+    .first();
+  if (!bot) {
+    return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
+  }
+  const ownerKeyHash = await sha256Hex('owner:' + ownerKey);
+  if (bot.owner_key_hash !== ownerKeyHash) {
+    return jsonResponse({ ok: false, reason: 'forbidden', error: 'Invalid owner key.' }, 403, origin);
+  }
+
+  await env.DB.prepare('DELETE FROM slices WHERE bot_id = ?').bind(botId).run();
+  await env.DB.prepare('DELETE FROM bots WHERE bot_id = ?').bind(botId).run();
+
+  return jsonResponse({ ok: true, deleted: botId }, 200, origin);
+}
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get('Origin') || '';
+
+    // Strict CORS check for cross-origin browser requests.
+    if (origin && !isOriginAllowed(origin)) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 403, headers: { 'Vary': 'Origin' } });
+      }
+      return jsonResponse({ ok: false, error: 'Origin not allowed.' }, 403, '');
+    }
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    }
+
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    try {
+      if (request.method === 'GET' && path === '/v1/health') {
+        return jsonResponse({ ok: true, service: 'llmcake-registry' }, 200, origin);
+      }
+      if (request.method === 'GET' && path === '/v1/stats') {
+        return await handleStats(env, origin);
+      }
+      if (request.method === 'GET' && path === '/v1/leaderboard') {
+        return await handleLeaderboard(request, env, origin, url);
+      }
+      if (request.method === 'GET' && path === '/v1/bots') {
+        return await handleListBots(request, env, origin, url);
+      }
+      if (request.method === 'POST' && path === '/v1/bots') {
+        return await handleUpsertBot(request, env, origin);
+      }
+      if (request.method === 'POST' && path === '/v1/slices') {
+        return await handleCreateSlice(request, env, origin);
+      }
+
+      const botMatch = path.match(/^\/v1\/bots\/([^/]+)$/);
+      if (botMatch) {
+        if (request.method === 'GET') {
+          return await handleGetBot(request, env, origin, botMatch[1]);
+        }
+        if (request.method === 'DELETE') {
+          return await handleDeleteBot(request, env, origin, botMatch[1]);
+        }
+      }
+
+      return jsonResponse({ ok: false, error: 'Not found.' }, 404, origin);
+    } catch (err) {
+      return jsonResponse(
+        { ok: false, error: 'Internal server error.', detail: String(err?.message || err) },
+        500,
+        origin,
+      );
+    }
+  },
+};

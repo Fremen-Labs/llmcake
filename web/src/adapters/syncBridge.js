@@ -11,6 +11,7 @@ import {
   decodeSyncBundle,
   encodeSyncBundle,
 } from './wasm.js'
+import { getOwnerKeysMap, importOwnerKeysMap } from './registry.js'
 
 const LOCAL_API_BASE = 'http://127.0.0.1:8787'
 const AUTO_SYNC_KEY = 'llmcake.autoSyncLocal.v1'
@@ -110,11 +111,13 @@ export async function syncPublicWithLocal(localBase = LOCAL_API_BASE) {
 export async function exportCurrentSyncBundle() {
   if (isStaticMode) {
     const receipts = exportPublicReceipts()
+    const ownerKeys = getOwnerKeysMap()
     const bundle = {
       v: 2,
       origin: 'public',
       exported: Date.now(),
       receipts,
+      ...(Object.keys(ownerKeys).length ? { owner_keys: ownerKeys } : {}),
     }
     const [encPlain, encZip] = await Promise.all([
       encodeSyncBundle(bundle, false),
@@ -226,6 +229,9 @@ export async function applyIncomingSyncCode(rawCode) {
     const decoded = await decodeSyncBundle(trimmed)
     if (!decoded || !decoded.ok || !decoded.bundle) {
       return { ok: false, error: (decoded && decoded.error) || 'Could not decode sync bundle.' }
+    }
+    if (decoded.bundle.owner_keys && typeof decoded.bundle.owner_keys === 'object') {
+      importOwnerKeysMap(decoded.bundle.owner_keys)
     }
     const existing = exportPublicReceipts()
     const mergeRes = await mergeSyncReceipts(existing, decoded.bundle.receipts || [])

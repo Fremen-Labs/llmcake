@@ -36,6 +36,7 @@ jobs:
       - name: build
         env:
           PAGES_BASE: /llmcake/
+          VITE_REGISTRY_URL: ${{ vars.VITE_REGISTRY_URL || '' }}
         run: sh scripts/assemble-web.sh
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
