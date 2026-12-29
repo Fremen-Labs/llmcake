@@ -105,7 +105,7 @@ const SAMPLE = [
   'bloody',
   'awesome-lemon',
   'circle-boi',
-  'lup-lup-voxel',
+  'lup-lup',
   'watermelon',
   'aesthetica',
   'fungus',
@@ -136,7 +136,7 @@ test('eyewear anchors stay on the face and scale with face width', () => {
   assert.ok(byId['cool-ramen'].eye_cy < 90, 'ramen eyes stay on the bowl')
   assert.ok(byId['cool-coconut'].eye_cy > 95, 'coconut eyes sit on the dash eyes')
   assert.ok(byId.bloody.eye_cy < 90, 'bloody eyes stay on the face')
-  assert.ok(byId['lup-lup-voxel'].eye_cy < 80, 'lup-lup eyes stay on the binoculars')
+  assert.ok(byId['lup-lup'].eye_cy < 80, 'lup-lup eyes stay on the binoculars')
   assert.ok(byId['xmas-tree'].eye_cy < 90, 'xmas tree eyes stay near the top')
   assert.ok(byId['circle-boi'].eye_cy < 60, 'circle-boi eyes stay on the square head')
   assert.ok(byId['eye-mouth-eye'].eye_cy < 70, 'tv eyes stay above the mouth')

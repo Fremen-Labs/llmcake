@@ -80,9 +80,9 @@ var (
 	avatarList []AvatarCharacter
 	avatarErr  error
 
-	aliasOnce sync.Once
-	aliasMap  map[string]string
-	aliasErr  error
+	avatarAliasOnce sync.Once
+	avatarAliasMap  map[string]string
+	avatarAliasErr  error
 )
 
 func loadAvatars() {
@@ -118,13 +118,13 @@ func AvatarCharacters() ([]AvatarCharacter, error) {
 }
 
 func loadAvatarAliases() {
-	aliasOnce.Do(func() {
+	avatarAliasOnce.Do(func() {
 		var doc map[string]string
 		if err := json.Unmarshal(avatarAliasesJSON, &doc); err != nil {
-			aliasErr = fmt.Errorf("data: avatar aliases: %w", err)
+			avatarAliasErr = fmt.Errorf("data: avatar aliases: %w", err)
 			return
 		}
-		aliasMap = doc
+		avatarAliasMap = doc
 	})
 }
 
@@ -135,10 +135,10 @@ func CanonicalAvatarID(id string) string {
 		return ""
 	}
 	loadAvatarAliases()
-	if aliasErr != nil || aliasMap == nil {
+	if avatarAliasErr != nil || avatarAliasMap == nil {
 		return id
 	}
-	if next, ok := aliasMap[id]; ok && next != "" {
+	if next, ok := avatarAliasMap[id]; ok && next != "" {
 		return next
 	}
 	return id
@@ -147,11 +147,11 @@ func CanonicalAvatarID(id string) string {
 // AvatarAliases returns the legacy id map. Callers must not mutate it.
 func AvatarAliases() (map[string]string, error) {
 	loadAvatarAliases()
-	if aliasErr != nil {
-		return nil, aliasErr
+	if avatarAliasErr != nil {
+		return nil, avatarAliasErr
 	}
-	out := make(map[string]string, len(aliasMap))
-	for k, v := range aliasMap {
+	out := make(map[string]string, len(avatarAliasMap))
+	for k, v := range avatarAliasMap {
 		out[k] = v
 	}
 	return out, nil

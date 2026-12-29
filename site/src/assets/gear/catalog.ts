@@ -1,5 +1,6 @@
 import { bakeryStaticAsset, isStaticSite } from "@/lib/utils";
 import { GEAR_ALIASES, canonicalGearId } from "../../domain/gearAliases";
+import { canonicalAvatarId } from "../../domain/avatarAliases";
 
 export type OverlaySlot = "aura" | "head" | "eyewear" | "neck" | "hand" | "hand_left" | "feet" | "fx";
 export type WearableSlot = "head" | "eyewear" | "neck" | "hand" | "feet";
@@ -1147,6 +1148,7 @@ function overlayBox(
 }
 
 export function portraitSrc(character: string, cacheKey: number) {
+  character = canonicalAvatarId(character);
   const v = cacheKey || 0;
   if (isStaticSite) return bakeryStaticAsset(`avatars/${encodeURIComponent(character || "bacondude")}.png`);
   if (character) return `/v1/avatar/portraits/${character}.png?v=${v}`;
@@ -1154,6 +1156,7 @@ export function portraitSrc(character: string, cacheKey: number) {
 }
 
 export function spriteSrc(character: string, clip: string, cacheKey: number) {
+  character = canonicalAvatarId(character);
   if (isStaticSite) return "";
   const v = cacheKey || 0;
   const action = clip || "idle";
