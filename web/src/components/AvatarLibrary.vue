@@ -1,4 +1,6 @@
 <script setup>
+import { isStaticMode } from '../adapters/mode.js'
+import { portraitSrc } from '../assets/gear/catalog.js'
 import { ref } from 'vue'
 import AgentAvatar from './AgentAvatar.vue'
 
@@ -50,7 +52,7 @@ const previewId = ref('')
           <img
             v-else
             :alt="row.display_name"
-            :src="`/v1/avatar/portraits/${row.id}.png`"
+            :src="isStaticMode ? portraitSrc(row.id, 0) : '/v1/avatar/portraits/' + row.id + '.png'"
           >
           <span>{{ row.display_name }}</span>
         </button>

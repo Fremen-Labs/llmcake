@@ -1,4 +1,6 @@
 <script setup>
+import { isStaticMode } from '../adapters/mode.js'
+import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { computed, ref } from 'vue'
 import { sizeLabel } from '../domain/claims.js'
 import { isoTime, localTime, relativeTime } from '../domain/time.js'
@@ -36,6 +38,7 @@ const name = computed(() => (
     : 'Cake'
 ))
 const cakeSvg = computed(() => (
+  isStaticMode ? cakeSvgUrl(props.claim.cake_id, true) :
   typeof props.claim.cake_id === 'string' && props.claim.cake_id !== ''
     ? `/v1/cakes/${encodeURIComponent(props.claim.cake_id)}/svg`
     : ''

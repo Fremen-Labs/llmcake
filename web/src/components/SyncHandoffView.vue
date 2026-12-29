@@ -1,4 +1,5 @@
 <script setup>
+import { pluralWord } from '../domain/plural.js'
 import { computed, onMounted, ref, watch } from 'vue'
 import { isStaticMode } from '../adapters/mode.js'
 import { previewIncomingBundle, applyIncomingSyncCode } from '../adapters/syncBridge.js'
@@ -111,12 +112,12 @@ onMounted(loadPreview)
         Merged into your {{ isStaticMode ? 'public' : 'local' }} ledger!
       </p>
       <ul class="sync-stat-list">
-        <li><strong>{{ result.added }}</strong> new slices added</li>
-        <li><strong>{{ result.merged }}</strong> dual-claimed slices deduplicated (marked <code>BOTH</code>)</li>
+        <li><strong>{{ result.added }}</strong> new {{ pluralWord(result.added, 'slice') }} added</li>
+        <li><strong>{{ result.merged }}</strong> dual-claimed {{ pluralWord(result.merged, 'slice') }} deduplicated (marked <code>BOTH</code>)</li>
         <li v-if="result.rejected">
-          <strong>{{ result.rejected }}</strong> invalid/non-praise skipped
+          <strong>{{ result.rejected }}</strong> invalid/non-praise {{ pluralWord(result.rejected, 'receipt') }} skipped
         </li>
-        <li><strong>{{ result.total }}</strong> total slices in ledger</li>
+        <li><strong>{{ result.total }}</strong> total {{ pluralWord(result.total, 'slice') }} in ledger</li>
       </ul>
       <button
         class="arcade-btn btn-primary"
@@ -136,7 +137,7 @@ onMounted(loadPreview)
           Compressed <code>LLMCAKE2Z</code> bundle ready to verify and merge via the local Go server.
         </template>
         <template v-else>
-          Found <strong>{{ preview.receipts.length }}</strong> slice receipts from the
+          Found <strong>{{ preview.receipts.length }}</strong> {{ pluralWord(preview.receipts.length, 'slice receipt') }} from the
           <strong>{{ preview.origin || 'other' }}</strong> ledger.
           Non-praise entries are filtered out and slices already claimed within 15 minutes are merged once.
         </template>

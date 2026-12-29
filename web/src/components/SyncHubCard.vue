@@ -1,4 +1,5 @@
 <script setup>
+import { countLabel, pluralWord } from '../domain/plural.js'
 import { computed, onMounted, ref } from 'vue'
 import { isStaticMode } from '../adapters/mode.js'
 import {
@@ -66,7 +67,7 @@ async function onLiveSync() {
     const res = await syncPublicWithLocal()
     syncSummary.value =
       'Synced with localhost:8787! ' +
-      res.total + ' total slices (' +
+      res.total + ' total ' + pluralWord(res.total, 'slice') + ' (' +
       res.addedToLocal + ' sent to local, ' +
       res.addedToPublic + ' pulled to public, ' +
       (res.mergedOnLocal + res.mergedOnPublic) + ' dual-claimed merged).'
@@ -164,7 +165,7 @@ async function onImportCode() {
     syncSummary.value =
       'Merged bundle: ' + res.added + ' new, ' + res.merged + ' deduplicated' +
       (res.rejected ? ', ' + res.rejected + ' non-praise skipped' : '') +
-      ' (' + res.total + ' total slices).'
+      ' (' + res.total + ' total ' + pluralWord(res.total, 'slice') + ').'
     emit('synced')
   } catch (err) {
     syncError.value = (err && err.message) || 'Import failed.'
@@ -302,14 +303,14 @@ onMounted(() => {
         v-else-if="qrTooLarge"
         class="sync-note"
       >
-        This ledger is too large for a single QR code ({{ exportInfo && exportInfo.receiptCount }} slices).
+        This ledger is too large for a single QR code ({{ exportInfo && exportInfo.receiptCount }} {{ pluralWord(exportInfo && exportInfo.receiptCount, 'slice') }}).
         Use the <strong>Export LLMCAKE2 Code</strong> button or the Handoff Link instead.
       </p>
       <p
         v-if="qrSvg"
         class="sync-note"
       >
-        Scan with your phone camera to merge {{ exportInfo && exportInfo.receiptCount }} slices into the mobile bakery.
+        Scan with your phone camera to merge {{ exportInfo && exportInfo.receiptCount }} {{ pluralWord(exportInfo && exportInfo.receiptCount, 'slice') }} into the mobile bakery.
       </p>
     </div>
 
@@ -318,7 +319,7 @@ onMounted(() => {
       class="sync-code-panel"
     >
       <div class="sync-code-head">
-        <span class="mono">LLMCAKE2Z ({{ exportInfo.receiptCount }} slices, deflate-compressed)</span>
+        <span class="mono">LLMCAKE2Z ({{ countLabel(exportInfo.receiptCount, 'slice') }}, deflate-compressed)</span>
         <button
           class="arcade-btn btn-sm btn-primary"
           type="button"

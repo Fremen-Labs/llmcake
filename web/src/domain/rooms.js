@@ -1,3 +1,5 @@
+import { isStaticMode, staticAssetUrl } from '../adapters/mode.js'
+
 export function furnitureFromCatalog(ids, catalog) {
   const want = new Set(ids || [])
   return (catalog || []).filter((row) => row && want.has(row.id))
@@ -84,6 +86,7 @@ export function previewStageSrc(stageSrc, preview, catalog, stage) {
   if (room === 'none') return ''
   if (preview && preview.category === 'rooms' && preview.url) return preview.url
   if (stageSrc && room === stage) return stageSrc
+  if (isStaticMode) return staticAssetUrl('stages/' + encodeURIComponent(room) + '.png')
   return `/v1/stages/${room}.png`
 }
 

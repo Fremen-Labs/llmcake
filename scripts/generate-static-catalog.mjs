@@ -48,7 +48,7 @@ const manifestItems = (gearManifestRaw.items || []).map((it) => ({
   sku: it.sku,
   label: it.label,
   slot: it.slot,
-  url: `./static-assets/gear/${it.slot}/${it.file}`,
+  url: './static-assets/gear/' + (it.file.includes('/') ? it.file : it.slot + '/' + it.file),
   scale: it.scale,
   offset_x: it.offset_x,
   offset_y: it.offset_y,
@@ -85,6 +85,43 @@ const furniture = (stagesManifest.furniture || []).map((fn) => ({
   url: fn.file ? `./static-assets/stages/${fn.file}` : '',
 }))
 
+// Serve the same merged stages manifest as GET /v1/stages/manifest.
+const roomSlots = {}
+const roomLayouts = {}
+for (const room of ['living_room', 'bedroom', 'bathroom', 'kitchen']) {
+  const path = join('data/stages', room, 'manifest.json')
+  if (!existsSync(path)) continue
+  const doc = JSON.parse(readFileSync(path, 'utf8'))
+  roomLayouts[room] = { datums: doc.datums || {}, avatar: doc.avatar || {} }
+  for (const obj of doc.objects || []) {
+    if (!roomSlots[obj.id]) roomSlots[obj.id] = {}
+    roomSlots[obj.id][room] = {
+      left: obj.left,
+      top: obj.top,
+      width: obj.width,
+      height: obj.height,
+      ...(obj.bottom_y ? { bottom_y: obj.bottom_y } : {}),
+      anchor: obj.anchor,
+      z: obj.z,
+    }
+  }
+}
+const mergedFurniture = furniture.map((fn) => ({
+  ...fn,
+  ...(roomSlots[fn.id] ? { slots: roomSlots[fn.id] } : {}),
+}))
+writeFileSync(join(outRoot, 'stages', 'manifest.json'), JSON.stringify({
+  version: 1,
+  stages,
+  furniture: mergedFurniture,
+  layouts: roomLayouts,
+}))
+
+for (const it of manifestItems) {
+  const copied = join('web', 'dist-app', it.url.replace(/^\.\//, ''))
+  if (!existsSync(copied)) throw new Error('Missing static gear asset: ' + it.url)
+}
+
 // Room shop items so players can unlock rooms in static mode too
 const roomShopItems = [
   { id: 'room-living', stage_id: 'living_room', name: 'Living Room', price: 7, cost: 7, rarity: 'rare', category: 'rooms', min_rank: 1, blurb: 'Warm wooden floor, cozy hearth, and space for every trophy.', url: './static-assets/stages/living_room.png', wardrobe_slot: 'stage' },
@@ -113,8 +150,8 @@ const catalogOut = {
   v: 1,
   characters,
   stages,
-  furniture,
-  layouts: stagesManifest.layouts || {},
+  furniture: mergedFurniture,
+  layouts: stagesManifest.layouts || roomLayouts,
   manifest: manifestItems,
   shop_items: shopItems,
 }

@@ -759,6 +759,7 @@ export function portraitSrc(character, cacheKey) {
 }
 
 export function spriteSrc(character, clip, cacheKey, currentSprite) {
+  if (isStaticMode) return ''
   const v = cacheKey || 0
   const action = clip || 'idle'
   if (currentSprite) return `/v1/avatar/sprite.png?action=${action}&v=${v}`

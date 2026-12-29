@@ -20,6 +20,7 @@ import SyncHubCard from './components/SyncHubCard.vue'
 import SyncHandoffView from './components/SyncHandoffView.vue'
 import BotProfileCard from './components/BotProfileCard.vue'
 import { isStaticMode } from './adapters/mode.js'
+import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
 import { parseHashRoute } from './adapters/cakeLinks.js'
 import {
   getBalance,
@@ -248,6 +249,9 @@ function onLinkClaimed(claim) {
 
 
 function botAvatarSrc(bot) {
+  if (isStaticMode && !(bot && typeof bot.avatar_url === 'string' && bot.avatar_url)) {
+    return portraitSrcForStatic(bot && bot.character_id, avatarTick.value)
+  }
   const base = bot && typeof bot.avatar_url === 'string' && bot.avatar_url
     ? bot.avatar_url
     : ('/v1/avatar.png?bot_id=' + encodeURIComponent((bot && bot.bot_id) || 'default'))
@@ -1239,10 +1243,12 @@ onUnmounted(() => {
           />
         </label>
         <a
+          v-if="!isStaticMode"
           class="avatar-library-link"
           href="/app/avatars"
         >Browse avatar library</a>
         <a
+          v-if="!isStaticMode"
           class="avatar-library-link"
           href="/app/avatar"
         >Open live avatar</a>

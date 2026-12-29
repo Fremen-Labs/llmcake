@@ -136,6 +136,18 @@ export async function getGearManifest() {
 }
 
 export async function getAvatarState(botId = '') {
+  if (isStaticMode) {
+    const options = await staticGetAvatarOptions(botId)
+    const [gear, ledger, balance] = await Promise.all([staticGetGear(botId), staticGetClaims(), staticGetBalance(botId)])
+    return {
+      character: options.avatar.character,
+      avatar: options.avatar,
+      equipped: gear.items.filter((item) => item.equipped).map((item) => item.id),
+      ledger,
+      balance,
+      state_hash: 'static',
+    }
+  }
   const response = await globalThis.fetch(botQuery('/v1/avatar/state', botId), {
     headers: { Accept: 'application/json' },
   })
@@ -276,6 +288,7 @@ export async function getBowl() {
 }
 
 export async function postBowlIngredient(payload) {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode', bowl: null }
   let response
   try {
     response = await globalThis.fetch('/v1/bowl/ingredients', {
@@ -302,6 +315,7 @@ export async function postBowlIngredient(payload) {
 }
 
 export async function postBowlBake() {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode', data: null }
   let response
   try {
     response = await globalThis.fetch('/v1/bowl/bake', {
@@ -328,6 +342,7 @@ export async function postBowlBake() {
 }
 
 export async function postTreat(treatId, botId = '') {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode', treat: null }
   let response
   try {
     response = await globalThis.fetch('/v1/gear/treat', {
@@ -354,6 +369,7 @@ export async function postTreat(treatId, botId = '') {
 }
 
 export async function getCartridges(includeHidden = false) {
+  if (isStaticMode) return { cartridges: [] }
   const suffix = includeHidden ? '?include_hidden=true' : ''
   const response = await globalThis.fetch('/v1/cartridges' + suffix, {
     headers: { Accept: 'application/json' },
@@ -365,6 +381,7 @@ export async function getCartridges(includeHidden = false) {
 }
 
 export async function postCartridgeUnlock(id) {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode' }
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/unlock', {
     method: 'POST',
     headers: {
@@ -391,6 +408,7 @@ function browserTimeZone() {
 }
 
 export async function postCartridgeSession(id, payload = {}) {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode' }
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/sessions', {
     method: 'POST',
     headers: {
@@ -409,6 +427,7 @@ export async function postCartridgeSession(id, payload = {}) {
 }
 
 export async function postCartridgeAction(id, sessionId, action) {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode' }
   const response = await globalThis.fetch(
     '/v1/cartridges/' + encodeURIComponent(id) + '/sessions/' + encodeURIComponent(sessionId) + '/actions',
     {
@@ -430,6 +449,7 @@ export async function postCartridgeAction(id, sessionId, action) {
 }
 
 export async function getCartridgeLeaderboard(id) {
+  if (isStaticMode) return []
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/leaderboard', {
     headers: { Accept: 'application/json' },
   })
@@ -439,6 +459,7 @@ export async function getCartridgeLeaderboard(id) {
 }
 
 export async function postDungeonAutoDelve(payload = {}) {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode' }
   const response = await globalThis.fetch('/v1/cartridges/dungeon-crawler/auto-delve', {
     method: 'POST',
     headers: {
@@ -457,6 +478,7 @@ export async function postDungeonAutoDelve(payload = {}) {
 }
 
 export async function postCartridgeExpand(id, upgrade) {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode' }
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/expand', {
     method: 'POST',
     headers: {
@@ -475,6 +497,7 @@ export async function postCartridgeExpand(id, upgrade) {
 }
 
 export async function getCartridgeAwards() {
+  if (isStaticMode) return { awards: [], stats: {}, unlocked_count: 0, total_count: 0 }
   const response = await globalThis.fetch('/v1/cartridges/awards', {
     headers: { Accept: 'application/json' },
   })
@@ -495,6 +518,7 @@ export async function getBots() {
 }
 
 export async function getMilestones() {
+  if (isStaticMode) return { milestones: [], release_cakes: 0, bug_squash_tarts: 0 }
   const response = await globalThis.fetch('/v1/milestones', {
     headers: { Accept: 'application/json' },
   })
@@ -504,6 +528,7 @@ export async function getMilestones() {
 }
 
 export async function getDailyChallenge() {
+  if (isStaticMode) return null
   const response = await globalThis.fetch('/v1/cartridges/daily?tz=' + encodeURIComponent(browserTimeZone()), {
     headers: { Accept: 'application/json' },
   })
@@ -512,6 +537,7 @@ export async function getDailyChallenge() {
 }
 
 export async function postDungeonFloorNote(payload) {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode' }
   const response = await globalThis.fetch('/v1/cartridges/dungeon-crawler/notes', {
     method: 'POST',
     headers: {

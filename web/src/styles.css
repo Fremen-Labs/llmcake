@@ -475,7 +475,8 @@ fieldset {
   image-rendering: pixelated;
 }
 
-img[src^="/v1/cakes/"] {
+img[src^="/v1/cakes/"],
+img[src*="/static-assets/cakes/"] {
   image-rendering: pixelated;
 }
 

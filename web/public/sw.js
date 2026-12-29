@@ -1,6 +1,6 @@
 /* global self, caches, fetch, URL */
 // llmcake Offline-First Service Worker (caches app shell, icons, and WASM engine).
-const CACHE_NAME = 'llmcake-pwa-v2'
+const CACHE_NAME = 'llmcake-pwa-v3'
 const CORE_ASSETS = [
   './',
   './index.html',

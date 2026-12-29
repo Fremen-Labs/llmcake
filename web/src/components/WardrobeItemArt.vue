@@ -1,4 +1,5 @@
 <script setup>
+import { isStaticMode, staticAssetUrl } from '../adapters/mode.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -22,7 +23,7 @@ const ROOM_SIGNATURE = {
 let manifestPromise = null
 function loadStageManifest() {
   if (!manifestPromise) {
-    manifestPromise = globalThis.fetch('/v1/stages/manifest')
+    manifestPromise = globalThis.fetch(isStaticMode ? staticAssetUrl('stages/manifest.json') : '/v1/stages/manifest')
       .then((res) => (res.ok ? res.json() : null))
       .catch(() => null)
   }
@@ -66,7 +67,7 @@ onUnmounted(() => {
 
 const roomPieces = computed(() => {
   const manifest = stageManifest.value
-  const room = props.item.id
+  const room = isStaticMode && props.item.stage_id ? props.item.stage_id : props.item.id
   const want = ROOM_SIGNATURE[room]
   if (!isRoom.value || !manifest || !want) return []
   const byId = new Map((manifest.furniture || []).map((row) => [row.id, row]))

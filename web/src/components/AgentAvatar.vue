@@ -1,4 +1,5 @@
 <script setup>
+import { isStaticMode } from '../adapters/mode.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { boundsOK, groundShiftPct, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
 import GearLayers from './GearLayers.vue'
@@ -61,6 +62,8 @@ function isCssMove(name) {
   return Boolean(MOVES[name]) && !hasSprite(name)
 }
 
+const fallbackAvatarSrc = computed(() => '/v1/avatar.png?v=' + props.cacheKey)
+
 function currentSpriteUrl(action) {
   const bot = props.botId ? `&bot_id=${encodeURIComponent(props.botId)}` : ''
   return `/v1/avatar/sprite.png?action=${action}&v=${props.cacheKey}${bot}`
@@ -83,6 +86,7 @@ function hideGear(url) {
 }
 
 const spec = computed(() => {
+  if (isStaticMode) return null
   const anims = props.animations
   if (!anims || typeof anims !== 'object') return null
   const row = anims[spriteClip.value]
@@ -432,7 +436,7 @@ watch(
         <img
           alt="Agent avatar"
           class="agent-avatar-fallback"
-          :src="`/v1/avatar.png?v=${cacheKey}`"
+          :src="isStaticMode ? portraitSrc(character, cacheKey) : fallbackAvatarSrc"
         >
       </div>
     </div>

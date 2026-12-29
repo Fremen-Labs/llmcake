@@ -1,4 +1,6 @@
 <script setup>
+import { isStaticMode } from '../adapters/mode.js'
+import { portraitSrc } from '../assets/gear/catalog.js'
 import { ref } from 'vue'
 import { postBotShoutout, postCakeNote } from '../adapters/api.js'
 
@@ -36,6 +38,9 @@ const props = defineProps({
 const emit = defineEmits(['refresh', 'toast', 'customize'])
 
 function botAvatarSrc(bot) {
+  if (isStaticMode && !(bot && typeof bot.avatar_url === 'string' && bot.avatar_url)) {
+    return portraitSrc(bot && bot.character_id, props.avatarTick)
+  }
   const base = bot && typeof bot.avatar_url === 'string' && bot.avatar_url
     ? bot.avatar_url
     : `/v1/avatar.png?bot_id=${encodeURIComponent((bot && bot.bot_id) || 'default')}`
