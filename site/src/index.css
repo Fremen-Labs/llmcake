@@ -334,7 +334,7 @@
   width: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
   height: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
   margin: 0;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--walk-shift, 0px)));
 }
 
 .avatar-stage.staged.living-room .agent-avatar-shadow {
@@ -380,7 +380,7 @@
   width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
   height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
   margin: 0;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--walk-shift, 0px)));
 }
 
 .avatar-stage.staged.kitchen .gear-layer-aura {
@@ -457,6 +457,7 @@
   aspect-ratio: 1 / 1;
   margin-bottom: 22cqh;
   background: transparent;
+  transform: translateX(var(--walk-shift, 0px));
 }
 
 .avatar-stage .agent-avatar-shadow {
@@ -493,7 +494,21 @@
 }
 
 .agent-avatar-ground {
-  transform: translateY(var(--ground-shift, 0%));
+  transform: translateY(var(--ground-shift, 0%)) scaleX(var(--walk-face, 1));
+}
+
+.agent-avatar-sprite[data-walking="1"] .agent-avatar-motion {
+  animation: agent-avatar-walk 280ms steps(2, end) infinite;
+}
+
+@keyframes agent-avatar-walk {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
 }
 
 .agent-avatar-viewport {
@@ -958,6 +973,7 @@
   .agent-avatar-motion,
   .agent-avatar-shadow,
   .agent-avatar-gear,
+  .agent-avatar-sprite[data-walking="1"] .agent-avatar-motion,
   .gear-aura,
   .gear-spark,
   .voxel-contact,

@@ -1111,6 +1111,11 @@ onUnmounted(() => {
               :equipped-ids="displayEquippedIds"
               :gear-items="displayGearItems"
               :treat-ids="activeTreatIds"
+              :bot-id="activeBotId"
+              :walk-enabled="Boolean(avatarStageSrc)"
+              :walk-furniture="benchFurniture"
+              :walk-layout="avatarLayouts[benchRoom]"
+              :walk-room="benchRoom"
             />
           </StageViewport>
         </div>
@@ -1319,6 +1324,11 @@ onUnmounted(() => {
             :equipped-ids="displayEquippedIds"
             :gear-items="displayGearItems"
             :treat-ids="activeTreatIds"
+            :bot-id="activeBotId"
+            :walk-enabled="Boolean(avatarStageSrc)"
+            :walk-furniture="benchFurniture"
+            :walk-layout="avatarLayouts[benchRoom]"
+            :walk-room="benchRoom"
           />
         </StageViewport>
       </div>

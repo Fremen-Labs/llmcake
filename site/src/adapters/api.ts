@@ -225,7 +225,7 @@ export async function getAvatarOptions(): Promise<{
   avatar: Record<string, unknown>;
   characters: AvatarCharacter[];
   furniture: FurniturePiece[];
-  layouts: Record<string, { avatar?: { left?: number; bottom_y?: number } }>;
+  layouts: Record<string, { datums?: { floor_y?: number; floor_bottom_y?: number }; avatar?: { left?: number; bottom_y?: number } }>;
 }> {
   const response = await fetch("/v1/avatar/options", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("avatar");
@@ -233,7 +233,7 @@ export async function getAvatarOptions(): Promise<{
   if (!body || typeof body.avatar !== "object" || body.avatar === null) throw new Error("avatar");
   const characters = Array.isArray(body.characters) ? (body.characters as AvatarCharacter[]) : [];
   const furniture = Array.isArray(body.furniture) ? (body.furniture as FurniturePiece[]) : [];
-  const layouts = body.layouts && typeof body.layouts === "object" ? (body.layouts as Record<string, { avatar?: { left?: number; bottom_y?: number } }>) : {};
+  const layouts = body.layouts && typeof body.layouts === "object" ? (body.layouts as Record<string, { datums?: { floor_y?: number; floor_bottom_y?: number }; avatar?: { left?: number; bottom_y?: number } }>) : {};
   return { avatar: body.avatar as Record<string, unknown>, characters, furniture, layouts };
 }
 

@@ -222,6 +222,10 @@ export function AgentPreview() {
               equippedIds={equippedIds}
               gearItems={gearItems}
               treatIds={treatIds}
+              walkEnabled={Boolean(plateSrc)}
+              walkFurniture={roomPieces}
+              walkLayout={avatarLayouts[avatarStage]}
+              walkRoom={avatarStage}
             />
           ) : (
             <p className="relative z-[1] mb-6 font-display text-sm font-bold">Avatar offline</p>
