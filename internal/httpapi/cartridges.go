@@ -58,11 +58,60 @@ type startSessionReq struct {
 	Daily        bool                  `json:"daily,omitempty"`
 	Hardcore     bool                  `json:"hardcore,omitempty"`
 	Difficulty   string                `json:"difficulty,omitempty"`
+	TZ           string                `json:"tz,omitempty"`
 }
 
 type leaderboardJSON struct {
 	CartridgeID string                       `json:"cartridge_id"`
 	Entries     []cartridge.LeaderboardEntry `json:"entries"`
+}
+
+type sessionClockJSON struct {
+	NextResetAt string `json:"next_reset_at"`
+	ResetTZ     string `json:"reset_tz"`
+}
+
+type sessionViewJSON struct {
+	cartridge.SessionState
+	sessionClockJSON
+}
+
+type actionViewJSON struct {
+	cartridge.ActionResponse
+	sessionClockJSON
+}
+
+// requestTZ reads an optional IANA timezone from the query string, falling back
+// to a JSON body field when the query is empty.
+func requestTZ(r *http.Request, bodyTZ string) string {
+	if q := strings.TrimSpace(r.URL.Query().Get("tz")); q != "" {
+		return q
+	}
+	return strings.TrimSpace(bodyTZ)
+}
+
+func clockFor(tz string) sessionClockJSON {
+	_, next, name := cartridge.LocalDay(time.Now(), tz)
+	return sessionClockJSON{NextResetAt: next, ResetTZ: name}
+}
+
+// publicSession returns a response copy. Sugar Crypt state is fog-masked so
+// unexplored tiles, and anything standing on them, are not sent. The stored
+// session is never modified.
+func publicSession(sess cartridge.SessionState) cartridge.SessionState {
+	if sess.CartridgeID != dungeon.CartridgeID || len(sess.State) == 0 {
+		return sess
+	}
+	var st dungeon.State
+	if err := json.Unmarshal(sess.State, &st); err != nil {
+		return sess
+	}
+	raw, err := json.Marshal(dungeon.MaskFog(st))
+	if err != nil {
+		return sess
+	}
+	sess.State = raw
+	return sess
 }
 
 func (s *Server) cartridgesList(w http.ResponseWriter, r *http.Request) {
@@ -249,8 +298,9 @@ func (s *Server) cartridgeSessions(w http.ResponseWriter, r *http.Request) {
 		Hardcore:         req.Hardcore,
 		Difficulty:       strings.TrimSpace(req.Difficulty),
 	}
+	tz := requestTZ(r, req.TZ)
 	if req.Daily {
-		day := cartridge.TodayUTC()
+		day, _, _ := cartridge.LocalDay(time.Now(), tz)
 		dSeed, _ := cartridge.DailySeed(cartID, day)
 		opts.SeedOverride = dSeed
 		opts.HasSeed = true
@@ -296,7 +346,7 @@ func (s *Server) cartridgeSessions(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
-	s.writeJSON(w, http.StatusCreated, sess, "")
+	s.writeJSON(w, http.StatusCreated, sessionViewJSON{SessionState: publicSession(sess), sessionClockJSON: clockFor(tz)}, "")
 }
 
 func (s *Server) cartridgeSessionGet(w http.ResponseWriter, r *http.Request) {
@@ -319,7 +369,7 @@ func (s *Server) cartridgeSessionGet(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
-	s.writeJSON(w, http.StatusOK, sess, "")
+	s.writeJSON(w, http.StatusOK, sessionViewJSON{SessionState: publicSession(sess), sessionClockJSON: clockFor(requestTZ(r, ""))}, "")
 }
 
 func (s *Server) cartridgeSessionAction(w http.ResponseWriter, r *http.Request) {
@@ -414,7 +464,12 @@ func (s *Server) cartridgeSessionAction(w http.ResponseWriter, r *http.Request) 
 			_ = s.cartridges.Store().RecordDailyScore(resp.Session.DailyDate, entry)
 		}
 	}
-	s.writeJSON(w, http.StatusOK, resp, "")
+	resp.Session = publicSession(resp.Session)
+	var tzBody struct {
+		TZ string `json:"tz"`
+	}
+	_ = json.Unmarshal(body, &tzBody)
+	s.writeJSON(w, http.StatusOK, actionViewJSON{ActionResponse: resp, sessionClockJSON: clockFor(requestTZ(r, tzBody.TZ))}, "")
 }
 
 func (s *Server) cartridgeLeaderboard(w http.ResponseWriter, r *http.Request) {
