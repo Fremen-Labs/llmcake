@@ -3891,3 +3891,18 @@ textarea:focus-visible {
     align-items: flex-start;
   }
 }
+
+/* Name your AI (setup page) */
+.name-ai-preview { display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; font-size: 0.85rem; font-weight: 700; }
+.name-ai-preview strong { font-family: var(--font-display, inherit); font-size: 1.15rem; }
+.my-bots { margin-top: 1rem; }
+.my-bots-list { list-style: none; padding: 0; margin: 0.5rem 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.my-bot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; border: 2px solid var(--border); border-radius: 12px; padding: 0.6rem 0.75rem; background: var(--surface); }
+.my-bot-row.active { border-color: var(--accent, #e75480); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #e75480) 25%, transparent); }
+.my-bot-pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.6rem; flex: 1 1 220px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.my-bot-name { font-weight: 800; }
+.my-bot-id { font-size: 0.85rem; opacity: 0.85; }
+.my-bot-active { font-size: 0.75rem; font-weight: 800; }
+.my-bot-actions, .my-bot-rename { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.my-bot-rename { flex: 1 1 100%; }
+.my-bot-rename .builder-input { flex: 1 1 160px; border: 2px solid var(--border); border-radius: 10px; padding: 0.4rem 0.6rem; background: var(--surface); color: var(--fg); font: inherit; }
