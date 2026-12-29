@@ -1068,6 +1068,16 @@ const portionBreakdown = computed(() => {
   box-shadow: none;
 }
 
+@media (max-width: 40rem) {
+  .view-toggle .chip {
+    flex: 1 1 0;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
 .tasting-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));

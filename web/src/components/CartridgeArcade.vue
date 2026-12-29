@@ -1435,4 +1435,18 @@ onUnmounted(() => {
 .crypt-diff-btn.active.diff-standard { background: #1e3a5f; border-color: #60a5fa; color: #dbeafe; }
 .crypt-diff-btn.active.diff-nightmare { background: #581c3f; border-color: #f472b6; color: #fce7f3; }
 .crypt-diff-burnt { font-family: monospace; font-size: 11px; font-weight: 700; color: #fecaca; }
+@media (max-width: 40rem) {
+  .crypt-difficulty {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+  .crypt-difficulty-label { grid-column: 1 / -1; }
+  .crypt-diff-btn {
+    padding: 4px 2px;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+}
 </style>

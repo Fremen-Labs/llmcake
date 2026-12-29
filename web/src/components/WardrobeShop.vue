@@ -245,6 +245,41 @@ function frameBadge(item) {
   return null
 }
 
+const SLOT_NOUNS = {
+  hair: 'hat',
+  clothing: 'outfit',
+  bottoms: 'bottoms',
+  neck_tattoo: 'tattoo',
+  held_prop: 'right-hand item',
+  held_prop_left: 'left-hand item',
+}
+
+function slotOf(item) {
+  return (item && props.slotById[item.id]) || ''
+}
+
+// Other items this bot owns that share this item's avatar slot.
+function slotMates(item) {
+  const slot = slotOf(item)
+  if (!slot) return []
+  return props.items.filter((other) => other && other.id !== item.id && other.owned && props.slotById[other.id] === slot)
+}
+
+// Inline hint: equipping this item would swap out whatever sits in its slot.
+function slotHint(item) {
+  if (!item || item.equipped) return null
+  const slot = slotOf(item)
+  if (!slot || !SLOT_NOUNS[slot]) return null
+  const worn = props.items.find((other) => other && other.id !== item.id && other.equipped && props.slotById[other.id] === slot)
+  if (worn) {
+    return { kind: 'replace', text: `Replaces your ${worn.name}` }
+  }
+  if (!item.owned && slotMates(item).length) {
+    return { kind: 'owned', text: `You already own a ${SLOT_NOUNS[slot]}` }
+  }
+  return null
+}
+
 const confirmId = ref('')
 const confirmMode = ref('equip')
 let confirmTimer = null
@@ -543,6 +578,19 @@ function primaryButtonText(item) {
           </p>
 
           <div class="wardrobe-card-foot">
+            <p
+              v-if="slotHint(item)"
+              class="slot-hint"
+              :class="[`is-${slotHint(item).kind}`, { 'is-confirming': confirmId === item.id && confirmMode === 'equip' }]"
+              :data-testid="'slot-hint-' + item.id"
+            >
+              <span
+                class="slot-hint-icon"
+                aria-hidden="true"
+              >{{ slotHint(item).kind === 'replace' ? '⇄' : '✓' }}</span>
+              <span>{{ slotHint(item).text }}</span>
+            </p>
+
             <div class="shop-card-meta">
               <strong class="shop-price">{{ item.price }} {{ item.price === 1 ? 'slice' : 'slices' }}</strong>
               <span
@@ -610,6 +658,48 @@ function primaryButtonText(item) {
 </template>
 
 <style scoped>
+.slot-hint {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.3rem 0.55rem;
+  border: 1.5px dashed var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface-alt);
+  color: var(--fg);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.slot-hint.is-owned {
+  border-style: dotted;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.slot-hint.is-confirming {
+  border-style: solid;
+  border-color: var(--accent-gold);
+  box-shadow: 2px 2px 0 var(--accent-gold);
+}
+
+.slot-hint-icon {
+  flex-shrink: 0;
+  color: var(--pink-text);
+}
+
+.slot-hint.is-owned .slot-hint-icon {
+  color: var(--muted);
+}
+
+.shop-card.is-index .slot-hint {
+  flex-basis: 100%;
+}
+
 .wardrobe-case {
   margin-top: 1.75rem;
 }
@@ -1078,6 +1168,11 @@ function primaryButtonText(item) {
   border-radius: 0.9rem;
 }
 
+.shop-card.is-showcase .wardrobe-art-frame.is-room-frame {
+  height: auto;
+  aspect-ratio: 512 / 290;
+}
+
 .shop-card.is-index .wardrobe-art-frame.is-room-frame {
   width: 6.5rem;
   height: 4.25rem;
@@ -1096,6 +1191,13 @@ function primaryButtonText(item) {
   flex: 1 1 16rem;
   margin: 0;
   padding: 0.35rem 0.6rem;
+}
+
+/* Let compact rows flow the warning beside the description, as a wrapping row. */
+@media (min-width: 44.01rem) {
+  .shop-card.is-index .wardrobe-card-foot {
+    display: contents;
+  }
 }
 
 .shop-card.is-index .wardrobe-card-foot {
