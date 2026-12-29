@@ -264,6 +264,7 @@ func CharacterIDs() []string {
 }
 
 func knownCharacter(id string) bool {
+	id = data.CanonicalAvatarID(id)
 	for _, have := range CharacterIDs() {
 		if have == id {
 			return true
@@ -453,6 +454,8 @@ func normalizeAvatarForBot(av Avatar, home, botID string) Avatar {
 	av.Seed = strings.ToLower(av.Seed)
 	if av.Character == "" {
 		av.Character = DefaultCharacterForBot(home, botID)
+	} else {
+		av.Character = data.CanonicalAvatarID(av.Character)
 	}
 	if av.ProfileConfig.Skin == "" {
 		av.ProfileConfig.Skin = defaultProfile().Skin
@@ -498,6 +501,7 @@ func ResolveAvatarForBot(home, botID string, st State) Avatar {
 	if st.Avatar != nil {
 		av = *st.Avatar
 	}
+	av.Character = data.CanonicalAvatarID(av.Character)
 	if av.Character == "" || !knownCharacter(av.Character) {
 		av.Character = DefaultCharacterForBot(home, key)
 	}
@@ -720,6 +724,7 @@ func avatarFromBotDoc(bdoc botDoc, home, botID string, st State) *Avatar {
 		if !seedPattern.MatchString(av.Seed) {
 			av.Seed = DefaultSeedForBot(home, botID)
 		}
+		av.Character = data.CanonicalAvatarID(av.Character)
 		if av.Character == "" || !knownCharacter(av.Character) {
 			av.Character = DefaultCharacterForBot(home, botID)
 		}
