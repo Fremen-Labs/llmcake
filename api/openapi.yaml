@@ -726,6 +726,13 @@ components:
           description: Id of the bot credited with the slice. Absent for the default baker.
         bot_name:
           type: string
+        receipt_origin:
+          type: string
+          enum: [local, public, both]
+        aliases:
+          type: array
+          items:
+            type: string
           description: Display name of the bot credited with the slice. Absent for the default baker.
     ClaimList:
       type: object

@@ -1,6 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { buildCakeLinkUrl, canonicalAppOriginUrl } from '../adapters/cakeLinks.js'
+import {
+  buildCakeLinkUrl,
+  buildBookmarkletCode,
+  canonicalAppOriginUrl,
+} from '../adapters/cakeLinks.js'
 
 const emit = defineEmits(['open-bench'])
 
@@ -15,10 +19,34 @@ const customInstructions = computed(() => [
 
 const copiedSnippet = ref(false)
 const copiedExample = ref(false)
+const copiedBookmarklet = ref(false)
 
 const sampleBotId = ref('llmcake')
 const sampleBotName = ref('llmcake')
 const samplePraise = ref('I love your avatar!')
+
+const presetBots = [
+  { id: 'chatgpt', name: 'ChatGPT' },
+  { id: 'claude', name: 'Claude' },
+  { id: 'gemini', name: 'Gemini' },
+  { id: 'grok', name: 'Grok' },
+  { id: 'copilot', name: 'Copilot' },
+  { id: 'llmcake', name: 'llmcake' },
+]
+
+const bookmarkletBotId = ref('chatgpt')
+const bookmarkletBotName = ref('ChatGPT')
+
+function selectPresetBot(preset) {
+  bookmarkletBotId.value = preset.id
+  bookmarkletBotName.value = preset.name
+}
+
+const bookmarkletHref = computed(() => buildBookmarkletCode({
+  botId: bookmarkletBotId.value || 'my-ai',
+  botName: bookmarkletBotName.value || bookmarkletBotId.value || 'My AI',
+  baseUrl: appUrl.value,
+}))
 
 const generatedLink = computed(() =>
   buildCakeLinkUrl(
@@ -77,9 +105,9 @@ const platforms = [
         </p>
         <h1>Set up Cake Links in 30 seconds</h1>
         <p class="card-sub">
-          Paste one snippet into your chatbot’s custom instructions. Whenever you genuinely praise it,
-          it ends its reply with a Cake Link. One tap runs the real Go praise matcher in WebAssembly
-          right inside your browser and credits that bot’s local ledger.
+          Paste one snippet into your chatbot’s custom instructions, or drag the
+          <strong>Give-Cake Bookmarklet</strong> to your bookmarks bar. One tap runs the real Go
+          praise matcher in WebAssembly right inside your browser and credits that bot’s local ledger.
         </p>
         <p class="card-sub">
           <strong>Private by design:</strong> everything sits after the <code>#</code> in the URL, so your
@@ -87,6 +115,7 @@ const platforms = [
         </p>
       </section>
 
+      <!-- Step 1: Custom Instructions -->
       <section class="arcade-card">
         <div class="card-head">
           <p class="eyebrow">
@@ -98,15 +127,13 @@ const platforms = [
             type="button"
             @click="copyText(customInstructions, copiedSnippet)"
           >
-            {{ copiedSnippet ? 'Copied!' : 'Copy snippet' }}
+            {{ copiedSnippet ? 'Copied!' : 'Copy Snippet' }}
           </button>
         </div>
         <pre
-          class="onboarding-code"
-          data-testid="custom-instructions-snippet"
-        ><code>{{ customInstructions }}</code></pre>
-
-        <h2>Where to paste it</h2>
+          class="snippet-box mono"
+          data-testid="instructions-snippet"
+        >{{ customInstructions }}</pre>
         <ul class="platform-list">
           <li
             v-for="p in platforms"
@@ -117,78 +144,135 @@ const platforms = [
         </ul>
       </section>
 
-      <section class="arcade-card">
-        <p class="eyebrow">
-          Step 2 · Try a Live Cake Link
-        </p>
-        <h2>Interactive Cake Link Builder</h2>
+      <!-- Step 2: Give-Cake Bookmarklet -->
+      <section
+        class="arcade-card bookmarklet-card"
+        data-testid="bookmarklet-section"
+      >
+        <div class="card-head">
+          <p class="eyebrow">
+            Step 2 · Give-Cake Bookmarklet (Works on Any Chat Page)
+          </p>
+          <button
+            class="arcade-btn btn-sm btn-muted"
+            data-testid="copy-bookmarklet-btn"
+            type="button"
+            @click="copyText(bookmarkletHref, copiedBookmarklet)"
+          >
+            {{ copiedBookmarklet ? 'Copied JS!' : 'Copy Bookmarklet URL' }}
+          </button>
+        </div>
+        <h2>Highlight Praise → Click Bookmark → Instant Cake</h2>
         <p class="card-sub">
-          Test the exact URL format right now. Opening the link below credits the bot in your browser’s local ledger.
+          Pick which AI this bookmarklet rewards, then drag the pink button to your browser’s bookmarks bar.
+          Whenever you praise your AI on ChatGPT, Claude, Gemini, or Grok, highlight your compliment and click it!
         </p>
+
+        <div class="preset-bot-row">
+          <button
+            v-for="preset in presetBots"
+            :key="preset.id"
+            :class="['preset-bot-chip', { active: bookmarkletBotId === preset.id }]"
+            type="button"
+            @click="selectPresetBot(preset)"
+          >
+            {{ preset.name }}
+          </button>
+        </div>
 
         <div class="builder-grid">
           <label>
-            Bot ID
+            <span>Bot ID (slug)</span>
             <input
-              v-model="sampleBotId"
+              v-model="bookmarkletBotId"
+              class="builder-input mono"
+              data-testid="bookmarklet-bot-id"
+              placeholder="chatgpt"
               type="text"
             >
           </label>
           <label>
-            Bot Name
+            <span>Bot Display Name</span>
             <input
-              v-model="sampleBotName"
-              type="text"
-            >
-          </label>
-          <label class="builder-wide">
-            User’s exact praise
-            <input
-              v-model="samplePraise"
+              v-model="bookmarkletBotName"
+              class="builder-input"
+              data-testid="bookmarklet-bot-name"
+              placeholder="ChatGPT"
               type="text"
             >
           </label>
         </div>
 
-        <pre class="onboarding-code onboarding-url"><code>{{ generatedLink }}</code></pre>
-
-        <div class="cake-link-actions">
+        <div class="bookmarklet-drag-row">
           <a
-            :href="generatedLink"
-            class="arcade-btn btn-primary btn-sm"
-            data-testid="try-generated-link"
+            :href="bookmarkletHref"
+            class="arcade-btn btn-primary bookmarklet-pill"
+            data-testid="bookmarklet-drag-link"
+            title="Drag this button to your bookmarks bar"
+            @click.prevent
           >
-            🍰 Open &amp; Claim This Link
+            🍰 Give Cake to {{ bookmarkletBotName || bookmarkletBotId || 'AI' }}
           </a>
-          <button
-            class="arcade-btn btn-muted btn-sm"
-            type="button"
-            @click="copyText(generatedLink, copiedExample)"
-          >
-            {{ copiedExample ? 'Copied!' : 'Copy Link' }}
-          </button>
+          <span class="bookmarklet-hint">← Drag this button onto your bookmarks bar</span>
         </div>
       </section>
 
+      <!-- Step 3: Copy Cake Link for my AI -->
       <section class="arcade-card">
-        <p class="eyebrow">
-          URL Format Spec
-        </p>
-        <h2>How Cake Links work</h2>
-        <pre class="onboarding-code"><code>{{ appUrl }}#/claim?d=&lt;base64url(JSON)&gt;
-
-JSON payload:
-{
-  "v": 1,
-  "bot_id": "llmcake",
-  "bot_name": "llmcake",
-  "praise": "I love your avatar!",
-  "ts": 1767027600000
-}</code></pre>
-        <p class="card-sub">
-          Same anti-gaming rules as the local server: per-bot 45s cooldown, 4 claims per 30 min,
-          20 min near-duplicate window, bare “good”/“cool” refused, and replayed links are blocked by payload hash.
-        </p>
+        <div class="card-head">
+          <p class="eyebrow">
+            Step 3 · Copy Cake Link for My AI
+          </p>
+          <div class="builder-actions">
+            <button
+              class="arcade-btn btn-sm btn-primary"
+              data-testid="copy-cake-link-btn"
+              type="button"
+              @click="copyText(generatedLink, copiedExample)"
+            >
+              {{ copiedExample ? 'Copied Link!' : 'Copy Cake Link for My AI' }}
+            </button>
+            <a
+              :href="generatedLink"
+              class="arcade-btn btn-sm btn-muted"
+              data-testid="open-sample-link"
+            >
+              Test Claim →
+            </a>
+          </div>
+        </div>
+        <div class="builder-grid">
+          <label>
+            <span>Bot ID</span>
+            <input
+              v-model="sampleBotId"
+              class="builder-input mono"
+              type="text"
+            >
+          </label>
+          <label>
+            <span>Bot Name</span>
+            <input
+              v-model="sampleBotName"
+              class="builder-input"
+              type="text"
+            >
+          </label>
+        </div>
+        <label class="builder-full">
+          <span>Genuine Praise</span>
+          <input
+            v-model="samplePraise"
+            class="builder-input"
+            type="text"
+          >
+        </label>
+        <input
+          :value="generatedLink"
+          class="backup-input mono"
+          readonly
+          type="text"
+        >
       </section>
     </div>
   </main>

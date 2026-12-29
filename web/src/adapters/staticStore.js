@@ -170,6 +170,8 @@ export async function staticPostClaim(feedback, botId = '', botName = '') {
     ...res.claim,
     bot_id: normalizeBotId(res.claim.bot_id || normId),
     bot_name: botDisplayName(res.claim.bot_id || normId, res.claim.bot_name || normName),
+    receipt_origin: 'public',
+    install_id: ledger.install_id,
   }
   ledger.claims.push(claim)
   saveLedger(ledger)
@@ -232,6 +234,8 @@ export async function claimFromCakeLink(rawParam) {
     ...res.claim,
     bot_id: normalizeBotId(res.claim.bot_id || normId),
     bot_name: botDisplayName(res.claim.bot_id || normId, res.claim.bot_name || normName),
+    receipt_origin: 'public',
+    install_id: ledger.install_id,
   }
   ledger.claims.push(claim)
   ledger.seen_links[linkHash] = {
@@ -268,12 +272,14 @@ export async function staticGetBalance(botId = '') {
   const ledger = loadLedger()
   const scoped = botId ? claimsForBot(ledger.claims, botId) : claimsForBot(ledger.claims, 'default')
   const slices = scoped.length
+  const spent = staticBotSpent(botId || 'default')
+  const balance = Math.max(0, slices - spent)
   const { rank, title, nextMin } = computeRank(slices)
   const { streak, best } = computeStreaks(scoped)
   return {
     slices,
-    spent: 0,
-    balance: slices,
+    spent,
+    balance,
     slices_per_cake: SLICES_PER_CAKE,
     full_cakes: Math.floor(slices / SLICES_PER_CAKE),
     cake_progress: slices % SLICES_PER_CAKE,
@@ -320,7 +326,19 @@ export async function staticGetBots() {
       avatar_url: svgAvatarDataUri('default', 'Primary Baker'),
     })
   }
-  const bots = Array.from(byId.values()).sort((a, b) => b.slices - a.slices || a.bot_id.localeCompare(b.bot_id))
+  const wDoc = loadWardrobeState()
+  const bots = Array.from(byId.values()).map((bot) => {
+    const spent = staticBotSpent(bot.bot_id)
+    const wBot = wDoc.bots[bot.bot_id]
+    const charId = wBot && wBot.character ? wBot.character : ''
+    return {
+      ...bot,
+      spent,
+      balance: Math.max(0, bot.slices - spent),
+      character_id: charId,
+      avatar_url: charId ? assetBase() + 'static-assets/avatars/' + charId + '.png' : bot.avatar_url,
+    }
+  }).sort((a, b) => b.slices - a.slices || a.bot_id.localeCompare(b.bot_id))
   return {
     bots,
     shoutouts: ledger.shoutouts || [],
@@ -482,4 +500,275 @@ export function importLedgerCode(code, { replace = false } = {}) {
   current.notes = { ...(imported.notes || {}), ...(current.notes || {}) }
   saveLedger(current)
   return { ok: true, count: current.claims.length, added }
+}
+
+// ---------- Sync Receipt Helpers ----------
+
+export function exportPublicReceipts() {
+  const ledger = loadLedger()
+  return ledger.claims.map((c) => ({
+    id: String(c.id || ''),
+    bot_id: normalizeBotId(c.bot_id),
+    bot_name: botDisplayName(c.bot_id, c.bot_name),
+    praise: String(c.feedback || ''),
+    ts: Number(c.created_unix_ms) || 0,
+    cake_id: String(c.cake_id || ''),
+    cake_name: String(c.cake_name || ''),
+    size: String(c.size || 'slice'),
+    origin: c.receipt_origin || 'public',
+    aliases: Array.isArray(c.aliases) ? c.aliases : [],
+    install_id: c.install_id || ledger.install_id,
+    seq: Number(c.seq) || 0,
+    catalog_sha256: c.catalog_sha256 || '',
+  }))
+}
+
+export function applyMergedPublicReceipts(mergedReceipts = []) {
+  const ledger = loadLedger()
+  const existingById = new Map()
+  for (const c of ledger.claims) {
+    if (c && c.id) existingById.set(c.id, c)
+  }
+  const nextClaims = (Array.isArray(mergedReceipts) ? mergedReceipts : []).map((r, idx) => {
+    const prev = existingById.get(r.id) || null
+    const sizeLabels = { sliver: 'A sliver', slice: 'A slice', wedge: 'A wedge', slab: 'A slab' }
+    return {
+      id: r.id,
+      cake_id: r.cake_id,
+      cake_name: r.cake_name || (prev && prev.cake_name) || r.cake_id,
+      size: r.size || 'slice',
+      size_label: (prev && prev.size_label) || sizeLabels[r.size] || 'A slice',
+      description: (prev && prev.description) || '',
+      origin: (prev && prev.origin) || '',
+      seq: idx + 1,
+      created_unix_ms: Number(r.ts) || 0,
+      feedback: String(r.praise || ''),
+      bot_id: normalizeBotId(r.bot_id),
+      bot_name: botDisplayName(r.bot_id, r.bot_name),
+      catalog_sha256: r.catalog_sha256 || (prev && prev.catalog_sha256) || '',
+      install_id: r.install_id || (prev && prev.install_id) || ledger.install_id,
+      receipt_origin: r.origin || 'public',
+      aliases: Array.isArray(r.aliases) ? r.aliases : [],
+    }
+  })
+  ledger.claims = nextClaims
+  saveLedger(ledger)
+  return ledger
+}
+
+// ---------- Static Wardrobe Store & Interactive Avatars (origin-local spending) ----------
+
+const WARDROBE_KEY = 'llmcake.publicWardrobe.v1'
+let wardrobeCatalogPromise = null
+
+function assetBase() {
+  const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : './'
+  return base.endsWith('/') ? base : base + '/'
+}
+
+export async function loadStaticWardrobeCatalog() {
+  if (wardrobeCatalogPromise) return wardrobeCatalogPromise
+  wardrobeCatalogPromise = globalThis.fetch(assetBase() + 'static-assets/wardrobe-catalog.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null)
+  return wardrobeCatalogPromise
+}
+
+function loadWardrobeState() {
+  try {
+    const raw = globalThis.localStorage && globalThis.localStorage.getItem(WARDROBE_KEY)
+    const parsed = raw ? JSON.parse(raw) : null
+    if (parsed && typeof parsed === 'object' && parsed.bots && typeof parsed.bots === 'object') {
+      return parsed
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { v: 1, bots: {} }
+}
+
+function saveWardrobeState(doc) {
+  try {
+    if (globalThis.localStorage) {
+      globalThis.localStorage.setItem(WARDROBE_KEY, JSON.stringify(doc))
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function defaultCharForBot(botId, characters) {
+  if (!characters || !characters.length) return 'bacondude'
+  let hash = 0
+  const key = String(botId || 'default')
+  for (let i = 0; i < key.length; i += 1) hash = ((hash * 31) + key.charCodeAt(i)) >>> 0
+  return characters[hash % characters.length].id
+}
+
+function getBotWardrobe(doc, botId, characters = []) {
+  const id = normalizeBotId(botId)
+  if (!doc.bots[id]) {
+    doc.bots[id] = {
+      owned: [],
+      equipped: [],
+      spent: 0,
+      wishlist: '',
+      character: defaultCharForBot(id, characters),
+      stage: 'none',
+    }
+  }
+  return doc.bots[id]
+}
+
+export function staticBotSpent(botId) {
+  const doc = loadWardrobeState()
+  const id = normalizeBotId(botId)
+  const b = doc.bots[id]
+  return b && Number.isFinite(Number(b.spent)) ? Number(b.spent) : 0
+}
+
+export async function staticGetGearManifest() {
+  const cat = await loadStaticWardrobeCatalog()
+  return { items: (cat && Array.isArray(cat.manifest)) ? cat.manifest : [] }
+}
+
+export async function staticGetGearCatalog() {
+  const cat = await loadStaticWardrobeCatalog()
+  const items = (cat && Array.isArray(cat.shop_items)) ? cat.shop_items : []
+  return {
+    items,
+    slots: ['hair', 'neck_tattoo', 'clothing', 'held_prop', 'held_prop_left', 'bottoms'],
+  }
+}
+
+export async function staticGetGear(botId = 'default') {
+  const cat = await loadStaticWardrobeCatalog()
+  const doc = loadWardrobeState()
+  const b = getBotWardrobe(doc, botId, cat && cat.characters)
+  const ownedSet = new Set(b.owned || [])
+  const eqSet = new Set(b.equipped || [])
+  const items = ((cat && cat.shop_items) || []).map((it) => ({
+    ...it,
+    owned: ownedSet.has(it.id),
+    equipped: eqSet.has(it.id),
+  }))
+  return {
+    items,
+    wishlistId: b.wishlist || '',
+    treats: [],
+    refundedRetiredSlices: 0,
+  }
+}
+
+export async function staticGetAvatarOptions(botId = 'default') {
+  const cat = await loadStaticWardrobeCatalog()
+  const doc = loadWardrobeState()
+  const b = getBotWardrobe(doc, botId, cat && cat.characters)
+  const ownedSet = new Set(b.owned || [])
+  const allStages = (cat && Array.isArray(cat.stages)) ? cat.stages : [{ id: 'none', label: 'Plain', url: '' }]
+  const roomItemToStage = {
+    'room-living': 'living_room',
+    'room-kitchen': 'kitchen',
+    'room-bedroom': 'bedroom',
+    'room-bathroom': 'bathroom',
+  }
+  const unlockedStageIds = new Set(['none'])
+  for (const [itemId, stageId] of Object.entries(roomItemToStage)) {
+    if (ownedSet.has(itemId)) unlockedStageIds.add(stageId)
+  }
+  const stages = allStages.filter((s) => unlockedStageIds.has(s.id))
+  const eqSet = new Set(b.equipped || [])
+  const shopMap = new Map(((cat && cat.shop_items) || []).map((it) => [it.id, it]))
+  const equippedItems = {
+    hair: '',
+    neck_tattoo: '',
+    clothing: '',
+    held_prop: '',
+    held_prop_left: '',
+    bottoms: '',
+  }
+  for (const id of eqSet) {
+    const it = shopMap.get(id)
+    if (it && it.wardrobe_slot && Object.prototype.hasOwnProperty.call(equippedItems, it.wardrobe_slot)) {
+      equippedItems[it.wardrobe_slot] = id
+    }
+  }
+  return {
+    avatar: {
+      style: 'voxel-art',
+      character: b.character || 'bacondude',
+      stage: unlockedStageIds.has(b.stage) ? b.stage : 'none',
+      equipped_items: equippedItems,
+    },
+    characters: (cat && Array.isArray(cat.characters)) ? cat.characters : [],
+    stages,
+    all_stages: allStages,
+    furniture: (cat && Array.isArray(cat.furniture)) ? cat.furniture : [],
+    layouts: (cat && cat.layouts) || {},
+  }
+}
+
+export async function staticPostGear(id, equip = true, botId = 'default') {
+  const cat = await loadStaticWardrobeCatalog()
+  const shopItems = (cat && Array.isArray(cat.shop_items)) ? cat.shop_items : []
+  const item = shopItems.find((it) => it.id === id)
+  if (!item) return { ok: false, error: 'Item not found.' }
+
+  const bal = await staticGetBalance(botId)
+  const doc = loadWardrobeState()
+  const b = getBotWardrobe(doc, botId, cat && cat.characters)
+  const ownedSet = new Set(b.owned || [])
+  const eqSet = new Set(b.equipped || [])
+
+  if (!ownedSet.has(id)) {
+    const price = Number(item.price) || 0
+    if (bal.balance < price) {
+      return { ok: false, error: `Need ${price} slices (you have ${bal.balance}).` }
+    }
+    ownedSet.add(id)
+    b.spent = (Number(b.spent) || 0) + price
+    b.owned = Array.from(ownedSet)
+  }
+
+  if (item.stage_id) {
+    b.stage = equip ? item.stage_id : 'none'
+  } else if (equip) {
+    // Unequip other items in same wardrobe_slot
+    for (const existingId of Array.from(eqSet)) {
+      const other = shopItems.find((it) => it.id === existingId)
+      if (other && other.wardrobe_slot === item.wardrobe_slot) eqSet.delete(existingId)
+    }
+    eqSet.add(id)
+  } else {
+    eqSet.delete(id)
+  }
+  b.equipped = Array.from(eqSet)
+  saveWardrobeState(doc)
+  return { ok: true }
+}
+
+export async function staticPatchAvatar(patch = {}, botId = 'default') {
+  const cat = await loadStaticWardrobeCatalog()
+  const doc = loadWardrobeState()
+  const b = getBotWardrobe(doc, botId, cat && cat.characters)
+  if (typeof patch.character === 'string' && patch.character.trim()) {
+    b.character = patch.character.trim()
+  }
+  if (typeof patch.stage === 'string') {
+    b.stage = patch.stage
+  }
+  if (patch.equipped_items && typeof patch.equipped_items === 'object') {
+    const nextEq = Object.values(patch.equipped_items).filter((v) => typeof v === 'string' && v.trim())
+    b.equipped = Array.from(new Set(nextEq))
+  }
+  saveWardrobeState(doc)
+  return { ok: true }
+}
+
+export async function staticPostWishlist(itemId = '', botId = 'default') {
+  const doc = loadWardrobeState()
+  const b = getBotWardrobe(doc, botId)
+  b.wishlist = b.wishlist === itemId ? '' : String(itemId || '')
+  saveWardrobeState(doc)
+  return { ok: true, wishlistId: b.wishlist }
 }

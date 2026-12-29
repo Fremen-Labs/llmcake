@@ -120,3 +120,21 @@ export async function getWasmCatalog() {
   cachedCatalog = JSON.parse(raw)
   return cachedCatalog
 }
+
+export async function mergeSyncReceipts(existing = [], incoming = []) {
+  const bridge = await loadWasm()
+  const raw = bridge.mergeSync(JSON.stringify(existing || []), JSON.stringify(incoming || []))
+  return JSON.parse(raw)
+}
+
+export async function decodeSyncBundle(code = '') {
+  const bridge = await loadWasm()
+  const raw = bridge.decodeBundle(String(code || ''))
+  return JSON.parse(raw)
+}
+
+export async function encodeSyncBundle(bundle, compressed = false) {
+  const bridge = await loadWasm()
+  const raw = bridge.encodeBundle(JSON.stringify(bundle || {}), Boolean(compressed))
+  return JSON.parse(raw)
+}

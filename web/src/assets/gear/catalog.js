@@ -1,3 +1,4 @@
+import { isStaticMode } from '../../adapters/mode.js'
 export const SLOT_ANCHORS = {
   aura: { left: 50, top: 50, width: 100, origin: 'center center', z: 0, rotation: 0 },
   head: { left: 50, top: 2, width: 25, origin: 'bottom center', z: 2, rotation: 0 },
@@ -747,6 +748,11 @@ function overlayBox(slot, item, offsets, current, baseline) {
 }
 
 export function portraitSrc(character, cacheKey) {
+  if (isStaticMode) {
+    const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : './'
+    const norm = base.endsWith('/') ? base : base + '/'
+    return norm + 'static-assets/avatars/' + encodeURIComponent(character || 'bacondude') + '.png'
+  }
   const v = cacheKey || 0
   if (character) return `/v1/avatar/portraits/${character}.png?v=${v}`
   return `/v1/avatar.png?v=${v}`

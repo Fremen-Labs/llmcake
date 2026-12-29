@@ -1,5 +1,7 @@
 <script setup>
 import { computed } from 'vue'
+import { isStaticMode } from '../adapters/mode.js'
+import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import {
   BASES,
   REGIONS,
@@ -46,10 +48,7 @@ const rawBase = computed(() => (typeof props.cake.base === 'string' ? props.cake
 const rawRegion = computed(() => (typeof props.cake.region === 'string' ? props.cake.region : ''))
 const source = computed(() => httpsUrl(props.cake.source))
 const rawSource = computed(() => (typeof props.cake.source === 'string' ? props.cake.source : ''))
-const art = computed(() => {
-  const id = props.cake.id
-  return typeof id === 'string' && /^[a-z0-9-]{2,64}$/.test(id) ? `/v1/cakes/${id}/svg` : ''
-})
+const art = computed(() => cakeSvgUrl(props.cake.id, isStaticMode))
 const dexLabel = computed(() => (props.dexNo > 0 ? `#${String(props.dexNo).padStart(3, '0')}` : ''))
 
 function onNameClick(event) {
