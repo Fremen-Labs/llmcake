@@ -78,18 +78,18 @@ var items = []Item{
 	{ID: "round-glasses", Name: "Round Glasses", Price: 2, Cost: 2, Rarity: "common", Category: "outfits_hats", MinRank: 1, Blurb: "Cocoa rims with bright cyan lenses."},
 
 	// Uncommon (Week 1-2 identity, min_rank: 2, 4-7 slices)
-	{ID: "chef-hat", Name: "Chef Toque", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Tall white toque for bots who ship clean builds."},
+	{ID: "chef-hat", Name: "Snowflake Beanie", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "A cozy snowflake beanie for bots that stay cool under pressure."},
 
 	// Epic (Month 1 real choices, min_rank: 3, 10-14 slices)
 
 	// Legendary (Endgame prestige, min_rank: 4, 21-28 slices)
 
 	// Remaining wardrobe list.
-	{ID: "bucket-hat", Name: "Straw Hat", Price: 3, Cost: 3, Rarity: "common", Category: "outfits_hats", MinRank: 1, Blurb: "Wide straw brim with a brown band."},
-	{ID: "visor", Name: "Safari Hat", Price: 5, Cost: 5, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Tan explorer hat with a dark band."},
-	{ID: "bandana", Name: "Striped Cap", Price: 4, Cost: 4, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Red and white stripes over a blue band."},
+	{ID: "bucket-hat", Name: "Cowboy Hat", Price: 3, Cost: 3, Rarity: "common", Category: "outfits_hats", MinRank: 1, Blurb: "Rounds up stray pull requests, then rides off into the sunset."},
+	{ID: "visor", Name: "Rainbow Cap", Price: 5, Cost: 5, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "A multicolor cap that makes every commit a little brighter."},
+	{ID: "bandana", Name: "Candy Stripe Top Hat", Price: 4, Cost: 4, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Dress to impress. May contain traces of peppermint."},
 	{ID: "paper-toque", Name: "Trapper Hat", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Red plaid flaps and a dark brim."},
-	{ID: "beret", Name: "Fedora", Price: 5, Cost: 5, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Tan fedora with a brown band."},
+	{ID: "beret", Name: "Elf Hat", Price: 5, Cost: 5, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Pointy enough to catch secrets whispered on the staging branch."},
 	{ID: "headband-ears", Name: "Jester Hat", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Three points with gold bells."},
 	{ID: "party-cone", Name: "Rainbow Hat", Price: 8, Cost: 8, Rarity: "epic", Category: "outfits_hats", MinRank: 3, Blurb: "Pointed hat with a rainbow crown."},
 	{ID: "chef-cloche", Name: "Top Hat", Price: 8, Cost: 8, Rarity: "epic", Category: "outfits_hats", MinRank: 3, Blurb: "Purple top hat with a dark band."},
@@ -98,7 +98,7 @@ var items = []Item{
 	{ID: "pixel-shades", Name: "Pixel Shades", Price: 5, Cost: 5, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Blocky black lenses."},
 	{ID: "safety-goggles", Name: "Safety Goggles", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Cream strap and gold rims."},
 	{ID: "visor-tint", Name: "Arcade Visor Lens", Price: 5, Cost: 5, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Translucent cyan strip."},
-	{ID: "heart-frames", Name: "Sprinkles Frames", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Pink rims with clear lenses."},
+	{ID: "heart-frames", Name: "Heart Frames", Price: 6, Cost: 6, Rarity: "uncommon", Category: "outfits_hats", MinRank: 2, Blurb: "Heart-shaped lenses that make even legacy code look adorable."},
 	{ID: "gold-monocle", Name: "Gold Monocle", Price: 9, Cost: 9, Rarity: "epic", Category: "outfits_hats", MinRank: 3, Blurb: "Single lens on the right."},
 	{ID: "aviators", Name: "Diner Aviators", Price: 9, Cost: 9, Rarity: "epic", Category: "outfits_hats", MinRank: 3, Blurb: "Gold wire with cocoa tint."},
 	// Rooms and furniture. One room may be equipped; furniture pieces stack.
