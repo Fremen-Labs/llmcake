@@ -3,13 +3,17 @@ import type { FurniturePiece, GearItem } from "@/adapters/api";
 import { overlaysFromManifest } from "@/assets/gear/catalog";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { RoomFurniture } from "@/components/RoomFurniture";
+import { StageLighting } from "@/components/StageLighting";
 import { StageViewport } from "@/components/StageViewport";
+import { TodSwitcher } from "@/components/TodSwitcher";
 import { ThemedSelect } from "@/components/ThemedSelect";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
 import { avatarLibraryPath, bakeryPath, isStaticSite } from "@/lib/utils";
 import { equippedFurniture, furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
 import { stageFocus } from "@/domain/stageView";
+import { lightsFromLayout, todLabel, visibleStageLights } from "@/domain/timeOfDay";
+import { useTimeOfDay } from "@/domain/useTimeOfDay";
 
 const SELECT_CLASS =
   "voxel-press w-full rounded-[14px] border-[2.5px] border-cocoa bg-white px-2 py-1 shadow-toy-sm";
@@ -153,6 +157,9 @@ export function AgentPreview() {
     () => roomObjects(catalog, avatarFurniture, avatarStage),
     [avatarFurniture, avatarStage, catalog],
   );
+  const { band: todBand, override: todOverride, instant: todInstant, pick: pickTod } = useTimeOfDay();
+  const stageLights = visibleStageLights(lightsFromLayout(avatarLayouts[avatarStage]), roomPieces);
+  const todCaption = todLabel(todBand, avatarStage, stageLights);
   const [pendingPicks, setPendingPicks] = useState<Record<string, string>>({});
   const shownPick = (key: string, actual: string) =>
     Object.prototype.hasOwnProperty.call(pendingPicks, key) ? pendingPicks[key] : actual;
@@ -197,6 +204,8 @@ export function AgentPreview() {
 
       <div
         className={`avatar-stage mb-4${plateSrc ? " staged" : ""}${avatarStage === "bedroom" ? " bedroom" : ""}${avatarStage === "bathroom" ? " bathroom" : ""}${avatarStage === "kitchen" ? " kitchen" : ""}${avatarStage === "living_room" ? " living-room" : ""}`}
+        data-tod={plateSrc ? todBand : undefined}
+        data-tod-instant={plateSrc && todInstant ? "1" : undefined}
         style={stageAvatarStyle(avatarLayouts[avatarStage], avatarStage)}
       >
         <StageViewport
@@ -209,6 +218,7 @@ export function AgentPreview() {
             <img alt="" className="avatar-stage-plate" data-testid="avatar-stage-plate" src={plateSrc} />
           ) : null}
           {plateSrc ? <RoomFurniture pieces={roomPieces} room={avatarStage} /> : null}
+          {plateSrc ? <StageLighting layout={avatarLayouts[avatarStage]} pieces={roomPieces} /> : null}
           {plateSrc ? null : <div className="voxel-contact" aria-hidden="true" />}
           {online && avatarCharacter ? (
             <AgentAvatar
@@ -229,6 +239,9 @@ export function AgentPreview() {
           )}
         </StageViewport>
       </div>
+      {plateSrc ? (
+        <TodSwitcher band={todBand} override={todOverride} label={todCaption} onPick={pickTod} />
+      ) : null}
 
       {online ? (
         <div className="mb-4">
