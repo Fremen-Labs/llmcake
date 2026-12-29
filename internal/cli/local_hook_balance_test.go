@@ -62,14 +62,14 @@ func TestLocalHookReportsClaimingBotBalance(t *testing.T) {
 		t.Fatalf("bot-a first live claim: %q", got)
 	}
 
-	// Spend one of the default baker's slices; bot-a's balance must not change.
-	if _, err := gear.ApplyForBot(context.Background(), home, gear.DefaultBotID, "crumb-tattoo", false, 2); err != nil {
+	// Spend two of the default baker's slices on a 2-slice cap; bot-a's balance must not change.
+	if _, err := gear.ApplyForBot(context.Background(), home, gear.DefaultBotID, "ball-cap", false, 2); err != nil {
 		t.Fatalf("buy for default: %v", err)
 	}
 	if got := run("Brilliant!", "bot-b"); !strings.HasPrefix(got, "llmcake: awarded ") || !strings.Contains(got, "(1 slice)") {
 		t.Fatalf("bot-b first claim after default spend: %q", got)
 	}
-	if got := run("Wonderful!", ""); !strings.HasPrefix(got, "llmcake: awarded ") || !strings.Contains(got, "(3 slices)") {
+	if got := run("Wonderful!", ""); !strings.HasPrefix(got, "llmcake: awarded ") || !strings.Contains(got, "(2 slices)") {
 		t.Fatalf("default after spend: %q", got)
 	}
 
