@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { boundsOK, groundShiftPct, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
+import { boundsOK, groundShiftPct, handSideForSku, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
 import { advanceWalk, createWalkState, walkFace, walkShiftPx, walkableRange } from '../domain/walk.js'
+import { handSwing } from '../domain/walkCycle.js'
+import { buildWalkSprites, drawWalkSprite } from '../domain/walkSprite.js'
 import GearLayers from './GearLayers.vue'
 
 const props = defineProps({
@@ -52,6 +54,12 @@ const rootEl = ref(null)
 const walkShift = ref(0)
 const walkFacing = ref(1)
 const walkMoving = ref(false)
+const walkPose = ref('idle')
+const walkStride = ref(0)
+const walkCycleOn = ref(false)
+const walkCanvas = ref(null)
+let walkPack = null
+let walkPackKey = ''
 let hoverTimer = null
 let moveTimer = null
 let idleRestTimer = null
@@ -117,7 +125,18 @@ const groundStyle = computed(() => {
     '--sil-h': String(sil > 0.2 ? sil : 0.7),
     '--walk-shift': `${walkShift.value}px`,
     '--walk-face': String(walkFacing.value),
+    '--walk-hand-l-x': `${walkHands.value.left.x}px`,
+    '--walk-hand-l-y': `${walkHands.value.left.y}px`,
+    '--walk-hand-r-x': `${walkHands.value.right.x}px`,
+    '--walk-hand-r-y': `${walkHands.value.right.y}px`,
   }
+})
+
+const walkHands = computed(() => {
+  if (!walkCycleOn.value || walkPose.value !== 'walk') {
+    return { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } }
+  }
+  return handSwing(walkStride.value, walkFacing.value)
 })
 
 const clipDuration = computed(() => {
@@ -226,6 +245,27 @@ function paintWalk() {
   walkShift.value = walkShiftPx(walkState)
   walkFacing.value = walkFace(walkState)
   walkMoving.value = Boolean(walkState && walkState.walking && !walkPaused())
+  walkPose.value = (walkState && walkState.pose) || 'idle'
+  walkStride.value = (walkState && walkState.stride) || 0
+  const show = Boolean(props.walkEnabled && !reducedMotion() && walkPack && clip.value === 'idle' && walkPose.value !== 'idle')
+  walkCycleOn.value = show
+  if (show) drawWalkSprite(walkCanvas.value, walkPack, walkPose.value, walkStride.value)
+}
+
+async function loadWalkPack() {
+  if (!props.walkEnabled || !props.character) {
+    walkPack = null
+    walkCycleOn.value = false
+    return
+  }
+  const src = props.currentSprite
+    ? currentSpriteUrl('idle')
+    : `/v1/avatar/sprites/${props.character}/idle.png?v=${props.cacheKey}`
+  const key = `${src}|${props.cacheKey}`
+  if (key === walkPackKey && walkPack) return
+  walkPackKey = key
+  walkPack = await buildWalkSprites(src)
+  paintWalk()
 }
 
 function tickWalk(now) {
@@ -436,6 +476,7 @@ onMounted(() => {
   bindWalkChrome()
   resetWalk()
   startWalkLoop()
+  loadWalkPack()
 })
 
 onUnmounted(() => {
@@ -527,6 +568,7 @@ watch(
     bindWalkChrome()
     resetWalk()
     startWalkLoop()
+    loadWalkPack()
   },
 )
 
@@ -548,6 +590,9 @@ watch(
     :data-idle-rest="idleHolding ? '1' : '0'"
     :data-walk-face="walkFacing < 0 ? 'left' : 'right'"
     :data-walking="walkMoving ? '1' : '0'"
+    :data-walk-cycle="walkCycleOn ? '1' : '0'"
+    :data-walk-pose="walkPose"
+    :data-walk-stride="String(walkStride)"
     data-testid="agent-avatar"
     role="img"
     :style="groundStyle"
@@ -571,17 +616,36 @@ watch(
           :offsets="anchorOffsets"
           :skip-ids="pngSkipIds"
           :treat-ids="treatIds"
+          :face="walkFacing"
         />
+        <div class="gear-layer gear-layer-hands">
+          <img
+            v-for="row in pngGear.filter((item) => gearSlot(item) === 'hand' || gearSlot(item) === 'hand_left')"
+            :key="row.url"
+            alt=""
+            class="agent-avatar-gear"
+            :class="[`agent-avatar-gear-${gearSlot(row)}`]"
+            :data-hand="gearSlot(row) === 'hand_left' || handSideForSku(row.sku) === 'left' ? 'left' : 'right'"
+            :src="row.url"
+            :style="pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)"
+            @error="hideGear(row.url)"
+          >
+        </div>
         <img
-          v-for="row in pngGear"
+          v-for="row in pngGear.filter((item) => gearSlot(item) !== 'hand' && gearSlot(item) !== 'hand_left')"
           :key="row.url"
           alt=""
           class="agent-avatar-gear"
           :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
           :src="row.url"
-          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
+          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)"
           @error="hideGear(row.url)"
         >
+        <canvas
+          ref="walkCanvas"
+          class="agent-avatar-walk"
+          aria-hidden="true"
+        />
         <div class="agent-avatar-viewport">
           <div
             class="agent-avatar-strip"
@@ -612,15 +676,29 @@ watch(
           :offsets="anchorOffsets"
           :skip-ids="pngSkipIds"
           :treat-ids="treatIds"
+          :face="walkFacing"
         />
+        <div class="gear-layer gear-layer-hands">
+          <img
+            v-for="row in pngGear.filter((item) => gearSlot(item) === 'hand' || gearSlot(item) === 'hand_left')"
+            :key="row.url"
+            alt=""
+            class="agent-avatar-gear"
+            :class="[`agent-avatar-gear-${gearSlot(row)}`]"
+            :data-hand="gearSlot(row) === 'hand_left' || handSideForSku(row.sku) === 'left' ? 'left' : 'right'"
+            :src="row.url"
+            :style="pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)"
+            @error="hideGear(row.url)"
+          >
+        </div>
         <img
-          v-for="row in pngGear"
+          v-for="row in pngGear.filter((item) => gearSlot(item) !== 'hand' && gearSlot(item) !== 'hand_left')"
           :key="row.url"
           alt=""
           class="agent-avatar-gear"
           :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
           :src="row.url"
-          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
+          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)"
           @error="hideGear(row.url)"
         >
         <img

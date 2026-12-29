@@ -1968,19 +1968,6 @@ textarea::placeholder {
   transform: translateY(var(--ground-shift, 0%)) scaleX(var(--walk-face, 1));
 }
 
-.agent-avatar[data-walking="1"] .agent-avatar-motion {
-  animation: agent-avatar-walk 280ms steps(2, end) infinite;
-}
-
-@keyframes agent-avatar-walk {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2px);
-  }
-}
 
 .agent-avatar-viewport {
   position: relative;
@@ -2015,6 +2002,35 @@ textarea::placeholder {
 
 .gear-layer-body {
   z-index: 2;
+}
+
+.gear-layer-hands {
+  z-index: 4;
+}
+
+.gear-layer-hands .gear-item[data-hand="left"],
+.gear-layer-hands .agent-avatar-gear[data-hand="left"] {
+  translate: var(--walk-hand-l-x, 0px) var(--walk-hand-l-y, 0px);
+}
+
+.gear-layer-hands .gear-item[data-hand="right"],
+.gear-layer-hands .agent-avatar-gear[data-hand="right"] {
+  translate: var(--walk-hand-r-x, 0px) var(--walk-hand-r-y, 0px);
+}
+
+.agent-avatar-walk {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.agent-avatar[data-walk-cycle="1"] .agent-avatar-viewport,
+.agent-avatar[data-walk-cycle="1"] .agent-avatar-fallback {
+  visibility: hidden;
 }
 
 .gear-layer-fx {
@@ -2448,8 +2464,7 @@ textarea::placeholder {
   .agent-avatar-shadow,
   .agent-avatar-gear,
   .gear-aura,
-  .gear-spark,
-  .agent-avatar[data-walking="1"] .agent-avatar-motion {
+  .gear-spark {
     animation: none !important;
   }
 }

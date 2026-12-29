@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { AvatarAnimations, AvatarClip } from "@/adapters/api";
-import { boundsOK, groundShiftPct, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc, type AnchorNudge, type AvatarFit, type GearOverlayItem, type SilhouetteBounds } from "@/assets/gear/catalog";
+import { boundsOK, groundShiftPct, handSideForSku, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc, type AnchorNudge, type AvatarFit, type GearOverlayItem, type SilhouetteBounds } from "@/assets/gear/catalog";
 import { GearLayers } from "@/components/GearLayers";
 import { advanceWalk, createWalkState, walkFace, walkShiftPx, walkableRange, type WalkFurniture, type WalkLayout, type WalkState } from "@/domain/walk";
+import { handSwing } from "@/domain/walkCycle";
+import { buildWalkSprites, drawWalkSprite, type WalkSpritePack } from "@/domain/walkSprite";
 
 type SpriteClip = "idle" | "celebrate" | "floss" | "shuffle" | "victory";
 type MoveClip = "hop" | "bounce" | "sway" | "nod" | "dance" | "wiggle" | "squash" | "floss" | "shuffle" | "victory";
@@ -93,6 +95,11 @@ export function AgentAvatar({
   const [walkShift, setWalkShift] = useState(0);
   const [walkFacing, setWalkFacing] = useState(1);
   const [walkMoving, setWalkMoving] = useState(false);
+  const [walkPose, setWalkPose] = useState("idle");
+  const [walkStride, setWalkStride] = useState(0);
+  const [walkCycleOn, setWalkCycleOn] = useState(false);
+  const walkCanvas = useRef<HTMLCanvasElement>(null);
+  const walkPack = useRef<WalkSpritePack | null>(null);
   const rootEl = useRef<HTMLDivElement>(null);
   const walkState = useRef<WalkState | null>(null);
   const walkRaf = useRef<number | null>(null);
@@ -137,6 +144,10 @@ export function AgentAvatar({
     "--sil-h": String(sil > 0.2 ? sil : 0.7),
     "--walk-shift": `${walkShift}px`,
     "--walk-face": String(walkFacing),
+    "--walk-hand-l-x": `${(walkCycleOn && walkPose === "walk" ? handSwing(walkStride, walkFacing).left.x : 0)}px`,
+    "--walk-hand-l-y": `${(walkCycleOn && walkPose === "walk" ? handSwing(walkStride, walkFacing).left.y : 0)}px`,
+    "--walk-hand-r-x": `${(walkCycleOn && walkPose === "walk" ? handSwing(walkStride, walkFacing).right.x : 0)}px`,
+    "--walk-hand-r-y": `${(walkCycleOn && walkPose === "walk" ? handSwing(walkStride, walkFacing).right.y : 0)}px`,
   } as CSSProperties;
   const idleHolding = clip === "idle" && idleRest && !hovering.current;
 
@@ -364,10 +375,16 @@ export function AgentAvatar({
     let lastShift = 0;
     let lastFace = 1;
     let lastMoving = false;
+    let lastPose = "idle";
+    let lastStride = 0;
+    let lastCycle = false;
     const paint = () => {
       const shift = walkShiftPx(walkState.current);
       const face = walkFace(walkState.current);
       const moving = Boolean(walkState.current?.walking && !paused());
+      const pose = walkState.current?.pose || "idle";
+      const stride = walkState.current?.stride || 0;
+      const cycle = Boolean(walkEnabledRef.current && !reducedMotion() && walkPack.current && clipRef.current === "idle" && pose !== "idle");
       if (shift !== lastShift) {
         lastShift = shift;
         setWalkShift(shift);
@@ -380,6 +397,19 @@ export function AgentAvatar({
         lastMoving = moving;
         setWalkMoving(moving);
       }
+      if (pose !== lastPose) {
+        lastPose = pose;
+        setWalkPose(pose);
+      }
+      if (stride !== lastStride) {
+        lastStride = stride;
+        setWalkStride(stride);
+      }
+      if (cycle !== lastCycle) {
+        lastCycle = cycle;
+        setWalkCycleOn(cycle);
+      }
+      if (cycle) drawWalkSprite(walkCanvas.current, walkPack.current, pose, stride);
     };
 
     const tick = (now: number) => {
@@ -436,6 +466,23 @@ export function AgentAvatar({
   }, [walkEnabled, walkRoom, botId, character]);
 
   useEffect(() => {
+    let alive = true;
+    if (!walkEnabled || !character) {
+      walkPack.current = null;
+      setWalkCycleOn(false);
+      return;
+    }
+    const src = `/v1/avatar/sprites/${character}/idle.png?v=${cacheKey}`;
+    void buildWalkSprites(src).then((pack) => {
+      if (!alive) return;
+      walkPack.current = pack;
+    });
+    return () => {
+      alive = false;
+    };
+  }, [walkEnabled, character, cacheKey]);
+
+  useEffect(() => {
     if (!walkEnabled || !walkState.current) return;
     const el = rootEl.current;
     const stage = el?.closest(".stage-world") || el?.closest(".stage-viewport");
@@ -487,17 +534,33 @@ export function AgentAvatar({
         data-clip="idle"
         data-walk-face={walkFacing < 0 ? "left" : "right"}
         data-walking={walkMoving ? "1" : "0"}
+        data-walk-cycle={walkCycleOn ? "1" : "0"}
+        data-walk-pose={walkPose}
+        data-walk-stride={String(walkStride)}
         data-testid="agent-avatar"
       >
         <div className="agent-avatar-motion">
-          <GearLayers clip="idle" equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} />
-          {pngGear.map((row) => (
+          <GearLayers clip="idle" equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} face={walkFacing} />
+          <div className="gear-layer gear-layer-hands">
+            {pngGear.filter((row) => (row.anchor || row.slot) === "hand" || (row.anchor || row.slot) === "hand_left").map((row) => (
+              <img
+                key={row.url}
+                alt=""
+                className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}`}
+                data-hand={(row.anchor || row.slot) === "hand_left" || handSideForSku(row.sku || "") === "left" ? "left" : "right"}
+                src={row.url}
+                style={pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)}
+                onError={() => setFailedGear((cur) => ({ ...cur, [row.url as string]: true }))}
+              />
+            ))}
+          </div>
+          {pngGear.filter((row) => (row.anchor || row.slot) !== "hand" && (row.anchor || row.slot) !== "hand_left").map((row) => (
             <img
               key={row.url}
               alt=""
               className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}${row.sku === "cape" ? " agent-avatar-gear-behind" : ""}`}
               src={row.url}
-              style={pngOverlayStyle(row, anchorOffsets, fit, baseline)}
+              style={pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)}
               onError={() => setFailedGear((cur) => ({ ...cur, [row.url as string]: true }))}
             />
           ))}
@@ -520,6 +583,9 @@ export function AgentAvatar({
       data-idle-rest={idleHolding ? "1" : "0"}
       data-walk-face={walkFacing < 0 ? "left" : "right"}
       data-walking={walkMoving ? "1" : "0"}
+      data-walk-cycle={walkCycleOn ? "1" : "0"}
+      data-walk-pose={walkPose}
+      data-walk-stride={String(walkStride)}
       data-testid="agent-avatar"
       role="img"
       style={groundStyle}
@@ -533,17 +599,31 @@ export function AgentAvatar({
         className={`agent-avatar-motion${isCssMove(animations, clip) ? ` agent-avatar-move-${clip}` : ""}`}
       >
         <div className="agent-avatar-ground">
-        <GearLayers clip={clip} equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} />
-        {pngGear.map((row) => (
+        <GearLayers clip={clip} equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} face={walkFacing} />
+        <div className="gear-layer gear-layer-hands">
+          {pngGear.filter((row) => (row.anchor || row.slot) === "hand" || (row.anchor || row.slot) === "hand_left").map((row) => (
+            <img
+              key={row.url}
+              alt=""
+              className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}`}
+              data-hand={(row.anchor || row.slot) === "hand_left" || handSideForSku(row.sku || "") === "left" ? "left" : "right"}
+              src={row.url}
+              style={pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)}
+              onError={() => setFailedGear((cur) => ({ ...cur, [row.url as string]: true }))}
+            />
+          ))}
+        </div>
+        {pngGear.filter((row) => (row.anchor || row.slot) !== "hand" && (row.anchor || row.slot) !== "hand_left").map((row) => (
           <img
             key={row.url}
             alt=""
             className={`agent-avatar-gear agent-avatar-gear-${row.anchor || row.slot}${row.sku === "cape" ? " agent-avatar-gear-behind" : ""}`}
             src={row.url}
-            style={pngOverlayStyle(row, anchorOffsets, fit, baseline)}
+            style={pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)}
             onError={() => setFailedGear((cur) => ({ ...cur, [row.url as string]: true }))}
           />
         ))}
+        <canvas ref={walkCanvas} className="agent-avatar-walk" aria-hidden="true" />
         <div className="agent-avatar-viewport">
           <div
             className="agent-avatar-strip"

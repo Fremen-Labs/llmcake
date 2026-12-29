@@ -1,4 +1,4 @@
-import { gearOverlays, overlayStyle, type AnchorNudge, type AvatarFit } from "@/assets/gear/catalog";
+import { gearOverlays, handSideForSku, overlayStyle, type AnchorNudge, type AvatarFit } from "@/assets/gear/catalog";
 
 function Glyph({ id }: { id: string }) {
   switch (id) {
@@ -320,6 +320,7 @@ export function GearLayers({
   fit,
   baseline,
   skipIds = [],
+  face = 1,
 }: {
   equippedIds: string[];
   treatIds: string[];
@@ -328,6 +329,7 @@ export function GearLayers({
   fit?: AvatarFit | null;
   baseline?: AvatarFit | null;
   skipIds?: string[];
+  face?: number;
 }) {
   const showFx = clip === "celebrate" || clip === "victory" || treatIds.length > 0;
   return (
@@ -341,7 +343,7 @@ export function GearLayers({
         {equippedIds.map((id) => {
           if (id !== "cape" || skipIds.includes(id)) return null;
           const meta = gearOverlays[id];
-          const style = overlayStyle(id, offsets, fit, baseline);
+          const style = overlayStyle(id, offsets, fit, baseline, face);
           if (!meta || !style) return null;
           return (
             <svg
@@ -358,11 +360,34 @@ export function GearLayers({
           );
         })}
       </div>
+      <div className="gear-layer gear-layer-hands" aria-hidden="true">
+        {equippedIds.map((id) => {
+          const hand = handSideForSku(id);
+          if (!hand || skipIds.includes(id)) return null;
+          const meta = gearOverlays[id];
+          const style = overlayStyle(id, offsets, fit, baseline, face);
+          if (!meta || !style) return null;
+          return (
+            <svg
+              key={id}
+              className="gear-item"
+              data-sku={id}
+              data-slot={meta.slot}
+              data-hand={hand}
+              style={style}
+              viewBox="0 0 16 16"
+              shapeRendering="crispEdges"
+            >
+              <Glyph id={id} />
+            </svg>
+          );
+        })}
+      </div>
       <div className="gear-layer gear-layer-body" aria-hidden="true">
         {equippedIds.map((id) => {
-          if (id === "cape" || skipIds.includes(id)) return null;
+          if (id === "cape" || skipIds.includes(id) || handSideForSku(id)) return null;
           const meta = gearOverlays[id];
-          const style = overlayStyle(id, offsets, fit, baseline);
+          const style = overlayStyle(id, offsets, fit, baseline, face);
           if (!meta || !style) return null;
           return (
             <svg

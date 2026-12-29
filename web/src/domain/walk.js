@@ -137,16 +137,19 @@ export function createWalkState({ seed, range, stageW, now = 0 }) {
     pauseUntil: now + pace.startDelayMs,
     pendingTurn: false,
     walking: false,
+    stride: 0,
+    pose: 'idle',
   }
 }
 
 export function advanceWalk(state, now, paused) {
   if (!state) return state
   if (paused || state.max - state.min < state.pace.stepPx) {
-    return { ...state, walking: false, nextAt: now + state.pace.stepMs }
+    return { ...state, walking: false, pose: 'idle', nextAt: now + state.pace.stepMs }
   }
   if (now < state.pauseUntil) {
-    return { ...state, walking: false }
+    const beat = Math.floor((state.pauseUntil - now) / 180) % 2
+    return { ...state, walking: false, pose: state.pendingTurn ? (beat ? 'glance' : 'breathe') : 'idle' }
   }
   if (state.pendingTurn) {
     const dir = -state.dir
@@ -156,6 +159,8 @@ export function advanceWalk(state, now, paused) {
       face: dir < 0 ? -1 : 1,
       pendingTurn: false,
       walking: true,
+      stride: 0,
+      pose: 'walk',
       nextAt: now + state.pace.stepMs,
     }
   }
@@ -164,11 +169,14 @@ export function advanceWalk(state, now, paused) {
   let walking = true
   let pauseUntil = state.pauseUntil
   let pendingTurn = false
+  let pose = 'walk'
+  const stride = ((state.stride || 0) + 1) % 4
   if (x <= state.min || x >= state.max) {
     x = Math.min(state.max, Math.max(state.min, x))
     pauseUntil = now + state.pace.pauseMs
     pendingTurn = true
     walking = false
+    pose = 'anticipate'
   }
   return {
     ...state,
@@ -176,6 +184,8 @@ export function advanceWalk(state, now, paused) {
     pauseUntil,
     pendingTurn,
     walking,
+    stride,
+    pose,
     nextAt: now + state.pace.stepMs,
   }
 }
