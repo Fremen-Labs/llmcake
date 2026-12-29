@@ -1702,6 +1702,7 @@ img[src^="/v1/cakes/"] {
   aspect-ratio: 1 / 1;
   margin-bottom: 22cqh;
   background: transparent;
+  transform: translateX(var(--walk-shift, 0px));
 }
 
 .tryon-dock .tryon-pill {
@@ -1964,7 +1965,21 @@ textarea::placeholder {
 }
 
 .agent-avatar-ground {
-  transform: translateY(var(--ground-shift, 0%));
+  transform: translateY(var(--ground-shift, 0%)) scaleX(var(--walk-face, 1));
+}
+
+.agent-avatar[data-walking="1"] .agent-avatar-motion {
+  animation: agent-avatar-walk 280ms steps(2, end) infinite;
+}
+
+@keyframes agent-avatar-walk {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
 }
 
 .agent-avatar-viewport {
@@ -2433,7 +2448,8 @@ textarea::placeholder {
   .agent-avatar-shadow,
   .agent-avatar-gear,
   .gear-aura,
-  .gear-spark {
+  .gear-spark,
+  .agent-avatar[data-walking="1"] .agent-avatar-motion {
     animation: none !important;
   }
 }
@@ -2567,6 +2583,7 @@ textarea::placeholder {
   aspect-ratio: 1 / 1;
   margin-bottom: 22cqh;
   background: transparent;
+  transform: translateX(var(--walk-shift, 0px));
 }
 
 .bench-avatar-scene.staged .agent-avatar-shadow,
@@ -2697,7 +2714,7 @@ main.live-avatar-stage {
   width: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
   height: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
   margin: 0;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--walk-shift, 0px)));
 }
 
 .live-avatar-frame.staged .live-avatar-scene.living-room .agent-avatar-shadow,
@@ -2768,7 +2785,7 @@ main.live-avatar-stage {
   width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
   height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
   margin: 0;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--walk-shift, 0px)));
 }
 
 .live-avatar-scene.kitchen .gear-layer-aura,
@@ -2832,6 +2849,7 @@ main.live-avatar-stage {
   aspect-ratio: 1 / 1;
   margin-bottom: 22cqh;
   background: transparent;
+  transform: translateX(var(--walk-shift, 0px));
 }
 
 .live-avatar-status {

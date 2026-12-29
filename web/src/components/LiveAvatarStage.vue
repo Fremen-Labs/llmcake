@@ -494,6 +494,10 @@ onUnmounted(() => {
             :equipped-ids="equippedIds"
             :gear-items="gearItems"
             :treat-ids="treatIds"
+            :walk-enabled="Boolean(stageSrc)"
+            :walk-furniture="furniture"
+            :walk-layout="state.stage_layout"
+            :walk-room="state.stage || ''"
           />
         </StageViewport>
       </div>

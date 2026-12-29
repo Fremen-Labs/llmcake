@@ -66,7 +66,7 @@ type CakeContextValue = {
   avatarCharacter: string;
   avatarStage: string;
   avatarFurniture: FurniturePiece[];
-  avatarLayouts: Record<string, { avatar?: { left?: number; bottom_y?: number } }>;
+  avatarLayouts: Record<string, { datums?: { floor_y?: number; floor_bottom_y?: number }; avatar?: { left?: number; bottom_y?: number } }>;
   pickCharacter: (id: string) => void;
   feed: FeedEntry[];
   toast: ToastState;
@@ -104,7 +104,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
   const [avatarCharacter, setAvatarCharacter] = useState("");
   const [avatarStage, setAvatarStage] = useState("none");
   const [avatarFurniture, setAvatarFurniture] = useState<FurniturePiece[]>([]);
-  const [avatarLayouts, setAvatarLayouts] = useState<Record<string, { avatar?: { left?: number; bottom_y?: number } }>>({});
+  const [avatarLayouts, setAvatarLayouts] = useState<Record<string, { datums?: { floor_y?: number; floor_bottom_y?: number }; avatar?: { left?: number; bottom_y?: number } }>>({});
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<ToastState>({ message: "", visible: false });
   const [confettiKey, setConfettiKey] = useState(0);

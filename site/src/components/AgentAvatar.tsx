@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import type { AvatarAnimations, AvatarClip } from "@/adapters/api";
 import { boundsOK, groundShiftPct, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc, type AnchorNudge, type AvatarFit, type GearOverlayItem, type SilhouetteBounds } from "@/assets/gear/catalog";
 import { GearLayers } from "@/components/GearLayers";
+import { advanceWalk, createWalkState, walkFace, walkShiftPx, walkableRange, type WalkFurniture, type WalkLayout, type WalkState } from "@/domain/walk";
 
 type SpriteClip = "idle" | "celebrate" | "floss" | "shuffle" | "victory";
 type MoveClip = "hop" | "bounce" | "sway" | "nod" | "dance" | "wiggle" | "squash" | "floss" | "shuffle" | "victory";
@@ -60,6 +61,11 @@ export function AgentAvatar({
   bounds = null,
   boundsSource = "",
   gearItems = [],
+  walkEnabled = false,
+  walkRoom = "",
+  walkLayout = null,
+  walkFurniture = [],
+  botId = "",
 }: {
   character: string;
   animations?: AvatarAnimations;
@@ -72,6 +78,11 @@ export function AgentAvatar({
   bounds?: SilhouetteBounds | null;
   boundsSource?: string;
   gearItems?: GearOverlayItem[];
+  walkEnabled?: boolean;
+  walkRoom?: string;
+  walkLayout?: WalkLayout | null;
+  walkFurniture?: WalkFurniture[];
+  botId?: string;
 }) {
   const [clip, setClip] = useState<ClipName>("idle");
   const [playKey, setPlayKey] = useState(0);
@@ -79,6 +90,28 @@ export function AgentAvatar({
   const [fit, setFit] = useState<AvatarFit | null>(null);
   const [baseline, setBaseline] = useState<AvatarFit | null>(null);
   const [failedGear, setFailedGear] = useState<Record<string, boolean>>({});
+  const [walkShift, setWalkShift] = useState(0);
+  const [walkFacing, setWalkFacing] = useState(1);
+  const [walkMoving, setWalkMoving] = useState(false);
+  const rootEl = useRef<HTMLDivElement>(null);
+  const walkState = useRef<WalkState | null>(null);
+  const walkRaf = useRef<number | null>(null);
+  const walkHeld = useRef(false);
+  const walkHidden = useRef(false);
+  const walkEnabledRef = useRef(walkEnabled);
+  walkEnabledRef.current = walkEnabled;
+  const walkRoomRef = useRef(walkRoom);
+  walkRoomRef.current = walkRoom;
+  const walkLayoutRef = useRef(walkLayout);
+  walkLayoutRef.current = walkLayout;
+  const walkFurnitureRef = useRef(walkFurniture);
+  walkFurnitureRef.current = walkFurniture;
+  const botIdRef = useRef(botId);
+  botIdRef.current = botId;
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  const walkFurnitureKey = walkFurniture.map((row) => row.id || "").join(",");
+  const walkLayoutKey = `${walkLayout?.avatar?.left ?? ""}:${walkLayout?.avatar?.bottom_y ?? ""}:${walkLayout?.datums?.floor_y ?? ""}`;
   const pngGear = gearItems.filter((row) => row && row.url && (row.anchor || row.slot) && !failedGear[row.url]);
   const pngSkipIds = pngGear.map((row) => row.sku).filter((sku): sku is string => Boolean(sku));
   const playRef = useRef(playKey);
@@ -99,7 +132,12 @@ export function AgentAvatar({
   const spriteClip: SpriteClip = hasSprite(animations, clip) ? (clip as SpriteClip) : "idle";
   const planted = clip === "idle" ? (fit || baseline || bounds) : (baseline || bounds);
   const sil = boundsOK(planted) ? Number(planted.height_ratio) : 0.7;
-  const groundStyle = { "--ground-shift": `${groundShiftPct(planted)}%`, "--sil-h": String(sil > 0.2 ? sil : 0.7) } as CSSProperties;
+  const groundStyle = {
+    "--ground-shift": `${groundShiftPct(planted)}%`,
+    "--sil-h": String(sil > 0.2 ? sil : 0.7),
+    "--walk-shift": `${walkShift}px`,
+    "--walk-face": String(walkFacing),
+  } as CSSProperties;
   const idleHolding = clip === "idle" && idleRest && !hovering.current;
 
   function stopHover() {
@@ -289,6 +327,135 @@ export function AgentAvatar({
     stopIdleRest();
   }, []);
 
+  useEffect(() => {
+    const paused = () => reducedMotion()
+      || walkHidden.current
+      || walkHeld.current
+      || hovering.current
+      || clipRef.current !== "idle"
+      || !walkEnabledRef.current;
+
+    const measure = () => {
+      const el = rootEl.current;
+      const stage = el?.closest(".stage-world") || el?.closest(".stage-viewport");
+      const stageW = stage instanceof HTMLElement && stage.clientWidth ? stage.clientWidth : 512;
+      const avatarW = el?.offsetWidth || stageW * 0.16;
+      return { stageW, halfPct: Math.max(4, (avatarW / 2 / stageW) * 100) };
+    };
+
+    const reset = () => {
+      setWalkShift(0);
+      setWalkFacing(1);
+      setWalkMoving(false);
+      if (!walkEnabledRef.current || !walkRoomRef.current || walkRoomRef.current === "none") {
+        walkState.current = null;
+        return;
+      }
+      const box = measure();
+      const range = walkableRange(walkLayoutRef.current || undefined, walkFurnitureRef.current, walkRoomRef.current, box.halfPct);
+      walkState.current = createWalkState({
+        seed: `${botIdRef.current || "default"}:${characterRef.current || "avatar"}:${walkRoomRef.current}`,
+        range,
+        stageW: box.stageW,
+        now: performance.now(),
+      });
+    };
+
+    let lastShift = 0;
+    let lastFace = 1;
+    let lastMoving = false;
+    const paint = () => {
+      const shift = walkShiftPx(walkState.current);
+      const face = walkFace(walkState.current);
+      const moving = Boolean(walkState.current?.walking && !paused());
+      if (shift !== lastShift) {
+        lastShift = shift;
+        setWalkShift(shift);
+      }
+      if (face !== lastFace) {
+        lastFace = face;
+        setWalkFacing(face);
+      }
+      if (moving !== lastMoving) {
+        lastMoving = moving;
+        setWalkMoving(moving);
+      }
+    };
+
+    const tick = (now: number) => {
+      walkRaf.current = null;
+      if (!walkEnabledRef.current) {
+        paint();
+        return;
+      }
+      if (!walkState.current) reset();
+      if (walkState.current) walkState.current = advanceWalk(walkState.current, now, paused());
+      paint();
+      walkRaf.current = window.requestAnimationFrame(tick);
+    };
+
+    const onDown = () => {
+      walkHeld.current = true;
+      setWalkMoving(false);
+    };
+    const onUp = () => {
+      walkHeld.current = false;
+    };
+    const onVis = () => {
+      walkHidden.current = document.hidden;
+      if (document.hidden) setWalkMoving(false);
+    };
+    const onMotion = () => {
+      if (!reducedMotion()) return;
+      setWalkShift(0);
+      setWalkFacing(1);
+      setWalkMoving(false);
+      if (walkState.current) walkState.current = { ...walkState.current, x: walkState.current.home, face: 1, walking: false };
+    };
+
+    reset();
+    const stage = rootEl.current?.closest(".stage-viewport");
+    stage?.addEventListener("pointerdown", onDown);
+    stage?.addEventListener("pointerup", onUp);
+    stage?.addEventListener("pointercancel", onUp);
+    document.addEventListener("visibilitychange", onVis);
+    onVis();
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    motion.addEventListener("change", onMotion);
+    if (walkEnabled) walkRaf.current = window.requestAnimationFrame(tick);
+
+    return () => {
+      if (walkRaf.current !== null) window.cancelAnimationFrame(walkRaf.current);
+      walkRaf.current = null;
+      stage?.removeEventListener("pointerdown", onDown);
+      stage?.removeEventListener("pointerup", onUp);
+      stage?.removeEventListener("pointercancel", onUp);
+      document.removeEventListener("visibilitychange", onVis);
+      motion.removeEventListener("change", onMotion);
+    };
+  }, [walkEnabled, walkRoom, botId, character]);
+
+  useEffect(() => {
+    if (!walkEnabled || !walkState.current) return;
+    const el = rootEl.current;
+    const stage = el?.closest(".stage-world") || el?.closest(".stage-viewport");
+    const stageW = stage instanceof HTMLElement && stage.clientWidth ? stage.clientWidth : 512;
+    const avatarW = el?.offsetWidth || stageW * 0.16;
+    const halfPct = Math.max(4, (avatarW / 2 / stageW) * 100);
+    const range = walkableRange(walkLayout || undefined, walkFurniture, walkRoom, halfPct);
+    const next = createWalkState({
+      seed: `${botId || "default"}:${character || "avatar"}:${walkRoom}`,
+      range,
+      stageW,
+      now: performance.now(),
+    });
+    const x = Math.min(next.max, Math.max(next.min, walkState.current.x));
+    walkState.current = { ...walkState.current, min: next.min, max: next.max, home: next.home, x };
+    setWalkShift(walkShiftPx(walkState.current));
+    // Furniture and layout objects are rebuilt by parents; key them so walking is not reset every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walkEnabled, walkLayoutKey, walkFurnitureKey, walkRoom, botId, character]);
+
   const stripStyle = useMemo<CSSProperties>(() => {
     if (!spec || !character) return {};
     const frames = spec.frames;
@@ -315,8 +482,11 @@ export function AgentAvatar({
   if (!spec) {
     return (
       <div
+        ref={rootEl}
         className={className}
         data-clip="idle"
+        data-walk-face={walkFacing < 0 ? "left" : "right"}
+        data-walking={walkMoving ? "1" : "0"}
         data-testid="agent-avatar"
       >
         <div className="agent-avatar-motion">
@@ -343,10 +513,13 @@ export function AgentAvatar({
 
   return (
     <div
+      ref={rootEl}
       aria-label="Agent avatar"
       className={className}
       data-clip={clip}
       data-idle-rest={idleHolding ? "1" : "0"}
+      data-walk-face={walkFacing < 0 ? "left" : "right"}
+      data-walking={walkMoving ? "1" : "0"}
       data-testid="agent-avatar"
       role="img"
       style={groundStyle}
