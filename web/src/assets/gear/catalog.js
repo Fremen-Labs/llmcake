@@ -1017,7 +1017,23 @@ function fittedOverlayStyle(item, offsets, fit) {
   return style
 }
 
-export function overlayStyle(sku, offsets, fit, baseline) {
+export function isHandSku(sku) {
+  return Boolean(gearOverlays[sku] && gearOverlays[sku].slot === 'hand')
+}
+
+export function handSideForSku(sku) {
+  if (!isHandSku(sku)) return ''
+  return LEFT_HAND_SKUS[sku] ? 'left' : 'right'
+}
+
+function withHandFacing(style, slot, face) {
+  if (!style || !(face < 0)) return style
+  if (slot !== 'hand' && slot !== 'hand_left') return style
+  const transform = style.transform ? `${style.transform} scaleX(-1)` : 'scaleX(-1)'
+  return { ...style, transform }
+}
+
+export function overlayStyle(sku, offsets, fit, baseline, face = 1) {
   const row = gearOverlays[sku]
   if (!row) return null
   const item = {
@@ -1028,7 +1044,9 @@ export function overlayStyle(sku, offsets, fit, baseline) {
     rotation_deg: 0,
   }
   const stuck = stickFit(fit, baseline)
-  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit)
+  const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit)
+  const slot = LEFT_HAND_SKUS[sku] ? 'hand_left' : row.slot
+  return withHandFacing(style, slot, face)
 }
 
 export const gearGlyphs = {
@@ -1266,9 +1284,10 @@ export function overlaysFromManifest(ids, items) {
   }).filter(Boolean)
 }
 
-export function pngOverlayStyle(item, offsets, fit, baseline) {
+export function pngOverlayStyle(item, offsets, fit, baseline, face = 1) {
   if (!item) return {}
   const slot = item.anchor || item.slot
   const stuck = stickFit(fit, baseline)
-  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {}
+  const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {}
+  return withHandFacing(style, slot, face)
 }

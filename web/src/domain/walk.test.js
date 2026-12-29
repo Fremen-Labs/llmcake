@@ -132,6 +132,7 @@ describe('walk stepping', () => {
     assert.ok(flipped)
     assert.ok(seen.size > 4)
     assert.equal(walkShiftPx({ ...state, x: state.home }), 0)
+    assert.ok(['walk', 'anticipate', 'breathe', 'glance', 'idle'].includes(state.pose))
   })
 
   it('holds still while paused', () => {
