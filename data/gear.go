@@ -263,7 +263,7 @@ func shopCategoryOK(category string) bool {
 
 func wardrobeSlotOK(slot string) bool {
 	switch slot {
-	case "hair", "neck_tattoo", "clothing", "held_prop", "held_prop_left", "bottoms":
+	case "hair", "eyewear", "neck_tattoo", "clothing", "held_prop", "held_prop_left", "bottoms":
 		return true
 	default:
 		return false
@@ -281,8 +281,10 @@ func defaultShopCategory(slot string) string {
 
 func defaultWardrobeSlot(slot string) string {
 	switch slot {
-	case "head", "eyewear":
+	case "head":
 		return "hair"
+	case "eyewear":
+		return "eyewear"
 	case "neck":
 		return "clothing"
 	case "feet":
