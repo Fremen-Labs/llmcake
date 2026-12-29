@@ -1,5 +1,6 @@
 import { isStaticMode } from '../../adapters/mode.js'
 import { GEAR_ALIASES, canonicalGearId } from '../../domain/gearAliases.js'
+import { canonicalAvatarId } from '../../domain/avatarAliases.js'
 
 export const SLOT_ANCHORS = {
   aura: { left: 50, top: 50, width: 100, origin: 'center center', z: 0, rotation: 0 },
@@ -1061,6 +1062,7 @@ function overlayBox(slot, item, offsets, current, baseline) {
 }
 
 export function portraitSrc(character, cacheKey) {
+  character = canonicalAvatarId(character)
   if (isStaticMode) {
     const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : './'
     const norm = base.endsWith('/') ? base : base + '/'
@@ -1072,6 +1074,7 @@ export function portraitSrc(character, cacheKey) {
 }
 
 export function spriteSrc(character, clip, cacheKey, currentSprite) {
+  character = canonicalAvatarId(character)
   if (isStaticMode) return ''
   const v = cacheKey || 0
   const action = clip || 'idle'
@@ -1359,7 +1362,23 @@ function fittedOverlayStyle(item, offsets, fit) {
   return style
 }
 
-export function overlayStyle(sku, offsets, fit, baseline) {
+export function isHandSku(sku) {
+  return Boolean(gearOverlays[sku] && gearOverlays[sku].slot === 'hand')
+}
+
+export function handSideForSku(sku) {
+  if (!isHandSku(sku)) return ''
+  return LEFT_HAND_SKUS[sku] ? 'left' : 'right'
+}
+
+function withHandFacing(style, slot, face) {
+  if (!style || !(face < 0)) return style
+  if (slot !== 'hand' && slot !== 'hand_left') return style
+  const transform = style.transform ? `${style.transform} scaleX(-1)` : 'scaleX(-1)'
+  return { ...style, transform }
+}
+
+export function overlayStyle(sku, offsets, fit, baseline, face = 1) {
   sku = canonicalGearId(sku)
   const row = gearOverlays[sku]
   if (!row) return null
@@ -1371,7 +1390,9 @@ export function overlayStyle(sku, offsets, fit, baseline) {
     rotation_deg: 0,
   }
   const stuck = stickFit(fit, baseline)
-  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit)
+  const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit)
+  const slot = LEFT_HAND_SKUS[sku] ? 'hand_left' : row.slot
+  return withHandFacing(style, slot, face)
 }
 
 export const gearGlyphs = {
@@ -1610,11 +1631,12 @@ export function overlaysFromManifest(ids, items) {
   }).filter(Boolean)
 }
 
-export function pngOverlayStyle(item, offsets, fit, baseline) {
+export function pngOverlayStyle(item, offsets, fit, baseline, face = 1) {
   if (!item) return {}
   const slot = item.anchor || item.slot
   const stuck = stickFit(fit, baseline)
-  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {}
+  const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {}
+  return withHandFacing(style, slot, face)
 }
 
 for (const [oldId, newId] of Object.entries(GEAR_ALIASES)) {

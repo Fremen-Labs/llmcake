@@ -1703,6 +1703,7 @@ img[src*="/static-assets/cakes/"] {
   aspect-ratio: 1 / 1;
   margin-bottom: 22cqh;
   background: transparent;
+  transform: translateX(var(--walk-shift, 0px));
 }
 
 .tryon-dock .tryon-pill {
@@ -1965,8 +1966,9 @@ textarea::placeholder {
 }
 
 .agent-avatar-ground {
-  transform: translateY(var(--ground-shift, 0%));
+  transform: translateY(var(--ground-shift, 0%)) scaleX(var(--walk-face, 1));
 }
+
 
 .agent-avatar-viewport {
   position: relative;
@@ -2001,6 +2003,35 @@ textarea::placeholder {
 
 .gear-layer-body {
   z-index: 2;
+}
+
+.gear-layer-hands {
+  z-index: 4;
+}
+
+.gear-layer-hands .gear-item[data-hand="left"],
+.gear-layer-hands .agent-avatar-gear[data-hand="left"] {
+  translate: var(--walk-hand-l-x, 0px) var(--walk-hand-l-y, 0px);
+}
+
+.gear-layer-hands .gear-item[data-hand="right"],
+.gear-layer-hands .agent-avatar-gear[data-hand="right"] {
+  translate: var(--walk-hand-r-x, 0px) var(--walk-hand-r-y, 0px);
+}
+
+.agent-avatar-walk {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.agent-avatar[data-walk-cycle="1"] .agent-avatar-viewport,
+.agent-avatar[data-walk-cycle="1"] .agent-avatar-fallback {
+  visibility: hidden;
 }
 
 .gear-layer-fx {
@@ -2568,6 +2599,7 @@ textarea::placeholder {
   aspect-ratio: 1 / 1;
   margin-bottom: 22cqh;
   background: transparent;
+  transform: translateX(var(--walk-shift, 0px));
 }
 
 .bench-avatar-scene.staged .agent-avatar-shadow,
@@ -2698,7 +2730,7 @@ main.live-avatar-stage {
   width: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
   height: min(18rem, calc(24cqh / var(--sil-h, 0.7)));
   margin: 0;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--walk-shift, 0px)));
 }
 
 .live-avatar-frame.staged .live-avatar-scene.living-room .agent-avatar-shadow,
@@ -2769,7 +2801,7 @@ main.live-avatar-stage {
   width: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
   height: min(18rem, calc(32cqh / var(--sil-h, 0.7)));
   margin: 0;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--walk-shift, 0px)));
 }
 
 .live-avatar-scene.kitchen .gear-layer-aura,
@@ -2833,6 +2865,7 @@ main.live-avatar-stage {
   aspect-ratio: 1 / 1;
   margin-bottom: 22cqh;
   background: transparent;
+  transform: translateX(var(--walk-shift, 0px));
 }
 
 .live-avatar-status {

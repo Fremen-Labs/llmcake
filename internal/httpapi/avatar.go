@@ -82,7 +82,7 @@ func (s *Server) avatarSprite(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
 		return
 	}
-	id := r.PathValue("id")
+	id := data.CanonicalAvatarID(r.PathValue("id"))
 	clip := strings.TrimSuffix(r.PathValue("clip"), ".png")
 	if !knownAvatarClip(clip) {
 		s.writeErr(w, http.StatusBadRequest, "bad-request", "")
@@ -100,7 +100,7 @@ func (s *Server) avatarPortraitByID(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
 		return
 	}
-	id := strings.TrimSuffix(r.PathValue("id"), ".png")
+	id := data.CanonicalAvatarID(strings.TrimSuffix(r.PathValue("id"), ".png"))
 	if !knownPortrait(id) {
 		s.writeErr(w, http.StatusNotFound, "not-found", "")
 		return
@@ -158,6 +158,7 @@ func (s *Server) writeAvatarSprite(w http.ResponseWriter, r *http.Request, id, c
 }
 
 func knownPortrait(id string) bool {
+	id = data.CanonicalAvatarID(id)
 	if id == "" {
 		return false
 	}

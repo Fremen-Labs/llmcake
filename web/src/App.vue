@@ -1314,6 +1314,11 @@ onUnmounted(() => {
               :set-fx="setLook.activeFx"
               :set-shape="setLook.activeShape"
               :room-vibe="Boolean(setLook.roomVibe)"
+              :bot-id="activeBotId"
+              :walk-enabled="Boolean(avatarStageSrc)"
+              :walk-furniture="benchFurniture"
+              :walk-layout="avatarLayouts[benchRoom]"
+              :walk-room="benchRoom"
             />
           </StageViewport>
         </div>
@@ -1542,6 +1547,11 @@ onUnmounted(() => {
             :set-fx="setLook.activeFx"
             :set-shape="setLook.activeShape"
             :room-vibe="Boolean(setLook.roomVibe)"
+            :bot-id="activeBotId"
+            :walk-enabled="Boolean(avatarStageSrc)"
+            :walk-furniture="benchFurniture"
+            :walk-layout="avatarLayouts[benchRoom]"
+            :walk-room="benchRoom"
           />
         </StageViewport>
       </div>

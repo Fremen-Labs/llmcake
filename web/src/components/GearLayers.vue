@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { gearGlyphs, gearOverlays, overlayStyle } from '../assets/gear/catalog.js'
+import { gearGlyphs, gearOverlays, handSideForSku, overlayStyle } from '../assets/gear/catalog.js'
 
 const props = defineProps({
   equippedIds: {
@@ -47,6 +47,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  face: {
+    type: Number,
+    default: 1,
+  },
 })
 
 const worn = computed(() =>
@@ -54,14 +58,16 @@ const worn = computed(() =>
     .map((id) => ({
       id,
       meta: gearOverlays[id],
-      style: overlayStyle(id, props.offsets, props.fit, props.baseline),
+      style: overlayStyle(id, props.offsets, props.fit, props.baseline, props.face),
       cells: gearGlyphs[id] || [],
+      hand: handSideForSku(id),
     }))
     .filter((row) => row.meta && row.style && !props.skipIds.includes(row.id)),
 )
 
 const wornBack = computed(() => worn.value.filter((row) => row.id === 'cape'))
-const wornFront = computed(() => worn.value.filter((row) => row.id !== 'cape'))
+const wornHands = computed(() => worn.value.filter((row) => row.hand))
+const wornFront = computed(() => worn.value.filter((row) => row.id !== 'cape' && !row.hand))
 
 const showFx = computed(() => props.clip === 'celebrate' || props.clip === 'victory' || props.treatIds.length > 0)
 </script>
@@ -100,6 +106,34 @@ const showFx = computed(() => props.clip === 'celebrate' || props.clip === 'vict
       class="gear-item"
       :data-sku="row.id"
       :data-slot="row.meta.slot"
+      :style="row.style"
+      viewBox="0 0 16 16"
+      shape-rendering="crispEdges"
+    >
+      <rect
+        v-for="(cell, idx) in row.cells"
+        :key="`${row.id}-${idx}`"
+        :x="cell[0]"
+        :y="cell[1]"
+        :width="cell[2]"
+        :height="cell[3]"
+        :fill="cell[4]"
+        :stroke="cell[5] ? '#2a1b2e' : 'none'"
+        :stroke-width="cell[5] ? 1 : 0"
+      />
+    </svg>
+  </div>
+  <div
+    class="gear-layer gear-layer-hands"
+    aria-hidden="true"
+  >
+    <svg
+      v-for="row in wornHands"
+      :key="row.id"
+      class="gear-item"
+      :data-sku="row.id"
+      :data-slot="row.meta.slot"
+      :data-hand="row.hand"
       :style="row.style"
       viewBox="0 0 16 16"
       shape-rendering="crispEdges"

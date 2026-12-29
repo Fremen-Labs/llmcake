@@ -209,6 +209,24 @@ func TestAvatarPortraitByID(t *testing.T) {
 	if opt.Avatar.Character == "aesthetica" {
 		t.Fatal("library fetch changed the current character")
 	}
+	legacy, err := http.Get(ts.URL + "/v1/avatar/portraits/witch-voxel.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyBody, _ := io.ReadAll(legacy.Body)
+	legacy.Body.Close()
+	if legacy.StatusCode != 200 || len(legacyBody) < 8 || string(legacyBody[:8]) != "\x89PNG\r\n\x1a\n" {
+		t.Fatalf("legacy portrait %d", legacy.StatusCode)
+	}
+	legacySprite, err := http.Get(ts.URL + "/v1/avatar/sprites/witch-voxel/idle.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacySpriteBody, _ := io.ReadAll(legacySprite.Body)
+	legacySprite.Body.Close()
+	if legacySprite.StatusCode != 200 || len(legacySpriteBody) < 8 {
+		t.Fatalf("legacy sprite %d", legacySprite.StatusCode)
+	}
 	missing, err := http.Get(ts.URL + "/v1/avatar/portraits/not-a-character.png")
 	if err != nil {
 		t.Fatal(err)

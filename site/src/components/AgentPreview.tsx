@@ -243,6 +243,10 @@ export function AgentPreview() {
               setFx={setLook.activeFx}
               setShape={setLook.activeShape}
               roomVibe={Boolean(setLook.roomVibe)}
+              walkEnabled={Boolean(plateSrc)}
+              walkFurniture={roomPieces}
+              walkLayout={avatarLayouts[avatarStage]}
+              walkRoom={avatarStage}
             />
           ) : (
             <p className="relative z-[1] mb-6 font-display text-sm font-bold">Avatar offline</p>

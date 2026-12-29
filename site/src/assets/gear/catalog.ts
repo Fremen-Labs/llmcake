@@ -1441,11 +1441,32 @@ function fittedOverlayStyle(
   return style;
 }
 
+export function isHandSku(sku: string) {
+  return Boolean(gearOverlays[sku] && gearOverlays[sku].slot === "hand");
+}
+
+export function handSideForSku(sku: string) {
+  if (!isHandSku(sku)) return "";
+  return LEFT_HAND_SKUS[sku] ? "left" : "right";
+}
+
+function withHandFacing(
+  style: Record<string, string | undefined>,
+  slot: string,
+  face: number,
+) {
+  if (!(face < 0)) return style;
+  if (slot !== "hand" && slot !== "hand_left") return style;
+  const transform = style.transform ? `${style.transform} scaleX(-1)` : "scaleX(-1)";
+  return { ...style, transform };
+}
+
 export function overlayStyle(
   sku: string,
   offsets?: Record<string, AnchorNudge> | null,
   fit?: AvatarFit | null,
   baseline?: AvatarFit | null,
+  face = 1,
 ): Record<string, string | undefined> | null {
   sku = canonicalGearId(sku);
   const row = gearOverlays[sku];
@@ -1458,7 +1479,9 @@ export function overlayStyle(
     rotation_deg: 0,
   };
   const stuck = stickFit(fit, baseline);
-  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit);
+  const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit);
+  const slot = LEFT_HAND_SKUS[sku] ? "hand_left" : row.slot;
+  return style ? withHandFacing(style, slot, face) : style;
 }
 
 export type GearOverlayItem = {
@@ -1492,11 +1515,13 @@ export function pngOverlayStyle(
   offsets?: Record<string, AnchorNudge> | null,
   fit?: AvatarFit | null,
   baseline?: AvatarFit | null,
+  face = 1,
 ) {
   if (!item) return {};
   const slot = item.anchor || item.slot || "";
   const stuck = stickFit(fit, baseline);
-  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {};
+  const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {};
+  return withHandFacing(style, slot, face);
 }
 
 for (const [oldId, newId] of Object.entries(GEAR_ALIASES)) {

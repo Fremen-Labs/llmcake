@@ -14,6 +14,9 @@ import (
 //go:embed avatars/manifest.json
 var avatarManifest []byte
 
+//go:embed avatar_aliases.json
+var avatarAliasesJSON []byte
+
 //go:embed avatars/*.png avatars/*/*.png
 var avatarPortraits embed.FS
 
@@ -76,6 +79,10 @@ var (
 	avatarOnce sync.Once
 	avatarList []AvatarCharacter
 	avatarErr  error
+
+	aliasOnce sync.Once
+	aliasMap  map[string]string
+	aliasErr  error
 )
 
 func loadAvatars() {
@@ -110,8 +117,49 @@ func AvatarCharacters() ([]AvatarCharacter, error) {
 	return out, nil
 }
 
+func loadAvatarAliases() {
+	aliasOnce.Do(func() {
+		var doc map[string]string
+		if err := json.Unmarshal(avatarAliasesJSON, &doc); err != nil {
+			aliasErr = fmt.Errorf("data: avatar aliases: %w", err)
+			return
+		}
+		aliasMap = doc
+	})
+}
+
+// CanonicalAvatarID maps a legacy avatar id onto the current manifest id.
+// Unknown ids are returned unchanged.
+func CanonicalAvatarID(id string) string {
+	if id == "" {
+		return ""
+	}
+	loadAvatarAliases()
+	if aliasErr != nil || aliasMap == nil {
+		return id
+	}
+	if next, ok := aliasMap[id]; ok && next != "" {
+		return next
+	}
+	return id
+}
+
+// AvatarAliases returns the legacy id map. Callers must not mutate it.
+func AvatarAliases() (map[string]string, error) {
+	loadAvatarAliases()
+	if aliasErr != nil {
+		return nil, aliasErr
+	}
+	out := make(map[string]string, len(aliasMap))
+	for k, v := range aliasMap {
+		out[k] = v
+	}
+	return out, nil
+}
+
 // AvatarPortrait returns the embedded PNG for id, or nil if it is missing.
 func AvatarPortrait(id string) []byte {
+	id = CanonicalAvatarID(id)
 	if id == "" {
 		return nil
 	}
@@ -124,6 +172,7 @@ func AvatarPortrait(id string) []byte {
 
 // AvatarSprite returns one embedded sprite strip, or nil if it is missing.
 func AvatarSprite(id, clip string) []byte {
+	id = CanonicalAvatarID(id)
 	if id == "" || clip == "" {
 		return nil
 	}

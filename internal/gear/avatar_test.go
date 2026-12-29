@@ -88,7 +88,7 @@ func TestGearEquipSyncsAvatarOnlyWhenPresent(t *testing.T) {
 		t.Fatalf("avatar should stay absent: %+v", st.Avatar)
 	}
 	av := ResolveAvatar(home, st)
-	av.Character = "ban-hammer-dude-voxel"
+	av.Character = "ban-hammer-dude"
 	if _, err := ApplyAvatar(context.Background(), home, av, func() (int, error) { return 2, nil }); err != nil {
 		t.Fatal(err)
 	}
@@ -99,8 +99,30 @@ func TestGearEquipSyncsAvatarOnlyWhenPresent(t *testing.T) {
 	if st.Avatar == nil || st.Avatar.EquippedItems.Hair != "" {
 		t.Fatalf("equip sync %+v", st.Avatar)
 	}
-	if st.Avatar.Character != "ban-hammer-dude-voxel" {
+	if st.Avatar.Character != "ban-hammer-dude" {
 		t.Fatalf("character changed: %+v", st.Avatar)
+	}
+}
+
+func TestLegacyVoxelCharacterAliasResolves(t *testing.T) {
+	home := t.TempDir()
+	av := ResolveAvatar(home, mustLoad(t, home))
+	av.Character = "witch-voxel"
+	saved, err := ApplyAvatar(context.Background(), home, av, func() (int, error) { return 2, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Character != "witch" {
+		t.Fatalf("saved character %q", saved.Character)
+	}
+	st := mustLoad(t, home)
+	if st.Avatar == nil || st.Avatar.Character != "witch" {
+		t.Fatalf("stored %+v", st.Avatar)
+	}
+	st.Avatar.Character = "bubble-boi-voxel"
+	got := ResolveAvatar(home, st)
+	if got.Character != "bubble-boi" {
+		t.Fatalf("resolved %q", got.Character)
 	}
 }
 

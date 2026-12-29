@@ -561,6 +561,10 @@ onUnmounted(() => {
             :set-fx="setLook.activeFx"
             :set-shape="setLook.activeShape"
             :room-vibe="Boolean(setLook.roomVibe)"
+            :walk-enabled="Boolean(stageSrc)"
+            :walk-furniture="furniture"
+            :walk-layout="state.stage_layout"
+            :walk-room="state.stage || ''"
           />
         </StageViewport>
       </div>
