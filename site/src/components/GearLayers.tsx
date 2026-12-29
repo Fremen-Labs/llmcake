@@ -320,6 +320,9 @@ export function GearLayers({
   fit,
   baseline,
   skipIds = [],
+  setAura = "",
+  setFx = "",
+  roomVibe = false,
 }: {
   equippedIds: string[];
   treatIds: string[];
@@ -328,10 +331,19 @@ export function GearLayers({
   fit?: AvatarFit | null;
   baseline?: AvatarFit | null;
   skipIds?: string[];
+  setAura?: string;
+  setFx?: string;
+  roomVibe?: boolean;
 }) {
   const showFx = clip === "celebrate" || clip === "victory" || treatIds.length > 0;
+  const fxKind = setFx || (roomVibe ? "room" : "");
   return (
     <>
+      {setAura ? (
+        <div className="gear-layer set-layer-aura" data-aura={setAura} aria-hidden="true">
+          <div className={`set-aura set-aura-${setAura}`} data-aura={setAura} />
+        </div>
+      ) : null}
       <div className="gear-layer gear-layer-aura" aria-hidden="true">
         {treatIds.length ? (
           <div className={`gear-aura${treatIds.includes("frosting-refill") ? " shimmer" : ""}${treatIds.includes("hobby-club") ? " notes" : ""}`} />
@@ -384,6 +396,13 @@ export function GearLayers({
           <span className="gear-spark gear-spark-a" />
           <span className="gear-spark gear-spark-b" />
           <span className="gear-spark gear-spark-c" />
+        </div>
+      ) : null}
+      {fxKind ? (
+        <div className="gear-layer set-layer-fx" data-fx={setFx || "room_vibe"} aria-hidden="true">
+          <span className={`set-fx-pixel set-fx-a set-fx-${fxKind}`} data-fx={setFx || "room_vibe"} />
+          <span className={`set-fx-pixel set-fx-b set-fx-${fxKind}`} data-fx={setFx || "room_vibe"} />
+          <span className={`set-fx-pixel set-fx-c set-fx-${fxKind}`} data-fx={setFx || "room_vibe"} />
         </div>
       ) : null}
     </>

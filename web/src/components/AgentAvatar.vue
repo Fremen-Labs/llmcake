@@ -18,6 +18,9 @@ const props = defineProps({
   bounds: { type: Object, default: null },
   boundsSource: { type: String, default: '' },
   gearItems: { type: Array, default: () => [] },
+  setAura: { type: String, default: '' },
+  setFx: { type: String, default: '' },
+  roomVibe: { type: Boolean, default: false },
 })
 
 const MOVES = {
@@ -380,6 +383,9 @@ watch(
           :offsets="anchorOffsets"
           :skip-ids="pngSkipIds"
           :treat-ids="treatIds"
+          :set-aura="setAura"
+          :set-fx="setFx"
+          :room-vibe="roomVibe"
         />
         <img
           v-for="row in pngGear"
@@ -418,6 +424,9 @@ watch(
           :offsets="anchorOffsets"
           :skip-ids="pngSkipIds"
           :treat-ids="treatIds"
+          :set-aura="setAura"
+          :set-fx="setFx"
+          :room-vibe="roomVibe"
         />
         <img
           v-for="row in pngGear"
