@@ -697,6 +697,7 @@ export async function staticGetAvatarOptions(botId = 'default') {
   const shopMap = new Map(((cat && cat.shop_items) || []).map((it) => [it.id, it]))
   const equippedItems = {
     hair: '',
+    eyewear: '',
     neck_tattoo: '',
     clothing: '',
     held_prop: '',
@@ -725,6 +726,7 @@ export async function staticGetAvatarOptions(botId = 'default') {
 }
 
 export async function staticPostGear(id, equip = true, botId = 'default') {
+  id = canonicalGearId(id)
   const cat = await loadStaticWardrobeCatalog()
   const shopItems = (cat && Array.isArray(cat.shop_items)) ? cat.shop_items : []
   const item = shopItems.find((it) => it.id === id)

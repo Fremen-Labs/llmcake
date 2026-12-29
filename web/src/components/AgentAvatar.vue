@@ -261,7 +261,7 @@ function paintWalk() {
 }
 
 async function loadWalkPack() {
-  if (!props.walkEnabled || !props.character) {
+  if (isStaticMode || !props.walkEnabled || !props.character) {
     walkPack = null
     walkCycleOn.value = false
     return

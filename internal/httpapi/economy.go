@@ -10,6 +10,7 @@ import (
 
 	"sort"
 
+	"llmcake/data"
 	"llmcake/internal/gear"
 	"llmcake/internal/ledger"
 )
@@ -303,6 +304,7 @@ func (s *Server) applyGearAction(w http.ResponseWriter, r *http.Request, botID, 
 	}
 	items := gear.Decorate(st)
 	var one gear.Item
+	id = data.CanonicalGearID(id)
 	for _, it := range items {
 		if it.ID == id {
 			one = it

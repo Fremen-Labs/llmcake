@@ -225,6 +225,7 @@ export async function staticAvatarOptions(): Promise<{
   const shop = new Map((cat.shop_items || []).map((it) => [it.id, it]));
   const equippedItems: Record<string, string> = {
     hair: "",
+    eyewear: "",
     neck_tattoo: "",
     clothing: "",
     held_prop: "",
@@ -271,6 +272,7 @@ export async function staticFeed(): Promise<Claim[]> {
 }
 
 export async function staticPostGear(id: string, equip: boolean) {
+  id = canonicalGearId(id);
   const cat = await loadCatalog();
   const shopItems = cat.shop_items || [];
   const item = shopItems.find((it) => it.id === id);

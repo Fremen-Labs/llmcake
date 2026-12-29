@@ -4,6 +4,7 @@ import { boundsOK, groundShiftPct, handSideForSku, measureAvatarFit, measureSpri
 import { GearLayers } from "@/components/GearLayers";
 import { advanceWalk, createWalkState, walkFace, walkShiftPx, walkableRange, type WalkFurniture, type WalkLayout, type WalkState } from "@/domain/walk";
 import { handSwing } from "@/domain/walkCycle";
+import { isStaticSite } from "@/lib/utils";
 import { buildWalkSprites, drawWalkSprite, type WalkSpritePack } from "@/domain/walkSprite";
 
 type SpriteClip = "idle" | "celebrate" | "floss" | "shuffle" | "victory";
@@ -475,7 +476,7 @@ export function AgentAvatar({
 
   useEffect(() => {
     let alive = true;
-    if (!walkEnabled || !character) {
+    if (isStaticSite || !walkEnabled || !character) {
       walkPack.current = null;
       setWalkCycleOn(false);
       return;
