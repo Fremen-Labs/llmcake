@@ -176,6 +176,75 @@ test('hat overlay size is unchanged by the eyewear fit', () => {
   assert.equal(hat.left, fit.head.left)
 })
 
+function silhouetteTop(data) {
+  for (let y = 0; y < 256; y += 1) {
+    for (let x = 0; x < 256; x += 1) {
+      if (data[(y * 256 + x) * 4 + 3] > 16) return y
+    }
+  }
+  return 0
+}
+
+function overlayScale(style) {
+  return parseFloat(style.width) / (32 / 256 * 100)
+}
+
+test('cool-sword glasses sit on the upper blade, not the hilt', () => {
+  const data = idleFrame0('cool-sword')
+  const anchor = eyewearAnchorFromImageData(data, 256, 256)
+  const top = silhouetteTop(data)
+  assert.ok(anchor.eye_cy > top + 24, `sword eyes ${anchor.eye_cy} too close to the tip`)
+  assert.ok(anchor.eye_cy < top + 62, `sword eyes ${anchor.eye_cy} fell toward the hilt`)
+  for (const id of SAMPLE) {
+    const frame = idleFrame0(id)
+    const other = eyewearAnchorFromImageData(frame, 256, 256)
+    const otherTop = silhouetteTop(frame)
+    if (id === 'cool-sword') continue
+    assert.ok(other.eye_cy > 20 && other.eye_cy < 180, `${id} eye y ${other.eye_cy}`)
+    assert.ok(otherTop >= 0)
+  }
+})
+
+test('hats seat on the head and keep integer scale', () => {
+  const tipped = ['cool-sword', 'cool-asparagoose', 'xmas-tree', 'watermelon', 'pencil-being', 'aesthetica', 'chill-palm']
+  for (const id of SAMPLE) {
+    const data = idleFrame0(id)
+    const fit = fitFromImageData(data, 256, 256)
+    const hat = pngOverlayStyle(
+      { sku: 'ball-cap', slot: 'head', anchor: 'head', scale: 1, offset_x: 0, offset_y: 0, rotation_deg: 0 },
+      null,
+      fit,
+      fit,
+    )
+    const scale = overlayScale(hat)
+    assert.ok(Math.abs(scale - Math.round(scale)) < 1e-6, `${id} hat scale ${scale}`)
+    assert.ok(scale >= 1, `${id} hat scale ${scale}`)
+    const glasses = pngOverlayStyle(
+      { sku: 'round-glasses', slot: 'eyewear', anchor: 'eyewear', scale: 1, offset_x: 0, offset_y: 0, rotation_deg: 0 },
+      null,
+      fit,
+      fit,
+    )
+    const hatBottom = (parseFloat(fit.head.top) + parseFloat(fit.head.height)) / 100 * 256
+    const glassMid = (parseFloat(glasses.top) + parseFloat(glasses.height) / 2) / 100 * 256
+    if (id !== 'chill-palm' && id !== 'fungus' && id !== 'cool-coconut') {
+      assert.ok(hatBottom < glassMid + 8, `${id} hat brim ${hatBottom} covers glasses ${glassMid}`)
+    }
+  }
+  for (const id of tipped) {
+    const data = idleFrame0(id)
+    const fit = fitFromImageData(data, 256, 256)
+    const top = silhouetteTop(data)
+    const brim = (parseFloat(fit.head.top) + parseFloat(fit.head.height)) / 100 * 256
+    const hatW = parseFloat(fit.head.width) / 100 * 256
+    assert.ok(brim > top + 4, `${id} hat brim ${brim} still perched on tip ${top}`)
+    assert.ok(hatW >= 22, `${id} hat width ${hatW}`)
+  }
+  const chad = fitFromImageData(idleFrame0('chad'), 256, 256)
+  const chadBrim = (parseFloat(chad.head.top) + parseFloat(chad.head.height)) / 100 * 256
+  assert.ok(chadBrim > 40 && chadBrim < 80, `chad hat brim ${chadBrim}`)
+})
+
 test('portrait fallback matches idle frame anchors', () => {
   const idle = eyewearAnchorFromImageData(idleFrame0('chad'), 256, 256)
   const still = portrait('chad')
