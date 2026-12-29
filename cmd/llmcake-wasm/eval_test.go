@@ -76,6 +76,11 @@ func TestCatalogJSONReturnsCakes(t *testing.T) {
 	if len(resp.Cakes) < 100 || resp.SHA256 == "" {
 		t.Fatalf("expected populated catalog, got %d cakes", len(resp.Cakes))
 	}
+	for _, c := range resp.Cakes {
+		if c.Base == "" || c.Region == "" {
+			t.Fatalf("cake %q is missing base/region, gallery filters would match nothing: %+v", c.ID, c)
+		}
+	}
 }
 
 func jsonNumber(v int64) string {

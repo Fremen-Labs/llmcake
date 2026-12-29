@@ -1,4 +1,6 @@
 <script setup>
+import { isStaticMode } from '../adapters/mode.js'
+import { staticGetBots } from '../adapters/staticStore.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AgentAvatar from './AgentAvatar.vue'
 import RoomFurniture from './RoomFurniture.vue'
@@ -184,6 +186,7 @@ function stopPoll() {
 }
 
 function connectEvents() {
+  if (isStaticMode) return
   if (typeof globalThis.EventSource !== 'function') {
     startPoll()
     return
@@ -313,6 +316,11 @@ async function onPickStage(id) {
 
 async function loadBotChoices() {
   try {
+    if (isStaticMode) {
+      const body = await staticGetBots()
+      if (alive && body && Array.isArray(body.bots)) botChoices.value = body.bots
+      return
+    }
     const response = await globalThis.fetch('/v1/bots', { headers: { Accept: 'application/json' } })
     if (!response.ok) return
     const body = await response.json()

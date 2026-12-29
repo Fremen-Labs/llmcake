@@ -292,7 +292,7 @@ export function AgentAvatar({
   const stripStyle = useMemo<CSSProperties>(() => {
     if (!spec || !character) return {};
     const frames = spec.frames;
-    const src = `url(/v1/avatar/sprites/${character}/${spriteClip}.png?v=${cacheKey})`;
+    const src = `url(${spriteSrc(character, spriteClip, cacheKey)})`;
     if (idleHolding || reducedMotion() || frames < 2) {
       return {
         width: `${frames * 100}%`,
@@ -334,7 +334,7 @@ export function AgentAvatar({
           <img
             alt="Agent avatar"
             className="agent-avatar-fallback [image-rendering:pixelated]"
-            src={`/v1/avatar.png?v=${cacheKey}`}
+            src={portraitSrc(character, cacheKey)}
           />
         </div>
       </div>

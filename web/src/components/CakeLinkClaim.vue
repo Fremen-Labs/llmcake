@@ -1,4 +1,7 @@
 <script setup>
+import { isStaticMode } from '../adapters/mode.js'
+import { cakeSvgUrl } from '../adapters/cakeLinks.js'
+import { shareSliceCard } from '../utils/shareCard.js'
 import { onMounted, ref, watch } from 'vue'
 import { claimFromCakeLink, staticGetBalance } from '../adapters/staticStore.js'
 import { sentenceForReason } from '../domain/reasons.js'
@@ -44,6 +47,29 @@ async function runClaim() {
     reason.value = 'wasm-error'
     message.value = err && err.message ? err.message : 'Could not run the WebAssembly matcher.'
     state.value = 'refused'
+  }
+}
+
+const sharing = ref(false)
+const shareMsg = ref('')
+
+async function onShare() {
+  if (!claim.value || sharing.value) return
+  sharing.value = true
+  shareMsg.value = ''
+  try {
+    const current = claim.value
+    const res = await shareSliceCard(current, { cakeImgUrl: cakeSvgUrl(current.cake_id, isStaticMode) })
+    if (res && res.ok) {
+      shareMsg.value = res.method === 'web-share' ? 'Shared!' : 'Share card downloaded!'
+      globalThis.setTimeout(() => {
+        shareMsg.value = ''
+      }, 2400)
+    }
+  } catch {
+    shareMsg.value = 'Could not generate share card'
+  } finally {
+    sharing.value = false
   }
 }
 
@@ -152,6 +178,15 @@ watch(() => props.paramD, runClaim)
             View in Bakery Bench
           </button>
           <button
+            class="arcade-btn"
+            data-testid="cake-link-share-btn"
+            type="button"
+            :disabled="sharing"
+            @click="onShare"
+          >
+            {{ shareMsg || (sharing ? 'Rendering PNG…' : 'Share Slice Card (PNG)') }}
+          </button>
+          <button
             class="arcade-btn btn-muted"
             type="button"
             @click="emit('open-setup')"
@@ -219,3 +254,14 @@ watch(() => props.paramD, runClaim)
     </div>
   </main>
 </template>
+
+<style scoped>
+@media (max-width: 600px) {
+  .cake-link-awarded .cake-link-actions {
+    flex-direction: column;
+  }
+  .cake-link-awarded .cake-link-actions > button {
+    width: 100%;
+  }
+}
+</style>

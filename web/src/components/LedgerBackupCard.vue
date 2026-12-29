@@ -1,4 +1,5 @@
 <script setup>
+import { pluralWord } from '../domain/plural.js'
 import { ref } from 'vue'
 import { exportLedgerCode, importLedgerCode } from '../adapters/staticStore.js'
 
@@ -41,8 +42,8 @@ function onImport(replace) {
   }
   importInput.value = ''
   statusMsg.value = replace
-    ? 'Restored ledger (' + res.count + ' total slices).'
-    : 'Merged ledger (' + res.added + ' new, ' + res.count + ' total slices).'
+    ? 'Restored ledger (' + res.count + ' total ' + pluralWord(res.count, 'slice') + ').'
+    : 'Merged ledger (' + res.added + ' new, ' + res.count + ' total ' + pluralWord(res.count, 'slice') + ').'
   emit('imported')
 }
 </script>

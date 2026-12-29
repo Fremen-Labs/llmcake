@@ -1,7 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { isStaticMode } from '../adapters/mode.js'
+import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { sizeLabel } from '../domain/claims.js'
 import { isoTime, localTime, relativeTime } from '../domain/time.js'
+import { shareSliceCard } from '../utils/shareCard.js'
 
 const props = defineProps({
   claim: {
@@ -12,18 +15,22 @@ const props = defineProps({
 
 const open = ref(false)
 const copied = ref(false)
+const sharing = ref(false)
+const shareMsg = ref('')
 
 const name = computed(() => (
   typeof props.claim.cake_name === 'string' && props.claim.cake_name !== ''
     ? props.claim.cake_name
     : 'Cake'
 ))
-const cakeSvg = computed(() => (
-  typeof props.claim.cake_id === 'string' && props.claim.cake_id !== ''
-    ? `/v1/cakes/${encodeURIComponent(props.claim.cake_id)}/svg`
-    : ''
-))
+const cakeSvg = computed(() => cakeSvgUrl(props.claim.cake_id, isStaticMode))
 const label = computed(() => sizeLabel(props.claim))
+const receiptOrigin = computed(() => {
+  const o = String(props.claim.receipt_origin || (isStaticMode ? 'public' : 'local')).toLowerCase()
+  if (o === 'both') return { key: 'both', label: 'BOTH', title: 'Synced across local & public ledgers' }
+  if (o === 'public') return { key: 'public', label: 'PUBLIC', title: 'Claimed on the public web bakery' }
+  return { key: 'local', label: 'LOCAL', title: 'Claimed on your local Docker bakery' }
+})
 const when = computed(() => relativeTime(props.claim.created_unix_ms))
 const iso = computed(() => isoTime(props.claim.created_unix_ms))
 const exactTime = computed(() => localTime(props.claim.created_unix_ms))
@@ -49,7 +56,25 @@ async function copyId() {
       }, 1500)
     }
   } catch {
-    // Clipboard unavailable; tooltip still exposes the full SHA-256 ID.
+    // Clipboard unavailable
+  }
+}
+
+async function onShareCard() {
+  sharing.value = true
+  shareMsg.value = ''
+  try {
+    const res = await shareSliceCard(props.claim, { cakeImgUrl: cakeSvg.value })
+    if (res && res.ok) {
+      shareMsg.value = res.method === 'web-share' ? 'Shared!' : 'PNG Saved!'
+      globalThis.setTimeout(() => {
+        shareMsg.value = ''
+      }, 2200)
+    }
+  } catch {
+    shareMsg.value = 'Share failed'
+  } finally {
+    sharing.value = false
   }
 }
 </script>
@@ -59,12 +84,12 @@ async function copyId() {
     <div class="claim-head">
       <img
         v-if="cakeSvg"
-        class="claim-thumb"
-        :src="cakeSvg"
         :alt="name"
-        width="64"
+        :src="cakeSvg"
+        class="claim-thumb"
         height="64"
         loading="lazy"
+        width="64"
       >
       <div class="claim-body">
         <div class="claim-title-row">
@@ -73,6 +98,11 @@ async function copyId() {
             v-if="label"
             class="size-pill"
           >{{ label }}</span>
+          <span
+            :class="['origin-badge', 'origin-' + receiptOrigin.key]"
+            :title="receiptOrigin.title"
+            data-testid="origin-badge"
+          >{{ receiptOrigin.label }}</span>
         </div>
         <p class="when">
           <time
@@ -83,18 +113,27 @@ async function copyId() {
           <span v-else>{{ when }}</span>
           <template v-if="claimId">
             <span
-              class="claim-id mono"
               :title="claimId"
+              class="claim-id mono"
             >#{{ shortId }}</span>
             <button
+              :aria-label="`Copy full claim ID ${claimId}`"
               class="copy-btn"
               type="button"
-              :aria-label="`Copy full claim ID ${claimId}`"
               @click="copyId"
             >
               {{ copied ? 'Copied!' : 'Copy ID' }}
             </button>
           </template>
+          <button
+            :disabled="sharing"
+            class="copy-btn share-card-btn"
+            data-testid="share-slice-btn"
+            type="button"
+            @click="onShareCard"
+          >
+            {{ shareMsg || (sharing ? 'Rendering…' : 'Share PNG') }}
+          </button>
         </p>
         <div
           v-if="note"
@@ -105,9 +144,9 @@ async function copyId() {
           </p>
           <button
             v-if="long"
+            :aria-expanded="open"
             class="quiet"
             type="button"
-            :aria-expanded="open"
             @click="toggleNote"
           >
             {{ open ? 'Hide note' : 'Show note' }}

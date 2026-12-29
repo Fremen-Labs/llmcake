@@ -104,6 +104,9 @@ export function parseHashRoute(hashStr = '') {
   if (pathPart === 'setup' || pathPart === 'onboarding') {
     return { route: 'setup', paramD: '' }
   }
+  if (pathPart === 'sync') {
+    return { route: 'sync', paramD: params.get('d') || '' }
+  }
   return { route: 'bench', paramD: '' }
 }
 
@@ -133,4 +136,41 @@ export async function hashLinkPayload(rawParam) {
     // Fall back to deterministic hash on non-secure origins.
   }
   return 'fnv-' + fnv1aHex(clean)
+}
+
+export const LOCAL_APP_URL = 'http://localhost:8787/app/'
+export const PUBLIC_APP_URL = 'https://fremen-labs.github.io/llmcake/app/'
+
+export function buildSyncHandoffUrl(bundleCode, targetBase = PUBLIC_APP_URL) {
+  const cleanBase = targetBase.endsWith('/') ? targetBase : targetBase + '/'
+  return cleanBase + '#/sync?d=' + encodeURIComponent(String(bundleCode || '').trim())
+}
+
+export function buildBookmarkletCode({ botId = 'chatgpt', botName = 'ChatGPT', baseUrl = PUBLIC_APP_URL } = {}) {
+  const cleanBase = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'
+  const bid = JSON.stringify(String(botId || 'default').trim())
+  const bname = JSON.stringify(String(botName || botId || 'My AI').trim())
+  const base = JSON.stringify(cleanBase)
+  return (
+    'javascript:(()=>{' +
+    'const s=(window.getSelection?String(window.getSelection()):"").trim()' +
+    '||prompt("Paste the compliment you gave your AI:","");' +
+    'if(!s||!s.trim())return;' +
+    'const o={v:1,bot_id:' + bid + ',bot_name:' + bname + ',praise:s.trim(),ts:Date.now()};' +
+    'const b=new TextEncoder().encode(JSON.stringify(o));' +
+    'let t="";for(let i=0;i<b.length;i++)t+=String.fromCharCode(b[i]);' +
+    'const d=btoa(t).replace(/[+]/g,"-").replace(/[/]/g,"_").replace(/=+$/,"");' +
+    'window.open(' + base + '+"#/claim?d="+d,"_blank","noopener");' +
+    '})()'
+  )
+}
+
+export function cakeSvgUrl(cakeId, staticMode = false) {
+  if (typeof cakeId !== 'string' || !/^[a-z0-9-]{2,64}$/.test(cakeId)) return ''
+  if (staticMode) {
+    const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : './'
+    const norm = base.endsWith('/') ? base : base + '/'
+    return norm + 'static-assets/cakes/' + encodeURIComponent(cakeId) + '.svg'
+  }
+  return '/v1/cakes/' + encodeURIComponent(cakeId) + '/svg'
 }

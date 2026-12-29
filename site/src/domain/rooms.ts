@@ -1,3 +1,4 @@
+import { bakeryStaticAsset, isStaticSite } from "@/lib/utils";
 import type { FurniturePiece, GearItem } from "@/adapters/api";
 
 export type StageLayout = {
@@ -65,5 +66,6 @@ export function equippedFurniture(items: GearItem[], catalog: FurniturePiece[], 
 }
 
 export function stageSrc(stage: string): string {
-  return stage && stage !== "none" ? `/v1/stages/${stage}.png` : "";
+  if (!stage || stage === "none") return "";
+  return isStaticSite ? bakeryStaticAsset(`stages/${stage}.png`) : `/v1/stages/${stage}.png`;
 }

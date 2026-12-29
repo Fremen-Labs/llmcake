@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { siteAsset } from "@/lib/utils";
 
 const QUIPS = [
   "Shipped clean, earned cream.",
@@ -73,7 +74,7 @@ export function CakeMascot({ compact = false, showBadge = true }: CakeMascotProp
         </div>
       )}
       <img
-        src={reduceMotion ? "/voxel-cake-still.png" : "/voxel-cake-bounce.gif"}
+        src={siteAsset(reduceMotion ? "voxel-cake-still.png" : "voxel-cake-bounce.gif")}
         alt="Bouncing voxel birthday cake mascot with frosting, a candle, and confetti"
         width={439}
         height={390}

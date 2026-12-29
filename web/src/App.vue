@@ -16,8 +16,11 @@ import WardrobeShop from './components/WardrobeShop.vue'
 import FeedbackMirror from './components/FeedbackMirror.vue'
 import CakeLinkClaim from './components/CakeLinkClaim.vue'
 import CakeLinkOnboarding from './components/CakeLinkOnboarding.vue'
-import LedgerBackupCard from './components/LedgerBackupCard.vue'
+import SyncHubCard from './components/SyncHubCard.vue'
+import SyncHandoffView from './components/SyncHandoffView.vue'
+import BotProfileCard from './components/BotProfileCard.vue'
 import { isStaticMode } from './adapters/mode.js'
+import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
 import { parseHashRoute } from './adapters/cakeLinks.js'
 import {
   getBalance,
@@ -244,13 +247,11 @@ function onLinkClaimed(claim) {
   loadSocialMirror()
 }
 
-function onLedgerImported() {
-  loadClaims()
-  loadEconomy()
-  loadSocialMirror()
-}
 
 function botAvatarSrc(bot) {
+  if (isStaticMode && !(bot && typeof bot.avatar_url === 'string' && bot.avatar_url)) {
+    return portraitSrcForStatic(bot && bot.character_id, avatarTick.value)
+  }
   const base = bot && typeof bot.avatar_url === 'string' && bot.avatar_url
     ? bot.avatar_url
     : ('/v1/avatar.png?bot_id=' + encodeURIComponent((bot && bot.bot_id) || 'default'))
@@ -991,6 +992,18 @@ onUnmounted(() => {
     v-else-if="hashRoute.route === 'setup'"
     @open-bench="openBench"
   />
+  <main
+    v-else-if="hashRoute.route === 'sync'"
+    class="onboarding-page"
+  >
+    <div class="cake-link-shell">
+      <SyncHandoffView
+        :raw-bundle="hashRoute.paramD"
+        @back="openBench"
+        @done="onSyncDone"
+      />
+    </div>
+  </main>
   <main v-else-if="libraryPage && !isStaticMode">
     <div class="intro-top">
       <a
@@ -1141,12 +1154,11 @@ onUnmounted(() => {
         </button>
       </div>
       <p class="card-sub static-coming-soon">
-        Wardrobe Store, Custom Avatars &amp; Cartridge Arcade are coming soon to the public bakery (available today in the local Docker app).
+        Offline PWA · Full Wardrobe Store &amp; Custom Avatars · $0 Local↔Public Sync · Give-Cake Bookmarklet.
       </p>
     </section>
 
     <section
-      v-if="!isStaticMode"
       ref="heroStage"
       aria-label="Avatar preview"
       class="hero-stage"
@@ -1231,10 +1243,12 @@ onUnmounted(() => {
           />
         </label>
         <a
+          v-if="!isStaticMode"
           class="avatar-library-link"
           href="/app/avatars"
         >Browse avatar library</a>
         <a
+          v-if="!isStaticMode"
           class="avatar-library-link"
           href="/app/avatar"
         >Open live avatar</a>
@@ -1609,8 +1623,16 @@ onUnmounted(() => {
         {{ shopNotice }}
       </p>
 
+      <BotProfileCard
+        :avatar-url="activeBotRow ? botAvatarSrc(activeBotRow) : ''"
+        :balance="balanceInfo"
+        :bot-id="activeBotId"
+        :bot-name="activeBotName"
+        :claims="claims"
+        @open-setup="openSetup"
+      />
+
       <WardrobeShop
-        v-if="!isStaticMode"
         :bot-name="activeBotName"
         :refunded-retired-slices="refundedRetiredSlices"
         :requested-category="requestedShopCategory"
@@ -1680,10 +1702,7 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <LedgerBackupCard
-        v-if="isStaticMode"
-        @imported="onLedgerImported"
-      />
+      <SyncHubCard @synced="onSyncDone" />
 
       <FeedbackMirror
         :active-bot-id="activeBotId"

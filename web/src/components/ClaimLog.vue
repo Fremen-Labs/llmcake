@@ -1,4 +1,6 @@
 <script setup>
+import { isStaticMode } from '../adapters/mode.js'
+import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TastingCard from './TastingCard.vue'
 import ThemedSelect from './ThemedSelect.vue'
@@ -354,7 +356,7 @@ const detail = computed(() => {
   if (!c) return null
   return {
     name: c.cake_name || 'Cake',
-    art: c.cake_id ? `/v1/cakes/${encodeURIComponent(c.cake_id)}/svg` : '',
+    art: isStaticMode ? cakeSvgUrl(c.cake_id, true) : (c.cake_id ? `/v1/cakes/${encodeURIComponent(c.cake_id)}/svg` : ''),
     origin: c.origin || '',
     description: c.description || '',
     note: typeof c.feedback === 'string' ? c.feedback.trim() : '',

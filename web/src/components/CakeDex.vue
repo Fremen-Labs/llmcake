@@ -1,4 +1,6 @@
 <script setup>
+import { isStaticMode } from '../adapters/mode.js'
+import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { REGIONS, labelFor } from '../domain/gallery.js'
 import { sizeLabel } from '../domain/claims.js'
@@ -107,6 +109,7 @@ function hueOf(id) {
 }
 
 function artFor(id) {
+  if (isStaticMode) return cakeSvgUrl(id, true)
   return typeof id === 'string' && /^[a-z0-9-]{2,64}$/.test(id) ? `/v1/cakes/${encodeURIComponent(id)}/svg` : ''
 }
 
