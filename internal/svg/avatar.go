@@ -24,6 +24,12 @@ func RenderAvatar(av gear.Avatar) ([]byte, error) {
 			st.Owned[id] = true
 		}
 	}
+	// The SVG draws no room, but ValidateAvatar rejects a stage the synthetic
+	// loadout does not own. The caller resolves the stage from owned or equipped
+	// rooms, so treat a set stage as owned; unknown stage ids still fail.
+	if av.Stage != "" && av.Stage != "none" {
+		st.Owned[av.Stage] = true
+	}
 	if err := gear.ValidateAvatar(av, st, 1<<30); err != nil {
 		return nil, err
 	}

@@ -66,3 +66,15 @@ func TestRenderAvatarRejectsOffPalette(t *testing.T) {
 		t.Fatal("expected palette rejection")
 	}
 }
+
+func TestRenderAvatarWithRoomStage(t *testing.T) {
+	av := sampleAvatar()
+	av.Stage = "kitchen"
+	if _, err := RenderAvatar(av); err != nil {
+		t.Fatalf("room stage should render: %v", err)
+	}
+	av.Stage = "not-a-stage"
+	if _, err := RenderAvatar(av); err == nil {
+		t.Fatal("expected unknown stage rejection")
+	}
+}
