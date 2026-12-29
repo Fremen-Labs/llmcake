@@ -17,6 +17,8 @@ export function ShopSection() {
   const { toggleItem, pinWishlist, owned, equipped, wishlistId, balanceInfo, items: apiItems, sets, highlightSetId, huntSet, selectSet, avatarStage, gearManifest } = useCake();
   const [category, setCategory] = useState<ShopCategorySlug>("all");
   const [setsOpen, setSetsOpen] = useState(false);
+  const [openChipId, setOpenChipId] = useState("");
+  const [pinnedChipId, setPinnedChipId] = useState("");
   const ownedIds = useMemo(() => [...owned], [owned]);
   const slotById = useMemo(() => {
     const out: Record<string, string> = {};
@@ -129,7 +131,7 @@ export function ShopSection() {
               const isPinned = wishlistId === item.id;
               const isLocked = !isOwned && balanceInfo.baker_rank < (item.min_rank ?? 1);
               const rarityKey = item.rarity.toLowerCase() as Rarity;
-              const chip = comboChipForItem(sets, ownedIds, item.id);
+              const chip = comboChipForItem(sets, ownedIds, item.id, equippedIds, avatarStage, slotById);
               const missing = Boolean(highlightSetId && setRows.find((row) => row.id === highlightSetId)?.missing.includes(item.id));
               return (
                 <article
@@ -167,8 +169,38 @@ export function ShopSection() {
                             </span>
                           )}
                           {chip ? (
-                            <span className="set-chip" data-testid={`front-set-chip-${item.id}`}>
-                              {chip.label}
+                            <span
+                              className="set-chip-wrap"
+                              onMouseEnter={() => setOpenChipId(item.id)}
+                              onMouseLeave={() => {
+                                if (pinnedChipId !== item.id) setOpenChipId("");
+                              }}
+                            >
+                              <button
+                                type="button"
+                                className="set-chip"
+                                data-testid={`front-set-chip-${item.id}`}
+                                aria-expanded={openChipId === item.id}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setPinnedChipId((cur) => {
+                                    const next = cur === item.id ? "" : item.id;
+                                    setOpenChipId(next);
+                                    return next;
+                                  });
+                                }}
+                              >
+                                {chip.label}
+                              </button>
+                              {openChipId === item.id ? (
+                                <span className="set-chip-list" data-testid={`front-set-chip-list-${item.id}`}>
+                                  {chip.rows.map((row) => (
+                                    <span key={row.id} className="set-chip">
+                                      {row.label}
+                                    </span>
+                                  ))}
+                                </span>
+                              ) : null}
                             </span>
                           ) : null}
                         </div>

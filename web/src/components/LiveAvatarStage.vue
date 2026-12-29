@@ -466,22 +466,17 @@ onUnmounted(() => {
       v-if="state"
       class="status-pills live-avatar-pills"
     >
-      <span
+      <button
         class="pill pill-rank live-avatar-rank"
         :class="{ flash: rankFlash }"
-        data-testid="live-avatar-rank"
-      >
-        Rank {{ state.ledger.baker_rank }} · {{ state.ledger.baker_rank_title }}
-        <template v-if="setLook.badge"> · {{ setLook.badge }}</template>
-      </span>
-      <button
-        v-if="setLook.badge"
-        class="set-badge-pill"
-        data-testid="live-set-badge"
+        :data-testid="setLook.badge ? 'live-set-badge' : 'live-avatar-rank'"
         type="button"
         @click="toggleSetAura"
       >
-        {{ setLook.badge }}
+        Rank {{ state.ledger.baker_rank }} · {{ state.ledger.baker_rank_title }}
+        <template v-if="setLook.badge">
+          · {{ setLook.badge }}
+        </template>
       </button>
       <span
         v-if="setLook.roomVibe"
@@ -542,6 +537,7 @@ onUnmounted(() => {
             :treat-ids="treatIds"
             :set-aura="setLook.activeAura"
             :set-fx="setLook.activeFx"
+            :set-shape="setLook.activeShape"
             :room-vibe="Boolean(setLook.roomVibe)"
           />
         </StageViewport>

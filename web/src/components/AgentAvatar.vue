@@ -20,6 +20,7 @@ const props = defineProps({
   gearItems: { type: Array, default: () => [] },
   setAura: { type: String, default: '' },
   setFx: { type: String, default: '' },
+  setShape: { type: String, default: '' },
   roomVibe: { type: Boolean, default: false },
 })
 
@@ -385,6 +386,7 @@ watch(
           :treat-ids="treatIds"
           :set-aura="setAura"
           :set-fx="setFx"
+          :set-shape="setShape"
           :room-vibe="roomVibe"
         />
         <img
@@ -426,6 +428,7 @@ watch(
           :treat-ids="treatIds"
           :set-aura="setAura"
           :set-fx="setFx"
+          :set-shape="setShape"
           :room-vibe="roomVibe"
         />
         <img

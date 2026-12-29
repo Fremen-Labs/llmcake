@@ -39,6 +39,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  setShape: {
+    type: String,
+    default: '',
+  },
   roomVibe: {
     type: Boolean,
     default: false,
@@ -73,6 +77,7 @@ const showFx = computed(() => props.clip === 'celebrate' || props.clip === 'vict
       class="set-aura"
       :class="`set-aura-${setAura}`"
       :data-aura="setAura"
+      :data-shape="setShape || 'ring'"
     />
   </div>
   <div
@@ -168,6 +173,22 @@ const showFx = computed(() => props.clip === 'celebrate' || props.clip === 'vict
       class="set-fx-pixel set-fx-c"
       :data-fx="setFx || 'room_vibe'"
       :class="setFx ? `set-fx-${setFx}` : 'set-fx-room'"
+    />
+    <span
+      class="set-fx-pixel set-fx-mote set-fx-d"
+      :data-fx="setFx || 'room_vibe'"
+    />
+    <span
+      class="set-fx-pixel set-fx-mote set-fx-e"
+      :data-fx="setFx || 'room_vibe'"
+    />
+    <span
+      class="set-fx-pixel set-fx-mote set-fx-f"
+      :data-fx="setFx || 'room_vibe'"
+    />
+    <span
+      class="set-fx-pixel set-fx-mote set-fx-g"
+      :data-fx="setFx || 'room_vibe'"
     />
   </div>
 </template>

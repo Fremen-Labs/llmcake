@@ -1027,19 +1027,17 @@ onUnmounted(() => {
           >
             {{ showArcade ? '🍰 Bakery Bench' : '🕹️ Cartridge Arcade' }}
           </button>
-          <span class="pill pill-rank">
-            Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
-            <template v-if="setLook.badge"> · {{ setLook.badge }}</template>
-          </span>
           <button
-            v-if="setLook.badge"
-            class="set-badge-pill"
+            class="pill pill-rank"
             data-testid="set-badge-pill"
             type="button"
             :aria-pressed="setAuraOn ? 'true' : 'false'"
             @click="toggleSetAura"
           >
-            {{ setLook.badge }}
+            Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+            <template v-if="setLook.badge">
+              · {{ setLook.badge }}
+            </template>
           </button>
           <span
             v-if="setLook.roomVibe"
@@ -1125,18 +1123,16 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="hero-preview-hud">
-          <span class="hero-preview-chip rank">
-            Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
-            <template v-if="setLook.badge"> · {{ setLook.badge }}</template>
-          </span>
           <button
-            v-if="setLook.badge"
-            class="set-badge-pill"
+            class="hero-preview-chip rank"
             data-testid="hero-set-badge"
             type="button"
             @click="toggleSetAura"
           >
-            {{ setLook.badge }}
+            Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+            <template v-if="setLook.badge">
+              · {{ setLook.badge }}
+            </template>
           </button>
           <span
             v-if="setLook.roomVibe"
@@ -1186,6 +1182,7 @@ onUnmounted(() => {
               :treat-ids="activeTreatIds"
               :set-aura="setLook.activeAura"
               :set-fx="setLook.activeFx"
+              :set-shape="setLook.activeShape"
               :room-vibe="Boolean(setLook.roomVibe)"
             />
           </StageViewport>
@@ -1397,6 +1394,7 @@ onUnmounted(() => {
             :treat-ids="activeTreatIds"
             :set-aura="setLook.activeAura"
             :set-fx="setLook.activeFx"
+            :set-shape="setLook.activeShape"
             :room-vibe="Boolean(setLook.roomVibe)"
           />
         </StageViewport>

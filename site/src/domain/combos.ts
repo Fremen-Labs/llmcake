@@ -44,6 +44,7 @@ export type ComboPresentation = {
   badge: string;
   activeAura: string;
   activeFx: string;
+  activeShape: string;
   roomVibe: string;
 };
 
@@ -134,20 +135,77 @@ export function progressCombos(
       total = combo.count;
       ownedCount = Math.min(have, combo.count);
     }
+    if (combo.kind === "room") {
+      total = 1;
+      ownedCount = complete ? 1 : 0;
+    }
     return { ...combo, items, owned: ownedCount, total, complete, missing };
   });
 }
 
-export function comboChipForItem(combos: GearCombo[], ownedIDs: string[], itemId: string) {
-  const owned = idSet(ownedIDs);
-  for (const combo of combos || []) {
-    const items = comboItems(combo);
-    if (!items.includes(itemId)) continue;
-    const have = items.filter((id) => owned[id]).length;
-    const total = combo.kind === "owned" && combo.count ? combo.count : items.length;
-    return { id: combo.id, name: combo.name, label: `${combo.name} · ${Math.min(have, total)}/${total}` };
+export type ComboChipRow = {
+  id: string;
+  name: string;
+  owned: number;
+  total: number;
+  complete: boolean;
+  ratio: number;
+  label: string;
+};
+
+export type ComboChip = ComboChipRow & {
+  extra: number;
+  rows: ComboChipRow[];
+};
+
+export function comboProgressLabel(row: { name: string; owned: number; total: number }) {
+  return `${row.name} · ${row.owned}/${row.total}`;
+}
+
+export function comboChipsForItem(
+  combos: GearCombo[],
+  ownedIDs: string[],
+  equippedIDs: string[],
+  room: string,
+  slotById: Record<string, string>,
+  itemId: string,
+): ComboChipRow[] {
+  return progressCombos(combos, ownedIDs, equippedIDs, room, slotById)
+    .filter((row) => (row.items || []).includes(itemId))
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      owned: row.owned,
+      total: row.total,
+      complete: row.complete,
+      ratio: row.total > 0 ? row.owned / row.total : 0,
+      label: comboProgressLabel(row),
+    }));
+}
+
+export function comboChipForItem(
+  combos: GearCombo[],
+  ownedIDs: string[],
+  itemId: string,
+  equippedIDs: string[] = [],
+  room = "",
+  slotById: Record<string, string> = {},
+): ComboChip | null {
+  const rows = comboChipsForItem(combos, ownedIDs, equippedIDs, room, slotById, itemId);
+  if (!rows.length) return null;
+  const incomplete = rows.filter((row) => !row.complete);
+  const pool = incomplete.length ? incomplete : rows;
+  let best = pool[0];
+  for (const row of pool) {
+    if (row.ratio > best.ratio) best = row;
   }
-  return null;
+  const extra = rows.length - 1;
+  return {
+    ...best,
+    extra,
+    rows,
+    label: extra > 0 ? `${best.label} +${extra}` : best.label,
+  };
 }
 
 export function roomVibeLabel(room: string) {
@@ -174,6 +232,7 @@ export function presentCombos(
     badge: "",
     activeAura: "",
     activeFx: "",
+    activeShape: "",
     roomVibe: "",
   };
   if (!completed.length) return out;
@@ -183,6 +242,7 @@ export function presentCombos(
   if (auraOn) {
     out.activeAura = active.reward?.aura || "";
     out.activeFx = active.reward?.fx || "";
+    out.activeShape = active.reward?.shape || "";
   }
   if (room && active.room_affinity === room) out.roomVibe = roomVibeLabel(room);
   return out;

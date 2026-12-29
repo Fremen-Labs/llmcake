@@ -313,11 +313,14 @@ func ProgressCombos(ownedIDs, equippedIDs []string, room string) []ComboProgress
 				prog.Complete = n >= need
 			}
 		case "room":
-			n, missing := countOwned(combo.Items, have)
-			prog.Owned = n
+			_, missing := countOwned(combo.Items, have)
+			prog.Complete = roomComplete(combo, worn, room)
+			prog.Owned = 0
+			if prog.Complete {
+				prog.Owned = 1
+			}
 			prog.Total = 1
 			prog.Missing = missing
-			prog.Complete = roomComplete(combo, worn, room)
 		}
 		out = append(out, prog)
 	}
