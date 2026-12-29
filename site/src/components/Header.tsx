@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: "#feed", label: "Feed" },
   { href: "#docs", label: "Docs" },
   { href: "#api", label: "API" },
+  { href: bakeryPath + "#/setup", label: "Cake Links" },
 ];
 
 export function Header() {

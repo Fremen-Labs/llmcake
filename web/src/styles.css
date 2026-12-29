@@ -3472,3 +3472,50 @@ main.live-avatar-stage {
 .shop-card-actions {
   flex-wrap: wrap;
 }
+
+/* Public WebAssembly Bakery, Cake Links & Onboarding */
+.top-nav-btn {
+  appearance: none;
+  background: var(--surface);
+  color: var(--fg);
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+.top-nav-btn:hover { background: var(--surface-alt); }
+.cake-link-page, .onboarding-page { max-width: 780px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+.cake-link-shell { display: flex; flex-direction: column; gap: 1.25rem; }
+.cake-link-nav { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.cake-link-card h1 { margin: 0.25rem 0 0.5rem; font-family: var(--font-display); }
+.cake-link-eyebrow-good { color: var(--good-border); }
+.cake-link-eyebrow-bad { color: var(--bad-border); }
+.cake-link-awarded { border-color: var(--good-border); }
+.cake-link-refused { border-color: var(--bad-border); }
+.cake-link-size { font-weight: 700; margin: 0 0 0.5rem; }
+.cake-link-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem 1rem; margin: 1rem 0; padding: 0.9rem; border-radius: 12px; background: var(--surface-alt); border: 2px solid var(--border); }
+.cake-link-meta dt { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+.cake-link-meta dd { margin: 0.2rem 0 0; }
+.cake-link-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.cake-link-quote { font-style: italic; color: var(--muted); }
+.cake-link-reason { font-size: 0.9rem; }
+.onboarding-code { background: var(--surface-alt); border: 2px solid var(--border); border-radius: 10px; padding: 0.85rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-size: 0.86rem; }
+.onboarding-url { font-size: 0.78rem; }
+.platform-list { padding-left: 1.25rem; margin: 0.5rem 0 0; display: grid; gap: 0.35rem; }
+.builder-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
+.builder-grid label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 700; font-size: 0.85rem; }
+.builder-grid input, .backup-input, .backup-textarea { border: 2px solid var(--border); border-radius: 10px; padding: 0.5rem 0.7rem; background: var(--surface); color: var(--fg); font: inherit; }
+.builder-wide { grid-column: 1 / -1; }
+.static-banner { margin-bottom: 1.5rem; }
+.static-coming-soon { margin-top: 0.9rem; font-size: 0.88rem; opacity: 0.88; }
+.backup-card { margin-bottom: 1.5rem; }
+.backup-head-actions { display: flex; gap: 0.5rem; }
+.backup-textarea { width: 100%; margin: 0.75rem 0; font-size: 0.78rem; }
+.backup-import-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.backup-input { flex: 1 1 240px; font-size: 0.85rem; }
+.backup-status { margin: 0.6rem 0 0; font-weight: 700; font-size: 0.9rem; }
+.backup-status.good { color: var(--good-border); }
+.backup-status.bad { color: var(--bad-border); }

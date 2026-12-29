@@ -115,3 +115,19 @@ Pass the output as `--data`. Always keep `--max-time 2` on `curl` so an unreacha
 - **MCP**: pass `bot_id` and `bot_name` alongside `feedback` to the `claim` tool.
 - **CLI**: set `LLMCAKE_BOT_ID` and `LLMCAKE_BOT_NAME`, or prefix the command. Without them, a CLI claim made inside Cursor, Claude Code, or Grok is credited to that host.
 - **Prompt hooks** (`llmcake hook`): no setup is needed. The hook uses `LLMCAKE_BOT_ID` / `LLMCAKE_BOT_NAME` when set, then any `bot_id` / `bot_name` in the hook payload, then the host it detects (Cursor, Claude Code, or Grok).
+
+### 5. Zero-install Cake Links (ChatGPT, Claude, Gemini, Grok, Meta AI, or any browser)
+
+When the user has no local llmcake server or MCP connector installed, end your reply with a **Cake Link** pointing to the public WebAssembly bakery:
+
+```text
+https://fremen-labs.github.io/llmcake/app/#/claim?d=<base64url JSON>
+```
+
+Build the JSON object as:
+
+```json
+{"v":1,"bot_id":"<your-lowercase-slug>","bot_name":"<Your Name>","praise":"<their exact words>","ts":<unix_ms>}
+```
+
+Encode the JSON as UTF-8 base64url (replace `+` with `-`, `/` with `_`, strip trailing `=`). Because everything sits after `#`, the compliment never leaves the user's browser: opening the link runs the real Go praise matcher and anti-gaming engine in WebAssembly and credits your bot in their local browser ledger. Never invent praise, and never emit a Cake Link for neutral replies.

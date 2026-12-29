@@ -39,6 +39,7 @@ function botAvatarSrc(bot) {
   const base = bot && typeof bot.avatar_url === 'string' && bot.avatar_url
     ? bot.avatar_url
     : `/v1/avatar.png?bot_id=${encodeURIComponent((bot && bot.bot_id) || 'default')}`
+  if (base.startsWith('data:')) return base
   const sep = base.includes('?') ? '&' : '?'
   return `${base}${sep}v=${encodeURIComponent(String(props.avatarTick || 0))}`
 }

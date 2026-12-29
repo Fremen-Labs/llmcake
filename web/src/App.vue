@@ -14,6 +14,11 @@ import ClaimResult from './components/ClaimResult.vue'
 import CartridgeArcade from './components/CartridgeArcade.vue'
 import WardrobeShop from './components/WardrobeShop.vue'
 import FeedbackMirror from './components/FeedbackMirror.vue'
+import CakeLinkClaim from './components/CakeLinkClaim.vue'
+import CakeLinkOnboarding from './components/CakeLinkOnboarding.vue'
+import LedgerBackupCard from './components/LedgerBackupCard.vue'
+import { isStaticMode } from './adapters/mode.js'
+import { parseHashRoute } from './adapters/cakeLinks.js'
 import {
   getBalance,
   getBots,
@@ -206,6 +211,52 @@ const liveAvatarPage = computed(() => {
   const path = globalThis.location.pathname.replace(/\/$/, '')
   return path === '/app/avatar'
 })
+
+const homeHref = computed(() => {
+  const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : '/app/'
+  return base.replace(/app\/?$/, '') || '/'
+})
+
+const hashRoute = ref(parseHashRoute(globalThis.location ? globalThis.location.hash : ''))
+
+function onHashChange() {
+  hashRoute.value = parseHashRoute(globalThis.location ? globalThis.location.hash : '')
+}
+
+function openBench(botId = '') {
+  if (botId && typeof botId === 'string') selectActiveBot(botId)
+  if (globalThis.location) globalThis.location.hash = '#/'
+  hashRoute.value = { route: 'bench', paramD: '' }
+  loadClaims()
+  loadEconomy()
+  loadSocialMirror()
+}
+
+function openSetup() {
+  if (globalThis.location) globalThis.location.hash = '#/setup'
+  hashRoute.value = { route: 'setup', paramD: '' }
+}
+
+function onLinkClaimed(claim) {
+  if (claim && claim.bot_id) selectActiveBot(claim.bot_id)
+  loadClaims()
+  loadEconomy()
+  loadSocialMirror()
+}
+
+function onLedgerImported() {
+  loadClaims()
+  loadEconomy()
+  loadSocialMirror()
+}
+
+function botAvatarSrc(bot) {
+  const base = bot && typeof bot.avatar_url === 'string' && bot.avatar_url
+    ? bot.avatar_url
+    : ('/v1/avatar.png?bot_id=' + encodeURIComponent((bot && bot.bot_id) || 'default'))
+  if (base.startsWith('data:')) return base
+  return base + (base.includes('?') ? '&' : '?') + 'v=' + avatarTick.value
+}
 
 let alive = true
 let claimsGen = 0
@@ -402,7 +453,7 @@ async function loadCakes() {
 }
 
 function refusalFrom(outcome) {
-  const mapped = outcome.status === 422 ? sentenceForReason(outcome.reason) : ''
+  const mapped = outcome.status === 422 ? (outcome.message || sentenceForReason(outcome.reason)) : ''
   return {
     kind: 'refused',
     sentence: mapped || FALLBACK,
@@ -416,7 +467,7 @@ async function onGive(feedback) {
   result.value = { kind: 'pending' }
   let outcome
   try {
-    outcome = await postClaim(feedback)
+    outcome = isStaticMode ? await postClaim(feedback, activeBotId.value, activeBotName.value) : await postClaim(feedback)
   } catch {
     outcome = { awarded: false, status: 0, reason: '', claim: null }
   }
@@ -427,7 +478,7 @@ async function onGive(feedback) {
     lastLocalAwardAt = Date.now()
     celebrateToken.value += 1
     feedbackPending.value = false
-    await Promise.all([loadClaims(), loadEconomy()])
+    await Promise.all([loadClaims(), loadEconomy(), loadSocialMirror()])
     return
   }
   result.value = refusalFrom(outcome)
@@ -768,7 +819,7 @@ function showLiveToast(message) {
 }
 
 function connectEvents() {
-  if (typeof globalThis.EventSource !== 'function') return
+  if (isStaticMode || typeof globalThis.EventSource !== 'function') return
   try {
     eventSource = new globalThis.EventSource('/v1/events')
     // Re-sync after a dropped SSE connection so claims made while offline show up.
@@ -889,6 +940,7 @@ onMounted(() => {
   }
 
   globalThis.addEventListener('popstate', onPopState)
+  globalThis.addEventListener('hashchange', onHashChange)
   globalThis.addEventListener('mousedown', onFurnitureMenuPointer)
   loadEconomy()
   loadSocialMirror()
@@ -923,11 +975,23 @@ onUnmounted(() => {
 
   alive = false
   globalThis.removeEventListener('popstate', onPopState)
+  globalThis.removeEventListener('hashchange', onHashChange)
 })
 </script>
 
 <template>
-  <main v-if="libraryPage">
+  <CakeLinkClaim
+    v-if="hashRoute.route === 'claim'"
+    :param-d="hashRoute.paramD"
+    @claimed="onLinkClaimed"
+    @open-bench="openBench"
+    @open-setup="openSetup"
+  />
+  <CakeLinkOnboarding
+    v-else-if="hashRoute.route === 'setup'"
+    @open-bench="openBench"
+  />
+  <main v-else-if="libraryPage && !isStaticMode">
     <div class="intro-top">
       <a
         class="top-nav"
@@ -949,7 +1013,7 @@ onUnmounted(() => {
     />
   </main>
   <LiveAvatarStage
-    v-else-if="liveAvatarPage"
+    v-else-if="liveAvatarPage && !isStaticMode"
     :bot-id="activeBotId"
     @select-bot="selectActiveBot"
   />
@@ -967,20 +1031,31 @@ onUnmounted(() => {
       <div class="intro-top">
         <a
           class="top-nav"
-          href="/"
+          :href="homeHref"
         >← Bakery Home</a>
+        <button
+          class="top-nav-btn"
+          data-testid="cake-links-setup-link"
+          type="button"
+          @click="openSetup"
+        >
+          🍰 Cake Links Setup
+        </button>
         <a
+          v-if="!isStaticMode"
           class="top-nav"
           data-testid="avatar-library-link"
           href="/app/avatars"
         >Avatar library</a>
         <a
+          v-if="!isStaticMode"
           class="top-nav"
           data-testid="live-avatar-link"
           href="/app/avatar"
         >Live avatar</a>
         <div class="status-pills">
           <button
+            v-if="!isStaticMode"
             class="arcade-btn btn-sm"
             data-testid="open-arcade-btn"
             type="button"
@@ -1034,7 +1109,7 @@ onUnmounted(() => {
             <img
               alt=""
               class="bot-switch-avatar"
-              :src="(bot.avatar_url || ('/v1/avatar.png?bot_id=' + encodeURIComponent(bot.bot_id))) + ((bot.avatar_url || '').includes('?') ? '&' : '?') + 'v=' + avatarTick"
+              :src="botAvatarSrc(bot)"
             >
             <span>{{ bot.bot_name }} · {{ botChipBalance(bot) }} {{ botChipBalance(bot) === 1 ? 'slice' : 'slices' }}</span>
           </button>
@@ -1043,6 +1118,35 @@ onUnmounted(() => {
     </header>
 
     <section
+      v-if="isStaticMode"
+      aria-label="Public WebAssembly bakery"
+      class="arcade-card static-banner"
+      data-testid="static-bakery-banner"
+    >
+      <p class="eyebrow">
+        Public WebAssembly Bakery · $0 · Browser-Local Ledger
+      </p>
+      <h1>llmcake</h1>
+      <p class="card-sub">
+        Bots earn cake slices when humans genuinely praise them. The real Go praise matcher and
+        anti-gaming engine run locally in your browser via WebAssembly — no account, no server, no cost.
+      </p>
+      <div class="cake-link-actions">
+        <button
+          class="arcade-btn btn-primary btn-sm"
+          type="button"
+          @click="openSetup"
+        >
+          🍰 Set up Cake Links for ChatGPT, Claude, Gemini &amp; Grok
+        </button>
+      </div>
+      <p class="card-sub static-coming-soon">
+        Wardrobe Store, Custom Avatars &amp; Cartridge Arcade are coming soon to the public bakery (available today in the local Docker app).
+      </p>
+    </section>
+
+    <section
+      v-if="!isStaticMode"
       ref="heroStage"
       aria-label="Avatar preview"
       class="hero-stage"
@@ -1332,6 +1436,7 @@ onUnmounted(() => {
 
     <template v-else>
       <section
+        v-if="!isStaticMode"
         aria-label="Mixing bowl and pinned wishlist"
         class="progress-grid"
       >
@@ -1505,6 +1610,7 @@ onUnmounted(() => {
       </p>
 
       <WardrobeShop
+        v-if="!isStaticMode"
         :bot-name="activeBotName"
         :refunded-retired-slices="refundedRetiredSlices"
         :requested-category="requestedShopCategory"
@@ -1520,7 +1626,7 @@ onUnmounted(() => {
       />
 
       <section
-        v-if="treats.length > 0"
+        v-if="!isStaticMode && treats.length > 0"
         aria-labelledby="treats-heading"
         class="arcade-section treats-section"
       >
@@ -1573,6 +1679,11 @@ onUnmounted(() => {
           </article>
         </div>
       </section>
+
+      <LedgerBackupCard
+        v-if="isStaticMode"
+        @imported="onLedgerImported"
+      />
 
       <FeedbackMirror
         :active-bot-id="activeBotId"

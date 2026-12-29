@@ -8,6 +8,7 @@ import { HeroSection } from "@/components/HeroSection";
 import { ShopSection } from "@/components/ShopSection";
 import { Toast } from "@/components/Toast";
 import { CakeProvider, useCake } from "@/context/CakeContext";
+import { bakeryPath } from "@/lib/utils";
 
 function isLibraryPath() {
   return window.location.pathname.replace(/\/$/, "") === "/avatars";
@@ -24,6 +25,10 @@ function ApiNotice() {
 }
 
 export default function App() {
+  if (typeof window !== 'undefined' && (window.location.hash.startsWith('#/claim') || window.location.hash.startsWith('#/setup') || window.location.hash.startsWith('#/onboarding'))) {
+    window.location.replace(bakeryPath + window.location.hash);
+    return null;
+  }
   if (isLibraryPath()) {
     return (
       <CakeProvider>

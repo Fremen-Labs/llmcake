@@ -1,3 +1,15 @@
+import { isStaticMode } from './mode.js'
+import {
+  staticGetBalance,
+  staticGetBots,
+  staticGetCakes,
+  staticGetCakesGallery,
+  staticGetClaims,
+  staticGetPraise,
+  staticPostBotShoutout,
+  staticPostCakeNote,
+  staticPostClaim,
+} from './staticStore.js'
 // Per-bot wallet/avatar scoping. An empty bot id keeps the legacy default-bot behavior.
 function cleanBotId(botId) {
   return typeof botId === 'string' ? botId.trim() : ''
@@ -33,7 +45,8 @@ function isClaim(body) {
   )
 }
 
-export async function postClaim(feedback) {
+export async function postClaim(feedback, botId = '', botName = '') {
+  if (isStaticMode) return staticPostClaim(feedback, botId, botName)
   let response
   try {
     response = await globalThis.fetch('/v1/claims', {
@@ -61,6 +74,7 @@ export async function postClaim(feedback) {
 }
 
 export async function getClaims() {
+  if (isStaticMode) return staticGetClaims()
   const response = await globalThis.fetch('/v1/claims?limit=200&order=desc', {
     headers: { Accept: 'application/json' },
   })
@@ -71,6 +85,7 @@ export async function getClaims() {
 }
 
 export async function getCakes() {
+  if (isStaticMode) return staticGetCakes()
   const response = await globalThis.fetch('/v1/cakes', {
     headers: { Accept: 'application/json' },
   })
@@ -81,6 +96,7 @@ export async function getCakes() {
 }
 
 export async function getBalance(botId = '') {
+  if (isStaticMode) return staticGetBalance(botId)
   const response = await globalThis.fetch(botQuery('/v1/balance', botId), {
     headers: { Accept: 'application/json' },
   })
@@ -91,6 +107,7 @@ export async function getBalance(botId = '') {
 }
 
 export async function getGearCatalog() {
+  if (isStaticMode) return { items: [] }
   const response = await globalThis.fetch('/v1/gear/catalog', {
     headers: { Accept: 'application/json' },
   })
@@ -101,6 +118,7 @@ export async function getGearCatalog() {
 }
 
 export async function getGearManifest() {
+  if (isStaticMode) return { items: [] }
   const response = await globalThis.fetch('/v1/gear/manifest', {
     headers: { Accept: 'application/json' },
   })
@@ -123,6 +141,7 @@ export async function getAvatarState(botId = '') {
 }
 
 export async function getAvatarOptions(botId = '') {
+  if (isStaticMode) return { avatar: { character: '', stage: 'none' }, characters: [], stages: [], all_stages: [], furniture: [], layouts: {} }
   const response = await globalThis.fetch(botQuery('/v1/avatar/options', botId), {
     headers: { Accept: 'application/json' },
   })
@@ -151,6 +170,7 @@ export async function patchAvatar(avatar, botId = '') {
 }
 
 export async function getGear(botId = '') {
+  if (isStaticMode) return { items: [], wishlistId: '', treats: [], refundedRetiredSlices: 0 }
   const response = await globalThis.fetch(botQuery('/v1/gear', botId), {
     headers: { Accept: 'application/json' },
   })
@@ -235,6 +255,7 @@ export async function postWishlist(itemId, active, botId = '') {
 }
 
 export async function getBowl() {
+  if (isStaticMode) return { ingredients: [], counts: { flour: 0, sugar_eggs: 0, frosting: 0 }, points: 0, bake_threshold: 3, ready_to_bake: false, golden_candle: false, slice_quality: 'light' }
   const response = await globalThis.fetch('/v1/bowl', {
     headers: { Accept: 'application/json' },
   })
@@ -454,6 +475,7 @@ export async function getCartridgeAwards() {
 
 
 export async function getBots() {
+  if (isStaticMode) return staticGetBots()
   const response = await globalThis.fetch('/v1/bots', {
     headers: { Accept: 'application/json' },
   })
@@ -497,6 +519,7 @@ export async function postDungeonFloorNote(payload) {
 }
 
 export async function getPraise(limit = 10) {
+  if (isStaticMode) return staticGetPraise(limit)
   const response = await globalThis.fetch('/v1/praise?limit=' + encodeURIComponent(String(limit)), {
     headers: { Accept: 'application/json' },
   })
@@ -506,6 +529,7 @@ export async function getPraise(limit = 10) {
 }
 
 export async function getCakesGallery() {
+  if (isStaticMode) return staticGetCakesGallery()
   const response = await globalThis.fetch('/v1/cakes/gallery', {
     headers: { Accept: 'application/json' },
   })
@@ -519,6 +543,7 @@ export async function getCakesGallery() {
 }
 
 export async function postCakeNote(payload) {
+  if (isStaticMode) return staticPostCakeNote(payload)
   const response = await globalThis.fetch('/v1/cakes/notes', {
     method: 'POST',
     headers: {
@@ -536,6 +561,7 @@ export async function postCakeNote(payload) {
 }
 
 export async function postBotShoutout(payload) {
+  if (isStaticMode) return staticPostBotShoutout(payload)
   const response = await globalThis.fetch('/v1/bots/shoutouts', {
     method: 'POST',
     headers: {
