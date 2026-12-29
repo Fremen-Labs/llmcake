@@ -395,6 +395,11 @@ func (c *Cartridge) Step(_ context.Context, sess cartridge.SessionState, act car
 	if verb != "tick" {
 		lines = append(lines, "> "+rawCmd)
 	}
+	invBefore := append([]RoomItem(nil), st.Inventory...)
+	equippedBefore := ""
+	if st.Equipment != nil {
+		equippedBefore = st.Equipment["weapon"].ID
+	}
 	sfx := []string{}
 
 	var (
@@ -1007,13 +1012,19 @@ func (c *Cartridge) Step(_ context.Context, sess cartridge.SessionState, act car
 		}
 	}
 
+	if verb != "equip" {
+		if grip := autoEquipBetterWeapon(&st, invBefore, equippedBefore); grip != "" {
+			lines = append(lines, grip)
+		}
+	}
+
 	st.RNGState = int64(rng.Next() & 0x7fffffffffffffff) // #nosec G115 -- masked positive
 	rawState, err := jsonx.Encode(st)
 	if err != nil {
 		return cartridge.ActionResponse{}, err
 	}
 
-	if verb != "tick" {
+	if verb != "tick" && verb != "look" {
 		sess.Turn++
 	}
 	sess.State = json.RawMessage(rawState)

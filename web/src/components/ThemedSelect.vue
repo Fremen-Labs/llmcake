@@ -47,6 +47,8 @@ const triggerEl = ref(null)
 const listEl = ref(null)
 const placement = ref('below')
 const menuStyle = ref({})
+let menuAvailableHeight = 320
+let menuFittedHeight = 0
 
 function optionId(index) {
   return `${listId.value}-opt-${index}`
@@ -79,6 +81,7 @@ function position() {
   const flip = below < Math.min(natural, 180) && above > below
   placement.value = flip ? 'above' : 'below'
   const maxHeight = Math.max(96, Math.min(320, flip ? above : below))
+  menuAvailableHeight = Math.round(maxHeight)
   const width = Math.min(Math.max(rect.width, 160), vw - margin * 2)
   let left = rect.left
   if (left + width > vw - margin) left = vw - margin - width
@@ -88,7 +91,7 @@ function position() {
     left: `${Math.round(left)}px`,
     minWidth: `${Math.round(width)}px`,
     maxWidth: `${Math.round(vw - margin * 2)}px`,
-    maxHeight: `${Math.round(maxHeight)}px`,
+    maxHeight: `${menuFittedHeight > 0 ? Math.min(menuFittedHeight, menuAvailableHeight) : menuAvailableHeight}px`,
   }
   if (flip) style.bottom = `${Math.round(vh - rect.top + gap)}px`
   else style.top = `${Math.round(rect.bottom + gap)}px`
@@ -101,11 +104,83 @@ function onOptionPointer(opt) {
   if (!opt.disabled) activeIndex.value = opt.index
 }
 
-function scrollActiveIntoView() {
+function scrollActiveIntoView(initial = false) {
   const list = listEl.value
-  if (!list || activeIndex.value < 0) return
-  const el = list.querySelector(`#${globalThis.CSS.escape(optionId(activeIndex.value))}`)
-  if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' })
+  if (!list) return
+  const options = Array.from(list.querySelectorAll('.themed-select__option'))
+  if (!options.length) return
+  const cs = globalThis.getComputedStyle(list)
+  const padTop = Number.parseFloat(cs.paddingTop) || 0
+  const padBottom = Number.parseFloat(cs.paddingBottom) || 0
+  const borders = (Number.parseFloat(cs.borderTopWidth) || 0) + (Number.parseFloat(cs.borderBottomWidth) || 0)
+
+  // Layout offsets are unaffected by the menu's opening scale animation.
+  const origin = options[0].offsetTop
+  const rows = options.map((opt) => {
+    const top = padTop + opt.offsetTop - origin
+    return { top, bottom: top + opt.offsetHeight }
+  })
+  const eps = 0.5
+  const available = menuAvailableHeight - borders - padTop - padBottom
+  const last = rows.length - 1
+
+  function setHeight(height) {
+    const value = String(height) + 'px'
+    list.style.maxHeight = value
+    menuStyle.value = { ...menuStyle.value, maxHeight: value }
+  }
+
+  if (rows[last].bottom - rows[0].top <= available + eps) {
+    menuFittedHeight = 0
+    setHeight(menuAvailableHeight)
+    list.scrollTop = 0
+    return
+  }
+
+  const active = Math.max(0, Math.min(activeIndex.value, last))
+  function endFrom(start) {
+    let end = start
+    while (end < last && rows[end + 1].bottom - rows[start].top <= available + eps) end += 1
+    return end
+  }
+
+  let start = 0
+  if (!initial) {
+    let best = Infinity
+    rows.forEach((row, index) => {
+      const distance = Math.abs(row.top - padTop - list.scrollTop)
+      if (distance < best) {
+        best = distance
+        start = index
+      }
+    })
+  }
+
+  if (initial && active > endFrom(0)) {
+    // Center the selected option when opening further down a long list.
+    start = active
+    while (start > 0 && rows[active].bottom - rows[start - 1].top <= (available + rows[active].bottom - rows[active].top) / 2) {
+      start -= 1
+    }
+  } else if (active < start) {
+    start = active
+  } else if (active > endFrom(start)) {
+    start = active
+    while (start > 0 && rows[active].bottom - rows[start - 1].top <= available + eps) start -= 1
+  }
+
+  // Fill the menu when the visible range reaches the end of the list.
+  while (start > 0 && endFrom(start) === last && endFrom(start - 1) === last) {
+    start -= 1
+  }
+
+  const end = endFrom(start)
+  menuFittedHeight = Math.min(
+    menuAvailableHeight,
+    Math.ceil(rows[end].bottom - rows[start].top + padTop + padBottom + borders),
+  )
+  setHeight(menuFittedHeight)
+  list.scrollTop = start === 0 ? 0 : rows[start].top - padTop
 }
 
 function onDocPointer(event) {
@@ -118,6 +193,9 @@ function onDocPointer(event) {
 function onViewportChange(event) {
   if (event && event.type === 'scroll' && listEl.value && event.target instanceof globalThis.Node && listEl.value.contains(event.target)) return
   position()
+  nextTick(() => {
+    if (open.value) scrollActiveIntoView()
+  })
 }
 
 function addListeners() {
@@ -145,7 +223,8 @@ async function openMenu(prefer) {
   position()
   await nextTick()
   position()
-  scrollActiveIntoView()
+  await nextTick()
+  scrollActiveIntoView(true)
 }
 
 function close(focusTrigger = true) {

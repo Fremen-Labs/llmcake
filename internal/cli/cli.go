@@ -224,6 +224,13 @@ func (opt Options) homeDir(p parsed) (string, error) {
 	if v := opt.LookupEnv("LLMCAKE_HOME"); v != "" {
 		return v, nil
 	}
+	// Inside a checkout that runs the Docker stack, ./docker-data is the
+	// ledger the web app serves. Prefer it over the OS config dir so CLI and
+	// MCP claims land in the same ledger. A bare directory that merely shares
+	// the name does not count: it must hold a ledger or sit beside compose.yaml.
+	if dockerDataLedger() {
+		return dockerDataDir, nil
+	}
 	dir, err := opt.UserConfig()
 	if err != nil {
 		return "", fmt.Errorf("home: %w", err)
@@ -267,4 +274,23 @@ func stdinIsTerminal(r io.Reader) bool {
 		return false
 	}
 	return st.Mode()&os.ModeCharDevice != 0
+}
+
+// dockerDataDir is the checkout-local ledger directory used by docker compose.
+const dockerDataDir = "docker-data"
+
+// dockerDataLedger reports whether ./docker-data is a directory that belongs to
+// an llmcake checkout: it contains ledger.jsonl, or compose.yaml exists beside it.
+func dockerDataLedger() bool {
+	st, err := os.Stat(dockerDataDir)
+	if err != nil || !st.IsDir() {
+		return false
+	}
+	if lst, err := os.Stat(filepath.Join(dockerDataDir, "ledger.jsonl")); err == nil && !lst.IsDir() {
+		return true
+	}
+	if cst, err := os.Stat("compose.yaml"); err == nil && !cst.IsDir() {
+		return true
+	}
+	return false
 }

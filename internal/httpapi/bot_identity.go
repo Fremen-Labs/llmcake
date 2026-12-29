@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"encoding/json"
+
+	"llmcake/internal/cartridge"
 	"net/http"
 	"strings"
 	"unicode"
@@ -219,4 +221,51 @@ func resolveBotDisplayName(records []ledger.Record, botID, explicit string) stri
 		return "Primary Baker"
 	}
 	return target
+}
+
+// leaderboardDisplayNames maps each bot id to the display name the arcade
+// leaderboards give it (for example the default baker playing as "Bimble").
+// Names equal to the id or the generic "Primary Baker" carry no information
+// and are ignored. When a bot has several names, the most frequent wins, with
+// ties broken alphabetically, so the result does not depend on map order.
+func leaderboardDisplayNames(entries []cartridge.LeaderboardEntry) map[string]string {
+	counts := map[string]map[string]int{}
+	for _, e := range entries {
+		id := gear.NormalizeBotID(strings.TrimSpace(e.BotID))
+		name := strings.TrimSpace(e.PlayerName)
+		if name == "" || name == id || name == "Primary Baker" {
+			continue
+		}
+		if counts[id] == nil {
+			counts[id] = map[string]int{}
+		}
+		counts[id][name]++
+	}
+	out := make(map[string]string, len(counts))
+	for id, names := range counts {
+		best, bestN := "", 0
+		for name, n := range names {
+			if n > bestN || (n == bestN && name < best) {
+				best, bestN = name, n
+			}
+		}
+		out[id] = best
+	}
+	return out
+}
+
+// botDisplayName resolves the display name shared by GET /v1/balance,
+// GET /v1/bots, gear, and avatar endpoints: an explicit request name wins,
+// then a leaderboard name for that bot, then ledger history, then
+// "Primary Baker" for the default baker (or the id for any other bot).
+func (s *Server) botDisplayName(records []ledger.Record, botID, explicit string) string {
+	if strings.TrimSpace(explicit) != "" {
+		return strings.TrimSpace(explicit)
+	}
+	if s.cartridges != nil {
+		if n := leaderboardDisplayNames(s.cartridges.Store().AllLeaderboardEntries())[gear.NormalizeBotID(botID)]; n != "" {
+			return n
+		}
+	}
+	return resolveBotDisplayName(records, botID, "")
 }

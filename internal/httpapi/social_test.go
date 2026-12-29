@@ -124,7 +124,8 @@ func TestSocialEndpointsEndToEnd(t *testing.T) {
 	if err := json.NewDecoder(botsResp.Body).Decode(&bots); err != nil {
 		t.Fatal(err)
 	}
-	if len(bots.Bots) != 2 || len(bots.Shoutouts) != 1 {
+	// bimblebot, reviewer, plus the always-present default baker row.
+	if len(bots.Bots) != 3 || len(bots.Shoutouts) != 1 {
 		t.Fatalf("unexpected bots response: %+v", bots)
 	}
 	if bots.Bots[0].BotID != "bimblebot" || bots.Bots[0].FullCakes != 1 || bots.Bots[0].FavoriteCake == "" || bots.Bots[0].LastPraise != "you nailed it!" {

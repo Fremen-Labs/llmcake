@@ -224,7 +224,8 @@ func TestFeedbackLoopMCPTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	stepText := parseText(strings.TrimSpace(stepOut.String()))
-	if !strings.Contains(stepText, "turn=1") {
+	// look is a free action and does not advance the turn.
+	if !strings.Contains(stepText, "turn=0") {
 		t.Fatalf("play_crumb_zero step: %s", stepText)
 	}
 }

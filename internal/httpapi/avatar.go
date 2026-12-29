@@ -122,7 +122,7 @@ func (s *Server) avatarPortraitByID(w http.ResponseWriter, r *http.Request) {
 
 func knownAvatarClip(clip string) bool {
 	switch clip {
-	case "idle", "celebrate", "floss", "shuffle", "victory":
+	case "idle", "celebrate", "floss", "shuffle", "victory", "wave":
 		return true
 	default:
 		return false
@@ -255,7 +255,7 @@ func (s *Server) gearStateAndSlicesForBot(r *http.Request, botID, explicitName s
 		return gear.State{}, 0, "", err
 	}
 	botRecs := recordsForBot(list.Records, botID)
-	return st, len(botRecs), resolveBotDisplayName(list.Records, botID, explicitName), nil
+	return st, len(botRecs), s.botDisplayName(list.Records, botID, explicitName), nil
 }
 
 func (s *Server) avatarErr(w http.ResponseWriter, err error) {

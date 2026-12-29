@@ -351,6 +351,14 @@ export async function postCartridgeUnlock(id) {
   }
 }
 
+function browserTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  } catch {
+    return 'UTC'
+  }
+}
+
 export async function postCartridgeSession(id, payload = {}) {
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/sessions', {
     method: 'POST',
@@ -358,7 +366,7 @@ export async function postCartridgeSession(id, payload = {}) {
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ tz: browserTimeZone(), ...payload }),
   })
   const body = await readJson(response)
   if (response.ok) return { ok: true, session: body }
@@ -378,7 +386,7 @@ export async function postCartridgeAction(id, sessionId, action) {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(action),
+      body: JSON.stringify({ tz: browserTimeZone(), ...action }),
     },
   )
   const body = await readJson(response)
@@ -406,7 +414,7 @@ export async function postDungeonAutoDelve(payload = {}) {
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ tz: browserTimeZone(), ...payload }),
   })
   const body = await readJson(response)
   if (response.ok) return { ok: true, replay: body }
@@ -464,7 +472,7 @@ export async function getMilestones() {
 }
 
 export async function getDailyChallenge() {
-  const response = await globalThis.fetch('/v1/cartridges/daily', {
+  const response = await globalThis.fetch('/v1/cartridges/daily?tz=' + encodeURIComponent(browserTimeZone()), {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) return null

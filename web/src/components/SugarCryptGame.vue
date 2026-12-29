@@ -23,7 +23,6 @@ const shakeFrames = ref(0)
 const hitFlashFrames = ref(0)
 const slashFrames = ref(0)
 const burstFrames = ref(0)
-const fogOfWar = ref(true)
 const showMinimap = ref(true)
 const sfxMuted = ref(Boolean(chiptune.getState().sfxMuted))
 const particles = []
@@ -570,6 +569,11 @@ function renderCanvas() {
       const ch = row[x]
       const px = x * TILE
       const py = y * TILE
+      if (ch === ' ') {
+        ctx.fillStyle = '#06040c'
+        ctx.fillRect(px, py, TILE, TILE)
+        continue
+      }
       if (ch === '#' || ch === 'X') {
         const below = y + 1 < st.grid.length && !isWallTile(x, y + 1)
         drawBrickWall(ctx, px, py, x, y, phase, below, biomeKey)
@@ -752,7 +756,7 @@ function renderCanvas() {
   }
 
   const isVis = (tx, ty) => {
-    if (!fogOfWar.value) return true
+    if (ty < 0 || ty >= st.grid.length || tx < 0 || tx >= st.grid[ty].length || st.grid[ty][tx] === ' ') return false
     if (Array.isArray(st.visible) && st.visible[ty] && tx >= 0 && tx < st.visible[ty].length) {
       return st.visible[ty][tx] === '1'
     }
@@ -930,12 +934,13 @@ function renderCanvas() {
     ctx.stroke()
   }
 
-  if (fogOfWar.value && st.player && Array.isArray(st.explored)) {
+  if (st.player && Array.isArray(st.explored)) {
     for (let y = 0; y < st.height; y++) {
       const expRow = st.explored[y] || ''
       for (let x = 0; x < st.width; x++) {
-        if (isVis(x, y)) continue
-        ctx.fillStyle = expRow[x] === '1' ? 'rgba(9, 7, 20, 0.6)' : 'rgba(6, 4, 12, 0.985)'
+        const masked = (st.grid[y] || '')[x] === ' '
+        if (!masked && isVis(x, y)) continue
+        ctx.fillStyle = !masked && expRow[x] === '1' ? 'rgba(9, 7, 20, 0.6)' : 'rgba(6, 4, 12, 0.985)'
         ctx.fillRect(x * TILE, y * TILE, TILE, TILE)
       }
     }
@@ -1006,8 +1011,9 @@ function renderCanvas() {
       const expRow = (st.explored && st.explored[y]) || ''
       const row = st.grid[y] || ''
       for (let x = 0; x < st.width; x++) {
-        if (fogOfWar.value && expRow[x] !== '1') continue
         const ch = row[x]
+        if (!ch || ch === ' ') continue
+        if (expRow[x] !== '1' && !isVis(x, y)) continue
         if (ch === '#' || ch === 'X') {
           ctx.fillStyle = '#402d56'
         } else if (ch === '>') {
@@ -1461,13 +1467,6 @@ function onKeyDown(e) {
     case 'm':
       e.preventDefault()
       if (!e.repeat) toggleSFXMute()
-      return
-    case 't':
-      e.preventDefault()
-      if (!e.repeat) {
-        fogOfWar.value = !fogOfWar.value
-        renderCanvas()
-      }
       return
     case 'h':
     case '?':
@@ -2181,13 +2180,6 @@ onUnmounted(() => {
               </button>
               <button
                 class="arcade-btn btn-secondary btn-sm"
-                type="button"
-                @click="fogOfWar = !fogOfWar; renderCanvas()"
-              >
-                🔦 Torch Fog <kbd class="keycap">T</kbd>: {{ fogOfWar ? 'ON' : 'OFF' }}
-              </button>
-              <button
-                class="arcade-btn btn-secondary btn-sm"
                 data-testid="minimap-toggle-btn"
                 type="button"
                 @click="showMinimap = !showMinimap; renderCanvas()"
@@ -2654,7 +2646,7 @@ onUnmounted(() => {
             </section>
             <section class="keymap-group">
               <h4>View &amp; Audio</h4>
-              <p><kbd class="keycap wide">Tab</kbd> Minimap · <kbd class="keycap">T</kbd> Torch fog</p>
+              <p><kbd class="keycap wide">Tab</kbd> Minimap</p>
               <p><kbd class="keycap">G</kbd> Fullscreen · <kbd class="keycap wide">Esc</kbd> Close / exit</p>
               <p><kbd class="keycap">M</kbd> Mute SFX · <kbd class="keycap">L</kbd> Lore</p>
               <p><kbd class="keycap">?</kbd> <span class="keymap-alt">or <kbd class="keycap">H</kbd></span> This controls legend</p>

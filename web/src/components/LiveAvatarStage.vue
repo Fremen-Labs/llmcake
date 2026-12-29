@@ -61,7 +61,7 @@ const activeBotLabel = computed(() => {
   const row = botChoices.value.find((bot) => bot.bot_id === activeBot.value)
   if (row && row.bot_name) return row.bot_name
   if (state.value && state.value.bot_name) return state.value.bot_name
-  return activeBot.value === 'default' ? 'Bimble' : activeBot.value
+  return activeBot.value === 'default' ? 'Primary Baker' : activeBot.value
 })
 
 const walletSlices = computed(() => {
@@ -239,7 +239,8 @@ function stageOptionLabel(row) {
   const name = row.label || row.name || row.id
   if (!stageLocked(row)) return name
   const price = Number(row.price) || 0
-  return `🔒 ${name} · ${price} ${price === 1 ? 'slice' : 'slices'}`
+  // ThemedSelect draws the lock icon for locked options; don't repeat it in the label.
+  return `${name} · ${price} ${price === 1 ? 'slice' : 'slices'}`
 }
 
 const characterSelectOptions = computed(() =>
@@ -404,7 +405,7 @@ onUnmounted(() => {
       data-testid="live-bot-switcher"
     >
       <label class="bot-switcher-label">
-        Editing
+        <span class="bot-switcher-label-text">Editing</span>
         <ThemedSelect
           test-id="live-bot-select"
           size="compact"

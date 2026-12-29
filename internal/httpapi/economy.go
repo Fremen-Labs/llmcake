@@ -90,7 +90,7 @@ func (s *Server) computeBalanceForBot(r *http.Request, botID, explicitName strin
 	}
 	b := buildBalance(botRecords, st.Spent+cartSpent, time.Now())
 	b.BotID = botID
-	b.BotName = resolveBotDisplayName(list.Records, botID, explicitName)
+	b.BotName = s.botDisplayName(list.Records, botID, explicitName)
 	b.RefundedRetiredSlices = st.RefundedRetiredSlices
 	return b, nil
 }
@@ -112,7 +112,7 @@ func (s *Server) gear(w http.ResponseWriter, r *http.Request) {
 	}
 	s.writeJSON(w, http.StatusOK, gearListJSON{
 		BotID:                 botID,
-		BotName:               resolveBotDisplayName(allRecs, botID, explicitName),
+		BotName:               s.botDisplayName(allRecs, botID, explicitName),
 		Items:                 gear.Decorate(st),
 		WishlistID:            st.WishlistID,
 		Treats:                gear.DecorateTreats(st, time.Now()),

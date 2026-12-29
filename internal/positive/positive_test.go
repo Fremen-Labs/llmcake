@@ -99,7 +99,8 @@ func TestRefusalReasons(t *testing.T) {
 	if got := lex.Match(mustNorm(t, "thankless")); got != ReasonNoPhrase {
 		t.Fatalf("thankless %q", got)
 	}
-	if got := lex.Match(mustNorm(t, "great")); got != ReasonNoPhrase {
+	// Bare "great" is a genuine single-word compliment and awards a slice.
+	if got := lex.Match(mustNorm(t, "great")); got != "" {
 		t.Fatalf("great %q", got)
 	}
 	if got := lex.Match(mustNorm(t, "great job")); got != "" {
@@ -298,4 +299,38 @@ func TestDetectorAccuracyChanges(t *testing.T) {
 	check("looks perfect", "")
 	check("perfect, thanks", "")
 	check(strings.Repeat("nice ", 500), ReasonTooLong)
+}
+
+func TestSingleWordCompliments(t *testing.T) {
+	lex := loadReal(t)
+	for _, raw := range []string{
+		"Excellent!", "Great!", "Nice!", "Fantastic!", "Superb!",
+		"Outstanding!", "Terrific", "Impressive!", "Stellar!", "Incredible!",
+		"Lovely!", "Beautiful!", "Splendid!", "Marvelous!", "Phenomenal!",
+		"Sweet!", "Solid!",
+	} {
+		if got := lex.Match(mustNorm(t, raw)); got != "" {
+			t.Errorf("Match(%q) = %q, want award", raw, got)
+		}
+	}
+	refused := []struct {
+		raw  string
+		want Reason
+	}{
+		{"not great", ReasonNegated},
+		{"not excellent!", ReasonNegated},
+		{"never nice", ReasonNegated},
+		{"great job losing my work", ReasonNullified},
+		{"nice work crashing prod", ReasonNullified},
+		{"excellent, but this is broken", ReasonNullified},
+		{"looks great if you like broken builds", ReasonNullified},
+		{"good", ReasonNoPhrase},
+		{"cool", ReasonNoPhrase},
+		{"hello", ReasonNoPhrase},
+	}
+	for _, tc := range refused {
+		if got := lex.Match(mustNorm(t, tc.raw)); got != tc.want {
+			t.Errorf("Match(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
 }

@@ -916,6 +916,74 @@
     {
       "phrase": "clutch",
       "kind": "celebratory"
+    },
+    {
+      "phrase": "excellent",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "great",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "nice",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "fantastic",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "superb",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "outstanding",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "terrific",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "impressive",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "stellar",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "incredible",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "phenomenal",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "splendid",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "solid",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "lovely",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "beautiful",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "marvelous",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "sweet",
+      "kind": "celebratory"
     }
   ],
   "negate": [

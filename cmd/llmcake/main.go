@@ -3,6 +3,8 @@
 package main
 
 import (
+	_ "time/tzdata"
+
 	"context"
 	"io"
 	"os"

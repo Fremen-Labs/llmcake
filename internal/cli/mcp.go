@@ -55,15 +55,29 @@ func (opt Options) claimLocal(ctx context.Context, home, text, botID, botName st
 	if err != nil {
 		return res.CakeName, 0, false, true
 	}
-	gs, err := gear.Load(home)
+	// Report the claiming bot's own wallet: its slices minus its own gear
+	// spend (plus arcade expansion spend, which belongs to the default baker),
+	// matching GET /v1/balance?bot_id=.
+	key := gear.NormalizeBotID(botID)
+	gs, err := gear.LoadForBot(home, key)
 	if err != nil {
 		return res.CakeName, 0, false, true
 	}
-	cartSpent, err := cartridge.NewStore(home).ExpansionSpent()
-	if err != nil {
-		return res.CakeName, 0, false, true
+	spent := gs.Spent
+	if key == gear.DefaultBotID {
+		cartSpent, err := cartridge.NewStore(home).ExpansionSpent()
+		if err != nil {
+			return res.CakeName, 0, false, true
+		}
+		spent += cartSpent
 	}
-	balance = len(list.Records) - gs.Spent - cartSpent
+	slices := 0
+	for _, rec := range list.Records {
+		if gear.NormalizeBotID(rec.BotID) == key {
+			slices++
+		}
+	}
+	balance = slices - spent
 	if balance < 0 {
 		balance = 0
 	}

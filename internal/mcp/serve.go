@@ -338,8 +338,10 @@ func toolsList(profile string) map[string]any {
 			},
 			{
 				"name":        "get_daily_challenge",
-				"description": "Today's UTC daily challenge seeds.",
-				"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+				"description": "Today's daily challenge seeds. Optional tz selects the player's local date; defaults to UTC.",
+				"inputSchema": map[string]any{"type": "object", "properties": map[string]any{
+					"tz": map[string]any{"type": "string", "description": "Optional IANA timezone, e.g. America/New_York. Defaults to UTC."},
+				}},
 			},
 			{
 				"name":        "record_milestone",
@@ -383,6 +385,7 @@ func toolsList(profile string) map[string]any {
 						"session_id": map[string]any{"type": "string", "description": "Session to continue."},
 						"command":    map[string]any{"type": "string", "description": "Command, e.g. look, north, status."},
 						"seed":       map[string]any{"type": "string", "description": "Start seed: daily, CRUMB-XXXX-XXXX, or integer."},
+						"tz":         map[string]any{"type": "string", "description": "Optional IANA timezone for the daily seed's local date. Defaults to UTC."},
 					},
 				},
 			},
@@ -784,10 +787,10 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 		return toolResult{Content: []toolContent{{Type: "text", Text: fmt.Sprintf("ok unlocked=%d total=%d", unlocked, len(views))}}, IsError: false}
 
 	case "get_daily_challenge":
-		day := cartridge.TodayUTC()
+		day, nextReset, resetTZ := cartridge.LocalDay(time.Now(), arcadeTZArg(p.Arguments))
 		_, dCode := cartridge.DailySeed("dungeon-crawler", day)
 		_, mCode := cartridge.DailySeed("hidden-mud", day)
-		return toolResult{Content: []toolContent{{Type: "text", Text: fmt.Sprintf("ok date=%s dungeon=%s mud=%s", day, dCode, mCode)}}, IsError: false}
+		return toolResult{Content: []toolContent{{Type: "text", Text: fmt.Sprintf("ok date=%s dungeon=%s mud=%s next_reset_at=%s reset_tz=%s", day, dCode, mCode, nextReset, resetTZ)}}, IsError: false}
 
 	case "record_milestone":
 		var mreq engine.MilestoneRequest
@@ -850,6 +853,31 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 			}
 			if rec.Feedback != "" {
 				info.lastPraise = rec.Feedback
+			}
+		}
+		// Prefer the arcade leaderboard name for a bot (for example the default
+		// baker playing as "Bimble"), matching GET /v1/bots and GET /v1/balance.
+		lbNames := map[string]map[string]int{}
+		for _, e := range cartridge.NewStore(eng.Home()).AllLeaderboardEntries() {
+			id := gear.NormalizeBotID(strings.TrimSpace(e.BotID))
+			name := strings.TrimSpace(e.PlayerName)
+			if name == "" || name == id || name == "Primary Baker" {
+				continue
+			}
+			if lbNames[id] == nil {
+				lbNames[id] = map[string]int{}
+			}
+			lbNames[id][name]++
+		}
+		for id, info := range byID {
+			best, bestN := "", 0
+			for name, n := range lbNames[gear.NormalizeBotID(id)] {
+				if n > bestN || (n == bestN && name < best) {
+					best, bestN = name, n
+				}
+			}
+			if best != "" {
+				info.name = best
 			}
 		}
 		rows := make([]*botInfo, 0, len(byID))
@@ -995,7 +1023,7 @@ func callPlayCrumbZero(ctx context.Context, eng *engine.Engine, rawArgs json.Raw
 		}
 		seedStr := strings.TrimSpace(args.Seed)
 		if strings.EqualFold(seedStr, "daily") {
-			day := cartridge.TodayUTC()
+			day, _, _ := cartridge.LocalDay(time.Now(), arcadeTZArg(rawArgs))
 			dSeed, _ := cartridge.DailySeed(mud.CartridgeID, day)
 			opts.SeedOverride = dSeed
 			opts.HasSeed = true
@@ -1019,7 +1047,7 @@ func callPlayCrumbZero(ctx context.Context, eng *engine.Engine, rawArgs json.Raw
 		if err := st.SaveSession(sess); err != nil {
 			return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: failed to save session"}}, IsError: true}
 		}
-		return toolResult{Content: []toolContent{{Type: "text", Text: formatMudSummary(sess, sess.Log)}}, IsError: false}
+		return toolResult{Content: []toolContent{{Type: "text", Text: withArcadeReset(formatMudSummary(sess, sess.Log), rawArgs)}}, IsError: false}
 	}
 
 	sess, err := st.GetSession(mud.CartridgeID, sessionID)
@@ -1040,7 +1068,31 @@ func callPlayCrumbZero(ctx context.Context, eng *engine.Engine, rawArgs json.Raw
 	if err := st.SaveSession(resp.Session); err != nil {
 		return toolResult{Content: []toolContent{{Type: "text", Text: "llmcake: failed to save session"}}, IsError: true}
 	}
-	return toolResult{Content: []toolContent{{Type: "text", Text: formatMudSummary(resp.Session, compactMudTurn(resp.Events))}}, IsError: false}
+	return toolResult{Content: []toolContent{{Type: "text", Text: withArcadeReset(formatMudSummary(resp.Session, compactMudTurn(resp.Events)), rawArgs)}}, IsError: false}
+}
+
+// arcadeTZArg reads the optional tz argument. Missing or non-string values
+// return "", which cartridge.LocalDay treats as UTC.
+func arcadeTZArg(raw json.RawMessage) string {
+	var args map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &args) != nil {
+		return ""
+	}
+	var tz string
+	if v, ok := args["tz"]; ok {
+		_ = json.Unmarshal(v, &tz)
+	}
+	return strings.TrimSpace(tz)
+}
+
+func withArcadeReset(summary string, raw json.RawMessage) string {
+	_, next, tz := cartridge.LocalDay(time.Now(), arcadeTZArg(raw))
+	clock := fmt.Sprintf(" next_reset_at=%s reset_tz=%s", next, tz)
+	first, rest, found := strings.Cut(summary, "\n")
+	if !found {
+		return summary + clock
+	}
+	return first + clock + "\n" + rest
 }
 
 // compactMudTurn drops boilerplate that repeats the connect banner, outbreak

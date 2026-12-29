@@ -90,7 +90,7 @@ const botNames = computed(() => {
       names.set(id, claim.bot_name)
     }
   }
-  if (!names.has('default')) names.set('default', 'Bimble')
+  if (!names.has('default')) names.set('default', 'Primary Baker')
   return names
 })
 
@@ -1066,6 +1066,16 @@ const portionBreakdown = computed(() => {
 .view-toggle .chip {
   border-width: 2px;
   box-shadow: none;
+}
+
+@media (max-width: 40rem) {
+  .view-toggle .chip {
+    flex: 1 1 0;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
 }
 
 .tasting-stats {

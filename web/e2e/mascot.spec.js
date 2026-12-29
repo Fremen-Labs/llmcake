@@ -56,12 +56,12 @@ test('/app/ renders the avatar preview with no runtime errors and hover try-on w
   })
   await expect(card).toHaveCount(1)
   await card.scrollIntoViewIfNeeded()
-  await card.hover()
 
-  const pill = page.locator('.hero-stage .tryon-pill')
-  await expect(pill).toBeVisible()
-  await expect(pill).toContainText('Try-On:')
-  await expect(pill).toContainText('Baseball Cap')
+  // The bakery bench previews the hovered gear directly on its avatar.
+  const heroCap = page.locator('.hero-stage img.agent-avatar-gear[src*="ball-cap"]')
+  await expect(heroCap).toHaveCount(0)
+  await card.hover()
+  await expect(heroCap).toBeVisible()
 
   // The shop sits below the hero, so a floating dock keeps the try-on in view.
   const dock = page.getByTestId('tryon-dock')
@@ -69,10 +69,13 @@ test('/app/ renders the avatar preview with no runtime errors and hover try-on w
   await expect(dock).toBeInViewport()
   await expect(dock.locator('.tryon-pill')).toHaveText('Try-On: Baseball Cap')
   await expect(dock.getByTestId('agent-avatar')).toBeVisible()
+  await expect(dock.locator('img.agent-avatar-gear[src*="ball-cap"]')).toBeVisible()
 
   // Leaving the card clears the live preview.
   await page.mouse.move(0, 0)
-  await expect(pill).toHaveCount(0)
+  await expect(dock).toHaveCount(0)
+  await expect(heroCap).toHaveCount(0)
+  await expect(page.locator('.tryon-pill')).toHaveCount(0)
 
   const dex = page.getByTestId('cake-dex')
   await dex.scrollIntoViewIfNeeded()

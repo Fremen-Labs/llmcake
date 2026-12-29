@@ -22,6 +22,7 @@ type autoDelveReq struct {
 	Hardcore     bool   `json:"hardcore,omitempty"`
 	Difficulty   string `json:"difficulty,omitempty"`
 	MaxTurns     int    `json:"max_turns,omitempty"`
+	TZ           string `json:"tz,omitempty"`
 }
 
 func (s *Server) dungeonAutoDelve(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +104,7 @@ func (s *Server) dungeonAutoDelve(w http.ResponseWriter, r *http.Request) {
 
 	recordStats := false
 	if req.Daily {
-		day := cartridge.TodayUTC()
+		day, _, _ := cartridge.LocalDay(time.Now(), requestTZ(r, req.TZ))
 		dSeed, _ := cartridge.DailySeed(dungeon.CartridgeID, day)
 		startOpts.SeedOverride = dSeed
 		startOpts.HasSeed = true

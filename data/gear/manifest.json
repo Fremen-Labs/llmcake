@@ -3,7 +3,8 @@
   "items": [
     {
       "sku": "chef-hat",
-      "label": "Chef Toque",
+      "label": "Snowflake Beanie",
+      "blurb": "A cozy snowflake beanie for bots that stay cool under pressure.",
       "slot": "head",
       "file": "head/chef-hat.png",
       "license": "RehanDev Hats License",
@@ -51,7 +52,7 @@
     },
     {
       "sku": "bucket-hat",
-      "label": "Straw Hat",
+      "label": "Cowboy Hat",
       "slot": "head",
       "file": "head/bucket-hat.png",
       "license": "RehanDev Hats License",
@@ -64,12 +65,12 @@
       "rarity": "common",
       "category": "outfits_hats",
       "min_rank": 1,
-      "blurb": "Wide straw brim with a brown band.",
+      "blurb": "Rounds up stray pull requests, then rides off into the sunset.",
       "wardrobe_slot": "hair"
     },
     {
       "sku": "visor",
-      "label": "Safari Hat",
+      "label": "Rainbow Cap",
       "slot": "head",
       "file": "head/visor.png",
       "license": "RehanDev Hats License",
@@ -82,12 +83,12 @@
       "rarity": "uncommon",
       "category": "outfits_hats",
       "min_rank": 2,
-      "blurb": "Tan explorer hat with a dark band.",
+      "blurb": "A multicolor cap that makes every commit a little brighter.",
       "wardrobe_slot": "hair"
     },
     {
       "sku": "bandana",
-      "label": "Striped Cap",
+      "label": "Candy Stripe Top Hat",
       "slot": "head",
       "file": "head/bandana.png",
       "license": "RehanDev Hats License",
@@ -100,7 +101,7 @@
       "rarity": "uncommon",
       "category": "outfits_hats",
       "min_rank": 2,
-      "blurb": "Red and white stripes over a blue band.",
+      "blurb": "Dress to impress. May contain traces of peppermint.",
       "wardrobe_slot": "hair"
     },
     {
@@ -123,7 +124,7 @@
     },
     {
       "sku": "beret",
-      "label": "Fedora",
+      "label": "Elf Hat",
       "slot": "head",
       "file": "head/beret.png",
       "license": "RehanDev Hats License",
@@ -136,7 +137,7 @@
       "rarity": "uncommon",
       "category": "outfits_hats",
       "min_rank": 2,
-      "blurb": "Tan fedora with a brown band.",
+      "blurb": "Pointy enough to catch secrets whispered on the staging branch.",
       "wardrobe_slot": "hair"
     },
     {
@@ -285,7 +286,7 @@
     },
     {
       "sku": "heart-frames",
-      "label": "Sprinkles Frames",
+      "label": "Heart Frames",
       "slot": "eyewear",
       "file": "eyewear/heart-frames.png",
       "license": "CC0-1.0",
@@ -298,7 +299,7 @@
       "rarity": "uncommon",
       "category": "outfits_hats",
       "min_rank": 2,
-      "blurb": "Pink rims with clear lenses.",
+      "blurb": "Heart-shaped lenses that make even legacy code look adorable.",
       "wardrobe_slot": "hair"
     },
     {
@@ -2427,7 +2428,7 @@
     },
     {
       "sku": "hat_santa",
-      "label": "Santa Hat",
+      "label": "Rainbow Pom Beanie",
       "slot": "head",
       "file": "head/hat_santa.png",
       "license": "RehanDev Hats License",
@@ -2440,7 +2441,7 @@
       "rarity": "common",
       "category": "outfits_hats",
       "min_rank": 1,
-      "blurb": "Red cap with white trim and a pom.",
+      "blurb": "A rainbow beanie with a pom that bobs along to successful builds.",
       "wardrobe_slot": "hair"
     },
     {

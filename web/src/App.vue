@@ -116,7 +116,7 @@ const activeBotRow = computed(() => crewBots.value.find((bot) => bot.bot_id === 
 const activeBotName = computed(() => {
   if (activeBotRow.value && activeBotRow.value.bot_name) return activeBotRow.value.bot_name
   if (balanceInfo.value && balanceInfo.value.bot_name && balanceInfo.value.bot_id === activeBotId.value) return balanceInfo.value.bot_name
-  return activeBotId.value === 'default' ? 'Bimble' : activeBotId.value
+  return activeBotId.value === 'default' ? 'Primary Baker' : activeBotId.value
 })
 
 function persistActiveBot(id) {
@@ -481,44 +481,38 @@ async function onGearAction(item, options) {
     : (buyOnly
       ? `Bought ${item.name} for ${activeBotName.value} and kept the current look.`
       : `Unlocked and equipped ${item.name}${replacedSuffix}!`)
+  if (bot !== activeBotId.value) {
+    avatarTick.value += 1
+    return
+  }
   await loadEconomy()
-  await syncAvatarFromGear()
+  await syncAvatarFromGear(bot)
 }
 
-async function syncAvatarFromGear() {
+async function syncAvatarFromGear(bot) {
+  avatarTick.value += 1
+  if (!alive || bot !== activeBotId.value) return
+  const gen = economyGen
   try {
-    const bot = activeBotId.value
-    const [catalog, options] = await Promise.all([getGearCatalog(), getAvatarOptions(bot)])
-    const slotOf = {}
-    for (const item of catalog.items) {
-      if (item.slot) slotOf[item.id] = item.slot
+    // The server already updates this bot's avatar when gear is bought or equipped.
+    const options = await getAvatarOptions(bot)
+    if (!alive || gen !== economyGen || bot !== activeBotId.value) return
+    const avatar = options.avatar
+    avatarCharacters.value = Array.isArray(options.characters) ? options.characters : avatarCharacters.value
+    avatarStages.value = Array.isArray(options.all_stages) && options.all_stages.length
+      ? options.all_stages
+      : (Array.isArray(options.stages) ? options.stages : avatarStages.value)
+    avatarFurniture.value = Array.isArray(options.furniture) ? options.furniture : avatarFurniture.value
+    avatarLayouts.value = options.layouts && typeof options.layouts === 'object' ? options.layouts : avatarLayouts.value
+    if (avatar && typeof avatar.character === 'string') {
+      avatarCharacter.value = avatar.character
     }
-    const equipped = {
-      hair: '',
-      neck_tattoo: '',
-      clothing: '',
-      held_prop: '',
-      held_prop_left: '',
-      bottoms: '',
+    if (avatar && typeof avatar.stage === 'string') {
+      avatarStage.value = avatar.stage || 'none'
     }
-    for (const item of gearItems.value) {
-      if (item.equipped && slotOf[item.id]) {
-        equipped[slotOf[item.id]] = item.id
-      }
-    }
-    await patchAvatar({
-      ...options.avatar,
-      equipped_items: equipped,
-    }, bot)
     avatarTick.value += 1
-    if (options.avatar && typeof options.avatar.character === 'string') {
-      avatarCharacter.value = options.avatar.character
-    }
-    if (options.avatar && typeof options.avatar.stage === 'string' && options.avatar.stage) {
-      avatarStage.value = options.avatar.stage
-    }
   } catch {
-    // Avatar stays on the last saved loadout if the patch fails.
+    // Keep the last loaded avatar if the refresh fails.
   }
 }
 
@@ -604,10 +598,13 @@ async function onPickCharacter(id) {
 }
 
 async function pickCharacter(id) {
-  const outcome = await patchAvatar({ character: id }, activeBotId.value)
-  if (!outcome.ok) return
-  avatarCharacter.value = id
+  const bot = activeBotId.value
+  const outcome = await patchAvatar({ character: id }, bot)
+  if (!outcome.ok || !alive) return
   avatarTick.value += 1
+  if (bot === activeBotId.value) {
+    avatarCharacter.value = id
+  }
 }
 
 function benchStageLocked(row) {
@@ -818,6 +815,7 @@ function connectEvents() {
 
 async function onShuffleLook() {
   if (shuffleBusy.value || ownedItems.value.length < 2) return
+  const bot = activeBotId.value
   shuffleBusy.value = true
   try {
     const byCat = new Map()
@@ -850,14 +848,18 @@ async function onShuffleLook() {
     const toUnequip = equippedItems.value.filter((it) => !chosenSet.has(it.id))
     const toEquip = ownedItems.value.filter((it) => chosenSet.has(it.id) && !it.equipped)
     for (const it of toUnequip) {
-      await postGear(it.id, false, activeBotId.value)
+      await postGear(it.id, false, bot)
     }
     for (const it of toEquip) {
-      await postGear(it.id, true, activeBotId.value)
+      await postGear(it.id, true, bot)
     }
     if (!alive) return
+    if (bot !== activeBotId.value) {
+      avatarTick.value += 1
+      return
+    }
     await loadEconomy()
-    await syncAvatarFromGear()
+    await syncAvatarFromGear(bot)
     celebrateToken.value += 1
     showLiveToast('Shuffled agent look!')
   } finally {

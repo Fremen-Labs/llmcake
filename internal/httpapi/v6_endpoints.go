@@ -83,6 +83,9 @@ func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
 		return row
 	}
 
+	// The default baker always has a row, even on a fresh install with no claims,
+	// so /v1/bots and /v1/balance can agree on its display name.
+	ensure(gear.DefaultBotID, "")
 	for recIdx, rec := range list.Records {
 		row := ensure(rec.BotID, rec.BotName)
 		row.Slices++
@@ -214,6 +217,7 @@ func (s *Server) botsList(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		row.EquippedCount = eqCount
+		row.BotName = s.botDisplayName(list.Records, bid, "")
 		rows = append(rows, *row)
 	}
 	sort.Slice(rows, func(i, j int) bool {
@@ -299,6 +303,8 @@ type dailyChallengeJSON struct {
 	MudSeedCode     string                       `json:"mud_seed_code"`
 	DungeonEntries  []cartridge.LeaderboardEntry `json:"dungeon_leaderboard"`
 	MudEntries      []cartridge.LeaderboardEntry `json:"mud_leaderboard"`
+	NextResetAt     string                       `json:"next_reset_at"`
+	ResetTZ         string                       `json:"reset_tz"`
 }
 
 func (s *Server) cartridgeDaily(w http.ResponseWriter, r *http.Request) {
@@ -306,7 +312,7 @@ func (s *Server) cartridgeDaily(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
 		return
 	}
-	day := cartridge.TodayUTC()
+	day, nextReset, resetTZ := cartridge.LocalDay(time.Now(), requestTZ(r, ""))
 	_, dCode := cartridge.DailySeed("dungeon-crawler", day)
 	_, mCode := cartridge.DailySeed("hidden-mud", day)
 	s.writeJSON(w, http.StatusOK, dailyChallengeJSON{
@@ -315,6 +321,8 @@ func (s *Server) cartridgeDaily(w http.ResponseWriter, r *http.Request) {
 		MudSeedCode:     mCode,
 		DungeonEntries:  s.cartridges.Store().DailyLeaderboard(day, "dungeon-crawler"),
 		MudEntries:      s.cartridges.Store().DailyLeaderboard(day, "hidden-mud"),
+		NextResetAt:     nextReset,
+		ResetTZ:         resetTZ,
 	}, "")
 }
 

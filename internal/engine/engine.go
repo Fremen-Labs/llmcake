@@ -127,6 +127,7 @@ func (e *Engine) Claim(ctx context.Context, raw string) (Result, error) {
 }
 
 // ClaimAsBot awards a cake slice attributed to an optional bot identity.
+// Anti-gaming checks only consider earlier claims credited to the same bot.
 func (e *Engine) ClaimAsBot(ctx context.Context, raw, botID, botName string) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, fmt.Errorf("claim: %w", err)
@@ -147,7 +148,10 @@ func (e *Engine) ClaimAsBot(ctx context.Context, raw, botID, botName string) (Re
 			if nowMs < 0 {
 				nowMs = 0
 			}
-			if agErr := checkAntiGaming(e.antiGaming, nowMs, norm, sc.Records); agErr != nil {
+			// Anti-gaming limits (cooldown, burst/daily caps, near-duplicate and
+			// short-praise pacing) are scoped to the claiming bot, so one bot's
+			// recent praise never blocks a different bot on the same install.
+			if agErr := checkAntiGaming(e.antiGaming, nowMs, norm, recordsForAntiGamingBot(sc.Records, botID)); agErr != nil {
 				return Result{}, agErr
 			}
 		}

@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -198,7 +197,8 @@ func CatalogMeta() CatalogView {
 	}
 	slotCopy := map[string][]string{}
 	for _, slot := range AvatarSlots {
-		slotCopy[slot] = append([]string(nil), slotItems[slot]...)
+		ids := append([]string{}, slotItems[slot]...)
+		slotCopy[slot] = ids
 	}
 	return CatalogView{
 		Items:   out,
@@ -630,14 +630,14 @@ func ApplyAvatarPatch(ctx context.Context, home string, patch AvatarPatch, count
 	return ApplyAvatarPatchForBot(ctx, home, DefaultBotID, patch, countSlices)
 }
 
-// ApplyAvatarPatchForBot merges a partial update onto botID's avatar and saves it.
+// ApplyAvatarPatchForBot merges a partial update onto botID's avatar and saves it,
+// reading the current avatar and writing the result under the same lock.
 func ApplyAvatarPatchForBot(ctx context.Context, home, botID string, patch AvatarPatch, countSlices func() (int, error)) (Avatar, error) {
 	key := NormalizeBotID(botID)
-	st, err := LoadForBot(home, key)
-	if err != nil {
-		return Avatar{}, err
-	}
-	return ApplyAvatarForBot(ctx, home, key, MergeAvatar(ResolveAvatarForBot(home, key, st), patch), countSlices)
+	return applyAvatarLocked(ctx, home, key, countSlices, func(bdoc *botDoc, st State) Avatar {
+		st.Avatar = avatarFromBotDoc(*bdoc, home, key, st)
+		return MergeAvatar(ResolveAvatarForBot(home, key, st), patch)
+	})
 }
 
 // ApplyAvatar validates and writes the default baker's avatar loadout under the gear lock.
@@ -647,6 +647,12 @@ func ApplyAvatar(ctx context.Context, home string, av Avatar, countSlices func()
 
 // ApplyAvatarForBot validates and writes botID's avatar loadout under the gear lock.
 func ApplyAvatarForBot(ctx context.Context, home, botID string, av Avatar, countSlices func() (int, error)) (Avatar, error) {
+	return applyAvatarLocked(ctx, home, botID, countSlices, func(*botDoc, State) Avatar {
+		return av
+	})
+}
+
+func applyAvatarLocked(ctx context.Context, home, botID string, countSlices func() (int, error), next func(*botDoc, State) Avatar) (Avatar, error) {
 	if err := ctx.Err(); err != nil {
 		return Avatar{}, fmt.Errorf("gear: %w", err)
 	}
@@ -657,10 +663,10 @@ func ApplyAvatarForBot(ctx context.Context, home, botID string, av Avatar, count
 		return Avatar{}, fmt.Errorf("gear: nil slice counter")
 	}
 	key := NormalizeBotID(botID)
-	av = normalizeAvatarForBot(av, home, key)
 	var saved Avatar
 	_, err := withLockedBotDoc(ctx, home, key, func(bdoc *botDoc) error {
 		st := collapse(*bdoc)
+		av := normalizeAvatarForBot(next(bdoc, st), home, key)
 		slices, err := countSlices()
 		if err != nil {
 			return err
@@ -707,10 +713,49 @@ func avatarFromBotDoc(bdoc botDoc, home, botID string, st State) *Avatar {
 		av.Stage = "none"
 	}
 	if err := ValidateAvatar(av, st, 1<<30); err != nil {
-		// Keep loading old or partially invalid files; drop to derived default.
-		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrUnknown) || errors.Is(err, ErrUnknownCharacter) || errors.Is(err, ErrRankLocked) {
+		// Keep loading old or partially invalid files, preserving every valid field.
+		if av.Style != AvatarStyle {
+			av.Style = AvatarStyle
+		}
+		if !seedPattern.MatchString(av.Seed) {
+			av.Seed = DefaultSeedForBot(home, botID)
+		}
+		if av.Character == "" || !knownCharacter(av.Character) {
+			av.Character = DefaultCharacterForBot(home, botID)
+		}
+		def := defaultProfile()
+		if !allowedColor(avatarPalette.Skin, av.ProfileConfig.Skin) {
+			av.ProfileConfig.Skin = def.Skin
+		}
+		if !allowedColor(avatarPalette.Hair, av.ProfileConfig.Hair) {
+			av.ProfileConfig.Hair = def.Hair
+		}
+		if !allowedColor(avatarPalette.BG, av.ProfileConfig.BG) {
+			av.ProfileConfig.BG = def.BG
+		}
+		for slot, value := range map[string]*string{
+			"hair":           &av.EquippedItems.Hair,
+			"neck_tattoo":    &av.EquippedItems.NeckTattoo,
+			"clothing":       &av.EquippedItems.Clothing,
+			"held_prop":      &av.EquippedItems.HeldProp,
+			"held_prop_left": &av.EquippedItems.HeldPropLeft,
+			"bottoms":        &av.EquippedItems.Bottoms,
+		} {
+			id := *value
+			if id == "" {
+				continue
+			}
+			if _, lookupErr := Lookup(id); lookupErr != nil || itemSlot[id] != slot || !st.Owned[id] {
+				*value = ""
+			}
+		}
+		if !data.StageOK(av.Stage) || (av.Stage != "none" && !st.Owned[av.Stage]) {
+			av.Stage = "none"
+		}
+		if ValidateAvatar(av, st, 1<<30) != nil {
 			return nil
 		}
 	}
+
 	return &av
 }

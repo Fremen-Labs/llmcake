@@ -10,7 +10,7 @@ const props = defineProps({
   },
   botName: {
     type: String,
-    default: 'Bimble',
+    default: 'Primary Baker',
   },
   botHue: {
     type: Number,

@@ -107,7 +107,7 @@ const botNames = computed(() => {
       names.set(id, claim.bot_name)
     }
   }
-  if (!names.has('default')) names.set('default', 'Bimble')
+  if (!names.has('default')) names.set('default', 'Primary Baker')
   return names
 })
 

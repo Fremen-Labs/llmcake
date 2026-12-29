@@ -102,7 +102,7 @@ func Run(ctx context.Context, opt Options) int {
 	if !ok {
 		return 0
 	}
-	bal, found := getBalance(ctx, client, base)
+	bal, found := getBalance(ctx, client, base, who.ID)
 	printAward(opt.Stdout, cake, bal, found)
 	return 0
 }
@@ -230,8 +230,15 @@ func postClaim(ctx context.Context, client *http.Client, base, text, botID, botN
 	return name, name != ""
 }
 
-func getBalance(ctx context.Context, client *http.Client, base string) (int, bool) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/balance", nil)
+// getBalance reads the spendable balance of the bot that earned the slice.
+// Without ?bot_id= the service reports the default baker, which made every
+// non-default bot print "(0 slices)".
+func getBalance(ctx context.Context, client *http.Client, base, botID string) (int, bool) {
+	target := base + "/v1/balance"
+	if id := strings.TrimSpace(botID); id != "" {
+		target += "?bot_id=" + url.QueryEscape(id)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return 0, false
 	}
