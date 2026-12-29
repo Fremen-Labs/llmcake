@@ -365,8 +365,26 @@ onUnmounted(() => {
 const setRows = computed(() => progressCombos(props.sets, props.ownedIds, props.equippedIds, props.room, props.slotById))
 const completedSetCount = computed(() => setRows.value.filter((row) => row.complete).length)
 
+const openChipId = ref('')
+const pinnedChipId = ref('')
+
 function chipFor(item) {
-  return comboChipForItem(props.sets, props.ownedIds, item.id)
+  return comboChipForItem(props.sets, props.ownedIds, item.id, props.equippedIds, props.room, props.slotById)
+}
+
+function toggleChip(item, event) {
+  event.stopPropagation()
+  if (pinnedChipId.value === item.id) {
+    pinnedChipId.value = ''
+    openChipId.value = ''
+    return
+  }
+  pinnedChipId.value = item.id
+  openChipId.value = item.id
+}
+
+function leaveChip(item) {
+  if (pinnedChipId.value !== item.id) openChipId.value = ''
 }
 
 function itemById(id) {
@@ -677,10 +695,32 @@ function primaryButtonText(item) {
             </span>
             <span
               v-if="chipFor(item)"
-              class="set-chip"
-              :data-testid="'set-chip-' + item.id"
+              class="set-chip-wrap"
+              @mouseenter="openChipId = item.id"
+              @mouseleave="leaveChip(item)"
             >
-              {{ chipFor(item).label }}
+              <button
+                class="set-chip"
+                type="button"
+                :aria-expanded="openChipId === item.id ? 'true' : 'false'"
+                :data-testid="'set-chip-' + item.id"
+                @click="toggleChip(item, $event)"
+              >
+                {{ chipFor(item).label }}
+              </button>
+              <span
+                v-if="openChipId === item.id"
+                class="set-chip-list"
+                :data-testid="'set-chip-list-' + item.id"
+              >
+                <span
+                  v-for="row in chipFor(item).rows"
+                  :key="row.id"
+                  class="set-chip"
+                >
+                  {{ row.label }}
+                </span>
+              </span>
             </span>
           </div>
 

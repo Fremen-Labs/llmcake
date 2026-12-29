@@ -37,9 +37,9 @@ export function comboComplete(combo, ownedIDs, equippedIDs, room, slotById) {
     const need = combo.count || (combo.items || []).length
     return (combo.items || []).filter((id) => owned[id]).length >= need && need > 0
   }
-  if (combo.kind === 'room') {
-    return Boolean(room && room === combo.room_affinity && hasAny(combo.items, worn))
-  }
+    if (combo.kind === 'room') {
+      return Boolean(room && room === combo.room_affinity && hasAny(combo.items, worn))
+    }
   return false
 }
 
@@ -68,6 +68,10 @@ export function progressCombos(combos, ownedIDs, equippedIDs, room, slotById) {
       total = combo.count
       ownedCount = Math.min(have, combo.count)
     }
+    if (combo.kind === 'room') {
+      total = 1
+      ownedCount = complete ? 1 : 0
+    }
     return { ...combo, items, owned: ownedCount, total, complete, missing }
   })
 }
@@ -92,20 +96,40 @@ export function comboItems(combo) {
   return out
 }
 
-export function comboChipForItem(combos, ownedIDs, itemId) {
-  const owned = idSet(ownedIDs)
-  for (const combo of combos || []) {
-    const items = comboItems(combo)
-    if (!items.includes(itemId)) continue
-    const have = items.filter((id) => owned[id]).length
-    const total = combo.kind === 'owned' && combo.count ? combo.count : items.length
-    return {
-      id: combo.id,
-      name: combo.name,
-      label: `${combo.name} · ${Math.min(have, total)}/${total}`,
-    }
+export function comboProgressLabel(row) {
+  return `${row.name} · ${row.owned}/${row.total}`
+}
+
+export function comboChipsForItem(combos, ownedIDs, equippedIDs, room, slotById, itemId) {
+  return progressCombos(combos, ownedIDs, equippedIDs, room, slotById)
+    .filter((row) => (row.items || []).includes(itemId))
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      owned: row.owned,
+      total: row.total,
+      complete: row.complete,
+      ratio: row.total > 0 ? row.owned / row.total : 0,
+      label: comboProgressLabel(row),
+    }))
+}
+
+export function comboChipForItem(combos, ownedIDs, itemId, equippedIDs = [], room = '', slotById = {}) {
+  const rows = comboChipsForItem(combos, ownedIDs, equippedIDs, room, slotById, itemId)
+  if (!rows.length) return null
+  const incomplete = rows.filter((row) => !row.complete)
+  const pool = incomplete.length ? incomplete : rows
+  let best = pool[0]
+  for (const row of pool) {
+    if (row.ratio > best.ratio) best = row
   }
-  return null
+  const extra = rows.length - 1
+  return {
+    ...best,
+    extra,
+    rows,
+    label: extra > 0 ? `${best.label} +${extra}` : best.label,
+  }
 }
 
 export function roomVibeLabel(room) {
@@ -124,6 +148,7 @@ export function presentCombos(combos, ownedIDs, equippedIDs, room, selectedID, a
     badge: '',
     activeAura: '',
     activeFx: '',
+    activeShape: '',
     roomVibe: '',
   }
   if (!completed.length) return out
@@ -133,6 +158,7 @@ export function presentCombos(combos, ownedIDs, equippedIDs, room, selectedID, a
   if (auraOn) {
     out.activeAura = active.reward && active.reward.aura ? active.reward.aura : ''
     out.activeFx = active.reward && active.reward.fx ? active.reward.fx : ''
+    out.activeShape = active.reward && active.reward.shape ? active.reward.shape : ''
   }
   if (room && active.room_affinity === room) out.roomVibe = roomVibeLabel(room)
   return out

@@ -181,15 +181,10 @@ export function AgentPreview() {
       </div>
 
       <div className="avatar-stage-hud mb-3 flex flex-wrap gap-2">
-        <span className="voxel-chip bg-frosting text-white">
+        <button type="button" className="voxel-chip bg-frosting text-white" data-testid="front-set-badge" onClick={toggleSetAura}>
           Rank {balanceInfo.baker_rank} · {balanceInfo.baker_rank_title}
           {setLook.badge ? ` · ${setLook.badge}` : ""}
-        </span>
-        {setLook.badge ? (
-          <button type="button" className="set-badge-pill" data-testid="front-set-badge" onClick={toggleSetAura}>
-            {setLook.badge}
-          </button>
-        ) : null}
+        </button>
         {setLook.roomVibe ? (
           <span className="set-vibe-pill" data-testid="front-set-vibe">
             {setLook.roomVibe}
@@ -235,6 +230,7 @@ export function AgentPreview() {
               treatIds={treatIds}
               setAura={setLook.activeAura}
               setFx={setLook.activeFx}
+              setShape={setLook.activeShape}
               roomVibe={Boolean(setLook.roomVibe)}
             />
           ) : (
