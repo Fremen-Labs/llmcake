@@ -1,0 +1,10 @@
+type: feature
+component: backend
+title: Slightly easier Sugar Crypt Standard difficulty
+customerImpact: Sugar Crypt on Standard (1x) is a little more forgiving, while Casual, Nightmare, and Burnt Batch are unchanged.
+author: jonathan
+description: |
+  Standard reduces enemy attack damage after armor and shields by 12%, caramel
+  trap damage by 15%, and Tiramisu Wraith ranged fire chance to 85%, carrying
+  fractional reductions between hits with a minimum of 1 damage per hit. Scoring,
+  map generation, and determinism are unchanged.

@@ -143,6 +143,7 @@ type Player struct {
 	Keys           int            `json:"keys,omitempty"`
 	Statuses       []StatusEffect `json:"statuses,omitempty"`
 	Inventory      []Item         `json:"inventory"`
+	EaseRemainder  int            `json:"ease_remainder,omitempty"`
 }
 
 // FloatingText conveys visual hit/heal/loot popups to the 8-bit canvas renderer.
@@ -1235,7 +1236,7 @@ func handleTileStep(st *State, attributed []cartridge.AttributedCake, rng *cartr
 
 	case '^':
 		setTile(st.Grid, st.Player.X, st.Player.Y, '.')
-		dmg := hazardDamage("trap", st.Player.MaxHP, st.Player.EquippedArmor.BurnResist, st.Difficulty)
+		dmg := easeStandardDamage(st, hazardDamage("trap", st.Player.MaxHP, st.Player.EquippedArmor.BurnResist, st.Difficulty), standardTrapDamagePercent)
 		st.Player.HP -= dmg
 		st.LastEffects = append(st.LastEffects, FloatingText{X: st.Player.X, Y: st.Player.Y, Text: fmt.Sprintf("-%d TRAP", dmg), Color: "#ff4d8d"})
 		return []string{fmt.Sprintf("SPLAT! You stepped on a rogue caramelized-sugar trap (-%d HP)!", dmg)}, []string{"hit"}

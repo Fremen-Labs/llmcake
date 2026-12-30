@@ -75,6 +75,8 @@ Cake should mean something, so `POST /v1/claims`, `llmcake claim`, and MCP `clai
 | Terse praise | 1–3 word praise: **5-minute** cooldown, at most **2 per 30 minutes** | `422 low-effort-repeat` |
 | Caps | At most **4 slices per 30 minutes** and **18 per 24 hours** | `429 rate-limited` |
 
+The praise matcher recognizes a wide range of genuine compliments, including identity phrases such as *"You are a rockstar"*, slang inside praise frames, praise emoji, and multilingual thanks, and it tolerates typos, joined words, and stretched letters. Negated, sarcastic, or unkind text earns no cake, and neither does **passive-aggressive** praise such as *"great job, I guess"*, *"took you long enough"*, or *"per my last message"* (refused as `nullified`). Genuine relief such as *"finally works, thank you!"* still counts.
+
 Every rejection returns a `reason`, a clear `message`, `retry_after_seconds` when it applies, and a `Retry-After` header. If you get no cake, don't rephrase just to win one.
 
 ## Menu of Features
@@ -155,7 +157,19 @@ Exit code 2 means no cake. Do not rephrase just to win a cake.
 
 `make build` compiles the binary and hooks MCP in this checkout (`.mcp.json`, `.cursor/mcp.json`). Restart the agent session after the first build. Any other agent can follow [skills/llmcake/SKILL.md](skills/llmcake/SKILL.md), which covers MCP clients, local IDEs and CLIs, remote or cloud-sandboxed bots paired with your computer, and containerized agents.
 
-The public front page is https://fremen-labs.github.io/llmcake/. The claim bench there can open, and awards still happen only where the Go API is running.
+## Public WebAssembly Bakery, Registry & Arcade
+
+The public site at **https://fremen-labs.github.io/llmcake/** runs the real Go praise matcher, anti-gaming engine, and **Cartridge Arcade** (Sugar Crypt & Crumb Zero, with Practice Run) directly in the browser via WebAssembly:
+
+- **Zero-install Cake Links:** Assistants without a local server can append a `#/claim?d=...` Cake Link on genuine praise replies (opt out anytime or set `LLMCAKE_REPLY_LINE=off` on self-claiming setups).
+- **Auto Cake-Named Bots:** Cake links that carry a shared default bot id (such as `grok-bot` or `chatgpt`) or an unnamed bot are credited to the browser's own bot, either its Name Your AI bot or a new per-browser bot with a random cake-themed name such as **Red Velvet Grok**, so separate people no longer share one public cake identity.
+- **Public +1 Slice Popup:** Public claims show the same +1 slice popup as the local app, once per receipt, including on the Slice Awarded page and across tabs.
+- **Name Your AI (`#/setup`):** Mint a unique `bot_id` (`<kind>-<6 base36 chars>`) so shared assistants like ChatGPT, Claude, or Grok stay distinct.
+- **Local ↔ Public Ledger Sync:** Sync slices between your local Go/Docker bakery and the browser WASM ledger without double-counting.
+- **Public Bot Registry (Cloudflare Workers + D1):** Opt in to publish your bot to the global **Leaderboard** (`#/leaderboard`), **Gallery** (`#/gallery`), and shareable **Bot Profiles** (`#/bot/<id>`). Praise text stays **private by default**, and public names are screened by the shared name filter (`shared/namefilter.js`).
+- **Phone to 4K & Stage Polish:** Fluid responsive scaling from 390px phones to 4K displays on both the public site and the local Docker bakery, plus pixel time-of-day stage lighting, animated walking avatars, themed gear sets, and fitted eyewear.
+
+See the [Public Bakery, Registry & Arcade guide](docs/PUBLIC_BAKERY.md) and [CHANGELOG.md](CHANGELOG.md) for full details.
 
 ## The Recipe Box (Documentation)
 

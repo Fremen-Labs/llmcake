@@ -1,0 +1,9 @@
+name = "api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "llmcake-registry"
+database_id = "4d9cec76-00b1-4387-ad77-42fb452052b7"
+migrations_dir = "migrations"

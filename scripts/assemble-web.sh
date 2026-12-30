@@ -1,12 +1,24 @@
 #!/bin/sh
-# Build the front page and the claim bench into web/dist.
+# Build the front page, WASM praise matcher, and claim bench into web/dist.
 # / is the React site. /app/ is the Vue claim bench.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
 
+if command -v go >/dev/null 2>&1; then
+  sh scripts/build-wasm.sh
+fi
+
 npm --prefix site run build
-npm --prefix web run build
+if [ -n "${PAGES_BASE:-}" ] && [ -z "${VITE_STATIC_MODE:-}" ]; then
+  VITE_STATIC_MODE=1 npm --prefix web run build
+  node scripts/generate-static-catalog.mjs
+elif [ "${VITE_STATIC_MODE:-}" = "1" ]; then
+  npm --prefix web run build
+  node scripts/generate-static-catalog.mjs
+else
+  npm --prefix web run build
+fi
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT

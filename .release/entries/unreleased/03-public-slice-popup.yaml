@@ -1,0 +1,10 @@
+type: fix
+component: web
+title: +1 slice popup for public bakery claims
+customerImpact: The public bakery now shows the same +1 slice popup as the local app whenever a slice is earned.
+author: jonathan
+description: |
+  Adds web/src/adapters/sliceEvents.js, an event bus fed by saveLedger() that
+  covers cake links, bookmarklet claims, in-app claims, and sync imports, and
+  notifies other tabs via storage events and BroadcastChannel with receipt-id
+  deduplication. The popup renders at the app root and respects reduced motion.

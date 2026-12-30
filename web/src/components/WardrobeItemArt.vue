@@ -1,4 +1,5 @@
 <script setup>
+import { isStaticMode, staticAssetUrl } from '../adapters/mode.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -22,7 +23,7 @@ const ROOM_SIGNATURE = {
 let manifestPromise = null
 function loadStageManifest() {
   if (!manifestPromise) {
-    manifestPromise = globalThis.fetch('/v1/stages/manifest')
+    manifestPromise = globalThis.fetch(isStaticMode ? staticAssetUrl('stages/manifest.json') : '/v1/stages/manifest')
       .then((res) => (res.ok ? res.json() : null))
       .catch(() => null)
   }
@@ -66,7 +67,7 @@ onUnmounted(() => {
 
 const roomPieces = computed(() => {
   const manifest = stageManifest.value
-  const room = props.item.id
+  const room = isStaticMode && props.item.stage_id ? props.item.stage_id : props.item.id
   const want = ROOM_SIGNATURE[room]
   if (!isRoom.value || !manifest || !want) return []
   const byId = new Map((manifest.furniture || []).map((row) => [row.id, row]))
@@ -304,7 +305,7 @@ watch(
   position: absolute;
   inset: 0;
   pointer-events: none;
-  box-shadow: inset 0 0 0 2px rgba(255, 250, 243, 0.35), inset 0 -10px 18px rgba(42, 27, 46, 0.18);
+  box-shadow: inset 0 0 0 0.125rem rgba(255, 250, 243, 0.35), inset 0 -0.625rem 1.125rem rgba(42, 27, 46, 0.18);
 }
 
 .wardrobe-art-pixel {
@@ -314,7 +315,7 @@ watch(
   height: auto;
   object-fit: contain;
   image-rendering: pixelated;
-  filter: drop-shadow(0 3px 0 rgba(42, 27, 46, 0.22));
+  filter: drop-shadow(0 0.1875rem 0 rgba(42, 27, 46, 0.22));
 }
 
 .curtain-rod-mount {
@@ -326,27 +327,27 @@ watch(
   border-radius: 0.7rem;
   background: repeating-linear-gradient(
     90deg,
-    rgba(77, 226, 255, 0.12) 0 14px,
-    rgba(255, 250, 243, 0.16) 14px 28px
+    rgba(77, 226, 255, 0.12) 0 0.875rem,
+    rgba(255, 250, 243, 0.16) 0.875rem 1.75rem
   );
-  border: 1.5px dashed rgba(42, 27, 46, 0.25);
+  border: 0.09375rem dashed rgba(42, 27, 46, 0.25);
 }
 
 .wardrobe-art-pixel.is-rod {
   width: 82%;
-  height: 10px;
+  height: 0.625rem;
   max-width: none;
   max-height: none;
   object-fit: fill;
-  filter: drop-shadow(0 2px 0 rgba(42, 27, 46, 0.35));
+  filter: drop-shadow(0 0.125rem 0 rgba(42, 27, 46, 0.35));
 }
 
 .rod-bracket {
-  width: 7px;
-  height: 16px;
-  border-radius: 3px;
+  width: 0.4375rem;
+  height: 1rem;
+  border-radius: 0.1875rem;
   background: #5c3b2e;
-  border: 2px solid #241824;
+  border: 0.125rem solid #241824;
   flex-shrink: 0;
 }
 
@@ -354,7 +355,7 @@ watch(
   width: 72%;
   height: 72%;
   display: block;
-  filter: drop-shadow(0 3px 0 rgba(42, 27, 46, 0.22));
+  filter: drop-shadow(0 0.1875rem 0 rgba(42, 27, 46, 0.22));
 }
 
 .wardrobe-art-fallback {

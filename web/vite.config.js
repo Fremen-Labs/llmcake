@@ -1,3 +1,4 @@
+import textFloor from '../shared/textFloor.mjs'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
@@ -13,6 +14,7 @@ export default defineConfig({
     emptyOutDir: true,
   },
   plugins: [vue()],
+  css: { postcss: { plugins: [textFloor()] } },
   server: {
     proxy: {
       '/v1': {

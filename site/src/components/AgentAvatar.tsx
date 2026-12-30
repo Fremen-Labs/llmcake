@@ -4,6 +4,7 @@ import { boundsOK, groundShiftPct, handSideForSku, measureAvatarFit, measureSpri
 import { GearLayers } from "@/components/GearLayers";
 import { advanceWalk, createWalkState, walkFace, walkShiftPx, walkableRange, type WalkFurniture, type WalkLayout, type WalkState } from "@/domain/walk";
 import { handSwing } from "@/domain/walkCycle";
+import { isStaticSite } from "@/lib/utils";
 import { buildWalkSprites, drawWalkSprite, type WalkSpritePack } from "@/domain/walkSprite";
 
 type SpriteClip = "idle" | "celebrate" | "floss" | "shuffle" | "victory";
@@ -63,6 +64,10 @@ export function AgentAvatar({
   bounds = null,
   boundsSource = "",
   gearItems = [],
+  setAura = "",
+  setFx = "",
+  setShape = "",
+  roomVibe = false,
   walkEnabled = false,
   walkRoom = "",
   walkLayout = null,
@@ -80,6 +85,10 @@ export function AgentAvatar({
   bounds?: SilhouetteBounds | null;
   boundsSource?: string;
   gearItems?: GearOverlayItem[];
+  setAura?: string;
+  setFx?: string;
+  setShape?: string;
+  roomVibe?: boolean;
   walkEnabled?: boolean;
   walkRoom?: string;
   walkLayout?: WalkLayout | null;
@@ -467,7 +476,7 @@ export function AgentAvatar({
 
   useEffect(() => {
     let alive = true;
-    if (!walkEnabled || !character) {
+    if (isStaticSite || !walkEnabled || !character) {
       walkPack.current = null;
       setWalkCycleOn(false);
       return;
@@ -506,7 +515,7 @@ export function AgentAvatar({
   const stripStyle = useMemo<CSSProperties>(() => {
     if (!spec || !character) return {};
     const frames = spec.frames;
-    const src = `url(/v1/avatar/sprites/${character}/${spriteClip}.png?v=${cacheKey})`;
+    const src = `url(${spriteSrc(character, spriteClip, cacheKey)})`;
     if (idleHolding || reducedMotion() || frames < 2) {
       return {
         width: `${frames * 100}%`,
@@ -540,7 +549,7 @@ export function AgentAvatar({
         data-testid="agent-avatar"
       >
         <div className="agent-avatar-motion">
-          <GearLayers clip="idle" equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} face={walkFacing} />
+          <GearLayers clip="idle" equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} setAura={setAura} setFx={setFx} setShape={setShape} roomVibe={roomVibe} face={walkFacing} />
           <div className="gear-layer gear-layer-hands">
             {pngGear.filter((row) => (row.anchor || row.slot) === "hand" || (row.anchor || row.slot) === "hand_left").map((row) => (
               <img
@@ -567,7 +576,7 @@ export function AgentAvatar({
           <img
             alt="Agent avatar"
             className="agent-avatar-fallback [image-rendering:pixelated]"
-            src={`/v1/avatar.png?v=${cacheKey}`}
+            src={portraitSrc(character, cacheKey)}
           />
         </div>
       </div>
@@ -599,7 +608,7 @@ export function AgentAvatar({
         className={`agent-avatar-motion${isCssMove(animations, clip) ? ` agent-avatar-move-${clip}` : ""}`}
       >
         <div className="agent-avatar-ground">
-        <GearLayers clip={clip} equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} face={walkFacing} />
+        <GearLayers clip={clip} equippedIds={equippedIds} fit={fit} baseline={baseline} offsets={anchorOffsets} skipIds={pngSkipIds} treatIds={treatIds} setAura={setAura} setFx={setFx} setShape={setShape} roomVibe={roomVibe} face={walkFacing} />
         <div className="gear-layer gear-layer-hands">
           {pngGear.filter((row) => (row.anchor || row.slot) === "hand" || (row.anchor || row.slot) === "hand_left").map((row) => (
             <img

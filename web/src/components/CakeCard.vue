@@ -1,5 +1,7 @@
 <script setup>
 import { computed } from 'vue'
+import { isStaticMode } from '../adapters/mode.js'
+import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import {
   BASES,
   REGIONS,
@@ -46,10 +48,7 @@ const rawBase = computed(() => (typeof props.cake.base === 'string' ? props.cake
 const rawRegion = computed(() => (typeof props.cake.region === 'string' ? props.cake.region : ''))
 const source = computed(() => httpsUrl(props.cake.source))
 const rawSource = computed(() => (typeof props.cake.source === 'string' ? props.cake.source : ''))
-const art = computed(() => {
-  const id = props.cake.id
-  return typeof id === 'string' && /^[a-z0-9-]{2,64}$/.test(id) ? `/v1/cakes/${id}/svg` : ''
-})
+const art = computed(() => cakeSvgUrl(props.cake.id, isStaticMode))
 const dexLabel = computed(() => (props.dexNo > 0 ? `#${String(props.dexNo).padStart(3, '0')}` : ''))
 
 function onNameClick(event) {
@@ -159,11 +158,11 @@ function onNameClick(event) {
   gap: 0.75rem;
   height: 100%;
   padding: 1.1rem 1rem 1rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 1.35rem;
   background: var(--surface);
   color: var(--fg);
-  box-shadow: 4px 4px 0 var(--shadow);
+  box-shadow: 0.25rem 0.25rem 0 var(--shadow);
   overflow: hidden;
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
@@ -181,15 +180,15 @@ function onNameClick(event) {
 }
 
 .catalog-card:hover {
-  transform: translate(-1px, -2px);
-  box-shadow: 6px 6px 0 var(--shadow);
+  transform: translate(-0.0625rem, -0.125rem);
+  box-shadow: 0.375rem 0.375rem 0 var(--shadow);
 }
 
 .catalog-card.is-selected {
   background: var(--surface-alt);
-  box-shadow: 4px 4px 0 var(--primary);
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
+  box-shadow: 0.25rem 0.25rem 0 var(--primary);
+  outline: 0.1875rem solid var(--primary);
+  outline-offset: 0.125rem;
 }
 
 .catalog-art-frame {
@@ -201,10 +200,10 @@ function onNameClick(event) {
   height: 7.5rem;
   margin-top: 0.2rem;
   padding: 0.35rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 1.15rem;
   background: radial-gradient(circle at 50% 40%, var(--surface) 0 55%, var(--surface-alt) 100%);
-  box-shadow: 3px 3px 0 var(--shadow);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
 }
 
 .catalog-card .cake-art {
@@ -223,8 +222,8 @@ function onNameClick(event) {
   top: -0.5rem;
   right: -0.7rem;
   padding: 0.02rem 0.5rem;
-  border: 2px solid #2a1b2e;
-  border-radius: 999px;
+  border: 0.125rem solid #2a1b2e;
+  border-radius: 62.4375rem;
   background: var(--accent-gold);
   color: #2a1b2e;
   font-family: var(--font-display);
@@ -260,8 +259,8 @@ function onNameClick(event) {
 .selected-flag {
   display: inline-block;
   padding: 0.02rem 0.5rem;
-  border: 2px solid var(--border);
-  border-radius: 999px;
+  border: 0.125rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--primary);
   color: var(--primary-fg);
   font-family: var(--font-display);
@@ -272,8 +271,8 @@ function onNameClick(event) {
 .catalog-untasted {
   display: inline-block;
   padding: 0.02rem 0.5rem;
-  border: 1.5px dashed var(--border);
-  border-radius: 999px;
+  border: 0.09375rem dashed var(--border);
+  border-radius: 62.4375rem;
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 600;
@@ -292,7 +291,7 @@ function onNameClick(event) {
 
 .catalog-card h3 a:hover {
   text-decoration: underline;
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 0.125rem;
   text-underline-offset: 0.15em;
 }
 
@@ -300,8 +299,8 @@ function onNameClick(event) {
   align-self: flex-start;
   margin: 0.1rem 0 0;
   padding: 0.05rem 0.55rem;
-  border: 1.5px dashed var(--border);
-  border-radius: 999px;
+  border: 0.09375rem dashed var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.78rem;
@@ -322,7 +321,7 @@ function onNameClick(event) {
 .catalog-lore {
   margin: 0.15rem 0 0;
   padding: 0.55rem 0.75rem;
-  border-left: 4px solid var(--primary);
+  border-left: 0.25rem solid var(--primary);
   border-radius: 0.35rem 0.8rem 0.8rem 0.35rem;
   background: var(--surface-alt);
   color: var(--fg);
@@ -355,9 +354,9 @@ function onNameClick(event) {
   width: 4.2rem;
   height: 4.2rem;
   margin-top: 0;
-  border-width: 2px;
+  border-width: 0.125rem;
   border-radius: 0.85rem;
-  box-shadow: 2px 2px 0 var(--shadow);
+  box-shadow: 0.125rem 0.125rem 0 var(--shadow);
 }
 
 .catalog-card.is-index .catalog-lore {

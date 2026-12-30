@@ -1,4 +1,5 @@
 <script setup>
+import { isStaticMode } from '../adapters/mode.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { boundsOK, groundShiftPct, handSideForSku, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
 import { advanceWalk, createWalkState, walkFace, walkShiftPx, walkableRange } from '../domain/walk.js'
@@ -21,6 +22,10 @@ const props = defineProps({
   bounds: { type: Object, default: null },
   boundsSource: { type: String, default: '' },
   gearItems: { type: Array, default: () => [] },
+  setAura: { type: String, default: '' },
+  setFx: { type: String, default: '' },
+  setShape: { type: String, default: '' },
+  roomVibe: { type: Boolean, default: false },
   walkEnabled: { type: Boolean, default: false },
   walkRoom: { type: String, default: '' },
   walkLayout: { type: Object, default: null },
@@ -86,6 +91,8 @@ function isCssMove(name) {
   return Boolean(MOVES[name]) && !hasSprite(name)
 }
 
+const fallbackAvatarSrc = computed(() => '/v1/avatar.png?v=' + props.cacheKey)
+
 function currentSpriteUrl(action) {
   const bot = props.botId ? `&bot_id=${encodeURIComponent(props.botId)}` : ''
   return `/v1/avatar/sprite.png?action=${action}&v=${props.cacheKey}${bot}`
@@ -108,6 +115,7 @@ function hideGear(url) {
 }
 
 const spec = computed(() => {
+  if (isStaticMode) return null
   const anims = props.animations
   if (!anims || typeof anims !== 'object') return null
   const row = anims[spriteClip.value]
@@ -115,13 +123,50 @@ const spec = computed(() => {
   return row
 })
 
+const portraitBox = ref(null)
+const portraitImage = ref(null)
+function measurePortrait(img) {
+  if (!img || !img.naturalWidth || !img.naturalHeight) return
+  try {
+    const w = img.naturalWidth
+    const h = img.naturalHeight
+    const canvas = globalThis.document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    ctx.drawImage(img, 0, 0)
+    const data = ctx.getImageData(0, 0, w, h).data
+    let x0 = w, y0 = h, x1 = -1, y1 = -1
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] > 20) {
+          if (x < x0) x0 = x
+          if (x > x1) x1 = x
+          if (y < y0) y0 = y
+          if (y > y1) y1 = y
+        }
+      }
+    }
+    if (x1 < 0) return
+    portraitBox.value = {
+      h: Math.max(0.15, (y1 - y0 + 1) / h),
+      w: Math.max(0.15, (x1 - x0 + 1) / w),
+      cx: (x0 + x1 + 1) / 2 / w * 100,
+      cy: (y0 + y1 + 1) / 2 / h * 100,
+    }
+  } catch {
+    portraitBox.value = null
+  }
+}
+
 const groundStyle = computed(() => {
   const planted = clip.value === 'idle'
     ? (fit.value || baseline.value || props.bounds)
     : (baseline.value || props.bounds)
   const sil = boundsOK(planted) ? Number(planted.height_ratio) : 0.7
-  return {
-    '--ground-shift': `${groundShiftPct(planted)}%`,
+  const shift = groundShiftPct(planted)
+  const style = {
+    '--ground-shift': String(shift) + '%',
     '--sil-h': String(sil > 0.2 ? sil : 0.7),
     '--walk-shift': `${walkShift.value}px`,
     '--walk-face': String(walkFacing.value),
@@ -130,6 +175,25 @@ const groundStyle = computed(() => {
     '--walk-hand-r-x': `${walkHands.value.right.x}px`,
     '--walk-hand-r-y': `${walkHands.value.right.y}px`,
   }
+  let box = portraitBox.value
+  if ((!box || spec.value) && boundsOK(planted)) {
+    box = {
+      h: Math.min(1, Math.max(0.15, planted.height_ratio)),
+      w: Math.min(1, Math.max(0.15, planted.width_ratio)),
+      cx: Number(planted.center_x) / 256 * 100,
+      cy: (Number(planted.min_y) + Number(planted.max_y)) / 512 * 100 + shift,
+    }
+  }
+  if (box) {
+    if (box === portraitBox.value) style['--bench-ground'] = '0%'
+    style['--vis-h'] = String(box.h)
+    style['--vis-w'] = String(box.w)
+    style['--vis-cx'] = String(box.cx) + '%'
+    style['--vis-cy'] = String(box.cy) + '%'
+    style['--center-dy'] = String(50 - box.cy) + '%'
+    style['--center-dx'] = String(50 - box.cx) + '%'
+  }
+  return style
 })
 
 const walkHands = computed(() => {
@@ -253,7 +317,7 @@ function paintWalk() {
 }
 
 async function loadWalkPack() {
-  if (!props.walkEnabled || !props.character) {
+  if (isStaticMode || !props.walkEnabled || !props.character) {
     walkPack = null
     walkCycleOn.value = false
     return
@@ -477,6 +541,7 @@ onMounted(() => {
   resetWalk()
   startWalkLoop()
   loadWalkPack()
+  if (portraitImage.value && portraitImage.value.complete) measurePortrait(portraitImage.value)
 })
 
 onUnmounted(() => {
@@ -616,6 +681,10 @@ watch(
           :offsets="anchorOffsets"
           :skip-ids="pngSkipIds"
           :treat-ids="treatIds"
+          :set-aura="setAura"
+          :set-fx="setFx"
+          :set-shape="setShape"
+          :room-vibe="roomVibe"
           :face="walkFacing"
         />
         <div class="gear-layer gear-layer-hands">
@@ -676,6 +745,10 @@ watch(
           :offsets="anchorOffsets"
           :skip-ids="pngSkipIds"
           :treat-ids="treatIds"
+          :set-aura="setAura"
+          :set-fx="setFx"
+          :set-shape="setShape"
+          :room-vibe="roomVibe"
           :face="walkFacing"
         />
         <div class="gear-layer gear-layer-hands">
@@ -702,9 +775,11 @@ watch(
           @error="hideGear(row.url)"
         >
         <img
+          ref="portraitImage"
           alt="Agent avatar"
           class="agent-avatar-fallback"
-          :src="`/v1/avatar.png?v=${cacheKey}`"
+          :src="isStaticMode ? portraitSrc(character, cacheKey) : fallbackAvatarSrc"
+          @load="measurePortrait($event.target)"
         >
       </div>
     </div>

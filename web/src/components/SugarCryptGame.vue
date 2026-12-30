@@ -69,8 +69,12 @@ let unsubscribeAudio = null
 let usedNativeFullscreen = false
 
 const fsCanvasStyle = computed(() => {
-  if (!isFullscreen.value || !fsSize.value.w || !fsSize.value.h) return null
-  return { width: fsSize.value.w + 'px', height: fsSize.value.h + 'px' }
+  if (isFullscreen.value) {
+    if (!fsSize.value.w || !fsSize.value.h) return null
+    return { width: fsSize.value.w + 'px', height: fsSize.value.h + 'px' }
+  }
+  if (!inlineSize.value.w || !inlineSize.value.h) return null
+  return { width: inlineSize.value.w + 'px', height: inlineSize.value.h + 'px', maxWidth: '100%' }
 })
 
 function fitFullscreenCanvas() {
@@ -96,6 +100,55 @@ function scheduleFit() {
     fitFullscreenCanvas()
     globalThis.requestAnimationFrame?.(() => fitFullscreenCanvas())
   })
+}
+
+// Inline fit: outside fullscreen the canvas fills its column width, but never
+// grows taller than the viewport space under it, so the whole floor stays on
+// screen. The logical 32px-tile bitmap is unchanged; only the CSS size shrinks.
+const inlineSize = ref({ w: 0, h: 0 })
+
+function fitInlineCanvas() {
+  if (isFullscreen.value) {
+    if (inlineSize.value.w) inlineSize.value = { w: 0, h: 0 }
+    return
+  }
+  const canvas = canvasRef.value
+  const st = gameState.value
+  if (!canvas || !st) return
+  const bezel = canvas.parentElement
+  if (!bezel) return
+  const bs = globalThis.getComputedStyle(bezel)
+  const availW = Math.max(1, bezel.clientWidth - (parseFloat(bs.paddingLeft) || 0) - (parseFloat(bs.paddingRight) || 0))
+  const logicalW = Math.max(1, (st.width || 21) * TILE)
+  const logicalH = Math.max(1, (st.height || 15) * TILE)
+  const naturalH = availW * logicalH / logicalW
+  // Use the canvas top while it is on screen; once the page scrolls past it,
+  // allow most of the viewport height.
+  const top = canvas.getBoundingClientRect().top
+  const vh = globalThis.window.innerHeight
+  let availH
+  if (top >= 0 && top < vh - 200) availH = vh - top - 20
+  else availH = vh - 24
+  availH = Math.max(180, availH)
+  let w = 0
+  let h = 0
+  if (naturalH > availH) {
+    h = Math.floor(availH)
+    w = Math.floor(availH * logicalW / logicalH)
+  }
+  if (w !== inlineSize.value.w || h !== inlineSize.value.h) inlineSize.value = { w, h }
+}
+
+let inlineFitQueued = false
+function scheduleInlineFit() {
+  if (inlineFitQueued) return
+  inlineFitQueued = true
+  const run = () => {
+    inlineFitQueued = false
+    fitInlineCanvas()
+  }
+  if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(run)
+  else globalThis.setTimeout(run, 16)
 }
 
 function setPageScrollLock(lock) {
@@ -986,8 +1039,30 @@ function renderCanvas() {
     const legendH = 11
     const boxW = mw + 10
     const boxH = mh + headerH + legendH + 8
-    const bx = w - boxW - pad
-    const by = pad
+    // Keep the minimap off the player: prefer the top-right corner, then
+    // top-left, bottom-right and bottom-left, picking the first corner whose
+    // box does not cover the player's tile (with a one-tile margin).
+    let bx = w - boxW - pad
+    let by = pad
+    if (st.player) {
+      const m = TILE
+      const px0 = st.player.x * TILE - m
+      const py0 = st.player.y * TILE - m
+      const px1 = (st.player.x + 1) * TILE + m
+      const py1 = (st.player.y + 1) * TILE + m
+      const corners = [
+        [w - boxW - pad, pad],
+        [pad, pad],
+        [w - boxW - pad, h - boxH - pad],
+        [pad, h - boxH - pad],
+      ]
+      const clear = ([x, y]) => px1 < x || px0 > x + boxW || py1 < y || py0 > y + boxH
+      const spot = corners.find(clear)
+      if (spot) {
+        bx = spot[0]
+        by = spot[1]
+      }
+    }
     const mx0 = bx + 5
     const my0 = by + headerH + 3
 
@@ -1239,6 +1314,7 @@ function onFsChange() {
 
 function onWindowResize() {
   fitFullscreenCanvas()
+  scheduleInlineFit()
 }
 
 function isTypingTarget(t) {
@@ -1572,7 +1648,24 @@ watch(() => props.session, (sess) => {
   }
   renderCanvas()
   if (isFullscreen.value) scheduleFit()
+  else scheduleInlineFit()
 }, { deep: true })
+watch(isFullscreen, () => nextTick(() => scheduleInlineFit()))
+// On phones, bring a newly opened run's canvas into view.
+let phoneRunScrollTimer = null
+function revealPhoneRun() {
+  globalThis.clearTimeout(phoneRunScrollTimer)
+  if (!globalThis.matchMedia?.('(max-width: 760px)').matches) return
+  phoneRunScrollTimer = globalThis.setTimeout(() => {
+    const canvas = canvasRef.value
+    if (!canvas || isFullscreen.value) return
+    canvas.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    scheduleInlineFit()
+  }, 150)
+}
+onMounted(revealPhoneRun)
+watch(() => props.session?.id, revealPhoneRun, { flush: 'post' })
+onUnmounted(() => globalThis.clearTimeout(phoneRunScrollTimer))
 watch(showControls, () => scheduleFit())
 watch(nearMerchant, (near) => { if (!near) shopOpen.value = false })
 
@@ -1606,7 +1699,9 @@ function animationStep(now) {
 onMounted(() => {
   syncCryptMusic()
   renderCanvas()
+  scheduleInlineFit()
   globalThis.window.addEventListener('keydown', onKeyDown)
+  globalThis.window.addEventListener('scroll', scheduleInlineFit, { passive: true })
   globalThis.window.addEventListener('keyup', onKeyUp)
   globalThis.document.addEventListener('fullscreenchange', onFsChange)
   globalThis.window.addEventListener('resize', onWindowResize)
@@ -1615,7 +1710,10 @@ onMounted(() => {
     sfxMuted.value = Boolean(st.sfxMuted)
   })
   if (typeof globalThis.ResizeObserver === 'function') {
-    fitObserver = new globalThis.ResizeObserver(() => fitFullscreenCanvas())
+    fitObserver = new globalThis.ResizeObserver(() => {
+      fitFullscreenCanvas()
+      scheduleInlineFit()
+    })
     if (fitRef.value) fitObserver.observe(fitRef.value)
     if (stageRef.value) fitObserver.observe(stageRef.value)
   }
@@ -1627,6 +1725,7 @@ onUnmounted(() => {
   globalThis.window.removeEventListener('keyup', onKeyUp)
   globalThis.document.removeEventListener('fullscreenchange', onFsChange)
   globalThis.window.removeEventListener('resize', onWindowResize)
+  globalThis.window.removeEventListener('scroll', scheduleInlineFit)
   if (fitObserver) fitObserver.disconnect()
   if (unsubscribeAudio) unsubscribeAudio()
   if (isFullscreen.value && globalThis.document.fullscreenElement) {
@@ -2718,10 +2817,10 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  height: 42px;
-  padding: 4px 12px;
+  height: 2.625rem;
+  padding: 0.25rem 0.75rem;
   background: linear-gradient(180deg, #1c1124, #140b1b);
-  border-bottom: 2px solid #533861;
+  border-bottom: 0.125rem solid #533861;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -2730,12 +2829,12 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 1px;
-  min-height: 34px;
-  max-height: 50px;
-  padding: 3px 14px;
+  gap: 0.0625rem;
+  min-height: 2.125rem;
+  max-height: 3.125rem;
+  padding: 0.1875rem 0.875rem;
   background: #140b1b;
-  border-top: 2px solid #533861;
+  border-top: 0.125rem solid #533861;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -2778,8 +2877,8 @@ onUnmounted(() => {
 .lore-toast {
   background: #231530;
   color: #fff5e8;
-  border: 2px solid #9333ea;
-  border-radius: 10px;
+  border: 0.125rem solid #9333ea;
+  border-radius: 0.625rem;
   padding: 0.6rem 0.9rem;
   display: flex;
   flex-wrap: wrap;
@@ -2795,8 +2894,8 @@ onUnmounted(() => {
 .mini-link {
   background: transparent;
   color: #ffd24d;
-  border: 1px solid #ffd24d;
-  border-radius: 6px;
+  border: 0.0625rem solid #ffd24d;
+  border-radius: 0.375rem;
   padding: 0.2rem 0.5rem;
   font-size: 0.76rem;
   font-weight: 700;
@@ -2822,10 +2921,10 @@ onUnmounted(() => {
 .canvas-stage {
   position: relative;
   background: #120b16;
-  border: 3px solid var(--border);
-  border-radius: 14px;
+  border: 0.1875rem solid var(--border);
+  border-radius: 0.875rem;
   padding: 0.85rem;
-  box-shadow: 5px 5px 0 var(--shadow);
+  box-shadow: 0.3125rem 0.3125rem 0 var(--shadow);
   display: grid;
   gap: 0.85rem;
   justify-items: center;
@@ -2836,29 +2935,29 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 4px 6px;
+  padding: 0.25rem 0.375rem;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 0.375rem;
   box-sizing: border-box;
   overflow: hidden;
 }
 .is-fullscreen .controls-dock {
   flex: 0 0 auto;
-  padding: 2px 6px;
+  padding: 0.125rem 0.375rem;
 }
 .is-fullscreen .gameover-banner {
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  bottom: 0.75rem;
   transform: translateX(-50%);
-  width: min(720px, 92%);
+  width: min(45rem, 92%);
   z-index: 6;
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0.375rem 0 rgba(0, 0, 0, 0.45);
 }
 .fs-hud-pills,
 .fs-btn-pills {
@@ -2870,8 +2969,8 @@ onUnmounted(() => {
 .fs-pill {
   background: rgba(18, 11, 22, 0.86);
   color: #fff5e8;
-  border: 1.5px solid #6c5574;
-  border-radius: 99px;
+  border: 0.09375rem solid #6c5574;
+  border-radius: 6.1875rem;
   padding: 0.25rem 0.65rem;
   font-family: ui-monospace, monospace;
   font-size: 0.78rem;
@@ -2904,8 +3003,8 @@ onUnmounted(() => {
 .fs-toggle-btn {
   background: rgba(24, 16, 32, 0.9);
   color: #fff5e8;
-  border: 1.5px solid #57d2ff;
-  border-radius: 99px;
+  border: 0.09375rem solid #57d2ff;
+  border-radius: 6.1875rem;
   padding: 0.3rem 0.75rem;
   font-size: 0.76rem;
   font-weight: 800;
@@ -2918,11 +3017,11 @@ onUnmounted(() => {
 }
 .crypt-canvas {
   width: 100%;
-  max-width: 672px;
+  max-width: 100%;
   height: auto;
   image-rendering: pixelated;
-  border: 2px solid #533861;
-  border-radius: 8px;
+  border: 0.125rem solid #533861;
+  border-radius: 0.5rem;
   background: #120b16;
   cursor: pointer;
 }
@@ -2950,7 +3049,7 @@ onUnmounted(() => {
   background: #ff4d8d;
   color: #18111c;
   padding: 0.65rem 0.9rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2967,20 +3066,20 @@ onUnmounted(() => {
 }
 .nes-dpad {
   display: grid;
-  grid-template-columns: repeat(3, 42px);
-  grid-template-rows: repeat(3, 42px);
-  gap: 6px;
+  grid-template-columns: repeat(3, 2.625rem);
+  grid-template-rows: repeat(3, 2.625rem);
+  gap: 0.375rem;
 }
 .dpad-key {
-  width: 42px;
-  height: 42px;
+  width: 2.625rem;
+  height: 2.625rem;
   display: grid;
   place-items: center;
   background: #2b1d34;
   color: #fff5e8;
-  border: 2px solid #7d628a;
-  border-radius: 8px;
-  box-shadow: 0 3px 0 #120b16;
+  border: 0.125rem solid #7d628a;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.1875rem 0 #120b16;
   font-size: 0.95rem;
   font-weight: 800;
   cursor: pointer;
@@ -2992,8 +3091,8 @@ onUnmounted(() => {
   border-color: #ff4d8d;
 }
 .dpad-key:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #120b16;
+  transform: translateY(0.125rem);
+  box-shadow: 0 0.0625rem 0 #120b16;
 }
 .dpad-key.up { grid-column: 2; grid-row: 1; }
 .dpad-key.left { grid-column: 1; grid-row: 2; }
@@ -3009,8 +3108,8 @@ onUnmounted(() => {
 .mini-toggle {
   background: transparent;
   color: #cbbad0;
-  border: 1.5px dashed #6c5574;
-  border-radius: 8px;
+  border: 0.09375rem dashed #6c5574;
+  border-radius: 0.5rem;
   padding: 0.3rem 0.6rem;
   font-size: 0.76rem;
   font-weight: 700;
@@ -3022,10 +3121,10 @@ onUnmounted(() => {
 }
 .hud-card {
   background: var(--surface);
-  border: 2.5px solid var(--border);
-  border-radius: 12px;
+  border: 0.15625rem solid var(--border);
+  border-radius: 0.75rem;
   padding: 0.8rem;
-  box-shadow: 4px 4px 0 var(--shadow);
+  box-shadow: 0.25rem 0.25rem 0 var(--shadow);
   display: grid;
   gap: 0.45rem;
 }
@@ -3044,10 +3143,10 @@ onUnmounted(() => {
   font-weight: 700;
 }
 .hp-track {
-  height: 12px;
+  height: 0.75rem;
   background: var(--surface-alt);
-  border: 2px solid var(--border);
-  border-radius: 99px;
+  border: 0.125rem solid var(--border);
+  border-radius: 6.1875rem;
   overflow: hidden;
   margin-bottom: 0.4rem;
 }
@@ -3078,9 +3177,9 @@ onUnmounted(() => {
 }
 .dot {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 0.125rem;
 }
 .dot.chest { background: #ffd24d; }
 .dot.shrine { background: #4ade80; }
@@ -3097,9 +3196,9 @@ onUnmounted(() => {
   display: grid;
   font-size: 0.8rem;
   padding: 0.35rem 0.5rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: var(--surface-alt);
-  border: 1.5px solid var(--border);
+  border: 0.09375rem solid var(--border);
 }
 .attr-role {
   font-size: 0.68rem;
@@ -3119,7 +3218,7 @@ onUnmounted(() => {
   overflow-y: auto;
 }
 .combat-log li {
-  border-left: 3px solid var(--accent-cyan);
+  border-left: 0.1875rem solid var(--accent-cyan);
   padding-left: 0.45rem;
 }
 .hud-notice {
@@ -3131,7 +3230,7 @@ onUnmounted(() => {
   font-size: 0.62rem;
   font-weight: 800;
   padding: 0.08rem 0.35rem;
-  border-radius: 4px;
+  border-radius: 0.25rem;
   margin-right: 0.25rem;
 }
 .rarity-tag.common { background: #e2e8f0; color: #334155; }
@@ -3140,9 +3239,9 @@ onUnmounted(() => {
 .puzzle-box {
   margin-top: 0.55rem;
   padding: 0.5rem 0.6rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: #0f172a;
-  border: 1.5px solid #38bdf8;
+  border: 0.09375rem solid #38bdf8;
   color: #e0f2fe;
 }
 .puzzle-title {
@@ -3168,23 +3267,23 @@ onUnmounted(() => {
 .puzzle-input {
   flex: 1;
   background: #1e293b;
-  border: 1px solid #475569;
+  border: 0.0625rem solid #475569;
   color: #f8fafc;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   padding: 0.25rem 0.45rem;
   font-size: 0.75rem;
 }
-.floor-note-bar { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+.floor-note-bar { display: flex; gap: 0.5rem; margin-top: 0.5rem; align-items: center; }
 .floor-note-input { flex: 1; min-width: 0; font-family: monospace; font-size: 0.84rem; }
-.hc-badge { display: inline-block; margin-left: 0.45rem; padding: 0.16rem 0.58rem; border-radius: 999px; background: #be123c; border: 1px solid #881337; color: #fff1f2; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.03em; }
+.hc-badge { display: inline-block; margin-left: 0.45rem; padding: 0.16rem 0.58rem; border-radius: 62.4375rem; background: #be123c; border: 0.0625rem solid #881337; color: #fff1f2; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.03em; }
 .burnt-epitaph { background: linear-gradient(135deg, #450a0a, #7f1d1d); border-color: #fb7185; color: #ffe4e6; }
 .epitaph-text { margin: 0.35rem 0 0; font-size: 0.78rem; color: #fecdd3; font-style: italic; }
-.diff-badge { display: inline-block; margin-left: 8px; padding: 1px 6px; border: 1px solid #60a5fa; border-radius: 4px; font-family: monospace; font-size: 10px; letter-spacing: 0.06em; color: #dbeafe; background: #1e3a5f; }
+.diff-badge { display: inline-block; margin-left: 0.5rem; padding: 0.0625rem 0.375rem; border: 0.0625rem solid #60a5fa; border-radius: 0.25rem; font-family: monospace; font-size: 0.625rem; letter-spacing: 0.06em; color: #dbeafe; background: #1e3a5f; }
 .diff-badge.diff-casual { border-color: #4ade80; color: #dcfce7; background: #14532d; }
 .diff-badge.diff-nightmare { border-color: #f472b6; color: #fce7f3; background: #581c3f; }
 .diff-badge.diff-burnt_batch { border-color: #f87171; color: #fee2e2; background: #5f1e1e; }
 /* Pink game-over banner: dark ink. Dark banners (victory, burnt batch, fullscreen) override to gold below. */
-.gameover-difficulty { margin: 4px 0 0; font-family: monospace; font-size: 12px; color: #18111c; }
+.gameover-difficulty { margin: 0.25rem 0 0; font-family: monospace; font-size: 0.75rem; color: #18111c; }
 .victory-banner .gameover-difficulty,
 .burnt-epitaph .gameover-difficulty,
 .is-fullscreen .gameover-banner .gameover-difficulty { color: #fcd34d; }
@@ -3200,8 +3299,8 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.35rem;
   padding: 0.32rem 0.55rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 210, 77, 0.35);
+  border-radius: 0.5rem;
+  border: 0.0625rem solid rgba(255, 210, 77, 0.35);
   background: rgba(24, 15, 36, 0.92);
   color: #f8fafc;
   font-size: 0.78rem;
@@ -3220,14 +3319,14 @@ onUnmounted(() => {
   place-items: center;
   width: 1.15rem;
   height: 1.15rem;
-  border-radius: 4px;
+  border-radius: 0.25rem;
   background: rgba(250, 204, 21, 0.2);
   color: #facc15;
   font-weight: 700;
   font-size: 0.7rem;
 }
 .belt-name {
-  max-width: 140px;
+  max-width: 8.75rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3240,10 +3339,10 @@ onUnmounted(() => {
 }
 .status-pill {
   padding: 0.16rem 0.45rem;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   font-size: 0.72rem;
   font-weight: 700;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 0.0625rem solid rgba(255, 255, 255, 0.18);
   background: rgba(15, 23, 42, 0.85);
 }
 .st-burn { color: #fb923c; border-color: rgba(251, 146, 60, 0.5); }
@@ -3260,8 +3359,8 @@ onUnmounted(() => {
 .merchant-box {
   margin-top: 0.55rem;
   padding: 0.55rem;
-  border-radius: 10px;
-  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-radius: 0.625rem;
+  border: 0.0625rem solid rgba(16, 185, 129, 0.45);
   background: rgba(6, 78, 59, 0.28);
   display: grid;
   gap: 0.4rem;
@@ -3283,8 +3382,8 @@ onUnmounted(() => {
 .victory-choice-banner {
   margin-top: 0.6rem;
   padding: 0.75rem 0.9rem;
-  border-radius: 12px;
-  border: 2px solid #facc15;
+  border-radius: 0.75rem;
+  border: 0.125rem solid #facc15;
   background: linear-gradient(135deg, rgba(120, 53, 15, 0.85), rgba(30, 27, 75, 0.92));
   display: flex;
   flex-wrap: wrap;
@@ -3311,10 +3410,10 @@ onUnmounted(() => {
   min-width: 1.25rem;
   height: 1.25rem;
   padding: 0 0.3rem;
-  margin: 0 1px;
-  border-radius: 4px;
-  border: 1.5px solid #7d628a;
-  border-bottom-width: 3px;
+  margin: 0 0.0625rem;
+  border-radius: 0.25rem;
+  border: 0.09375rem solid #7d628a;
+  border-bottom-width: 0.1875rem;
   background: #1d1224;
   color: #fde68a;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -3327,7 +3426,7 @@ onUnmounted(() => {
 .btn-note { opacity: 0.7; font-size: 0.68rem; font-weight: 600; }
 .wasd-pad .dpad-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; }
 .wasd-pad .dpad-key.center { font-size: 0.85rem; color: #fde68a; }
-.merchant-box.shop-flash { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.75); transition: box-shadow 200ms ease; }
+.merchant-box.shop-flash { box-shadow: 0 0 0 0.1875rem rgba(250, 204, 21, 0.75); transition: box-shadow 200ms ease; }
 .crypt-overlay {
   position: absolute;
   inset: 0;
@@ -3339,19 +3438,19 @@ onUnmounted(() => {
 }
 .sugar-crypt { position: relative; }
 .crypt-dialog {
-  width: min(640px, 96%);
+  width: min(40rem, 96%);
   max-height: 92%;
   overflow: auto;
   padding: 0.9rem 1rem 1rem;
-  border-radius: 12px;
-  border: 2.5px solid #facc15;
+  border-radius: 0.75rem;
+  border: 0.15625rem solid #facc15;
   background: linear-gradient(160deg, #241631, #120b1c);
   color: #fff5e8;
-  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.55);
+  box-shadow: 0.375rem 0.375rem 0 rgba(0, 0, 0, 0.55);
   display: grid;
   gap: 0.6rem;
 }
-.shop-dialog { width: min(460px, 96%); border-color: #10b981; }
+.shop-dialog { width: min(28.75rem, 96%); border-color: #10b981; }
 .crypt-dialog-head {
   display: flex;
   align-items: center;
@@ -3364,8 +3463,8 @@ onUnmounted(() => {
 .dialog-close {
   background: transparent;
   color: #cbbad0;
-  border: 1.5px solid #6c5574;
-  border-radius: 8px;
+  border: 0.09375rem solid #6c5574;
+  border-radius: 0.5rem;
   padding: 0.2rem 0.5rem;
   font-size: 0.76rem;
   cursor: pointer;
@@ -3377,8 +3476,8 @@ onUnmounted(() => {
 }
 .keymap-group {
   padding: 0.55rem 0.65rem;
-  border-radius: 10px;
-  border: 1px solid rgba(125, 98, 138, 0.6);
+  border-radius: 0.625rem;
+  border: 0.0625rem solid rgba(125, 98, 138, 0.6);
   background: rgba(12, 8, 20, 0.6);
   display: grid;
   gap: 0.35rem;
@@ -3436,7 +3535,7 @@ onUnmounted(() => {
   inset: 0;
   pointer-events: none;
   z-index: 4;
-  box-shadow: inset 0 0 90px 18px rgba(220, 38, 38, 0.42);
+  box-shadow: inset 0 0 5.625rem 1.125rem rgba(220, 38, 38, 0.42);
   animation: lowHpPulse 1.4s ease-in-out infinite;
 }
 @keyframes lowHpPulse {
@@ -3450,11 +3549,11 @@ onUnmounted(() => {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 0.75rem;
-  height: 48px;
+  height: 3rem;
   padding: 0 0.85rem;
   background: linear-gradient(180deg, rgba(17, 12, 26, 0.94) 0%, rgba(11, 8, 18, 0.88) 100%);
-  border-bottom: 1px solid rgba(217, 175, 98, 0.28);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  border-bottom: 0.0625rem solid rgba(217, 175, 98, 0.28);
+  box-shadow: 0 0.25rem 1.125rem rgba(0, 0, 0, 0.45);
   z-index: 5;
 }
 .fs-vitals-cluster,
@@ -3474,19 +3573,19 @@ onUnmounted(() => {
   align-items: baseline;
   gap: 0.22rem;
   padding: 0.2rem 0.55rem;
-  border-radius: 7px;
+  border-radius: 0.4375rem;
   background: linear-gradient(180deg, rgba(255, 210, 77, 0.18), rgba(180, 118, 20, 0.14));
-  border: 1px solid rgba(255, 210, 77, 0.55);
+  border: 0.0625rem solid rgba(255, 210, 77, 0.55);
   font-family: ui-monospace, monospace;
   color: #fde68a;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0.0625rem 0 rgba(255, 255, 255, 0.14);
 }
 .fs-lvl-emblem.lvl-flash {
   animation: lvlFlash 1.1s ease;
 }
 @keyframes lvlFlash {
   0% { box-shadow: 0 0 0 0 rgba(255, 210, 77, 0.9); background: #ffd24d; color: #120b16; }
-  100% { box-shadow: 0 0 22px 6px rgba(255, 210, 77, 0); }
+  100% { box-shadow: 0 0 1.375rem 0.375rem rgba(255, 210, 77, 0); }
 }
 .fs-lvl-tag {
   font-size: 0.62rem;
@@ -3503,17 +3602,17 @@ onUnmounted(() => {
 }
 .fs-bar-track {
   position: relative;
-  width: 164px;
-  height: 22px;
-  border-radius: 6px;
+  width: 10.25rem;
+  height: 1.375rem;
+  border-radius: 0.375rem;
   background: #140d1d;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 0.0625rem solid rgba(255, 255, 255, 0.16);
   overflow: hidden;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 0.125rem 0.25rem rgba(0, 0, 0, 0.65);
 }
 .fs-bar-track.xp {
-  width: 112px;
-  height: 20px;
+  width: 7rem;
+  height: 1.25rem;
 }
 .fs-hp-trail {
   position: absolute;
@@ -3552,7 +3651,7 @@ onUnmounted(() => {
   font-size: 0.72rem;
   font-weight: 800;
   color: #fffaf2;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 0.0625rem 0.125rem rgba(0, 0, 0, 0.9);
   letter-spacing: 0.02em;
 }
 .fs-floor-chip {
@@ -3560,9 +3659,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.35rem;
   padding: 0.22rem 0.65rem;
-  border-radius: 7px;
+  border-radius: 0.4375rem;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(217, 175, 98, 0.3);
+  border: 0.0625rem solid rgba(217, 175, 98, 0.3);
   font-family: ui-monospace, monospace;
   font-size: 0.76rem;
   color: #f5e6cc;
@@ -3579,13 +3678,13 @@ onUnmounted(() => {
 }
 .fs-diff-chip {
   padding: 0.2rem 0.55rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   font-family: ui-monospace, monospace;
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   background: rgba(20, 14, 30, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.45);
+  border: 0.0625rem solid rgba(148, 163, 184, 0.45);
   color: #e2e8f0;
   white-space: nowrap;
 }
@@ -3603,9 +3702,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.22rem;
   padding: 0.2rem 0.5rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: rgba(16, 12, 24, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 0.0625rem solid rgba(255, 255, 255, 0.11);
   font-family: ui-monospace, monospace;
   font-size: 0.74rem;
   font-weight: 800;
@@ -3626,9 +3725,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.26rem;
   padding: 0.28rem 0.55rem;
-  border-radius: 7px;
+  border-radius: 0.4375rem;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 0.0625rem solid rgba(255, 255, 255, 0.14);
   color: #e6dcf0;
   font-family: ui-monospace, monospace;
   font-size: 0.72rem;
@@ -3662,29 +3761,31 @@ onUnmounted(() => {
 
 .is-fullscreen .canvas-stage {
   background: transparent;
-  padding: 6px 10px 4px;
+  padding: 0.375rem 0.625rem 0.25rem;
   gap: 0;
 }
 .canvas-bezel {
   position: relative;
-  display: inline-flex;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
   align-items: center;
   justify-content: center;
 }
 .canvas-bezel.fs-bezel {
-  padding: 6px;
-  border-radius: 12px;
+  padding: 0.375rem;
+  border-radius: 0.75rem;
   background: linear-gradient(145deg, #271b33 0%, #140e1c 50%, #24182f 100%);
-  border: 2px solid rgba(217, 175, 98, 0.5);
+  border: 0.125rem solid rgba(217, 175, 98, 0.5);
   box-shadow:
-    0 18px 50px rgba(0, 0, 0, 0.72),
-    0 0 38px rgba(217, 175, 98, 0.12),
-    inset 0 1px 0 rgba(255, 236, 194, 0.24),
-    inset 0 0 18px rgba(0, 0, 0, 0.75);
+    0 1.125rem 3.125rem rgba(0, 0, 0, 0.72),
+    0 0 2.375rem rgba(217, 175, 98, 0.12),
+    inset 0 0.0625rem 0 rgba(255, 236, 194, 0.24),
+    inset 0 0 1.125rem rgba(0, 0, 0, 0.75);
 }
 .canvas-bezel.fs-bezel .crypt-canvas.fs-canvas {
-  border: 1px solid rgba(0, 0, 0, 0.85);
-  border-radius: 6px;
+  border: 0.0625rem solid rgba(0, 0, 0, 0.85);
+  border-radius: 0.375rem;
 }
 
 .fs-floor-banner {
@@ -3703,8 +3804,8 @@ onUnmounted(() => {
   text-align: center;
 }
 .floor-banner-rule {
-  width: 180px;
-  height: 1px;
+  width: 11.25rem;
+  height: 0.0625rem;
   background: linear-gradient(90deg, transparent, rgba(255, 210, 77, 0.85), transparent);
 }
 .floor-banner-kicker {
@@ -3714,7 +3815,7 @@ onUnmounted(() => {
   font-weight: 800;
   letter-spacing: 0.28em;
   color: #ffd24d;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 0.125rem 0.375rem rgba(0, 0, 0, 0.9);
 }
 .floor-banner-title {
   margin: 0;
@@ -3724,7 +3825,7 @@ onUnmounted(() => {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #fff7e6;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 0.125rem 0.625rem rgba(0, 0, 0, 0.95);
 }
 .floor-banner-fade-enter-active {
   transition: opacity 0.28s ease, transform 0.28s ease;
@@ -3735,20 +3836,20 @@ onUnmounted(() => {
 .floor-banner-fade-enter-from,
 .floor-banner-fade-leave-to {
   opacity: 0;
-  transform: translate(-50%, -8px);
+  transform: translate(-50%, -0.5rem);
 }
 
 .fs-bottom-dock {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto minmax(250px, 1.15fr);
+  grid-template-columns: minmax(13.75rem, 1fr) auto minmax(15.625rem, 1.15fr);
   align-items: center;
   gap: 0.85rem;
-  min-height: 82px;
+  min-height: 5.125rem;
   padding: 0.45rem 0.9rem 0.5rem;
   background: linear-gradient(180deg, rgba(14, 10, 22, 0.9) 0%, rgba(9, 6, 15, 0.97) 100%);
-  border-top: 1px solid rgba(217, 175, 98, 0.3);
-  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.55);
+  border-top: 0.0625rem solid rgba(217, 175, 98, 0.3);
+  box-shadow: 0 -0.375rem 1.5rem rgba(0, 0, 0, 0.55);
   z-index: 5;
 }
 
@@ -3768,22 +3869,22 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.42rem;
   padding: 0.32rem 0.5rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: rgba(24, 17, 36, 0.88);
-  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  border: 0.09375rem solid rgba(148, 163, 184, 0.35);
   min-width: 0;
 }
 .fs-gear-card.rarity-magic {
   border-color: rgba(56, 189, 248, 0.65);
-  box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.12);
+  box-shadow: inset 0 0 0.75rem rgba(56, 189, 248, 0.12);
 }
 .fs-gear-card.rarity-rare {
   border-color: rgba(250, 204, 21, 0.75);
-  box-shadow: inset 0 0 12px rgba(250, 204, 21, 0.14);
+  box-shadow: inset 0 0 0.75rem rgba(250, 204, 21, 0.14);
 }
 .fs-gear-card.rarity-legendary {
   border-color: rgba(249, 115, 22, 0.85);
-  box-shadow: 0 0 12px rgba(249, 115, 22, 0.25), inset 0 0 14px rgba(192, 132, 252, 0.18);
+  box-shadow: 0 0 0.75rem rgba(249, 115, 22, 0.25), inset 0 0 0.875rem rgba(192, 132, 252, 0.18);
 }
 .gear-ico {
   font-size: 0.92rem;
@@ -3823,12 +3924,12 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.22rem;
   padding: 0.12rem 0.42rem;
-  border-radius: 5px;
+  border-radius: 0.3125rem;
   font-family: ui-monospace, monospace;
   font-size: 0.64rem;
   font-weight: 800;
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 0.0625rem solid rgba(255, 255, 255, 0.18);
   color: #f8fafc;
   white-space: nowrap;
 }
@@ -3848,24 +3949,24 @@ onUnmounted(() => {
 
 .fs-burst-orb {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 3.75rem;
+  height: 3.75rem;
   border-radius: 50%;
   background: #130c1e;
-  border: 2px solid rgba(100, 116, 139, 0.55);
+  border: 0.125rem solid rgba(100, 116, 139, 0.55);
   overflow: hidden;
   cursor: pointer;
   padding: 0;
   flex: 0 0 auto;
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8);
+  box-shadow: inset 0 0.125rem 0.5rem rgba(0, 0, 0, 0.8);
   transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .fs-burst-orb.ready {
   border-color: #38bdf8;
   box-shadow:
-    0 0 18px rgba(56, 189, 248, 0.5),
-    0 0 6px rgba(255, 210, 77, 0.45),
-    inset 0 0 14px rgba(56, 189, 248, 0.35);
+    0 0 1.125rem rgba(56, 189, 248, 0.5),
+    0 0 0.375rem rgba(255, 210, 77, 0.45),
+    inset 0 0 0.875rem rgba(56, 189, 248, 0.35);
   animation: burstOrbPulse 2s ease-in-out infinite;
 }
 .fs-burst-orb.ready:hover {
@@ -3875,8 +3976,8 @@ onUnmounted(() => {
   cursor: default;
 }
 @keyframes burstOrbPulse {
-  0%, 100% { box-shadow: 0 0 14px rgba(56, 189, 248, 0.45), inset 0 0 10px rgba(56, 189, 248, 0.3); }
-  50% { box-shadow: 0 0 24px rgba(56, 189, 248, 0.78), 0 0 10px rgba(255, 210, 77, 0.55), inset 0 0 16px rgba(56, 189, 248, 0.45); }
+  0%, 100% { box-shadow: 0 0 0.875rem rgba(56, 189, 248, 0.45), inset 0 0 0.625rem rgba(56, 189, 248, 0.3); }
+  50% { box-shadow: 0 0 1.5rem rgba(56, 189, 248, 0.78), 0 0 0.625rem rgba(255, 210, 77, 0.55), inset 0 0 1rem rgba(56, 189, 248, 0.45); }
 }
 .orb-fill {
   position: absolute;
@@ -3894,7 +3995,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  gap: 1px;
+  gap: 0.0625rem;
 }
 .orb-ico {
   font-family: ui-monospace, monospace;
@@ -3910,55 +4011,55 @@ onUnmounted(() => {
   letter-spacing: 0.06em;
   color: #e0f2fe;
   background: rgba(8, 12, 24, 0.75);
-  border-radius: 3px;
-  padding: 0 3px;
+  border-radius: 0.1875rem;
+  padding: 0 0.1875rem;
 }
 
 .fs-action-tile {
   position: relative;
-  width: 56px;
-  height: 58px;
-  border-radius: 9px;
+  width: 3.5rem;
+  height: 3.625rem;
+  border-radius: 0.5625rem;
   background: rgba(22, 16, 34, 0.92);
-  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  border: 0.09375rem solid rgba(148, 163, 184, 0.35);
   color: #f3e8ff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 0.125rem;
   cursor: pointer;
-  padding: 4px;
+  padding: 0.25rem;
   transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .fs-action-tile.heal-tile.primed {
   border-color: rgba(74, 222, 128, 0.8);
-  box-shadow: 0 0 14px rgba(74, 222, 128, 0.35);
+  box-shadow: 0 0 0.875rem rgba(74, 222, 128, 0.35);
 }
 .fs-action-tile.empty {
   opacity: 0.48;
 }
 .fs-action-tile:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(-0.0625rem);
   border-color: #ffd24d;
 }
 .tile-key {
   position: absolute;
-  top: 3px;
-  left: 4px;
+  top: 0.1875rem;
+  left: 0.25rem;
   font-family: ui-monospace, monospace;
   font-size: 0.6rem;
   font-weight: 900;
   color: #ffd24d;
   background: rgba(8, 6, 14, 0.85);
-  border: 1px solid rgba(255, 210, 77, 0.35);
-  border-radius: 3px;
-  padding: 0 3px;
+  border: 0.0625rem solid rgba(255, 210, 77, 0.35);
+  border-radius: 0.1875rem;
+  padding: 0 0.1875rem;
   line-height: 1.25;
 }
 .tile-ico {
   font-size: 1.05rem;
-  margin-top: 4px;
+  margin-top: 0.25rem;
 }
 .tile-lbl {
   font-family: ui-monospace, monospace;
@@ -3968,8 +4069,8 @@ onUnmounted(() => {
 }
 .tile-count {
   position: absolute;
-  bottom: 2px;
-  right: 4px;
+  bottom: 0.125rem;
+  right: 0.25rem;
   font-family: ui-monospace, monospace;
   font-size: 0.62rem;
   font-weight: 900;
@@ -3983,26 +4084,26 @@ onUnmounted(() => {
 }
 .fs-belt-slot {
   position: relative;
-  width: 78px;
-  height: 58px;
-  border-radius: 9px;
+  width: 4.875rem;
+  height: 3.625rem;
+  border-radius: 0.5625rem;
   background: rgba(20, 14, 30, 0.92);
-  border: 1.5px solid rgba(217, 175, 98, 0.36);
+  border: 0.09375rem solid rgba(217, 175, 98, 0.36);
   color: #fff6e8;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 12px 5px 4px;
+  gap: 0.125rem;
+  padding: 0.75rem 0.3125rem 0.25rem;
   cursor: pointer;
   transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
 }
 .fs-belt-slot.filled:hover:not(:disabled) {
-  transform: translateY(-2px);
+  transform: translateY(-0.125rem);
   border-color: #ffd24d;
   background: rgba(42, 28, 60, 0.95);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.45);
 }
 .fs-belt-slot.empty {
   background: rgba(12, 8, 19, 0.62);
@@ -4035,12 +4136,12 @@ onUnmounted(() => {
 
 .fs-interact-pill {
   position: relative;
-  height: 58px;
-  min-width: 82px;
-  padding: 12px 10px 4px;
-  border-radius: 9px;
+  height: 3.625rem;
+  min-width: 5.125rem;
+  padding: 0.75rem 0.625rem 0.25rem;
+  border-radius: 0.5625rem;
   background: rgba(22, 16, 34, 0.92);
-  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  border: 0.09375rem solid rgba(148, 163, 184, 0.35);
   color: #e2d8f0;
   display: flex;
   align-items: center;
@@ -4052,10 +4153,10 @@ onUnmounted(() => {
   border-color: #ffd24d;
   background: linear-gradient(180deg, rgba(255, 210, 77, 0.2), rgba(180, 118, 20, 0.16));
   color: #fef08a;
-  box-shadow: 0 0 16px rgba(255, 210, 77, 0.35);
+  box-shadow: 0 0 1rem rgba(255, 210, 77, 0.35);
 }
 .fs-interact-pill:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(-0.0625rem);
   border-color: #ffd24d;
 }
 .interact-verb {
@@ -4069,13 +4170,13 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: 0.125rem;
   min-width: 0;
   padding: 0.32rem 0.65rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: rgba(8, 6, 15, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  min-height: 58px;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.09);
+  min-height: 3.625rem;
 }
 .fs-feed-line {
   margin: 0;
@@ -4106,23 +4207,23 @@ onUnmounted(() => {
 
 .is-fullscreen .crypt-dialog {
   background: linear-gradient(180deg, rgba(24, 16, 36, 0.97) 0%, rgba(13, 9, 22, 0.98) 100%);
-  border: 2px solid rgba(217, 175, 98, 0.6);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 32px rgba(217, 175, 98, 0.14);
+  border: 0.125rem solid rgba(217, 175, 98, 0.6);
+  box-shadow: 0 1.5rem 3.75rem rgba(0, 0, 0, 0.78), 0 0 2rem rgba(217, 175, 98, 0.14);
 }
 .is-fullscreen .gameover-banner,
 .is-fullscreen .victory-choice-banner {
   background: linear-gradient(180deg, rgba(24, 15, 34, 0.96) 0%, rgba(14, 9, 22, 0.98) 100%);
   color: #fff6e8;
-  border: 2px solid rgba(217, 175, 98, 0.65);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.8);
+  border: 0.125rem solid rgba(217, 175, 98, 0.65);
+  box-shadow: 0 1.125rem 2.875rem rgba(0, 0, 0, 0.8);
 }
 
 @media (max-width: 1520px) {
-  .fs-bar-track { width: 138px; }
-  .fs-bar-track.xp { width: 92px; }
-  .fs-belt-slot { width: 66px; }
+  .fs-bar-track { width: 8.625rem; }
+  .fs-bar-track.xp { width: 5.75rem; }
+  .fs-belt-slot { width: 4.125rem; }
   .fs-bottom-dock {
-    grid-template-columns: minmax(195px, 0.9fr) auto minmax(210px, 1fr);
+    grid-template-columns: minmax(12.1875rem, 0.9fr) auto minmax(13.125rem, 1fr);
     gap: 0.55rem;
     padding: 0.4rem 0.65rem;
   }

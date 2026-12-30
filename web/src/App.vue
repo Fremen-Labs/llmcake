@@ -2,7 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AgentAvatar from './components/AgentAvatar.vue'
 import RoomFurniture from './components/RoomFurniture.vue'
+import StageLighting from './components/StageLighting.vue'
 import StageViewport from './components/StageViewport.vue'
+import TodSwitcher from './components/TodSwitcher.vue'
 import AvatarLibrary from './components/AvatarLibrary.vue'
 import LiveAvatarStage from './components/LiveAvatarStage.vue'
 import ThemedSelect from './components/ThemedSelect.vue'
@@ -14,6 +16,21 @@ import ClaimResult from './components/ClaimResult.vue'
 import CartridgeArcade from './components/CartridgeArcade.vue'
 import WardrobeShop from './components/WardrobeShop.vue'
 import FeedbackMirror from './components/FeedbackMirror.vue'
+import CakeLinkClaim from './components/CakeLinkClaim.vue'
+import CakeLinkOnboarding from './components/CakeLinkOnboarding.vue'
+import SyncHubCard from './components/SyncHubCard.vue'
+import SyncHandoffView from './components/SyncHandoffView.vue'
+import BotProfileCard from './components/BotProfileCard.vue'
+import RegistryLeaderboardView from './components/RegistryLeaderboardView.vue'
+import RegistryGalleryView from './components/RegistryGalleryView.vue'
+import RegistryBotProfileView from './components/RegistryBotProfileView.vue'
+import RegistryPublishControl from './components/RegistryPublishControl.vue'
+import { autoPublishClaimIfEnabled } from './adapters/registry.js'
+import { isStaticMode } from './adapters/mode.js'
+import { subscribeToPublicSlices } from './adapters/sliceEvents.js'
+import { autoNamedBot, familyLabel } from './adapters/botIdentity.js'
+import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
+import { parseHashRoute } from './adapters/cakeLinks.js'
 import {
   getBalance,
   getBots,
@@ -34,8 +51,11 @@ import {
   postWishlist,
 } from './adapters/api.js'
 import { overlaysFromManifest } from './assets/gear/catalog.js'
+import { presentCombos, readActiveCombo, readAuraOn, writeActiveCombo, writeAuraOn } from './domain/combos.js'
 import { furnitureFitsRoom, previewFurniture, previewRoom, previewStageSrc, stageAvatarStyle } from './domain/rooms.js'
 import { stageFocus } from './domain/stageView.js'
+import { lightsFromLayout, todLabel, visibleStageLights } from './domain/timeOfDay.js'
+import { useTimeOfDay } from './domain/useTimeOfDay.js'
 import { unverifiedCount } from './domain/claims.js'
 import { readQuery, writeQuery } from './domain/query.js'
 import { FALLBACK, sentenceForReason } from './domain/reasons.js'
@@ -112,6 +132,10 @@ const requestedShopCategory = ref('')
 const refundedRetiredSlices = ref(0)
 let economyGen = 0
 
+const assignedBenchBot = computed(() => {
+  const bot = autoNamedBot(activeBotId.value)
+  return bot ? { name: bot.bot_name, family: familyLabel(bot.kind) } : null
+})
 const activeBotRow = computed(() => crewBots.value.find((bot) => bot.bot_id === activeBotId.value) || null)
 const activeBotName = computed(() => {
   if (activeBotRow.value && activeBotRow.value.bot_name) return activeBotRow.value.bot_name
@@ -163,6 +187,10 @@ const avatarStage = ref('none')
 const avatarFurniture = ref([])
 const avatarLayouts = ref({})
 const gearItems = ref([])
+const gearCombos = ref([])
+const highlightSetId = ref('')
+const activeSetId = ref('')
+const setAuraOn = ref(true)
 const gearManifest = ref([])
 const treats = ref([])
 const nowMs = ref(Date.now())
@@ -181,7 +209,10 @@ const celebrateToken = ref(0)
 const shuffleBusy = ref(false)
 const liveToast = ref('')
 const showArcade = ref(false)
+const liveToastKey = ref(0)
+const liveToastReceipt = ref('')
 let liveToastTimer = null
+let stopPublicSlices = null
 let eventSource = null
 let lastCelebratedSeq = 0
 let lastLocalAwardAt = 0
@@ -196,6 +227,9 @@ const benchFurniture = computed(() => previewFurniture(gearItems.value, previewI
 const benchRoom = computed(() => previewRoom(avatarStage.value, previewItem.value, avatarFurniture.value))
 const benchStageStyle = computed(() => stageAvatarStyle(avatarLayouts.value[benchRoom.value], benchRoom.value, avatarStages.value))
 const benchFocus = computed(() => stageFocus(avatarLayouts.value[benchRoom.value]))
+const { band: todBand, override: todOverride, instant: todInstant, pick: pickTod } = useTimeOfDay()
+const benchLights = computed(() => visibleStageLights(lightsFromLayout(avatarLayouts.value[benchRoom.value]), benchFurniture.value))
+const todCaption = computed(() => todLabel(todBand.value, benchRoom.value, benchLights.value))
 
 const query = ref(readQuery())
 const libraryPage = computed(() => {
@@ -206,6 +240,78 @@ const liveAvatarPage = computed(() => {
   const path = globalThis.location.pathname.replace(/\/$/, '')
   return path === '/app/avatar'
 })
+
+const homeHref = computed(() => {
+  const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : '/app/'
+  return base.replace(/app\/?$/, '') || '/'
+})
+
+const hashRoute = ref(parseHashRoute(globalThis.location ? globalThis.location.hash : ''))
+
+function onHashChange() {
+  hashRoute.value = parseHashRoute(globalThis.location ? globalThis.location.hash : '')
+}
+
+function openBench(botId = '') {
+  if (botId && typeof botId === 'string') selectActiveBot(botId)
+  if (globalThis.location) globalThis.location.hash = '#/'
+  hashRoute.value = { route: 'bench', paramD: '' }
+  loadClaims()
+  loadEconomy()
+  loadSocialMirror()
+}
+
+async function openSyncImport() {
+  openBench()
+  await nextTick()
+  const hub = globalThis.document.querySelector('[data-testid="sync-hub-card"]')
+  if (hub) {
+    hub.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const input = hub.querySelector('[data-testid="sync-import-input"]')
+    if (input) input.focus({ preventScroll: true })
+  }
+}
+
+function openSetup() {
+  if (globalThis.location) globalThis.location.hash = '#/setup'
+  hashRoute.value = { route: 'setup', paramD: '' }
+}
+
+function openLeaderboard() {
+  if (globalThis.location) globalThis.location.hash = '#/leaderboard'
+  hashRoute.value = { route: 'leaderboard', paramD: '' }
+}
+
+function openGallery() {
+  if (globalThis.location) globalThis.location.hash = '#/bots'
+  hashRoute.value = { route: 'bots', paramD: '' }
+}
+
+function openBotProfile(botId) {
+  const id = String(botId || '').trim()
+  if (!id) return openGallery()
+  if (globalThis.location) globalThis.location.hash = '#/bot/' + encodeURIComponent(id)
+  hashRoute.value = { route: 'bot', paramD: id }
+}
+
+function onLinkClaimed(claim) {
+  if (claim && claim.bot_id) selectActiveBot(claim.bot_id)
+  loadClaims()
+  loadEconomy()
+  loadSocialMirror()
+}
+
+
+function botAvatarSrc(bot) {
+  if (isStaticMode && !(bot && typeof bot.avatar_url === 'string' && bot.avatar_url)) {
+    return portraitSrcForStatic(bot && bot.character_id, avatarTick.value)
+  }
+  const base = bot && typeof bot.avatar_url === 'string' && bot.avatar_url
+    ? bot.avatar_url
+    : ('/v1/avatar.png?bot_id=' + encodeURIComponent((bot && bot.bot_id) || 'default'))
+  if (base.startsWith('data:')) return base
+  return base + (base.includes('?') ? '&' : '?') + 'v=' + avatarTick.value
+}
 
 let alive = true
 let claimsGen = 0
@@ -244,6 +350,37 @@ const activeTreatIds = computed(() =>
     .filter((tr) => tr.active && (!tr.expires_unix_ms || tr.expires_unix_ms > nowMs.value))
     .map((tr) => tr.id),
 )
+
+const ownedIds = computed(() => gearItems.value.filter((item) => item.owned).map((item) => item.id))
+const equippedIds = computed(() => gearItems.value.filter((item) => item.equipped).map((item) => item.id))
+const setLook = computed(() => presentCombos(
+  gearCombos.value,
+  ownedIds.value,
+  equippedIds.value,
+  avatarStage.value,
+  activeSetId.value,
+  setAuraOn.value,
+  gearSlotById.value,
+))
+
+function toggleSetAura() {
+  if (!setLook.value.badge) return
+  setAuraOn.value = !setAuraOn.value
+  writeAuraOn(activeBotId.value, setAuraOn.value)
+}
+
+function selectSet(id) {
+  activeSetId.value = id
+  writeActiveCombo(activeBotId.value, id)
+  setAuraOn.value = true
+  writeAuraOn(activeBotId.value, true)
+}
+
+async function huntSet(row) {
+  highlightSetId.value = row && row.id ? row.id : ''
+  const missing = row && Array.isArray(row.missing) ? row.missing[0] : ''
+  if (missing) await onPinWishlist(missing)
+}
 
 const wishlistTarget = computed(() => {
   const unowned = gearItems.value.filter((item) => !item.owned)
@@ -302,8 +439,11 @@ async function loadEconomy() {
     if (!alive || gen !== economyGen || bot !== activeBotId.value) return
     balanceInfo.value = bal
     gearItems.value = gear.items
+    gearCombos.value = Array.isArray(gear.combos) ? gear.combos : []
     wishlistId.value = gear.wishlistId
     treats.value = gear.treats
+    activeSetId.value = readActiveCombo(bot)
+    setAuraOn.value = readAuraOn(bot)
     refundedRetiredSlices.value = typeof gear.refundedRetiredSlices === 'number'
       ? gear.refundedRetiredSlices
       : (typeof bal.refunded_retired_slices === 'number' ? bal.refunded_retired_slices : 0)
@@ -402,7 +542,7 @@ async function loadCakes() {
 }
 
 function refusalFrom(outcome) {
-  const mapped = outcome.status === 422 ? sentenceForReason(outcome.reason) : ''
+  const mapped = outcome.status === 422 ? (outcome.message || sentenceForReason(outcome.reason)) : ''
   return {
     kind: 'refused',
     sentence: mapped || FALLBACK,
@@ -416,7 +556,7 @@ async function onGive(feedback) {
   result.value = { kind: 'pending' }
   let outcome
   try {
-    outcome = await postClaim(feedback)
+    outcome = isStaticMode ? await postClaim(feedback, activeBotId.value, activeBotName.value) : await postClaim(feedback)
   } catch {
     outcome = { awarded: false, status: 0, reason: '', claim: null }
   }
@@ -427,7 +567,14 @@ async function onGive(feedback) {
     lastLocalAwardAt = Date.now()
     celebrateToken.value += 1
     feedbackPending.value = false
-    await Promise.all([loadClaims(), loadEconomy()])
+    autoPublishClaimIfEnabled(outcome.claim, {
+      avatarConfig: {
+        style: 'voxel-art',
+        character: avatarCharacter.value || 'bacondude',
+        stage: avatarStage.value || 'none',
+      },
+    }).catch(() => {})
+    await Promise.all([loadClaims(), loadEconomy(), loadSocialMirror()])
     return
   }
   result.value = refusalFrom(outcome)
@@ -758,8 +905,12 @@ function onPopState() {
   query.value = readQuery()
 }
 
-function showLiveToast(message) {
+function showLiveToast(message, receiptId = '') {
   liveToast.value = message
+  if (isStaticMode) {
+    liveToastKey.value += 1
+    liveToastReceipt.value = receiptId
+  }
   if (liveToastTimer !== null) globalThis.clearTimeout(liveToastTimer)
   liveToastTimer = globalThis.setTimeout(() => {
     liveToast.value = ''
@@ -767,8 +918,28 @@ function showLiveToast(message) {
   }, 4000)
 }
 
+function onPublicSlices({ claims: added, source }) {
+  if (!alive || !added.length) return
+  const last = added[added.length - 1]
+  if (added.length === 1) {
+    showLiveToast(`+1 Slice · ${last.cake_name || 'cake'}!`, String(last.id || ''))
+  } else {
+    showLiveToast(`+${added.length} Slices · Fresh from the bakery!`, added.map((c) => c.id).join(','))
+  }
+  if (source !== 'local') {
+    celebrateToken.value += 1
+    loadClaims()
+    loadEconomy()
+    loadSocialMirror()
+  }
+}
+
+// Subscribe during setup so receipts saved by child pages on mount are seen.
+// The existing ledger is the baseline; only newly added receipts celebrate.
+if (isStaticMode) stopPublicSlices = subscribeToPublicSlices(onPublicSlices)
+
 function connectEvents() {
-  if (typeof globalThis.EventSource !== 'function') return
+  if (isStaticMode || typeof globalThis.EventSource !== 'function') return
   try {
     eventSource = new globalThis.EventSource('/v1/events')
     // Re-sync after a dropped SSE connection so claims made while offline show up.
@@ -889,6 +1060,7 @@ onMounted(() => {
   }
 
   globalThis.addEventListener('popstate', onPopState)
+  globalThis.addEventListener('hashchange', onHashChange)
   globalThis.addEventListener('mousedown', onFurnitureMenuPointer)
   loadEconomy()
   loadSocialMirror()
@@ -901,6 +1073,10 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  if (stopPublicSlices) {
+    stopPublicSlices()
+    stopPublicSlices = null
+  }
   globalThis.removeEventListener('mousedown', onFurnitureMenuPointer)
   if (heroObserver) {
     heroObserver.disconnect()
@@ -923,11 +1099,57 @@ onUnmounted(() => {
 
   alive = false
   globalThis.removeEventListener('popstate', onPopState)
+  globalThis.removeEventListener('hashchange', onHashChange)
 })
 </script>
 
 <template>
-  <main v-if="libraryPage">
+  <CakeLinkClaim
+    v-if="hashRoute.route === 'claim'"
+    :param-d="hashRoute.paramD"
+    @claimed="onLinkClaimed"
+    @import-sync="openSyncImport"
+    @open-bench="openBench"
+    @open-bot="openBotProfile"
+    @open-setup="openSetup"
+  />
+  <CakeLinkOnboarding
+    v-else-if="hashRoute.route === 'setup'"
+    @open-bench="openBench"
+  />
+  <RegistryLeaderboardView
+    v-else-if="hashRoute.route === 'leaderboard'"
+    @open-bench="openBench"
+    @open-bot="openBotProfile"
+    @open-gallery="openGallery"
+  />
+  <RegistryGalleryView
+    v-else-if="hashRoute.route === 'bots'"
+    :local-claims="claims"
+    @open-bench="openBench"
+    @open-bot="openBotProfile"
+    @open-leaderboard="openLeaderboard"
+  />
+  <RegistryBotProfileView
+    v-else-if="hashRoute.route === 'bot'"
+    :bot-id="hashRoute.paramD"
+    @open-bench="openBench"
+    @open-gallery="openGallery"
+    @open-leaderboard="openLeaderboard"
+  />
+  <main
+    v-else-if="hashRoute.route === 'sync'"
+    class="onboarding-page"
+  >
+    <div class="cake-link-shell">
+      <SyncHandoffView
+        :raw-bundle="hashRoute.paramD"
+        @back="openBench"
+        @done="onSyncDone"
+      />
+    </div>
+  </main>
+  <main v-else-if="libraryPage && !isStaticMode">
     <div class="intro-top">
       <a
         class="top-nav"
@@ -949,32 +1171,52 @@ onUnmounted(() => {
     />
   </main>
   <LiveAvatarStage
-    v-else-if="liveAvatarPage"
+    v-else-if="liveAvatarPage && !isStaticMode"
     :bot-id="activeBotId"
     @select-bot="selectActiveBot"
   />
-  <main v-else>
-    <div
-      v-if="liveToast"
-      aria-live="polite"
-      class="live-toast"
-      data-testid="live-toast"
-      role="status"
-    >
-      {{ liveToast }}
-    </div>
+  <main
+    v-else
+    class="bench-main"
+  >
     <header class="intro">
       <div class="intro-top">
         <a
           class="top-nav"
-          href="/"
+          :href="homeHref"
         >← Bakery Home</a>
+        <button
+          class="top-nav-btn"
+          data-testid="cake-links-setup-link"
+          type="button"
+          @click="openSetup"
+        >
+          🍰 Cake Links Setup
+        </button>
+        <button
+          class="top-nav-btn"
+          data-testid="leaderboard-nav-link"
+          type="button"
+          @click="openLeaderboard"
+        >
+          🏆 Leaderboard
+        </button>
+        <button
+          class="top-nav-btn"
+          data-testid="bots-gallery-nav-link"
+          type="button"
+          @click="openGallery"
+        >
+          🤖 Bots
+        </button>
         <a
+          v-if="!isStaticMode"
           class="top-nav"
           data-testid="avatar-library-link"
           href="/app/avatars"
         >Avatar library</a>
         <a
+          v-if="!isStaticMode"
           class="top-nav"
           data-testid="live-avatar-link"
           href="/app/avatar"
@@ -988,8 +1230,24 @@ onUnmounted(() => {
           >
             {{ showArcade ? '🍰 Bakery Bench' : '🕹️ Cartridge Arcade' }}
           </button>
-          <span class="pill pill-rank">
+          <button
+            class="pill pill-rank"
+            data-testid="set-badge-pill"
+            type="button"
+            :aria-pressed="setAuraOn ? 'true' : 'false'"
+            @click="toggleSetAura"
+          >
             Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+            <template v-if="setLook.badge">
+              · {{ setLook.badge }}
+            </template>
+          </button>
+          <span
+            v-if="setLook.roomVibe"
+            class="set-vibe-pill"
+            data-testid="set-vibe-pill"
+          >
+            {{ setLook.roomVibe }}
           </span>
           <span class="pill pill-wallet">
             {{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}
@@ -1017,6 +1275,21 @@ onUnmounted(() => {
         >
           Editing {{ activeBotName }} · {{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}
         </p>
+        <p
+          v-if="isStaticMode && assignedBenchBot"
+          class="assigned-bot-note"
+          data-testid="assigned-bot-note"
+        >
+          Your {{ assignedBenchBot.family }} is now <strong>{{ assignedBenchBot.name }}</strong> 🍰
+          <button
+            class="assigned-bot-rename"
+            data-testid="assigned-bot-rename"
+            type="button"
+            @click="openSetup"
+          >
+            (rename)
+          </button>
+        </p>
         <div
           aria-label="Choose which bot's avatar and wallet to edit"
           class="bot-switcher-list"
@@ -1034,7 +1307,7 @@ onUnmounted(() => {
             <img
               alt=""
               class="bot-switch-avatar"
-              :src="(bot.avatar_url || ('/v1/avatar.png?bot_id=' + encodeURIComponent(bot.bot_id))) + ((bot.avatar_url || '').includes('?') ? '&' : '?') + 'v=' + avatarTick"
+              :src="botAvatarSrc(bot)"
             >
             <span>{{ bot.bot_name }} · {{ botChipBalance(bot) }} {{ botChipBalance(bot) === 1 ? 'slice' : 'slices' }}</span>
           </button>
@@ -1043,16 +1316,44 @@ onUnmounted(() => {
     </header>
 
     <section
+      v-if="isStaticMode"
+      aria-label="Public WebAssembly bakery"
+      class="arcade-card static-banner"
+      data-testid="static-bakery-banner"
+    >
+      <p class="eyebrow">
+        Public WebAssembly Bakery · $0 · Browser-Local Ledger
+      </p>
+      <h1>llmcake</h1>
+      <p class="card-sub">
+        Bots earn cake slices when humans genuinely praise them. The real Go praise matcher and
+        anti-gaming engine run locally in your browser via WebAssembly — no account, no server, no cost.
+      </p>
+      <div class="cake-link-actions">
+        <button
+          class="arcade-btn btn-primary btn-sm"
+          type="button"
+          @click="openSetup"
+        >
+          🍰 Set up Cake Links for ChatGPT, Claude, Gemini &amp; Grok
+        </button>
+      </div>
+      <p class="card-sub static-coming-soon">
+        Offline PWA · Full Wardrobe Store &amp; Custom Avatars · $0 Local↔Public Sync · Give-Cake Bookmarklet.
+      </p>
+    </section>
+
+    <div class="hero-copy">
+      <h1>llmcake</h1>
+      <p class="lede">
+        Bots get cake based on positive feedback and verified work.
+      </p>
+    </div>
+    <section
       ref="heroStage"
       aria-label="Avatar preview"
       class="hero-stage"
     >
-      <div class="hero-copy">
-        <h1>llmcake</h1>
-        <p class="lede">
-          Bots get cake based on positive feedback and verified work.
-        </p>
-      </div>
       <div class="hero-preview">
         <div class="hero-preview-head">
           <div>
@@ -1068,8 +1369,22 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="hero-preview-hud">
-          <span class="hero-preview-chip rank">
+          <button
+            class="hero-preview-chip rank"
+            data-testid="hero-set-badge"
+            type="button"
+            @click="toggleSetAura"
+          >
             Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+            <template v-if="setLook.badge">
+              · {{ setLook.badge }}
+            </template>
+          </button>
+          <span
+            v-if="setLook.roomVibe"
+            class="set-vibe-pill"
+          >
+            {{ setLook.roomVibe }}
           </span>
           <span class="hero-preview-chip">
             {{ balanceInfo.balance }} slices
@@ -1081,6 +1396,8 @@ onUnmounted(() => {
         <div
           class="bench-avatar-scene"
           :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
+          :data-tod="avatarStageSrc ? todBand : undefined"
+          :data-tod-instant="avatarStageSrc && todInstant ? '1' : undefined"
           :style="benchStageStyle"
         >
           <StageViewport
@@ -1100,6 +1417,11 @@ onUnmounted(() => {
               :pieces="benchFurniture"
               :room="benchRoom"
             />
+            <StageLighting
+              v-if="avatarStageSrc"
+              :layout="avatarLayouts[benchRoom]"
+              :pieces="benchFurniture"
+            />
             <AgentAvatar
               :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
               :animations="currentAvatar ? currentAvatar.animations : null"
@@ -1111,6 +1433,10 @@ onUnmounted(() => {
               :equipped-ids="displayEquippedIds"
               :gear-items="displayGearItems"
               :treat-ids="activeTreatIds"
+              :set-aura="setLook.activeAura"
+              :set-fx="setLook.activeFx"
+              :set-shape="setLook.activeShape"
+              :room-vibe="Boolean(setLook.roomVibe)"
               :bot-id="activeBotId"
               :walk-enabled="Boolean(avatarStageSrc)"
               :walk-furniture="benchFurniture"
@@ -1119,6 +1445,13 @@ onUnmounted(() => {
             />
           </StageViewport>
         </div>
+        <TodSwitcher
+          v-if="avatarStageSrc"
+          :band="todBand"
+          :override="todOverride"
+          :label="todCaption"
+          @pick="pickTod"
+        />
         <label
           v-if="avatarCharacters.length"
           class="avatar-picker"
@@ -1132,10 +1465,12 @@ onUnmounted(() => {
           />
         </label>
         <a
+          v-if="!isStaticMode"
           class="avatar-library-link"
           href="/app/avatars"
         >Browse avatar library</a>
         <a
+          v-if="!isStaticMode"
           class="avatar-library-link"
           href="/app/avatar"
         >Open live avatar</a>
@@ -1295,6 +1630,8 @@ onUnmounted(() => {
       <div
         class="tryon-dock-scene"
         :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
+        :data-tod="avatarStageSrc ? todBand : undefined"
+        :data-tod-instant="avatarStageSrc && todInstant ? '1' : undefined"
         :style="benchStageStyle"
       >
         <StageViewport
@@ -1314,6 +1651,11 @@ onUnmounted(() => {
             :pieces="benchFurniture"
             :room="benchRoom"
           />
+          <StageLighting
+            v-if="avatarStageSrc"
+            :layout="avatarLayouts[benchRoom]"
+            :pieces="benchFurniture"
+          />
           <AgentAvatar
             :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
             :animations="currentAvatar ? currentAvatar.animations : null"
@@ -1324,6 +1666,10 @@ onUnmounted(() => {
             :equipped-ids="displayEquippedIds"
             :gear-items="displayGearItems"
             :treat-ids="activeTreatIds"
+            :set-aura="setLook.activeAura"
+            :set-fx="setLook.activeFx"
+            :set-shape="setLook.activeShape"
+            :room-vibe="Boolean(setLook.roomVibe)"
             :bot-id="activeBotId"
             :walk-enabled="Boolean(avatarStageSrc)"
             :walk-furniture="benchFurniture"
@@ -1336,12 +1682,15 @@ onUnmounted(() => {
 
     <CartridgeArcade
       v-if="showArcade"
+      :bot-id="activeBotId"
+      :bot-name="activeBotName"
       @balance-changed="loadBalance"
       @close="showArcade = false"
     />
 
     <template v-else>
       <section
+        v-if="!isStaticMode"
         aria-label="Mixing bowl and pinned wishlist"
         class="progress-grid"
       >
@@ -1514,6 +1863,26 @@ onUnmounted(() => {
         {{ shopNotice }}
       </p>
 
+      <div class="bench-side">
+        <BotProfileCard
+          :avatar-url="activeBotRow ? botAvatarSrc(activeBotRow) : ''"
+          :balance="balanceInfo"
+          :bot-id="activeBotId"
+          :bot-name="activeBotName"
+          :claims="claims"
+          @open-setup="openSetup"
+        />
+
+        <RegistryPublishControl
+          :avatar-config="{ style: 'voxel-art', character: avatarCharacter || 'bacondude', stage: avatarStage || 'none' }"
+          :bot-id="activeBotId"
+          :bot-name="activeBotName"
+          :claims="claims"
+          @import-sync="openSyncImport"
+          @open-profile="openBotProfile"
+        />
+      </div>
+
       <WardrobeShop
         :bot-name="activeBotName"
         :refunded-retired-slices="refundedRetiredSlices"
@@ -1524,13 +1893,20 @@ onUnmounted(() => {
         :busy-id="gearBusyId"
         :items="gearItems"
         :wishlist-id="wishlistId"
+        :sets="gearCombos"
+        :equipped-ids="equippedIds"
+        :room="avatarStage"
+        :owned-ids="ownedIds"
+        :highlight-set-id="highlightSetId"
         @action="onGearAction"
         @pin="onPinWishlist"
         @preview="onPreviewItem"
+        @hunt-set="huntSet"
+        @select-set="selectSet"
       />
 
       <section
-        v-if="treats.length > 0"
+        v-if="!isStaticMode && treats.length > 0"
         aria-labelledby="treats-heading"
         class="arcade-section treats-section"
       >
@@ -1584,6 +1960,8 @@ onUnmounted(() => {
         </div>
       </section>
 
+      <SyncHubCard @synced="onSyncDone" />
+
       <FeedbackMirror
         :active-bot-id="activeBotId"
         :avatar-tick="avatarTick"
@@ -1633,4 +2011,15 @@ onUnmounted(() => {
       />
     </template>
   </main>
+  <div
+    v-if="liveToast"
+    :key="liveToastKey"
+    aria-live="polite"
+    class="live-toast"
+    data-testid="live-toast"
+    :data-receipt-id="isStaticMode ? liveToastReceipt : undefined"
+    role="status"
+  >
+    {{ liveToast }}
+  </div>
 </template>

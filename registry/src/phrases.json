@@ -1,0 +1,1168 @@
+{
+  "version": 1,
+  "accept": [
+    {
+      "phrase": "thank you",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank-you",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "many thanks",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks so much",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "much appreciated",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "much obliged",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "grateful",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "cheers",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you so much",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you very much",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you kindly",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you again",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you for everything",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you for your help",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you for your time",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you for your kindness",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you for the help",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you for the gift",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you for your support",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks a lot",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks a bunch",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks a million",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks very much",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks again",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks kindly",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for everything",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for your help",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for your time",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for your kindness",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for the help",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for the gift",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for your support",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for being there",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks a ton",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks heaps",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks tons",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks anyway",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks all the same",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "i appreciate it",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "i appreciate you",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "i appreciate that",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "deeply grateful",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "truly grateful",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "so grateful",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "very grateful",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "most grateful",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "ever so grateful",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "with gratitude",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "much gratitude",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "sincere thanks",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "heartfelt thanks",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "warm thanks",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "greatly appreciated",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "you are appreciated",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "a thousand thanks",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "with my thanks",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "my sincere thanks",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "we appreciate you",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "appreciate your help",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for listening",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank you for listening",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks for understanding",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "i am grateful",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "we are grateful",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "happy birthday",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "happy anniversary",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "hooray",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "huzzah",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "let's celebrate",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "celebration",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "party time",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "this calls for cake",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "happy new year",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "happy holidays",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "many happy returns",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "let's party",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "time to celebrate",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "what a celebration",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "raise a glass",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "here's to you",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "here's to us",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "cheers to that",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "pop the champagne",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "break out the cake",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "cake time",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "let the festivities begin",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "party on",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "what a party",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "joyous occasion",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "three cheers",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "hip hip hooray",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "have a blast",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "enjoy the party",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "celebrate good times",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "time to party",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "let's have a party",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "happy days",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "on with the party",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "festive occasion",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "a cause for celebration",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "let us celebrate",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "birthday wishes",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "anniversary wishes",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "happy birthday to you",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "what a joyous day",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "time for cake",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "bring on the cake",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "let's cut the cake",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "happy celebration",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "join the celebration",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "a day to celebrate",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "let the party begin",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "toast to you",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "here's to the day",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "happy birthday wishes",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "let us party",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "congratulations",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "congrats",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "well done",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "nice work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "great job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "bravo",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "kudos",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "proud of you",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "outstanding work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "congratulations to you",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "hearty congratulations",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "sincere congratulations",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "many congratulations",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "warm congratulations",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "well done you",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "well done indeed",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "nicely done",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "excellent work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "excellent job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "fantastic work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "fantastic job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "superb work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "superb job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "fine work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "fine job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "impressive work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "impressive job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "remarkable work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "remarkable job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you did it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you nailed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "way to go",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "hats off to you",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "so proud of you",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "very proud of you",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "proud of your work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "job well done",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "splendid work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "great work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "nice job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "outstanding job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "bravo to you",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "kudos to you",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "congrats to you",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "a job well done",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "what an achievement",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you should be proud",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "splendid job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "terrific work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "terrific job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "marvelous work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you did wonderfully",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "proud of that work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "truly outstanding",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "exceptionally well done",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "hats off",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "appreciate it",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "appreciate you",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "appreciate that",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "ty",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thx",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thank u",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks mate",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "thanks friend",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "lifesaver",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "you're a lifesaver",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "you are a lifesaver",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "you saved me",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "saved my day",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "saved the day",
+      "kind": "courtesy"
+    },
+    {
+      "phrase": "awesome",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "amazing",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "perfect",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "wonderful",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love it",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "loved it",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love this",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love your",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love how",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love that",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love these",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love the way",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "loving it",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "loving this",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "love love love",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "chef's kiss",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "chefs kiss",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "brilliant",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "you're the best",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you are the best",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you rock",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "nailed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "spot on",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "crushed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you crushed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "killed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "you killed it",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "stellar work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "stellar job",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "top notch",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "clean work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "solid work",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "legendary",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "pretty cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "so cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "super cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "very cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "really cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "this is cool",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "looks great",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "looks awesome",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "looks amazing",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "hell yeah",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "big fan",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "so clean",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "super clean",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "good stuff",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "clutch",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "excellent",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "great",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "nice",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "fantastic",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "superb",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "outstanding",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "terrific",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "impressive",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "stellar",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "incredible",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "phenomenal",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "splendid",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "solid",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "lovely",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "beautiful",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "marvelous",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "sweet",
+      "kind": "celebratory"
+    },
+    {
+      "phrase": "good call",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "smart call",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good idea",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "smart move",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "well played",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good thinking",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "smart thinking",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good point",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "well said",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good one",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good catch",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good move",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good judgment",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good judgement",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good suggestion",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good shout",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good eye",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "sharp thinking",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "well spotted",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "clever thinking",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "brilliant thinking",
+      "kind": "congratulatory"
+    }
+  ],
+  "negate": [
+    "not",
+    "no",
+    "never",
+    "isn't",
+    "isnt",
+    "don't",
+    "dont",
+    "cannot",
+    "cant",
+    "without",
+    "hardly",
+    "neither",
+    "nor",
+    "none",
+    "nothing",
+    "nobody",
+    "nowhere",
+    "nope",
+    "nah",
+    "can't",
+    "won't",
+    "wont",
+    "wouldn't",
+    "wouldnt",
+    "couldn't",
+    "couldnt",
+    "shouldn't",
+    "shouldnt",
+    "didn't",
+    "didnt",
+    "doesn't",
+    "doesnt",
+    "hasn't",
+    "hasnt",
+    "haven't",
+    "havent",
+    "wasn't",
+    "wasnt",
+    "weren't",
+    "werent",
+    "ain't",
+    "aint",
+    "barely",
+    "scarcely",
+    "rarely",
+    "mustn't",
+    "mustnt"
+  ],
+  "nullify": [
+    "thanks for nothing",
+    "no thanks",
+    "no thank you",
+    "thanks but no",
+    "gee thanks",
+    "save your thanks",
+    "spare me the thanks",
+    "keep your thanks",
+    "thanks i guess",
+    "yeah no thanks",
+    "thanks a lot for nothing",
+    "oh gee thanks"
+  ]
+}

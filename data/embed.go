@@ -1,4 +1,6 @@
-// Package data embeds the lexicon, cake catalog, CC0 avatar portraits, gear overlays, and stage plates.
+//go:build !(js && wasm)
+
+// Package data embeds the lexicon, cake catalog, CC0 avatar portraits, gear overlays, stage plates, and gear sets.
 package data
 
 import (
@@ -8,12 +10,6 @@ import (
 	"io/fs"
 	"sync"
 )
-
-//go:embed phrases.json
-var phrases []byte
-
-//go:embed cakes.json
-var cakes []byte
 
 //go:embed avatars/manifest.json
 var avatarManifest []byte
@@ -29,6 +25,9 @@ var gearFS embed.FS
 
 //go:embed stages/manifest.json stages/*.png stages/furniture/*.png stages/living_room/manifest.json stages/bedroom/manifest.json stages/bathroom/manifest.json stages/kitchen/manifest.json
 var stageFS embed.FS
+
+//go:embed combos.json
+var combosJSON []byte
 
 // AvatarClip is one offline-baked sprite strip.
 type AvatarClip struct {
@@ -81,22 +80,10 @@ var (
 	avatarList []AvatarCharacter
 	avatarErr  error
 
-	aliasOnce sync.Once
-	aliasMap  map[string]string
-	aliasErr  error
+	avatarAliasOnce sync.Once
+	avatarAliasMap  map[string]string
+	avatarAliasErr  error
 )
-
-// Phrases returns the embedded lexicon bytes.
-func Phrases() []byte { return phrases }
-
-// Cakes returns the embedded catalog bytes.
-// An empty file is a startup error. The program does not invent cakes.
-func Cakes() ([]byte, error) {
-	if len(cakes) == 0 {
-		return nil, fmt.Errorf("data: cakes.json is empty")
-	}
-	return cakes, nil
-}
 
 func loadAvatars() {
 	avatarOnce.Do(func() {
@@ -131,13 +118,13 @@ func AvatarCharacters() ([]AvatarCharacter, error) {
 }
 
 func loadAvatarAliases() {
-	aliasOnce.Do(func() {
+	avatarAliasOnce.Do(func() {
 		var doc map[string]string
 		if err := json.Unmarshal(avatarAliasesJSON, &doc); err != nil {
-			aliasErr = fmt.Errorf("data: avatar aliases: %w", err)
+			avatarAliasErr = fmt.Errorf("data: avatar aliases: %w", err)
 			return
 		}
-		aliasMap = doc
+		avatarAliasMap = doc
 	})
 }
 
@@ -148,10 +135,10 @@ func CanonicalAvatarID(id string) string {
 		return ""
 	}
 	loadAvatarAliases()
-	if aliasErr != nil || aliasMap == nil {
+	if avatarAliasErr != nil || avatarAliasMap == nil {
 		return id
 	}
-	if next, ok := aliasMap[id]; ok && next != "" {
+	if next, ok := avatarAliasMap[id]; ok && next != "" {
 		return next
 	}
 	return id
@@ -160,11 +147,11 @@ func CanonicalAvatarID(id string) string {
 // AvatarAliases returns the legacy id map. Callers must not mutate it.
 func AvatarAliases() (map[string]string, error) {
 	loadAvatarAliases()
-	if aliasErr != nil {
-		return nil, aliasErr
+	if avatarAliasErr != nil {
+		return nil, avatarAliasErr
 	}
-	out := make(map[string]string, len(aliasMap))
-	for k, v := range aliasMap {
+	out := make(map[string]string, len(avatarAliasMap))
+	for k, v := range avatarAliasMap {
 		out[k] = v
 	}
 	return out, nil

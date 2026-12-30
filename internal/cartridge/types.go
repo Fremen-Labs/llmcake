@@ -93,6 +93,7 @@ type StartOptions struct {
 	DailyDate        string
 	Hardcore         bool
 	Difficulty       string
+	Practice         bool
 }
 
 // SessionState is the persisted state of one cartridge run.
@@ -110,6 +111,7 @@ type SessionState struct {
 	DailyRanked     bool             `json:"daily_ranked,omitempty"`
 	DailyDate       string           `json:"daily_date,omitempty"`
 	Hardcore        bool             `json:"hardcore,omitempty"`
+	Practice        bool             `json:"practice,omitempty"`
 	Avatar          AvatarSpec       `json:"avatar"`
 	AvatarASCII     []string         `json:"avatar_ascii,omitempty"`
 	AttributedCakes []AttributedCake `json:"attributed_cakes"`

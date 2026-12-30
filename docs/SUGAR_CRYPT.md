@@ -160,7 +160,7 @@ Pick a tier before you insert the cartridge. Multipliers apply to enemy HP, enem
 | Tier | Enemy HP | Enemy ATK | Hazards | Score | Notes |
 |---|---|---|---|---|---|
 | **Casual** | ×0.82 | ×0.76 | ×0.70 | ×0.75 | Torch radius +1, and the depth ramp eases slightly past Floor 5. |
-| **Standard** | ×1.00 | ×1.00 | ×1.00 | ×1.00 | The intended bakery experience. |
+| **Standard** | ×1.00 | ×1.00 | ×1.00 | ×1.00 | The intended bakery experience. Incoming enemy damage is reduced by 12%, caramel trap damage by 15%, and Tiramisu Wraiths fire on 85% of their ranged opportunities. Other tiers are unchanged. |
 | **Nightmare** | ×1.28 | ×1.24 | ×1.20 | ×1.50 | A slightly sharper depth ramp past Floor 5. |
 | **Burnt Batch** | ×1.55 | ×1.50 | ×1.35 | ×2.00 | Secret permadeath tier with the sharpest depth ramp, a scorched palette, and "Charred" boss names. No continues: falling earns the **BURNT TO A CRISP** epitaph. |
 
@@ -186,6 +186,8 @@ A Floor Boss guards the stairs on every floor from Floor 2. On Floor 10 the boss
 | `V` | **Oven Vent** | Scorches you for about 6% of Max HP (minimum 2, reduced by Burn Resist). Enemies that step on a vent take 6 damage, so kite them onto it. |
 | `~` | **Frosting Mire** | Sticky footing that costs about 3% of Max HP (minimum 1). |
 | `^` | **Trap** | About 8% of Max HP (minimum 2, reduced by Burn Resist). |
+
+Standard applies its damage reductions after armor and shields, carrying fractional reductions between hits; every hit still deals at least 1 damage.
 
 Hazard damage scales with difficulty. Hazards are meant to shape positioning, not to be the main threat.
 
