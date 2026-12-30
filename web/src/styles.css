@@ -4865,6 +4865,226 @@ button.set-chip {
   height: auto;
 }
 
+/* Bakery header: navigation stays separate from the baker's status. */
+.bakery-nav {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.bakery-nav-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bakery-back {
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.bakery-nav-primary,
+.bakery-nav-links > button,
+.bakery-nav-links > a {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  border: 0.125rem solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.bakery-nav-primary {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--border);
+}
+
+.bakery-nav-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.bakery-back,
+.baker-status-name,
+.baker-status-wallet,
+.hero-status-wallet {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.baker-status {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.baker-status-card {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.7rem;
+  border: 0.125rem solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+}
+
+.baker-status-avatar {
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border-radius: 50%;
+  background: var(--surface-alt);
+  border: 0.125rem solid var(--border);
+}
+
+.baker-status-copy {
+  min-width: 0;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.baker-status-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.baker-status-rank,
+.hero-status-rank {
+  min-height: 0;
+}
+
+.baker-status-rank:hover:not(:disabled),
+.hero-status-rank:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.baker-status-rank {
+  justify-self: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  cursor: pointer;
+}
+
+.baker-status-wallet {
+  margin-left: auto;
+  display: grid;
+  justify-items: end;
+  gap: 0.05rem;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.baker-status .bot-switcher-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hero-preview-hud {
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.hero-status-rank {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pink-text);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  cursor: pointer;
+}
+
+.hero-status-wallet {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .bakery-back,
+  .bakery-nav-primary,
+  .bakery-nav-links > button,
+  .bakery-nav-links > a {
+    min-height: 2.75rem;
+  }
+
+  .bakery-nav-links > button,
+  .bakery-nav-links > a {
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
+  }
+}
+
+@media (min-width: 761px) {
+  .bakery-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.75rem;
+  }
+
+  .bakery-nav-top {
+    flex: none;
+  }
+
+  .bakery-nav-links {
+    display: flex;
+    flex-wrap: wrap;
+    flex: 1 1 auto;
+  }
+
+  .baker-status-card {
+    padding: 0.65rem 0.85rem;
+  }
+}
+
 /* Setup page: keep long snippets, links, and code inside their cards */
 .onboarding-page,
 .onboarding-page .cake-link-shell,
