@@ -320,7 +320,72 @@ function followedByComplaint(t, from) {
   return false;
 }
 
+// Passive-aggressive hedges, grudging timing remarks and backhanded compliments.
+// Mirrored in internal/positive/passive.go.
+const PA_PHRASES = ["i guess", "i suppose", "or whatever", "if you say so", "i mean sure", "said no one", "said nobody", "sure jan", "for once", "took you long enough", "took u long enough", "took ya long enough", "bless your heart", "per my last message", "per my last messages", "per my last email", "per my last emails", "per my last e-mail", "as i already said", "as previously stated", "must be nice", "well that's something", "well thats something", "well that is something", "better than nothing", "that's one way to do it", "thats one way to do it", "that is one way to do it", "interesting choice", "not bad for a bot", "not bad for an ai", "surprisingly not terrible", "you actually did it", "u actually did it", "for a change", "thanks for finally", "thank you for finally", "thx for finally", "ty for finally", "thank u for finally", "tysm for finally", "thanks for you finally", "thank you for you finally", "congrats on finally", "congratulations on finally", "congrats for finally", "congratulations for finally", "nice of you to finally", "nice of u to finally", "glad you finally", "glad u finally", "glad that you finally", "glad to see you finally", "k thanks", "k thx", "k ty", "k thank you"].map((x) => x.split(' '));
+const PA_NUMBERS = new Set(["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "hundred", "thousand", "several", "many", "multiple", "numerous", "few", "couple", "dozen", "some"]);
+const PA_RETRY = new Set(["tries", "try", "attempts", "attempt", "retries", "retry"]);
+const PA_UNITS = new Set(["tries", "try", "attempts", "attempt", "retries", "retry", "hours", "hour", "hrs", "hr"]);
+const PA_COMPLAINTS = new Set(["broken", "broke", "fails", "fail", "failing", "failed", "buggy", "useless", "worse", "worst", "crashed", "crashing", "crash", "garbage", "trash", "terrible", "awful", "horrible", "sucks", "suck", "unusable", "wrong", "bug", "bugs", "error", "errors", "regression", "regressions", "ruined", "messed", "slow", "ugly", "annoying", "bad", "poor", "disappointing", "disappointed", "missing", "lost", "deleted", "stuck", "hangs", "frozen", "laggy", "confusing", "hate", "hated", "another", "late", "ignored", "ignoring", "ignores", "didn't", "doesn't", "won't", "isn't", "not", "no", "never", "still"]);
+
+function paCount(w) {
+  return PA_NUMBERS.has(w) || /^[0-9]+$/.test(w);
+}
+
+function paCounted(t, i, units) {
+  let counted = false;
+  for (let j = i + 1, steps = 0; j < t.length && steps < 4; j += 1, steps += 1) {
+    const w = t[j];
+    if (counted && units.has(w)) return true;
+    if (paCount(w)) {
+      counted = true;
+    } else if (w === 'a' || w === 'an') {
+      const next = tok(t, j + 1);
+      if (units.has(next) && PA_UNITS.has(next) && !PA_RETRY.has(next)) return true;
+    } else if (!(counted && w === 'of')) {
+      return false;
+    }
+  }
+  return false;
+}
+
+function passiveAggressive(infos) {
+  const t = infos.map((x) => x.text);
+  for (const p of PA_PHRASES) {
+    if (containsSpan(t, p) >= 0) return true;
+  }
+  const whole = t.filter((w) => !PRAISEEMOJI.has(w)).join(' ');
+  if (whole === 'good for you' || whole === 'cool cool cool') return true;
+
+  for (let i = 0; i < t.length; i += 1) {
+    const w = t[i];
+    if (w === 'about' && tok(t, i + 1) === 'time') {
+      if (!['someone', 'somebody', 'anyone', 'anybody'].includes(tok(t, i + 2))) return true;
+    }
+    if (w === 'only' && tok(t, i + 1) === 'took') {
+      let k = i + 1;
+      if (['you', 'u', 'ya'].includes(tok(t, k + 1))) k += 1;
+      if (paCounted(t, k, PA_UNITS)) return true;
+    }
+    if (w === 'after' && paCounted(t, i, PA_RETRY)) return true;
+    if (w === 'third' && (tok(t, i + 1) === "time's" || tok(t, i + 1) === 'times') && tok(t, i + 2) === 'the' && tok(t, i + 3) === 'charm') return true;
+    if (w === 'third' && tok(t, i + 1) === 'time' && tok(t, i + 2) === 'is' && tok(t, i + 3) === 'the' && tok(t, i + 4) === 'charm') return true;
+    if (w === 'wow') {
+      let end = -1;
+      if (tok(t, i + 1) === 'thanks' && tok(t, i + 2) === 'so' && tok(t, i + 3) === 'much') end = i + 4;
+      else if (tok(t, i + 1) === 'thank' && tok(t, i + 2) === 'you' && tok(t, i + 3) === 'so' && tok(t, i + 4) === 'much') end = i + 5;
+      if (end >= 0) {
+        for (let k = end; k < t.length; k += 1) {
+          if (PA_COMPLAINTS.has(t[k])) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 function guardNullified(infos) {
+  if (passiveAggressive(infos)) return true;
   const t = infos.map((x) => x.text);
   const n = t.length;
   if (n === 0) return false;

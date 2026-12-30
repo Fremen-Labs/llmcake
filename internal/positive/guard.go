@@ -116,6 +116,9 @@ func containsSpan(t, phrase []string) int {
 
 // guardNullified reports sarcasm or complaint patterns that cancel praise.
 func guardNullified(infos []tokenInfo) bool {
+	if passiveAggressive(infos) {
+		return true
+	}
 	t := make([]string, len(infos))
 	for i := range infos {
 		t[i] = infos[i].text
