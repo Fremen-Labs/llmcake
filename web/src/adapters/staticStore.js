@@ -1,6 +1,7 @@
 // Browser-local llmcake ledger powered by Go WebAssembly + localStorage.
 import { decodeCakeLinkPayload, hashLinkPayload } from './cakeLinks.js'
 import { evaluatePraise, getWasmCatalog } from './wasm.js'
+import { publishPublicLedger } from './sliceEvents.js'
 import { canonicalGearId } from '../domain/gearAliases.js'
 import { canonicalAvatarId } from '../domain/avatarAliases.js'
 import { getOwnerKeysMap, importOwnerKeysMap, syncPublishedLocalSlices } from './registry.js'
@@ -68,13 +69,16 @@ export function loadLedger() {
 }
 
 export function saveLedger(ledger) {
+  let persisted = false
   try {
     if (globalThis.localStorage) {
       globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger))
+      persisted = true
     }
   } catch {
     // Ignore quota/private-mode storage failures.
   }
+  publishPublicLedger(ledger, { persisted })
 }
 
 function normalizeBotId(botId) {
