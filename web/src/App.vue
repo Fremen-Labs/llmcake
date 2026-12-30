@@ -1146,7 +1146,6 @@ onUnmounted(() => {
         >Live avatar</a>
         <div class="status-pills">
           <button
-            v-if="!isStaticMode"
             class="arcade-btn btn-sm"
             data-testid="open-arcade-btn"
             type="button"
@@ -1522,6 +1521,8 @@ onUnmounted(() => {
 
     <CartridgeArcade
       v-if="showArcade"
+      :bot-id="activeBotId"
+      :bot-name="activeBotName"
       @balance-changed="loadBalance"
       @close="showArcade = false"
     />

@@ -3,10 +3,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   getBots,
   getCartridgeAwards,
-  getDailyChallenge,
-  getMilestones,
   getCartridgeLeaderboard,
   getCartridges,
+  getCartridgeSession,
+  getDailyChallenge,
+  getMilestones,
+  isStaticMode,
   postCartridgeExpand,
   postCartridgeSession,
   postCartridgeUnlock,
@@ -18,6 +20,11 @@ import BakeryMudTerminal from './BakeryMudTerminal.vue'
 import ChiptuneJukebox from './ChiptuneJukebox.vue'
 import LoreCodexModal from './LoreCodexModal.vue'
 import SugarCryptGame from './SugarCryptGame.vue'
+
+const props = defineProps({
+  botId: { type: String, default: 'default' },
+  botName: { type: String, default: '' },
+})
 
 const emit = defineEmits(['close', 'balance-changed'])
 
@@ -42,6 +49,12 @@ const leaderboard = ref([])
 const awards = ref([])
 const awardsUnlocked = ref(0)
 const awardsTotal = ref(0)
+const awardsStats = ref({})
+const storageError = ref('')
+const savedSessions = ref({})
+const dungeonBestScore = ref(0)
+const mudBestScore = ref(0)
+let unsubscribeStorageErr = null
 const leaderboardCartridgeId = ref('dungeon-crawler')
 const busyId = ref('')
 const botsList = ref([])
@@ -121,6 +134,10 @@ const totalExpansionTiers = computed(() =>
   expansionTracks.value.reduce((sum, t) => sum + (t.tier || 0), 0),
 )
 
+const mudVisible = computed(() =>
+  cartridges.value.some((c) => c.id === 'hidden-mud'),
+)
+
 const selectedAvatar = computed(() => {
   return avatarPresets.value.find((a) => a.id === selectedAvatarId.value) || avatarPresets.value[0] || null
 })
@@ -173,11 +190,38 @@ function drawAvatarPreview() {
   }
 }
 
+async function refreshSavedSessions() {
+  if (!isStaticMode) return
+  try {
+    const mod = await import('../adapters/arcadeWasm.js')
+    savedSessions.value = mod.getSavedArcadeSessions()
+    storageError.value = mod.getArcadeStorageError() || ''
+  } catch {
+    // ignore
+  }
+}
+
+async function loadPersonalBests() {
+  try {
+    const [dEntries, mEntries] = await Promise.all([
+      getCartridgeLeaderboard('dungeon-crawler'),
+      getCartridgeLeaderboard('hidden-mud'),
+    ])
+    dungeonBestScore.value = dEntries.reduce((m, e) => Math.max(m, Number(e.score) || 0), 0)
+    mudBestScore.value = mEntries.reduce((m, e) => Math.max(m, Number(e.score) || 0), 0)
+  } catch {
+    // ignore
+  }
+}
+
 async function loadCatalog() {
   loading.value = true
   error.value = ''
   try {
-    const data = await getCartridges(hiddenDiscovered.value)
+    if (props.botName && (!playerName.value || playerName.value === 'Bimble')) {
+      playerName.value = props.botName
+    }
+    const data = await getCartridges(hiddenDiscovered.value, props.botId)
     slicesEarned.value = data.slices_earned
     walletBalance.value = typeof data.wallet_balance === 'number' ? data.wallet_balance : data.slices_earned
     cartridges.value = data.cartridges
@@ -188,7 +232,7 @@ async function loadCatalog() {
     if (!selectedAvatarId.value && avatarPresets.value.length > 0) {
       selectedAvatarId.value = avatarPresets.value[0].id
     }
-    await Promise.all([loadLeaderboard(leaderboardCartridgeId.value), loadAwards()])
+    await Promise.all([loadLeaderboard(leaderboardCartridgeId.value), loadAwards(), loadPersonalBests(), refreshSavedSessions()])
   } catch {
     error.value = 'Could not load Cartridge Arcade catalog.'
   } finally {
@@ -255,6 +299,7 @@ async function onLaunchSeedCode() {
 async function loadAwards() {
   const data = await getCartridgeAwards()
   awards.value = data.awards || []
+  awardsStats.value = data.stats || {}
   awardsUnlocked.value = data.unlocked_count || 0
   awardsTotal.value = data.total_count || awards.value.length
 }
@@ -268,7 +313,7 @@ async function onUnlock(cart) {
   busyId.value = cart.id
   error.value = ''
   try {
-    const res = await postCartridgeUnlock(cart.id)
+    const res = await postCartridgeUnlock(cart.id, props.botId)
     if (!res.ok) {
       error.value = res.reason || 'Need more cake slices to unlock this cartridge.'
       return
@@ -285,7 +330,7 @@ async function onExpandMud(track) {
   expandBusyId.value = track.id
   error.value = ''
   try {
-    const res = await postCartridgeExpand('hidden-mud', track.id)
+    const res = await postCartridgeExpand('hidden-mud', track.id, props.botId)
     if (!res.ok) {
       error.value = res.reason || 'Could not expand Crumb Zero yet.'
       return
@@ -306,7 +351,7 @@ async function onExpandDungeon(track) {
   expandBusyId.value = track.id
   error.value = ''
   try {
-    const res = await postCartridgeExpand('dungeon-crawler', track.id)
+    const res = await postCartridgeExpand('dungeon-crawler', track.id, props.botId)
     if (!res.ok) {
       error.value = res.reason || 'Could not expand dungeon.'
       return
@@ -322,23 +367,44 @@ async function onExpandDungeon(track) {
   }
 }
 
-async function onInsertCartridge(cartId) {
-  busyId.value = cartId
+async function onInsertCartridge(cartId, { practice = false } = {}) {
+  busyId.value = practice ? cartId + '-practice' : cartId
   error.value = ''
   try {
     const payload = {
-      player_name: playerName.value.trim() || 'Bimble',
+      player_name: playerName.value.trim() || props.botName || 'Bimble',
+      bot_id: props.botId || undefined,
       avatar_id: selectedAvatarId.value,
+      practice: Boolean(practice),
     }
-    if (cartId === 'dungeon-crawler' && hardcoreEnabled.value) {
+    if (cartId === 'dungeon-crawler' && hardcoreEnabled.value && !practice) {
       payload.hardcore = true
     }
     if (cartId === 'dungeon-crawler') {
-      payload.difficulty = cryptDifficultyPayload()
+      payload.difficulty = practice ? 'standard' : cryptDifficultyPayload()
     }
-    const res = await postCartridgeSession(cartId, payload)
+    const res = await postCartridgeSession(cartId, payload, props.botId)
     if (!res.ok) {
       error.value = res.reason || 'Could not start cartridge session.'
+      return
+    }
+    chiptune.playSFX('cartridge_insert')
+    activeSession.value = res.session
+    refreshSavedSessions()
+  } finally {
+    busyId.value = ''
+  }
+}
+
+async function onResumeCartridge(cartId) {
+  const sid = savedSessions.value && savedSessions.value[cartId]
+  if (!sid) return
+  busyId.value = cartId + '-resume'
+  error.value = ''
+  try {
+    const res = await getCartridgeSession(cartId, sid)
+    if (!res.ok || !res.session) {
+      error.value = res.reason || 'Saved run is no longer available.'
       return
     }
     chiptune.playSFX('cartridge_insert')
@@ -355,6 +421,7 @@ function onSessionUpdate(sess) {
 }
 
 async function revealHiddenMud(triggerLabel) {
+  if (isStaticMode && slicesEarned.value < 10) return
   if (hiddenDiscovered.value) return
   hiddenDiscovered.value = true
   chiptune.playSFX('shrine')
@@ -403,6 +470,8 @@ function onExitGame() {
   chiptune.startTrack('lobby')
   loadLeaderboard(prevId)
   loadAwards()
+  loadPersonalBests()
+  refreshSavedSessions()
 }
 
 function onGlobalKeyDown(e) {
@@ -468,7 +537,19 @@ onMounted(() => {
   }, 15000)
 })
 
+watch(() => props.botId, () => {
+  if (!activeSession.value) loadCatalog()
+})
+
 onMounted(async () => {
+  if (isStaticMode) {
+    import('../adapters/arcadeWasm.js').then((mod) => {
+      storageError.value = mod.getArcadeStorageError() || ''
+      unsubscribeStorageErr = mod.onArcadeStorageError((msg) => {
+        storageError.value = msg || ''
+      })
+    }).catch(() => {})
+  }
   await Promise.all([loadCatalog(), loadV6Panels()])
   drawAvatarPreview()
   globalThis.window.addEventListener('keydown', onGlobalKeyDown)
@@ -480,6 +561,7 @@ onUnmounted(() => {
   chiptune.stopTrack()
   clearExpandConfirm()
   if (expansionToastTimer !== null) globalThis.clearTimeout(expansionToastTimer)
+  if (unsubscribeStorageErr) unsubscribeStorageErr()
 })
 </script>
 
@@ -498,6 +580,7 @@ onUnmounted(() => {
 
       <div class="bezel-controls">
         <button
+          v-if="!isStaticMode || slicesEarned >= 10"
           :title="hiddenDiscovered ? 'Secret MUD discovered!' : 'Blinking 1989 terminal LED...'"
           class="secret-led"
           data-testid="secret-mud-led"
@@ -575,6 +658,39 @@ onUnmounted(() => {
     >
       {{ expansionToast }}
     </p>
+    <div
+      v-if="isStaticMode"
+      class="public-arcade-bar"
+      data-testid="public-arcade-notice"
+    >
+      <span>
+        🌐 <strong>Browser Arcade</strong> · Progress saves in this browser. Puzzle wins award trophies &amp; score only (no public cake slices; nothing is sent to the registry).
+      </span>
+      <a
+        class="arcade-btn btn-secondary btn-sm local-arcade-link"
+        data-testid="open-local-arcade-link"
+        href="http://localhost:8787/app/"
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        Open your local arcade ↗
+      </a>
+    </div>
+    <p
+      v-if="storageError"
+      class="arcade-error"
+      data-testid="arcade-storage-error"
+      role="alert"
+    >
+      ⚠️ {{ storageError }}
+    </p>
+    <p
+      v-if="activeSession && activeSession.practice"
+      class="practice-banner"
+      data-testid="practice-run-banner"
+    >
+      🧪 <strong>PRACTICE RUN (Free · Unscored)</strong> — Try Sugar Crypt freely! Earn 5 cake slices to unlock ranked runs, daily challenges &amp; expansions.
+    </p>
     <p
       v-if="error"
       class="arcade-error"
@@ -589,7 +705,7 @@ onUnmounted(() => {
       :total-tiers="totalExpansionTiers"
       @exit="onExitGame"
       @open-lore="showLoreModal = true"
-      @restart="onInsertCartridge('dungeon-crawler')"
+      @restart="onInsertCartridge('dungeon-crawler', { practice: Boolean(activeSession?.practice) })"
       @unlock-hardcore="unlockHardcoreMode($event)"
       @watch-auto-delve="onLaunchAutoDelve({ daily: false })"
       @update:session="onSessionUpdate"
@@ -681,6 +797,26 @@ onUnmounted(() => {
                   {{ cart.slices_needed > 0 ? 'Need ' + cart.slices_needed + ' more slices' : 'Unlock Cartridge (' + cart.unlock_slices + ' slices)' }}
                 </button>
                 <button
+                  v-if="cart.id === 'dungeon-crawler' && !cart.unlocked"
+                  :disabled="busyId === 'dungeon-crawler-practice'"
+                  class="arcade-btn btn-gold btn-sm"
+                  data-testid="practice-dungeon-crawler"
+                  type="button"
+                  @click="onInsertCartridge('dungeon-crawler', { practice: true })"
+                >
+                  {{ busyId === 'dungeon-crawler-practice' ? 'Booting…' : '🧪 Practice Run (Free · Unscored)' }}
+                </button>
+                <button
+                  v-if="isStaticMode && cart.unlocked && savedSessions[cart.id]"
+                  :disabled="busyId === cart.id + '-resume'"
+                  :data-testid="'resume-' + cart.id"
+                  class="arcade-btn btn-gold btn-sm"
+                  type="button"
+                  @click="onResumeCartridge(cart.id)"
+                >
+                  {{ busyId === cart.id + '-resume' ? 'Resuming…' : '▶ Resume Saved Run' }}
+                </button>
+                <button
                   v-if="cart.id === 'dungeon-crawler' && cart.unlocked"
                   :disabled="autoDelveBusy"
                   class="arcade-btn btn-gold btn-sm"
@@ -699,6 +835,39 @@ onUnmounted(() => {
                 </button>
               </div>
             </article>
+          </div>
+        </div>
+
+        <div
+          class="arcade-card personal-bests-card"
+          data-testid="arcade-personal-bests"
+        >
+          <div class="card-head">
+            <p class="eyebrow">
+              Personal Bests · Browser Trophies
+            </p>
+            <span class="badge-gold">🏆 {{ awardsUnlocked }} / {{ awardsTotal }} Trophies</span>
+          </div>
+          <div class="bests-grid">
+            <div class="best-tile">
+              <span class="best-label">Sugar Crypt Best</span>
+              <strong>{{ dungeonBestScore }} pts</strong>
+            </div>
+            <div class="best-tile">
+              <span class="best-label">Deepest Floor</span>
+              <strong>F{{ awardsStats.max_dungeon_floor || maxFloorSeen || 1 }}</strong>
+            </div>
+            <div
+              v-if="!isStaticMode || mudVisible"
+              class="best-tile"
+            >
+              <span class="best-label">Crumb Zero Best</span>
+              <strong>{{ mudBestScore }} pts</strong>
+            </div>
+            <div class="best-tile">
+              <span class="best-label">Puzzles Solved</span>
+              <strong>{{ awardsStats.puzzles_solved || 0 }}</strong>
+            </div>
           </div>
         </div>
 
@@ -767,6 +936,7 @@ onUnmounted(() => {
         </div>
 
         <div
+          v-if="!isStaticMode || mudVisible"
           class="arcade-card"
           data-testid="mud-expansions-panel"
         >
@@ -866,6 +1036,7 @@ onUnmounted(() => {
               ▶ Daily Sugar Crypt ({{ dailyData?.dungeon_seed_code || 'CRYPT-DAILY' }})
             </button>
             <button
+              v-if="!isStaticMode || mudVisible"
               class="arcade-btn btn-cyan btn-sm"
               data-testid="launch-daily-mud"
               :disabled="busyId !== ''"
@@ -1494,5 +1665,64 @@ onUnmounted(() => {
     word-break: normal;
     hyphens: none;
   }
+}
+
+.public-arcade-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(114, 241, 184, 0.35);
+  background: rgba(20, 32, 42, 0.78);
+  color: #e6f7f0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.local-arcade-link {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.practice-banner {
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  background: rgba(66, 48, 16, 0.55);
+  color: #ffe8a3;
+  font-size: 0.85rem;
+}
+
+.bests-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.best-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(16, 12, 24, 0.55);
+}
+
+.best-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #b7a8c9;
+}
+
+.best-tile strong {
+  font-size: 1.05rem;
+  color: #ffd166;
 }
 </style>
