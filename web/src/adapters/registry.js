@@ -1,3 +1,4 @@
+import { checkPublicName, NAME_NOT_ALLOWED_MESSAGE } from '../../../shared/namefilter.js'
 // Client adapter for llmcake's free public bot registry (Cloudflare Workers + D1).
 // All network calls degrade gracefully when the Worker is unconfigured or unreachable.
 
@@ -318,6 +319,18 @@ export async function registerOrUpdateBot({
   isPublic = true,
 }) {
   const id = normalizeBotId(bot_id)
+  const nameToCheck = String(display_name || id).trim()
+  if (!checkPublicName(id, { kind: 'bot_id' }).ok || !checkPublicName(nameToCheck, { kind: 'display_name' }).ok) {
+    return {
+      ok: false,
+      status: 400,
+      offline: false,
+      unconfigured: false,
+      reason: 'name_not_allowed',
+      error: NAME_NOT_ALLOWED_MESSAGE,
+      data: { error: 'name_not_allowed', message: NAME_NOT_ALLOWED_MESSAGE },
+    }
+  }
   const ownerKey = getOrCreateOwnerKey(id)
   const kind = assistant_kind || inferAssistantKind(id, display_name)
   const res = await registryFetch('/v1/bots', {

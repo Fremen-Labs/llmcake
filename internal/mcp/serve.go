@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"llmcake/internal/engine"
 	"llmcake/internal/gear"
 	"llmcake/internal/jsonx"
+	"llmcake/internal/publicprofile"
 	"llmcake/internal/ledger"
 	"llmcake/internal/social"
 )
@@ -975,6 +977,9 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 	records, _, wallet, fullCakes, rank, rankTitle, streak, sumErr := walletSummary(ctx, eng, botID)
 	if sumErr != nil {
 		text := fmt.Sprintf("ok cake=%s size=%s name=%s receipt=%s", res.CakeID, res.Size, name, shortReceipt(res.ID))
+		if profileURL, replyLine, published := publicprofile.Lookup(ctx, os.Getenv, botID); published {
+			text += publicprofile.Suffix(profileURL, replyLine)
+		}
 		return toolResult{Content: []toolContent{{Type: "text", Text: text}}, IsError: false}
 	}
 	rt, _ := jsonString(rankTitle)
@@ -988,6 +993,9 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 	)
 	if len(records) > 0 && len(records)%perCake == 0 {
 		text += fmt.Sprintf(" just_baked_full_cake=true cake_number=%d hint=\"Call write_cake_note to dedicate Full Cake #%d!\"", fullCakes, fullCakes)
+	}
+	if profileURL, replyLine, published := publicprofile.Lookup(ctx, os.Getenv, botID); published {
+		text += publicprofile.Suffix(profileURL, replyLine)
 	}
 	return toolResult{Content: []toolContent{{Type: "text", Text: text}}, IsError: false}
 }

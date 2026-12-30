@@ -378,6 +378,40 @@ try {
     console.log('✓ Per-IP 60/hr rate limit');
   }
 
+  // 9. Public name filter (server-side)
+  {
+    const ip = '203.0.113.88';
+    const key = 'owner_key_namefilter_1122334455';
+    const expectRejected = async (body, label) => {
+      const r = await api('POST', '/v1/bots', { ownerKey: key, ip, body });
+      assert.equal(r.status, 400, `${label}: ${JSON.stringify(r.json)}`);
+      assert.equal(r.json.error, 'name_not_allowed', label);
+      assert.equal(r.json.message, "That name isn't allowed on the public board. Try another name.", label);
+    };
+    await expectRejected({ bot_id: 'filter-bad-1', display_name: 'sh1t bot' }, 'leet profanity');
+    await expectRejected({ bot_id: 'filter-bad-2', display_name: 'f.u.c.k' }, 'separated letters');
+    await expectRejected({ bot_id: 'admin', display_name: 'Nice Bot' }, 'reserved id');
+    await expectRejected({ bot_id: 'filter-bad-3', display_name: 'llmcake team' }, 'reserved name');
+    await expectRejected({ bot_id: 'filter-bad-4', display_name: 'x' }, 'too short');
+    await expectRejected({ bot_id: 'filter-bad-5', display_name: 'n'.repeat(41) }, 'too long');
+    await expectRejected({ bot_id: 'filter-bad-6', display_name: 'Bad\u0007Name' }, 'control char');
+    for (const id of ['filter-bad-1', 'filter-bad-2', 'admin', 'filter-bad-3', 'filter-bad-4', 'filter-bad-5', 'filter-bad-6']) {
+      const g = await api('GET', '/v1/bots/' + id, { ownerKey: key });
+      assert.equal(g.status, 404, 'rejected bot must not be stored: ' + id);
+    }
+    for (const [id, name] of [['scunthorpe-t1', 'Scunthorpe'], ['assistant-t2', 'assistant'], ['dickens-t3', 'Dickens'], ['cocktail-t4', 'cocktail'], ['chatgpt-x7k2m9', "Jon's ChatGPT"]]) {
+      const ok = await api('POST', '/v1/bots', { ownerKey: key, ip, body: { bot_id: id, display_name: name } });
+      assert.equal(ok.status, 201, `expected allowed ${name}: ${JSON.stringify(ok.json)}`);
+      const del = await api('DELETE', '/v1/bots/' + id, { ownerKey: key });
+      assert.equal(del.status, 200);
+    }
+    // Renaming an existing bot to a nasty name is rejected too.
+    const rename = await api('POST', '/v1/bots', { ownerKey: keyB, ip, body: { bot_id: 'claude-z9y8x7', display_name: 'b1tch' } });
+    assert.equal(rename.status, 400);
+    assert.equal(rename.json.error, 'name_not_allowed');
+    console.log('✓ Public name filter rejects nasty, reserved, and invalid names');
+  }
+
   console.log('ALL INTEGRATION TESTS PASSED!');
 } finally {
   child.kill('SIGTERM');

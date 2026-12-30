@@ -10,7 +10,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply llmcake-registry --remote",
     "test:parity": "node test/parity.mjs",
     "test:integration": "node test/integration.mjs",
-    "test": "npm run test:parity && npm run test:integration"
+    "test": "npm run test:parity && node test/namefilter.mjs && npm run test:integration"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"

@@ -10,6 +10,7 @@ import (
 	"llmcake/internal/botident"
 	"llmcake/internal/engine"
 	"llmcake/internal/jsonx"
+	"llmcake/internal/publicprofile"
 )
 
 func claim(ctx context.Context, opt Options, p parsed) int {
@@ -39,7 +40,11 @@ func claim(ctx context.Context, opt Options, p parsed) int {
 		fmt.Fprintf(opt.Stderr, "llmcake: %s\n", err)
 		return 4
 	}
-	fmt.Fprintf(opt.Stdout, "ok cake=%s size=%s name=%s\n", res.CakeID, res.Size, name)
+	line := fmt.Sprintf("ok cake=%s size=%s name=%s", res.CakeID, res.Size, name)
+	if profileURL, replyLine, published := publicprofile.Lookup(ctx, opt.LookupEnv, who.ID); published {
+		line += publicprofile.Suffix(profileURL, replyLine)
+	}
+	fmt.Fprintln(opt.Stdout, line)
 	return 0
 }
 

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isStaticMode } from '../adapters/mode.js'
+import { checkPublicName, NAME_NOT_ALLOWED_MESSAGE } from '../../../shared/namefilter.js'
 import {
   deletePublishedBot,
   getBotPublishSettings,
@@ -23,6 +24,13 @@ const props = defineProps({
 const emit = defineEmits(['published', 'open-profile', 'import-sync'])
 
 const configured = computed(() => isRegistryConfigured())
+const nameProblem = computed(() => {
+  const id = String(props.botId || '').trim().toLowerCase()
+  const name = String(props.botName || props.botId || '').trim()
+  if (id && !checkPublicName(id, { kind: 'bot_id' }).ok) return NAME_NOT_ALLOWED_MESSAGE
+  if (name && !checkPublicName(name, { kind: 'display_name' }).ok) return NAME_NOT_ALLOWED_MESSAGE
+  return ''
+})
 const settings = ref(getBotPublishSettings(props.botId))
 const showPraise = ref(settings.value.showPraise)
 const busy = ref(false)
@@ -51,6 +59,10 @@ onMounted(() => globalThis.window.addEventListener(REGISTRY_CHANGED_EVENT, refre
 onBeforeUnmount(() => globalThis.window.removeEventListener(REGISTRY_CHANGED_EVENT, refreshSettings))
 
 async function onPublish() {
+  if (nameProblem.value) {
+    errorMsg.value = nameProblem.value
+    return
+  }
   busy.value = true
   notice.value = ''
   errorMsg.value = ''
@@ -136,7 +148,7 @@ async function onUnpublish() {
       </div>
       <div class="reg-publish-actions">
         <button
-          :disabled="busy"
+          :disabled="busy || !!nameProblem"
           class="arcade-btn btn-primary btn-sm"
           data-testid="publish-bot-btn"
           type="button"
@@ -176,6 +188,14 @@ async function onUnpublish() {
       <span>Show praise text publicly on this bot’s profile (off by default — only a hash is stored when off)</span>
     </label>
 
+    <p
+      v-if="nameProblem"
+      class="reg-notice-err"
+      role="alert"
+      data-testid="publish-name-error"
+    >
+      {{ nameProblem }} Rename this bot before publishing it.
+    </p>
     <p
       v-if="notice"
       class="reg-notice-ok"

@@ -1016,6 +1016,90 @@
     {
       "phrase": "sweet",
       "kind": "celebratory"
+    },
+    {
+      "phrase": "good call",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "smart call",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good idea",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "smart move",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "well played",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good thinking",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "smart thinking",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good point",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "well said",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good one",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good catch",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good move",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good judgment",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good judgement",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good suggestion",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good shout",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "good eye",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "sharp thinking",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "well spotted",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "clever thinking",
+      "kind": "congratulatory"
+    },
+    {
+      "phrase": "brilliant thinking",
+      "kind": "congratulatory"
     }
   ],
   "negate": [
