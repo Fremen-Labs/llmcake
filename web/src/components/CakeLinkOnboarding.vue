@@ -226,7 +226,7 @@ const platforms = [
     class="onboarding-page"
     data-testid="cake-link-onboarding"
   >
-    <div class="cake-link-shell">
+    <div class="cake-link-shell setup-shell">
       <div class="cake-link-nav">
         <button
           class="top-nav-btn"

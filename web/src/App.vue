@@ -1092,7 +1092,10 @@ onUnmounted(() => {
     :bot-id="activeBotId"
     @select-bot="selectActiveBot"
   />
-  <main v-else>
+  <main
+    v-else
+    class="bench-main"
+  >
     <div
       v-if="liveToast"
       aria-live="polite"
@@ -1146,7 +1149,6 @@ onUnmounted(() => {
         >Live avatar</a>
         <div class="status-pills">
           <button
-            v-if="!isStaticMode"
             class="arcade-btn btn-sm"
             data-testid="open-arcade-btn"
             type="button"
@@ -1236,17 +1238,17 @@ onUnmounted(() => {
       </p>
     </section>
 
+    <div class="hero-copy">
+      <h1>llmcake</h1>
+      <p class="lede">
+        Bots get cake based on positive feedback and verified work.
+      </p>
+    </div>
     <section
       ref="heroStage"
       aria-label="Avatar preview"
       class="hero-stage"
     >
-      <div class="hero-copy">
-        <h1>llmcake</h1>
-        <p class="lede">
-          Bots get cake based on positive feedback and verified work.
-        </p>
-      </div>
       <div class="hero-preview">
         <div class="hero-preview-head">
           <div>
@@ -1522,6 +1524,8 @@ onUnmounted(() => {
 
     <CartridgeArcade
       v-if="showArcade"
+      :bot-id="activeBotId"
+      :bot-name="activeBotName"
       @balance-changed="loadBalance"
       @close="showArcade = false"
     />
@@ -1701,23 +1705,25 @@ onUnmounted(() => {
         {{ shopNotice }}
       </p>
 
-      <BotProfileCard
-        :avatar-url="activeBotRow ? botAvatarSrc(activeBotRow) : ''"
-        :balance="balanceInfo"
-        :bot-id="activeBotId"
-        :bot-name="activeBotName"
-        :claims="claims"
-        @open-setup="openSetup"
-      />
+      <div class="bench-side">
+        <BotProfileCard
+          :avatar-url="activeBotRow ? botAvatarSrc(activeBotRow) : ''"
+          :balance="balanceInfo"
+          :bot-id="activeBotId"
+          :bot-name="activeBotName"
+          :claims="claims"
+          @open-setup="openSetup"
+        />
 
-      <RegistryPublishControl
-        :avatar-config="{ style: 'voxel-art', character: avatarCharacter || 'bacondude', stage: avatarStage || 'none' }"
-        :bot-id="activeBotId"
-        :bot-name="activeBotName"
-        :claims="claims"
-        @import-sync="openSyncImport"
-        @open-profile="openBotProfile"
-      />
+        <RegistryPublishControl
+          :avatar-config="{ style: 'voxel-art', character: avatarCharacter || 'bacondude', stage: avatarStage || 'none' }"
+          :bot-id="activeBotId"
+          :bot-name="activeBotName"
+          :claims="claims"
+          @import-sync="openSyncImport"
+          @open-profile="openBotProfile"
+        />
+      </div>
 
       <WardrobeShop
         :bot-name="activeBotName"

@@ -531,7 +531,7 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: 2.6rem;
   padding: 0.3rem 0.7rem 0.3rem 0.85rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 0.9rem;
   background: var(--surface);
   color: var(--fg);
@@ -539,7 +539,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  box-shadow: 3px 3px 0 var(--shadow);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
   transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
 }
 
@@ -548,8 +548,8 @@ onBeforeUnmount(() => {
 }
 
 .themed-select__trigger:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--shadow);
+  transform: translate(0.125rem, 0.125rem);
+  box-shadow: 0.0625rem 0.0625rem 0 var(--shadow);
 }
 
 .themed-select.is-open .themed-select__trigger {
@@ -558,8 +558,8 @@ onBeforeUnmount(() => {
 }
 
 .themed-select__trigger:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
+  outline: 0.1875rem solid var(--focus);
+  outline-offset: 0.1875rem;
 }
 
 .themed-select__trigger:disabled {
@@ -600,10 +600,10 @@ onBeforeUnmount(() => {
 .themed-select--compact .themed-select__trigger {
   min-height: 2.3rem;
   padding: 0.2rem 0.6rem 0.2rem 0.8rem;
-  border-width: 2px;
-  border-radius: 999px;
+  border-width: 0.125rem;
+  border-radius: 62.4375rem;
   font-size: 0.85rem;
-  box-shadow: 2px 2px 0 var(--shadow);
+  box-shadow: 0.125rem 0.125rem 0 var(--shadow);
 }
 
 .themed-select--stage .themed-select__trigger {
@@ -620,13 +620,13 @@ onBeforeUnmount(() => {
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 0.9rem;
   background: var(--surface);
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: 0.95rem;
-  box-shadow: 5px 5px 0 var(--shadow);
+  box-shadow: 0.3125rem 0.3125rem 0 var(--shadow);
   scrollbar-width: thin;
   scrollbar-color: var(--primary) var(--surface-alt);
   animation: themed-select-pop 0.12s ease-out;
@@ -635,22 +635,22 @@ onBeforeUnmount(() => {
 
 .themed-select__menu.is-above {
   transform-origin: bottom center;
-  box-shadow: 5px -5px 0 var(--shadow);
+  box-shadow: 0.3125rem -0.3125rem 0 var(--shadow);
 }
 
 .themed-select__menu::-webkit-scrollbar {
-  width: 10px;
+  width: 0.625rem;
 }
 
 .themed-select__menu::-webkit-scrollbar-track {
   background: var(--surface-alt);
-  border-radius: 999px;
+  border-radius: 62.4375rem;
 }
 
 .themed-select__menu::-webkit-scrollbar-thumb {
   background: var(--primary);
-  border: 2px solid var(--surface-alt);
-  border-radius: 999px;
+  border: 0.125rem solid var(--surface-alt);
+  border-radius: 62.4375rem;
 }
 
 @keyframes themed-select-pop {
@@ -678,7 +678,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.45rem;
   padding: 0.45rem 0.6rem;
-  border: 2px solid transparent;
+  border: 0.125rem solid transparent;
   border-radius: 0.6rem;
   color: var(--fg);
   font-weight: 600;
@@ -703,7 +703,7 @@ onBeforeUnmount(() => {
 
 .themed-select__option.is-selected.is-active {
   border-color: var(--border);
-  box-shadow: 2px 2px 0 var(--shadow);
+  box-shadow: 0.125rem 0.125rem 0 var(--shadow);
 }
 
 .themed-select__option.is-disabled {
@@ -727,8 +727,8 @@ onBeforeUnmount(() => {
   margin-left: auto;
   flex: 0 0 auto;
   padding: 0 0.5rem;
-  border: 2px solid var(--border);
-  border-radius: 999px;
+  border: 0.125rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.75rem;

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"llmcake/data"
-	"llmcake/internal/cartridge"
+	cartridgesvc "llmcake/internal/cartridge/service"
 	"llmcake/internal/engine"
 	"llmcake/internal/gear"
 	"llmcake/internal/social"
@@ -297,42 +297,15 @@ func (s *Server) milestones(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-type dailyChallengeJSON struct {
-	DateUTC         string                       `json:"date_utc"`
-	DungeonSeedCode string                       `json:"dungeon_seed_code"`
-	MudSeedCode     string                       `json:"mud_seed_code"`
-	DungeonEntries  []cartridge.LeaderboardEntry `json:"dungeon_leaderboard"`
-	MudEntries      []cartridge.LeaderboardEntry `json:"mud_leaderboard"`
-	NextResetAt     string                       `json:"next_reset_at"`
-	ResetTZ         string                       `json:"reset_tz"`
-}
+type dailyChallengeJSON = cartridgesvc.DailyChallengeResponse
 
 func (s *Server) cartridgeDaily(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
 		return
 	}
-	day, nextReset, resetTZ := cartridge.LocalDay(time.Now(), requestTZ(r, ""))
-	_, dCode := cartridge.DailySeed("dungeon-crawler", day)
-	_, mCode := cartridge.DailySeed("hidden-mud", day)
-	s.writeJSON(w, http.StatusOK, dailyChallengeJSON{
-		DateUTC:         day,
-		DungeonSeedCode: dCode,
-		MudSeedCode:     mCode,
-		DungeonEntries:  s.cartridges.Store().DailyLeaderboard(day, "dungeon-crawler"),
-		MudEntries:      s.cartridges.Store().DailyLeaderboard(day, "hidden-mud"),
-		NextResetAt:     nextReset,
-		ResetTZ:         resetTZ,
-	}, "")
-}
-
-type floorNoteReq struct {
-	Floor  int    `json:"floor"`
-	X      int    `json:"x"`
-	Y      int    `json:"y"`
-	Author string `json:"author"`
-	BotID  string `json:"bot_id,omitempty"`
-	Text   string `json:"text"`
+	res := s.cartridgeSvc.Daily(r.Context(), requestTZ(r, ""))
+	s.writeJSON(w, http.StatusOK, res, "")
 }
 
 func (s *Server) dungeonFloorNotes(w http.ResponseWriter, r *http.Request) {
@@ -344,10 +317,7 @@ func (s *Server) dungeonFloorNotes(w http.ResponseWriter, r *http.Request) {
 				floor = n
 			}
 		}
-		s.writeJSON(w, http.StatusOK, map[string]any{
-			"floor": floor,
-			"notes": s.cartridges.Store().FloorNotes(floor),
-		}, "")
+		s.writeJSON(w, http.StatusOK, s.cartridgeSvc.FloorNotes(r.Context(), floor), "")
 	case http.MethodPost:
 		if !s.checkWriteCSRF(w, r) {
 			return
@@ -358,42 +328,17 @@ func (s *Server) dungeonFloorNotes(w http.ResponseWriter, r *http.Request) {
 			s.writeErr(w, http.StatusBadRequest, "bad-request", "")
 			return
 		}
-		var req floorNoteReq
+		var req cartridgesvc.FloorNoteRequest
 		if err := json.Unmarshal(body, &req); err != nil {
 			s.writeErr(w, http.StatusBadRequest, "bad-request", "invalid JSON")
 			return
 		}
-		txt := strings.TrimSpace(req.Text)
-		if txt == "" {
-			s.writeErr(w, http.StatusBadRequest, "bad-request", "text is required")
-			return
-		}
-		if len(txt) > 80 {
-			txt = txt[:80]
-		}
-		author := strings.TrimSpace(req.Author)
-		if author == "" {
-			author = "Anonymous Baker"
-		}
-		if req.Floor < 1 {
-			req.Floor = 1
-		}
-		note := cartridge.FloorNote{
-			ID:       fmt.Sprintf("n-%d-%d", req.Floor, time.Now().UnixNano()),
-			Floor:    req.Floor,
-			X:        req.X,
-			Y:        req.Y,
-			Author:   author,
-			BotID:    strings.TrimSpace(req.BotID),
-			Text:     txt,
-			AtUnixMs: time.Now().UnixMilli(),
-		}
-		notes, err := s.cartridges.Store().AddFloorNote(note)
+		res, err := s.cartridgeSvc.AddFloorNote(r.Context(), req)
 		if err != nil {
-			s.writeErr(w, http.StatusInternalServerError, "internal", "")
+			s.writeCartridgeErr(w, err)
 			return
 		}
-		s.writeJSON(w, http.StatusCreated, map[string]any{"note": note, "notes": notes}, "")
+		s.writeJSON(w, http.StatusCreated, res, "")
 	default:
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
 	}

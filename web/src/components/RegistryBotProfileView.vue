@@ -307,7 +307,7 @@ useRegistryRefresh(() => loadProfile(true))
 
 <style scoped>
 .reg-shell {
-  max-width: 900px;
+  max-width: 56.25rem;
   margin: 0 auto;
 }
 .reg-state,
@@ -337,10 +337,10 @@ useRegistryRefresh(() => loadProfile(true))
 }
 .reg-gear-chip {
   font-size: 0.72rem;
-  padding: 2px 7px;
-  border-radius: 999px;
+  padding: 0.125rem 0.4375rem;
+  border-radius: 62.4375rem;
   background: rgba(46, 196, 255, 0.16);
-  border: 1px solid rgba(46, 196, 255, 0.35);
+  border: 0.0625rem solid rgba(46, 196, 255, 0.35);
 }
 .reg-profile-stats {
   margin-top: 1rem;
@@ -356,7 +356,7 @@ useRegistryRefresh(() => loadProfile(true))
 }
 .reg-slice-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
@@ -365,9 +365,9 @@ useRegistryRefresh(() => loadProfile(true))
   gap: 0.75rem;
   align-items: flex-start;
   padding: 0.75rem;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 0.0625rem solid rgba(255, 255, 255, 0.12);
 }
 .reg-cake-svg {
   flex-shrink: 0;
