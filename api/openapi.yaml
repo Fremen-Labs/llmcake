@@ -588,7 +588,7 @@ paths:
                 $ref: "#/components/schemas/CartridgeLeaderboard"
   /v1/bots:
     get:
-      summary: Multi-Bot Bakery Leaderboard aggregating per-bot slices, trophies, milestones, and best scores
+      summary: Multi-Bot Bakery Leaderboard aggregating per-bot slices earned, slices spent, trophies, milestones, and best scores
       responses:
         "200":
           description: Bot leaderboard rows

@@ -15,6 +15,7 @@ import {
   postDungeonAutoDelve,
 } from '../adapters/api.js'
 import { chiptune } from '../audio/chiptune.js'
+import { sliceLedger, slicesLabel } from '../domain/sliceLedger.js'
 import AutoDelveSpectator from './AutoDelveSpectator.vue'
 import BakeryMudTerminal from './BakeryMudTerminal.vue'
 import ChiptuneJukebox from './ChiptuneJukebox.vue'
@@ -1093,7 +1094,7 @@ onUnmounted(() => {
                 Multi-Bot Bakery Leaderboard · Per-Bot Ledgers
               </p>
               <p class="card-sub">
-                Tracks slices, trophies, milestones, and best cartridge runs across every bot.
+                Tracks slices earned and spent (wardrobe and arcade), trophies, milestones, and best cartridge runs across every bot.
               </p>
             </div>
             <span class="badge-cyan">🤖 {{ botsList.length }} BOT{{ botsList.length === 1 ? '' : 'S' }}</span>
@@ -1105,10 +1106,19 @@ onUnmounted(() => {
             <div
               v-for="b in botsList"
               :key="b.bot_id"
-              class="v6-mini-row"
+              class="v6-mini-row bot-ledger-row"
+              :data-testid="'arcade-bot-row-' + b.bot_id"
             >
-              <span><strong>{{ b.bot_name }}</strong> ({{ b.bot_id }}) · 🍰 {{ b.slices }} slices · 🏆 {{ b.awards_unlocked }}</span>
-              <span>Crypt {{ b.best_crypt_score }} · Crumb {{ b.best_mud_score }}</span>
+              <span class="bot-ledger-name"><strong>{{ b.bot_name }}</strong> ({{ b.bot_id }})</span>
+              <span class="bot-ledger-stats">
+                <span data-testid="bot-slices-earned">🍰 {{ slicesLabel(sliceLedger(b).earned, 'earned') }}</span>
+                <span
+                  v-if="sliceLedger(b).spent !== null"
+                  data-testid="bot-slices-spent"
+                >🛒 {{ sliceLedger(b).spent }} spent</span>
+                <span>🏆 {{ b.awards_unlocked ?? 0 }}</span>
+              </span>
+              <span>Crypt {{ b.best_crypt_score ?? 0 }} · Crumb {{ b.best_mud_score ?? 0 }}</span>
             </div>
           </div>
           <p
@@ -1631,6 +1641,9 @@ onUnmounted(() => {
 .v6-mini-list { display: flex; flex-direction: column; gap: 0.375rem; margin-top: 0.625rem; }
 .v6-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 0.625rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; background: rgba(255,255,255,0.04); font-size: 0.84rem; font-family: monospace; }
 .daily-reset { margin: 0.5rem 0 0; }
+.bot-ledger-row { flex-wrap: wrap; justify-content: flex-start; row-gap: 0.25rem; }
+.bot-ledger-row > :first-child { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+.bot-ledger-stats { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-right: auto; }
 .daily-reset-badge {
   display: inline-block;
   padding: 0.1875rem 0.5rem;

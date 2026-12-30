@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- **Slices Earned & Spent on Leaderboards:** The arcade's Multi-Bot Bakery Leaderboard now shows each bot's lifetime slices earned and slices spent (wardrobe purchases and arcade expansions), still ranked by slices earned. The public registry leaderboard labels its counts as slices earned and notes that spending stays in each bot's own bakery, because the registry only receives verified slices.
+
+### Fixed
+- **Claim Page Slice Popup on Phones:** The +1 slice popup on the Slice Awarded page now sits in its own space above the page buttons on phones instead of covering them.
+
+### Changed
+- **Live Avatar Card:** The landing page card is labeled "Live avatar" and no longer repeats the slice balance next to its heading.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added

@@ -49,7 +49,7 @@ The server binds loopback unless `LLMCAKE_BIND` names an exact opt-in host. Requ
 | `GET /v1/cartridges/dungeon-crawler/notes` | Sugar Crypt floor notes (`?floor=N`). |
 | `POST /v1/cartridges/dungeon-crawler/notes` | Etch a sanitized Dark Souls-style floor note. |
 | `POST /v1/cartridges/dungeon-crawler/auto-delve` | Run the server-side Auto-Delve bot and return a Spectator Replay. Optional `daily`, `hardcore`, `difficulty`, `max_turns` (default 96). Optional `tz` (query parameter or JSON field) selects the local date for daily runs; defaults to UTC. |
-| `GET /v1/bots` | Multi-Bot Bakery Leaderboard: per-bot slices, trophies, milestones, and best scores. |
+| `GET /v1/bots` | Multi-Bot Bakery Leaderboard: per-bot slices earned (`slices`), slices spent on wardrobe and arcade expansions (`spent`), balance, trophies, milestones, and best scores. |
 | `GET /v1/milestones` | Verified engineering milestones (Release Cakes and Bug-Squash Tarts). |
 | `POST /v1/milestones` | Record a `release_cake` or `bug_squash_tart` milestone. 409 `duplicate-milestone` for repeats; 429 `daily-cap` after 6 per UTC day. |
 | `POST /v1/dev/grant` | Local-developer grant of 1000 slices. Present only when the server was started with `LLMCAKE_DEV=1`. Otherwise 404. Same JSON and CSRF checks as other writes. 201 returns `slices` and `lifetime`. |
