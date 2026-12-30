@@ -620,8 +620,10 @@ async function onGearAction(item, options) {
       shopNotice.value = outcome.reason || `Requires Baker Rank ${item.min_rank}.`
     } else if (outcome.error === 'insufficient') {
       shopNotice.value = 'Not enough slices yet — keep shipping clean work!'
+      // The wallet may have changed elsewhere (arcade plays, another tab).
+      loadEconomy()
     } else {
-      shopNotice.value = 'Could not update gear right now. Try again.'
+      shopNotice.value = outcome.reason || 'Could not update gear right now. Try again.'
     }
     return
   }
@@ -830,7 +832,7 @@ async function onPickStage(id) {
     if (!outcome.ok) {
       shopNotice.value = outcome.error === 'insufficient'
         ? 'Not enough slices yet — keep shipping clean work!'
-        : 'Buy this room in the shop first.'
+        : (outcome.reason || 'Buy this room in the shop first.')
       return
     }
   }

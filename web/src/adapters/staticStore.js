@@ -120,6 +120,11 @@ function computeRank(slices) {
   return { rank: current.rank, title: current.title, nextMin }
 }
 
+function rankTitle(rank) {
+  const found = RANKS.find((r) => r.rank === rank)
+  return found ? found.title : RANKS[RANKS.length - 1].title
+}
+
 function computeStreaks(claims) {
   if (!claims.length) return { streak: 0, best: 0 }
   const daySet = new Set()
@@ -299,7 +304,7 @@ export async function staticGetBalance(botId = '') {
   const ledger = loadLedger()
   const scoped = botId ? claimsForBot(ledger.claims, botId) : claimsForBot(ledger.claims, 'default')
   const slices = scoped.length
-  const spent = staticBotSpent(botId || 'default') + staticBotArcadeSpent(botId || 'default')
+  const spent = staticBotTotalSpent(botId || 'default')
   const balance = Math.max(0, slices - spent)
   const { rank, title, nextMin } = computeRank(slices)
   const { streak, best } = computeStreaks(scoped)
@@ -355,7 +360,8 @@ export async function staticGetBots() {
   }
   const wDoc = loadWardrobeState()
   const bots = Array.from(byId.values()).map((bot) => {
-    const spent = staticBotSpent(bot.bot_id)
+    // Same spend as the wallet (staticGetBalance): wardrobe buys plus arcade plays.
+    const spent = staticBotTotalSpent(bot.bot_id)
     const wBot = wDoc.bots[bot.bot_id]
     const charId = wBot && wBot.character ? wBot.character : ''
     return {
@@ -601,12 +607,42 @@ function assetBase() {
   return base.endsWith('/') ? base : base + '/'
 }
 
+// Catalogs built before the gear SKU rename (or served from an old service
+// worker cache) still list legacy item ids. Purchases and saved wardrobes use
+// the current label-slug ids, so map every shop item onto its canonical id.
+// When a stale catalog and a fresh one disagree, the first entry wins.
+export function normalizeWardrobeCatalog(cat) {
+  if (!cat || typeof cat !== 'object') return null
+  if (!Array.isArray(cat.shop_items)) return cat
+  const seen = new Set()
+  const shopItems = []
+  for (const it of cat.shop_items) {
+    if (!it || typeof it.id !== 'string' || !it.id) continue
+    const id = canonicalGearId(it.id)
+    if (seen.has(id)) continue
+    seen.add(id)
+    shopItems.push(id === it.id ? it : { ...it, id })
+  }
+  return { ...cat, shop_items: shopItems }
+}
+
 export async function loadStaticWardrobeCatalog() {
   if (wardrobeCatalogPromise) return wardrobeCatalogPromise
-  wardrobeCatalogPromise = globalThis.fetch(assetBase() + 'static-assets/wardrobe-catalog.json')
+  const pending = globalThis.fetch(assetBase() + 'static-assets/wardrobe-catalog.json', { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null))
+    .then((cat) => normalizeWardrobeCatalog(cat))
     .catch(() => null)
-  return wardrobeCatalogPromise
+  wardrobeCatalogPromise = pending
+  // Do not pin a failed load for the whole session; retry on the next call.
+  pending.then((cat) => {
+    if (!cat && wardrobeCatalogPromise === pending) wardrobeCatalogPromise = null
+  })
+  return pending
+}
+
+// Test hook: forget the memoized catalog so the next call fetches again.
+export function resetStaticWardrobeCatalog() {
+  wardrobeCatalogPromise = null
 }
 
 // Saved public wardrobes may still hold legacy gear ids (renamed SKUs) and
@@ -701,6 +737,12 @@ export function staticBotSpent(botId) {
   return b && Number.isFinite(Number(b.spent)) ? Number(b.spent) : 0
 }
 
+// Everything a bot has spent from its wallet: wardrobe buys plus arcade plays.
+// The wallet balance and the bot picker both subtract this same total.
+export function staticBotTotalSpent(botId) {
+  return staticBotSpent(botId) + staticBotArcadeSpent(botId)
+}
+
 export async function staticGetGearManifest() {
   const cat = await loadStaticWardrobeCatalog()
   return { items: (cat && Array.isArray(cat.manifest)) ? cat.manifest : [] }
@@ -789,7 +831,15 @@ export async function staticPostGear(id, equip = true, botId = 'default') {
   const cat = await loadStaticWardrobeCatalog()
   const shopItems = (cat && Array.isArray(cat.shop_items)) ? cat.shop_items : []
   const item = shopItems.find((it) => it.id === id)
-  if (!item) return { ok: false, error: 'Item not found.' }
+  if (!item) {
+    return {
+      ok: false,
+      error: 'not-found',
+      reason: cat
+        ? 'This item is missing from the wardrobe catalog. Reload the page to refresh the shop.'
+        : 'The wardrobe catalog did not load. Check your connection and try again.',
+    }
+  }
 
   const bal = await staticGetBalance(botId)
   const doc = loadWardrobeState()
@@ -799,8 +849,12 @@ export async function staticPostGear(id, equip = true, botId = 'default') {
 
   if (!ownedSet.has(id)) {
     const price = Number(item.price) || 0
+    const minRank = Number(item.min_rank) || 1
+    if (bal.baker_rank < minRank) {
+      return { ok: false, error: 'rank-locked', reason: `Requires Baker Rank ${minRank} (${rankTitle(minRank)}).` }
+    }
     if (bal.balance < price) {
-      return { ok: false, error: `Need ${price} slices (you have ${bal.balance}).` }
+      return { ok: false, error: 'insufficient', reason: `Need ${price} slices (you have ${bal.balance}).` }
     }
     ownedSet.add(id)
     b.spent = (Number(b.spent) || 0) + price
@@ -821,7 +875,7 @@ export async function staticPostGear(id, equip = true, botId = 'default') {
   }
   b.equipped = Array.from(eqSet)
   saveWardrobeState(doc)
-  return { ok: true }
+  return { ok: true, error: '', reason: '' }
 }
 
 export async function staticPatchAvatar(patch = {}, botId = 'default') {

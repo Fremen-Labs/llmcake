@@ -53,6 +53,8 @@ jobs:
           npm --prefix site run lint
       - name: Walk cycle unit tests
         run: node --test web/src/domain/walk.test.js web/src/domain/walkCycle.test.js web/src/domain/sliceLedger.test.js
+      - name: Static wardrobe adapter unit tests
+        run: node --test web/src/adapters/staticStore.test.js
       - name: Assemble web bundle & build Go binary
         run: |
           sh scripts/assemble-web.sh
