@@ -68,6 +68,33 @@ func scoreMultiplierFor(pantryTier int, diff string) float64 {
 	return multiplierForTier(pantryTier) * modsFor(diff).score
 }
 
+// Gentle Standard-only tuning. The 1x score multiplier remains unchanged.
+// Damage is reduced after armor so small early hits are eased as well.
+const (
+	standardEnemyDamagePercent = 88
+	standardTrapDamagePercent  = 85
+	standardWraithFirePercent  = 85
+)
+
+func isStandardRun(st *State) bool {
+	return !st.Hardcore && NormalizeDifficulty(st.Difficulty, false) == DifficultyStandard
+}
+
+// easeStandardDamage carries fractional reductions between hits. The saved
+// remainder is offset by 50 hundredths so its default zero value starts at the
+// nearest-rounding midpoint. It consumes no random numbers, and every hit
+// still deals at least 1 damage.
+func easeStandardDamage(st *State, dmg, percent int) int {
+	if dmg <= 0 || !isStandardRun(st) {
+		return dmg
+	}
+	carry := (st.Player.EaseRemainder + 50) % 100
+	total := carry + dmg*(100-percent)
+	saved := min(total/100, dmg-1)
+	st.Player.EaseRemainder = (total%100 + 50) % 100
+	return dmg - saved
+}
+
 // depthEnemyHP is the baseline normal-enemy HP curve: gentle on Floors 1-3,
 // steady through Floor 9, then nonlinear from Floor 10 onward.
 func depthEnemyHP(floor int) float64 {

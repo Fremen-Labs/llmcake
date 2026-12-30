@@ -69,8 +69,12 @@ let unsubscribeAudio = null
 let usedNativeFullscreen = false
 
 const fsCanvasStyle = computed(() => {
-  if (!isFullscreen.value || !fsSize.value.w || !fsSize.value.h) return null
-  return { width: fsSize.value.w + 'px', height: fsSize.value.h + 'px' }
+  if (isFullscreen.value) {
+    if (!fsSize.value.w || !fsSize.value.h) return null
+    return { width: fsSize.value.w + 'px', height: fsSize.value.h + 'px' }
+  }
+  if (!inlineSize.value.w || !inlineSize.value.h) return null
+  return { width: inlineSize.value.w + 'px', height: inlineSize.value.h + 'px', maxWidth: '100%' }
 })
 
 function fitFullscreenCanvas() {
@@ -96,6 +100,55 @@ function scheduleFit() {
     fitFullscreenCanvas()
     globalThis.requestAnimationFrame?.(() => fitFullscreenCanvas())
   })
+}
+
+// Inline fit: outside fullscreen the canvas fills its column width, but never
+// grows taller than the viewport space under it, so the whole floor stays on
+// screen. The logical 32px-tile bitmap is unchanged; only the CSS size shrinks.
+const inlineSize = ref({ w: 0, h: 0 })
+
+function fitInlineCanvas() {
+  if (isFullscreen.value) {
+    if (inlineSize.value.w) inlineSize.value = { w: 0, h: 0 }
+    return
+  }
+  const canvas = canvasRef.value
+  const st = gameState.value
+  if (!canvas || !st) return
+  const bezel = canvas.parentElement
+  if (!bezel) return
+  const bs = globalThis.getComputedStyle(bezel)
+  const availW = Math.max(1, bezel.clientWidth - (parseFloat(bs.paddingLeft) || 0) - (parseFloat(bs.paddingRight) || 0))
+  const logicalW = Math.max(1, (st.width || 21) * TILE)
+  const logicalH = Math.max(1, (st.height || 15) * TILE)
+  const naturalH = availW * logicalH / logicalW
+  // Use the canvas top while it is on screen; once the page scrolls past it,
+  // allow most of the viewport height.
+  const top = canvas.getBoundingClientRect().top
+  const vh = globalThis.window.innerHeight
+  let availH
+  if (top >= 0 && top < vh - 200) availH = vh - top - 20
+  else availH = vh - 24
+  availH = Math.max(180, availH)
+  let w = 0
+  let h = 0
+  if (naturalH > availH) {
+    h = Math.floor(availH)
+    w = Math.floor(availH * logicalW / logicalH)
+  }
+  if (w !== inlineSize.value.w || h !== inlineSize.value.h) inlineSize.value = { w, h }
+}
+
+let inlineFitQueued = false
+function scheduleInlineFit() {
+  if (inlineFitQueued) return
+  inlineFitQueued = true
+  const run = () => {
+    inlineFitQueued = false
+    fitInlineCanvas()
+  }
+  if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(run)
+  else globalThis.setTimeout(run, 16)
 }
 
 function setPageScrollLock(lock) {
@@ -986,8 +1039,30 @@ function renderCanvas() {
     const legendH = 11
     const boxW = mw + 10
     const boxH = mh + headerH + legendH + 8
-    const bx = w - boxW - pad
-    const by = pad
+    // Keep the minimap off the player: prefer the top-right corner, then
+    // top-left, bottom-right and bottom-left, picking the first corner whose
+    // box does not cover the player's tile (with a one-tile margin).
+    let bx = w - boxW - pad
+    let by = pad
+    if (st.player) {
+      const m = TILE
+      const px0 = st.player.x * TILE - m
+      const py0 = st.player.y * TILE - m
+      const px1 = (st.player.x + 1) * TILE + m
+      const py1 = (st.player.y + 1) * TILE + m
+      const corners = [
+        [w - boxW - pad, pad],
+        [pad, pad],
+        [w - boxW - pad, h - boxH - pad],
+        [pad, h - boxH - pad],
+      ]
+      const clear = ([x, y]) => px1 < x || px0 > x + boxW || py1 < y || py0 > y + boxH
+      const spot = corners.find(clear)
+      if (spot) {
+        bx = spot[0]
+        by = spot[1]
+      }
+    }
     const mx0 = bx + 5
     const my0 = by + headerH + 3
 
@@ -1239,6 +1314,7 @@ function onFsChange() {
 
 function onWindowResize() {
   fitFullscreenCanvas()
+  scheduleInlineFit()
 }
 
 function isTypingTarget(t) {
@@ -1572,7 +1648,24 @@ watch(() => props.session, (sess) => {
   }
   renderCanvas()
   if (isFullscreen.value) scheduleFit()
+  else scheduleInlineFit()
 }, { deep: true })
+watch(isFullscreen, () => nextTick(() => scheduleInlineFit()))
+// On phones, bring a newly opened run's canvas into view.
+let phoneRunScrollTimer = null
+function revealPhoneRun() {
+  globalThis.clearTimeout(phoneRunScrollTimer)
+  if (!globalThis.matchMedia?.('(max-width: 760px)').matches) return
+  phoneRunScrollTimer = globalThis.setTimeout(() => {
+    const canvas = canvasRef.value
+    if (!canvas || isFullscreen.value) return
+    canvas.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    scheduleInlineFit()
+  }, 150)
+}
+onMounted(revealPhoneRun)
+watch(() => props.session?.id, revealPhoneRun, { flush: 'post' })
+onUnmounted(() => globalThis.clearTimeout(phoneRunScrollTimer))
 watch(showControls, () => scheduleFit())
 watch(nearMerchant, (near) => { if (!near) shopOpen.value = false })
 
@@ -1606,7 +1699,9 @@ function animationStep(now) {
 onMounted(() => {
   syncCryptMusic()
   renderCanvas()
+  scheduleInlineFit()
   globalThis.window.addEventListener('keydown', onKeyDown)
+  globalThis.window.addEventListener('scroll', scheduleInlineFit, { passive: true })
   globalThis.window.addEventListener('keyup', onKeyUp)
   globalThis.document.addEventListener('fullscreenchange', onFsChange)
   globalThis.window.addEventListener('resize', onWindowResize)
@@ -1615,7 +1710,10 @@ onMounted(() => {
     sfxMuted.value = Boolean(st.sfxMuted)
   })
   if (typeof globalThis.ResizeObserver === 'function') {
-    fitObserver = new globalThis.ResizeObserver(() => fitFullscreenCanvas())
+    fitObserver = new globalThis.ResizeObserver(() => {
+      fitFullscreenCanvas()
+      scheduleInlineFit()
+    })
     if (fitRef.value) fitObserver.observe(fitRef.value)
     if (stageRef.value) fitObserver.observe(stageRef.value)
   }
@@ -1627,6 +1725,7 @@ onUnmounted(() => {
   globalThis.window.removeEventListener('keyup', onKeyUp)
   globalThis.document.removeEventListener('fullscreenchange', onFsChange)
   globalThis.window.removeEventListener('resize', onWindowResize)
+  globalThis.window.removeEventListener('scroll', scheduleInlineFit)
   if (fitObserver) fitObserver.disconnect()
   if (unsubscribeAudio) unsubscribeAudio()
   if (isFullscreen.value && globalThis.document.fullscreenElement) {

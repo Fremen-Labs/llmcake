@@ -4,6 +4,11 @@ All notable changes to **llmcake** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Public Slice Popup:** The public bakery now shows the same +1 slice popup as the local app for cake links, bookmarklet claims, in-app claims, sync imports, and claims from other tabs. Each receipt celebrates once, including on the Slice Awarded page, and the popup respects reduced-motion preferences.
+
 ## [1.0.0] - 2026-12-29
 
 ### Added

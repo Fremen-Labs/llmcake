@@ -1696,3 +1696,26 @@ img, canvas { image-rendering: pixelated; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Allow landing chips to wrap when phone text is enlarged. */
+@media (max-width: 480px) {
+  .voxel-chip {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+/* Minimum readable text, applied to font sizes at build time by shared/textFloor.mjs. */
+:root { --text-floor: 0px; }
+@media (max-width: 480px) {
+  :root { --text-floor: 15px; }
+}
+@media (min-width: 3200px) {
+  :root { --text-floor: 20px; }
+}
+@media (min-width: 480.02px) and (max-width: 3199.98px) {
+  :root { --text-floor: 14px; }
+}
+@media all {
+  :where(small) { font-size: var(--text-floor, 0px); }
+}

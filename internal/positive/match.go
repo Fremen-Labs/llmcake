@@ -188,10 +188,13 @@ func (l *Lexicon) Match(norm string) Reason {
 	if l == nil {
 		return ReasonNoPhrase
 	}
-	infos := tokenize(norm)
+	infos := canonicalInfos(tokenize(norm))
 	tokens := make([]string, len(infos))
 	for i, info := range infos {
 		tokens[i] = info.text
+	}
+	if guardNullified(infos) {
+		return ReasonNullified
 	}
 	for _, phrase := range l.nullify {
 		if isSuffix(tokens, phrase) {
@@ -210,7 +213,7 @@ func (l *Lexicon) Match(norm string) Reason {
 				continue
 			}
 			matched = true
-			if negatedAt(infos, start, l.negate) {
+			if negatedAt(infos, start, l.negate) || leadingNegation(infos, start) {
 				continue
 			}
 			if hasSarcasticBlame(tokens, start+len(phrase)) {
@@ -220,6 +223,17 @@ func (l *Lexicon) Match(norm string) Reason {
 			return ""
 		}
 	}
+	for _, sp := range comboSpans(infos) {
+		matched = true
+		if negatedAt(infos, sp.start, l.negate) || leadingNegation(infos, sp.start) || negatedWithin(infos, sp) {
+			continue
+		}
+		if hasSarcasticBlame(tokens, sp.end) {
+			sarcastic = true
+			continue
+		}
+		return ""
+	}
 	if sarcastic {
 		return ReasonNullified
 	}
@@ -228,6 +242,75 @@ func (l *Lexicon) Match(norm string) Reason {
 	}
 	return ReasonNoPhrase
 }
+
+// honestyNoCap reports the idiom "no cap" ("honestly", "no lie"), whose "no"
+// does not negate the praise that follows: "no cap great", "no cap you're a legend".
+// leadingNegation handles a negator at the very start of a message that negates
+// the praise clause right after it ("not you are the best"). Its scope ends at
+// "but" or another contrast, and at the end of the clause.
+func leadingNegation(infos []tokenInfo, start int) bool {
+	if start <= 0 || len(infos) < 2 {
+		return false
+	}
+	switch infos[0].text {
+	case "not", "never", "hardly", "isn't", "isnt":
+	default:
+		return false
+	}
+	if _, ok := litotesPairs[[2]string{infos[0].text, infos[1].text}]; ok {
+		return false
+	}
+	if infos[0].text == "not" && infos[1].text == "only" {
+		return false
+	}
+	for i := 0; i < start && i < len(infos); i++ {
+		if infos[i].endsClause {
+			return false
+		}
+		switch infos[i].text {
+		case "but", "however", "though", "although":
+			return false
+		}
+	}
+	return true
+}
+
+// beliefCant reports "can't believe", which expresses enthusiasm rather than negation.
+func beliefCant(infos []tokenInfo, i int) bool {
+	switch infos[i].text {
+	case "can't", "cant", "cannot":
+		return i+1 < len(infos) && infos[i+1].text == "believe"
+	}
+	return false
+}
+
+func honestyNoCap(infos []tokenInfo, i int) bool {
+	return infos[i].text == "no" && i+1 < len(infos) && infos[i+1].text == "cap"
+}
+
+// negatedWithin reports a negate token inside a combo span ("you are not a
+// rockstar" spans from "you").
+func negatedWithin(infos []tokenInfo, sp span) bool {
+	for i := sp.start; i < sp.end && i < len(infos); i++ {
+		if _, ok := l_negateWord(infos[i].text); ok && !honestyNoCap(infos, i) && !beliefCant(infos, i) {
+			return true
+		}
+	}
+	return false
+}
+
+func l_negateWord(w string) (struct{}, bool) {
+	_, ok := negateWords[w]
+	return struct{}{}, ok
+}
+
+var negateWords = set(
+	"not", "no", "never", "isn't", "isnt", "aren't", "arent", "don't", "dont", "cannot", "cant", "can't", "without",
+	"hardly", "neither", "nor", "none", "nothing", "nobody", "nowhere", "nope", "nah", "won't", "wont",
+	"wouldn't", "wouldnt", "couldn't", "couldnt", "shouldn't", "shouldnt", "didn't", "didnt",
+	"doesn't", "doesnt", "hasn't", "hasnt", "haven't", "havent", "wasn't", "wasnt", "weren't",
+	"werent", "ain't", "aint", "barely", "scarcely", "rarely", "mustn't", "mustnt",
+)
 
 func isSuffix(tokens, phrase []string) bool {
 	if len(phrase) == 0 || len(phrase) > len(tokens) {
@@ -272,6 +355,9 @@ func negatedAt(infos []tokenInfo, start int, negate map[string]struct{}) bool {
 			return false
 		}
 		if _, ok := negate[infos[i].text]; !ok {
+			continue
+		}
+		if honestyNoCap(infos, i) || beliefCant(infos, i) {
 			continue
 		}
 		if i+1 < start {

@@ -1779,6 +1779,24 @@ img[src*="/static-assets/cakes/"] {
   }
 }
 
+@media (max-width: 720px) {
+  .live-toast {
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-toast {
+    animation: none !important;
+    transition: none !important;
+    transform: translateX(-50%);
+  }
+}
+
 /* Cake-Dex */
 .cake-dex {
   margin-top: 1.75rem;
