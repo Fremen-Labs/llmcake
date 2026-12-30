@@ -96,7 +96,7 @@ const promptBody = computed(() => props.promptText || props.decisionPrompt)
     </p>
     <div
       v-if="showPrompt && agentLed"
-      class="control-mode-prompt"
+      class="arcade-card control-mode-prompt"
       data-testid="agent-decision-prompt"
     >
       <p class="control-mode-prompt-text">
@@ -184,12 +184,7 @@ const promptBody = computed(() => props.promptText || props.decisionPrompt)
 .control-mode-prompt {
   display: grid;
   gap: 0.5rem;
-  padding: 0.75rem;
-  border: 0.125rem solid var(--border);
-  border-radius: 0.9rem;
-  background: var(--surface);
   color: var(--fg);
-  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
 }
 .control-mode-prompt-actions {
   display: flex;
@@ -206,6 +201,6 @@ const promptBody = computed(() => props.promptText || props.decisionPrompt)
   background: rgba(255, 93, 152, 0.18);
 }
 .purchase-ledger strong {
-  color: var(--accent-gold);
+  color: var(--fg);
 }
 </style>

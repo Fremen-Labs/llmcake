@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { progressCombos, comboChipForItem } from "@/domain/combos";
 
 export function ShopSection() {
-  const { toggleItem, pinWishlist, owned, equipped, wishlistId, balanceInfo, items: apiItems, sets, highlightSetId, huntSet, selectSet, avatarStage, gearManifest } = useCake();
+  const { toggleItem, pinWishlist, owned, equipped, wishlistId, balanceInfo, items: apiItems, sets, highlightSetId, huntSet, selectSet, avatarStage, gearManifest, controlMode, setControlMode, purchases } = useCake();
   const [category, setCategory] = useState<ShopCategorySlug>("all");
   const [setsOpen, setSetsOpen] = useState(false);
   const [openChipId, setOpenChipId] = useState("");
@@ -44,9 +44,9 @@ export function ShopSection() {
             <p className="arcade-kicker mb-3">
               Agent Wardrobe &amp; Shop
             </p>
-            <h2 className="arcade-section-title">Dress Up Your Agent</h2>
+            <h2 className="arcade-section-title">Your LLM Avatar</h2>
             <p className="mt-3 text-lg font-semibold text-lavender">
-              Equip one item per category simultaneously — hat, a right-hand desk object, and a left-hand hobby.
+              The avatar owns its slices. Agent-Led is the default; Human Override lets you spend them yourself.
             </p>
           </div>
         </ScrollReveal>
@@ -70,6 +70,42 @@ export function ShopSection() {
         <div className="mb-8">
           <AgentPreview />
         </div>
+
+        <div className="mb-6 flex flex-wrap items-center justify-center gap-2" data-testid="landing-control-mode" role="group" aria-label="LLM Avatar control mode">
+          <button
+            type="button"
+            data-testid="landing-mode-agent-led"
+            aria-pressed={controlMode !== "human_override"}
+            className={cn(
+              "voxel-press rounded-[10px] border-[2.5px] border-cocoa px-4 py-2 font-display text-sm font-bold shadow-toy-sm",
+              controlMode !== "human_override" ? "bg-frosting text-white" : "bg-white",
+            )}
+            onClick={() => void setControlMode("agent_led")}
+          >
+            Agent-Led
+          </button>
+          <button
+            type="button"
+            data-testid="landing-mode-human-override"
+            aria-pressed={controlMode === "human_override"}
+            className={cn(
+              "voxel-press rounded-[10px] border-[2.5px] border-cocoa px-4 py-2 font-display text-sm font-bold shadow-toy-sm",
+              controlMode === "human_override" ? "bg-frosting text-white" : "bg-white",
+            )}
+            onClick={() => void setControlMode("human_override")}
+          >
+            Human Override
+          </button>
+        </div>
+        {purchases.length ? (
+          <ol className="mb-6 text-center text-sm font-semibold text-lavender" data-testid="landing-purchase-ledger">
+            {purchases.map((row) => (
+              <li key={row.id} data-decided-by={row.decidedBy || row.decided_by || "human"}>
+                {(row.summary || row.itemId || row.item_id)} · {row.cost} · {(row.decidedBy || row.decided_by) === "agent" ? "Agent chose" : "Human override"}
+              </li>
+            ))}
+          </ol>
+        ) : null}
 
         {setRows.length ? (
           <div className="sets-strip mb-6" data-testid="front-sets-strip">

@@ -894,6 +894,7 @@ export async function staticPostGear(id, equip = true, botId = 'default', decide
     b.purchases = [...(b.purchases || []), {
       id: id + '-' + Date.now(),
       itemId: id,
+      summary: item.name || id,
       cost: price,
       decidedBy: actor,
       ts: Date.now(),

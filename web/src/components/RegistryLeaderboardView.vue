@@ -331,20 +331,5 @@ useRegistryRefresh(() => loadData(true))
     min-width: 1.6rem;
     font-size: 1rem;
   }
-  .reg-row {
-    flex-wrap: wrap;
-  }
-  .reg-row-main {
-    flex: 1 1 8rem;
-  }
-  /* Slices earned / spent / cakes get their own line under the bot name on phones. */
-  .reg-row-score {
-    flex: 1 1 100%;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.15rem 0.75rem;
-    padding-left: calc(1.6rem + 52px + 1.2rem);
-  }
 }
 </style>

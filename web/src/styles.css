@@ -68,6 +68,24 @@
   box-sizing: border-box;
 }
 
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+#app > main {
+  flex: 1 0 auto;
+  width: 100%;
+}
+
 body {
   margin: 0;
   background-color: var(--bg);
@@ -4830,10 +4848,44 @@ button.set-chip {
   isolation: isolate;
   overflow: hidden;
   min-height: 16rem;
-  margin-top: 2.5rem;
+  margin-top: auto;
   padding: 2.5rem 1.25rem 3rem;
   background: #08040f;
   color: #f6ebd4;
+}
+
+/* Claim-page toast sits in flow above the nav so it never covers the
+   control-mode actions. Other routes keep the upstream fixed toast. */
+.live-toast-host {
+  display: contents;
+}
+
+.live-toast-slot {
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: 48.75rem;
+  min-height: 4rem;
+  margin: 0 auto -1rem;
+  padding: 1rem 1.25rem 0;
+}
+
+.live-toast-slot .live-toast {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  animation-name: toastPopInline;
+}
+
+@keyframes toastPopInline {
+  from {
+    opacity: 0;
+    transform: translateY(-0.625rem) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .site-footer-grid {

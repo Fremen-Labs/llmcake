@@ -92,7 +92,7 @@ type CakeContextValue = {
   pinWishlist: (itemId: string) => void;
   balanceLabel: string;
   controlMode: string;
-  purchases: Array<{ id: string; itemId?: string; item_id?: string; cost: number; decidedBy?: string; decided_by?: string }>;
+  purchases: Array<{ id: string; itemId?: string; item_id?: string; summary?: string; cost: number; decidedBy?: string; decided_by?: string }>;
   setControlMode: (mode: string) => Promise<void>;
 };
 

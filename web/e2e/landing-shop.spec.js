@@ -2,8 +2,8 @@
 import { test, expect } from '@playwright/test'
 import { startPage } from './home-server.js'
 
-// The landing shop has two collapsible sections: combos (collapsed by default)
-// and shop items (expanded by default).
+// Upstream landing shop keeps category tabs, the item grid, and the combos strip.
+// This branch adds the LLM Avatar control mode on that same layout.
 
 let ctx = null
 
@@ -17,41 +17,16 @@ test.afterEach(async () => {
 })
 
 for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 375, height: 812 }]]) {
-  test('shop combos and shop items are separate collapsible sections on ' + name, async ({ page }) => {
+  test('landing shop keeps upstream category tabs and item cards on ' + name, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto(ctx.origin + '/')
-
-    // Combos: collapsed by default, count visible in the header.
-    const combos = page.getByTestId('front-sets-strip-toggle')
-    await expect(combos).toHaveAttribute('aria-expanded', 'false')
-    await expect(combos).toHaveAttribute('aria-controls', 'shop-combos-panel')
-    await expect(page.getByTestId('front-sets-count')).toHaveText(/^\d+ \/ \d+$/)
-    await expect(page.getByTestId('front-sets-strip-grid')).toHaveCount(0)
-    await combos.click()
-    await expect(combos).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.locator('#shop-combos-panel [data-testid^="front-set-card-"]').first()).toBeVisible()
-
-    // Shop items: expanded by default, independent of the combos toggle.
-    const itemsToggle = page.getByTestId('shop-items-toggle')
-    await expect(itemsToggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByTestId('shop-items-count')).toHaveText(/^\d+ items?$/)
-    const firstCard = page.locator('#shop-items-panel [data-testid^="shop-card-"]').first()
-    await expect(firstCard).toBeVisible()
-    await itemsToggle.click()
-    await expect(itemsToggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.locator('#shop-items-panel')).toHaveCount(0)
-    await expect(combos).toHaveAttribute('aria-expanded', 'true')
-
-    // Keyboard toggles too.
-    await itemsToggle.focus()
-    await page.keyboard.press('Enter')
-    await expect(itemsToggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(firstCard).toBeVisible()
-    await combos.focus()
-    await page.keyboard.press('Space')
-    await expect(combos).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.getByTestId('front-sets-strip-grid')).toHaveCount(0)
-
+    await expect(page.getByRole('heading', { name: 'Your LLM Avatar' })).toBeVisible()
+    await expect(page.getByTestId('landing-control-mode')).toBeVisible()
+    await expect(page.locator('#shop button', { hasText: 'Hats' }).first()).toBeVisible()
+    await expect(page.locator('#shop [data-testid^="shop-card-"]').first()).toBeVisible()
+    await expect(page.getByTestId('front-sets-strip-toggle')).toBeVisible()
+    await expect(page.getByTestId('shop-items-toggle')).toHaveCount(0)
+    await expect(page.getByTestId('stage-fullscreen')).toHaveCount(0)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
   })

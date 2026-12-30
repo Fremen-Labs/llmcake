@@ -53,7 +53,7 @@ type WardrobeBot = {
   character?: string;
   stage?: string;
   mode?: string;
-  purchases?: Array<{ id: string; itemId: string; cost: number; decidedBy: string; ts: number }>;
+  purchases?: Array<{ id: string; itemId: string; summary?: string; cost: number; decidedBy: string; ts: number }>;
 };
 
 type Catalog = {
@@ -318,7 +318,7 @@ export async function staticPostGear(id: string, equip: boolean) {
     owned.add(id);
     bot.spent = (Number(bot.spent) || 0) + price;
     bot.owned = Array.from(owned);
-    bot.purchases = [...(bot.purchases || []), { id: id + "-" + Date.now(), itemId: id, cost: price, decidedBy: "human", ts: Date.now() }];
+    bot.purchases = [...(bot.purchases || []), { id: id + "-" + Date.now(), itemId: id, summary: item.name || id, cost: price, decidedBy: "human", ts: Date.now() }];
   }
   if (item.stage_id) {
     bot.stage = equip ? item.stage_id : "none";

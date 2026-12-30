@@ -588,6 +588,7 @@ watch(() => props.paramD, runClaim)
   .cake-link-awarded .cake-link-actions > button,
   .cake-link-override > button,
   .cake-link-agent-buy > button {
+    flex: 1 1 100%;
     width: 100%;
   }
 }

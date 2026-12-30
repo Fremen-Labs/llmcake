@@ -220,9 +220,8 @@ const avatarFullscreenClose = ref(null)
 const liveToastKey = ref(0)
 const liveToastReceipt = ref('')
 let liveToastTimer = null
-// On the claim page the toast host becomes a slot above the page nav (styled for phones only),
-// so it never covers the nav or the claim actions. The slot stays once used to avoid a layout jump.
-// The toast element itself is never re-created when the host changes.
+// On the claim page the toast sits in a slot above the page nav so it never
+// covers the new control-mode actions. Other routes keep the upstream toast.
 const liveToastSlotUsed = ref(false)
 let stopPublicSlices = null
 let eventSource = null
@@ -2064,8 +2063,8 @@ onUnmounted(() => {
         :purchases="purchases"
         :highlight-purchase-id="highlightPurchaseId"
         :look-locked="lookLocked"
-        @set-lock="onSetLookLock"
         :decision-prompt="decisionPrompt"
+        @set-lock="onSetLookLock"
         @action="onGearAction"
         @pin="onPinWishlist"
         @preview="onPreviewItem"
