@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- **Public Wardrobe Purchases:** Renamed gear such as **Wizard Hat**, **Cola**, and **Baseball Cap** can be bought again in the public bakery. Browsers that had cached `wardrobe-catalog.json` before the gear SKU rename kept serving the legacy-id catalog from the service worker, so the shop's current ids were reported as missing and the purchase failed with *"Could not update gear right now."* The service worker now fetches the catalog, WASM engine, and other unhashed files network-first (cache `llmcake-pwa-v5` clears the old cache), and the static adapter maps any legacy catalog ids to current ids. Owned gear and spent slices are kept.
+- **Wardrobe Error Messages:** The public bakery's purchase errors now use the `insufficient` and `rank-locked` codes the shop expects, so it shows *"Not enough slices yet"* or the required Baker Rank. Other failures show the actual reason instead of a generic retry message.
+- **Bot Picker Balance:** The public bot list subtracts arcade plays as well as wardrobe buys, so each bot's balance matches its wallet.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added
