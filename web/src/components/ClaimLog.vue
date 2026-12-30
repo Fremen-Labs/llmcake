@@ -858,14 +858,14 @@ const resultLine = computed(() => {
   display: inline-flex;
   gap: 0.4rem;
   padding: 0.3rem;
-  border: 3px solid var(--border);
-  border-radius: 999px;
+  border: 0.1875rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface);
-  box-shadow: 3px 3px 0 var(--shadow);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
 }
 
 .view-toggle .chip {
-  border-width: 2px;
+  border-width: 0.125rem;
   box-shadow: none;
 }
 
@@ -875,17 +875,17 @@ const resultLine = computed(() => {
   gap: 0.75rem;
   margin: 1.25rem 0 0;
   padding: 0.9rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 1.35rem;
   background:
     linear-gradient(180deg, var(--surface) 0%, var(--surface-alt) 100%);
-  box-shadow: 4px 4px 0 var(--shadow);
+  box-shadow: 0.25rem 0.25rem 0 var(--shadow);
 }
 
 .stat {
   min-width: 0;
   padding: 0.55rem 0.7rem;
-  border: 2px solid var(--border);
+  border: 0.125rem solid var(--border);
   border-radius: 0.9rem;
   background: var(--surface);
 }
@@ -922,8 +922,8 @@ const resultLine = computed(() => {
 .dex-bar {
   margin-top: 0.4rem;
   height: 0.55rem;
-  border: 2px solid var(--border);
-  border-radius: 999px;
+  border: 0.125rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   overflow: hidden;
 }
@@ -951,16 +951,16 @@ const resultLine = computed(() => {
   flex-direction: column;
   align-items: center;
   padding: 0.2rem 0.1rem;
-  border: 2px solid var(--border);
+  border: 0.125rem solid var(--border);
   border-radius: 0.6rem;
   background: var(--surface-alt);
   color: var(--fg);
 }
 
-.size-bar.size-sliver { border-top: 5px solid var(--accent-cyan); }
-.size-bar.size-slice { border-top: 5px solid var(--primary); }
-.size-bar.size-wedge { border-top: 5px solid var(--accent-gold); }
-.size-bar.size-slab { border-top: 5px solid var(--pink-text); }
+.size-bar.size-sliver { border-top: 0.3125rem solid var(--accent-cyan); }
+.size-bar.size-slice { border-top: 0.3125rem solid var(--primary); }
+.size-bar.size-wedge { border-top: 0.3125rem solid var(--accent-gold); }
+.size-bar.size-slab { border-top: 0.3125rem solid var(--pink-text); }
 
 .size-bar-n {
   font-family: var(--font-display);
@@ -979,7 +979,7 @@ const resultLine = computed(() => {
   gap: 0.75rem 1rem;
   margin-top: 1rem;
   padding: 0.9rem 1rem;
-  border: 3px dashed var(--border);
+  border: 0.1875rem dashed var(--border);
   border-radius: 1.2rem;
   background: var(--surface-alt);
 }
@@ -1029,7 +1029,7 @@ const resultLine = computed(() => {
   display: inline-block;
   margin-left: 0.2rem;
   padding: 0 0.4rem;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.75rem;
@@ -1050,7 +1050,7 @@ const resultLine = computed(() => {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
-  border: 1.5px solid var(--border);
+  border: 0.09375rem solid var(--border);
   background: var(--primary);
 }
 
@@ -1077,7 +1077,7 @@ const resultLine = computed(() => {
 .empty-case {
   margin-top: 1rem;
   padding: 1.25rem;
-  border: 3px dashed var(--border);
+  border: 0.1875rem dashed var(--border);
   border-radius: 1.2rem;
   background: var(--surface);
   color: var(--muted);
@@ -1100,7 +1100,7 @@ const resultLine = computed(() => {
 .day-heading::after {
   content: "";
   flex: 1 1 auto;
-  border-top: 3px dotted var(--border);
+  border-top: 0.1875rem dotted var(--border);
   opacity: 0.6;
 }
 
@@ -1204,11 +1204,11 @@ const resultLine = computed(() => {
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
   padding: 1.4rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 1.5rem;
   background: var(--surface);
   color: var(--fg);
-  box-shadow: 8px 8px 0 var(--shadow);
+  box-shadow: 0.5rem 0.5rem 0 var(--shadow);
   animation: tasting-pop 0.22s ease-out;
 }
 
@@ -1224,7 +1224,7 @@ const resultLine = computed(() => {
   min-height: 2.2rem;
   width: 2.2rem;
   padding: 0;
-  border-width: 2px;
+  border-width: 0.125rem;
   border-radius: 50%;
 }
 
@@ -1242,10 +1242,10 @@ const resultLine = computed(() => {
   width: 8rem;
   height: 8rem;
   padding: 0.4rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 1.2rem;
   background: radial-gradient(circle at 50% 40%, var(--surface) 0 55%, var(--surface-alt) 100%);
-  box-shadow: 3px 3px 0 var(--shadow);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
 }
 
 .tasting-dialog .dialog-art img {
@@ -1269,8 +1269,8 @@ const resultLine = computed(() => {
 .tasting-dialog .origin-pill {
   display: inline-block;
   padding: 0.1rem 0.6rem;
-  border: 2px dashed var(--border);
-  border-radius: 999px;
+  border: 0.125rem dashed var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.8rem;
@@ -1280,7 +1280,7 @@ const resultLine = computed(() => {
 .tasting-dialog .dialog-quote {
   margin: 1.1rem 0 0;
   padding: 0.9rem 1rem;
-  border-left: 5px solid var(--primary);
+  border-left: 0.3125rem solid var(--primary);
   border-radius: 0.4rem 1rem 1rem 0.4rem;
   background: var(--surface-alt);
 }
@@ -1320,7 +1320,7 @@ const resultLine = computed(() => {
 
 .tasting-dialog .dialog-meta > div {
   padding: 0.5rem 0.7rem;
-  border: 2px solid var(--border);
+  border: 0.125rem solid var(--border);
   border-radius: 0.8rem;
   background: var(--surface-alt);
 }

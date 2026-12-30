@@ -1,0 +1,151 @@
+/* Responsive scaling: fluid root type from 1080p up to 4K.
+   16px through 1920px wide (1080p and below look as before); grows linearly to
+   26px (about 1.6x) at 3840px. Lengths in the stylesheets are rem, so type, spacing,
+   radii, borders and shadows scale together. No zoom or page transform. */
+:root {
+  --fluid-root: clamp(16px, calc(16px + (100vw - 1920px) * 0.0052084), 26px);
+  /* Content column: 1280px up to 1920px, then grows to ~92vw (3530px at 4K). */
+  --content-max: min(100%, max(1280px, calc(1280px + (100vw - 1920px) * 1.18)));
+  --page-gutter: clamp(1rem, 2.5vw, 2.5rem);
+}
+html {
+  font-size: var(--fluid-root);
+}
+
+body {
+  background-size: 2.25rem 2.25rem;
+}
+
+main {
+  max-width: var(--content-max);
+}
+
+main.onboarding-page,
+main.cake-link-page {
+  max-width: var(--content-max);
+  width: 100%;
+}
+
+.onboarding-page .cake-link-shell.reg-shell {
+  max-width: none;
+}
+
+img,
+canvas,
+.bench-avatar-plate,
+.crypt-canvas {
+  image-rendering: pixelated;
+}
+
+/* ---------- Bakery bench: stage left, panels alongside on wide screens ---------- */
+@media (min-width: 1800px) {
+  main.bench-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+  main.bench-main > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+  main.bench-main > .intro,
+  main.bench-main > .live-toast,
+  main.bench-main > .static-banner,
+  main.bench-main > .arcade-cabinet,
+  main.bench-main > .tryon-dock {
+    grid-column: 1 / -1;
+  }
+  main.bench-main > .hero-stage {
+    grid-column: 1;
+    grid-row: 3 / span 60;
+  }
+  main.bench-main > .hero-stage .hero-preview .bench-avatar-scene {
+    width: 100%;
+  }
+}
+
+/* ---------- Setup: steps in two columns on wide screens ---------- */
+@media (min-width: 1400px) {
+  main.onboarding-page .cake-link-shell.setup-shell {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  main.onboarding-page .cake-link-shell.setup-shell > .cake-link-nav,
+  main.onboarding-page .cake-link-shell.setup-shell > section:first-of-type {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Leaderboard: rows as responsive cards on wide screens ---------- */
+@media (min-width: 1400px) {
+  .reg-shell .reg-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr));
+    gap: 0.75rem;
+  }
+}
+
+/* ---------- Arcade canvases grow with their container ---------- */
+.crypt-canvas {
+  max-width: 100%;
+}
+
+/* ---------- Phones: single column, 44px tap targets, no horizontal scroll ---------- */
+@media (max-width: 760px) {
+  button,
+  .top-nav,
+  .top-nav-btn,
+  .arcade-btn,
+  a.toy-btn,
+  select,
+  input:not([type="checkbox"]):not([type="radio"]),
+  summary {
+    min-height: 2.75rem;
+  }
+  main {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+  /* Body copy stays at least 15px on phones. */
+  body p,
+  body li,
+  body dd,
+  body label,
+  body .card-sub,
+  body input,
+  body textarea,
+  body select,
+  body button,
+  body .shop-card-blurb {
+    font-size: max(0.9375rem, 1em) !important;
+  }
+  .v6-daily-actions > *,
+  .arcade-btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+/* Readable arcade text on 4K screens at 100% scaling. */
+@media (min-width: 3200px) {
+  body .arcade-cabinet,
+  body .arcade-cabinet *:not(svg):not(svg *):not(canvas),
+  body p,
+  body li,
+  body dd {
+    font-size: max(20px, 1em) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

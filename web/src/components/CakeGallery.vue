@@ -473,14 +473,14 @@ watch(() => props.loading, (loading) => {
   display: inline-flex;
   gap: 0.4rem;
   padding: 0.3rem;
-  border: 3px solid var(--border);
-  border-radius: 999px;
+  border: 0.1875rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface);
-  box-shadow: 3px 3px 0 var(--shadow);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
 }
 
 .view-toggle .chip {
-  border-width: 2px;
+  border-width: 0.125rem;
   box-shadow: none;
 }
 
@@ -490,7 +490,7 @@ watch(() => props.loading, (loading) => {
   gap: 0.75rem 1rem;
   margin-top: 1rem;
   padding: 0.9rem 1rem;
-  border: 3px dashed var(--border);
+  border: 0.1875rem dashed var(--border);
   border-radius: 1.2rem;
   background: var(--surface-alt);
 }
@@ -540,7 +540,7 @@ watch(() => props.loading, (loading) => {
   display: inline-block;
   margin-left: 0.2rem;
   padding: 0 0.4rem;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.75rem;

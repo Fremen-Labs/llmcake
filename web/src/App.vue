@@ -1092,7 +1092,10 @@ onUnmounted(() => {
     :bot-id="activeBotId"
     @select-bot="selectActiveBot"
   />
-  <main v-else>
+  <main
+    v-else
+    class="bench-main"
+  >
     <div
       v-if="liveToast"
       aria-live="polite"

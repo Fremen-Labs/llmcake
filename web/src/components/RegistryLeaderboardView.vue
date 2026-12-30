@@ -220,7 +220,7 @@ useRegistryRefresh(() => loadData(true))
 
 <style scoped>
 .reg-shell {
-  max-width: 860px;
+  max-width: 53.75rem;
   margin: 0 auto;
 }
 .reg-hero h1 {
@@ -258,7 +258,7 @@ useRegistryRefresh(() => loadData(true))
   transition: transform 0.12s ease;
 }
 .reg-row:hover {
-  transform: translateY(-2px);
+  transform: translateY(-0.125rem);
 }
 .reg-rank {
   min-width: 2.2rem;
@@ -286,10 +286,10 @@ useRegistryRefresh(() => loadData(true))
 .reg-kind-pill {
   font-size: 0.72rem;
   font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  border-radius: 62.4375rem;
   background: rgba(255, 200, 44, 0.16);
-  border: 1px solid rgba(255, 200, 44, 0.4);
+  border: 0.0625rem solid rgba(255, 200, 44, 0.4);
 }
 .reg-row-score {
   display: flex;
