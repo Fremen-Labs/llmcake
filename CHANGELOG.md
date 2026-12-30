@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 - **LLM Avatar Copy:** The landing shop heading is **Your LLM Avatar** instead of "Dress Up Your Agent", and the bakery closet is labeled **LLM Avatar Closet**.
+- **Bakery arcade theme:** `/app/` pages use the homepage dark retro-arcade look in both OS color schemes: near-black pixel grid, dark panels with neon outlines, cream text, and pink, cyan, and gold accents.
 
 ## [1.1.0] - 2026-12-29
 
