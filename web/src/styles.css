@@ -4050,7 +4050,11 @@ textarea:focus-visible {
 .my-bot-pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.6rem; flex: 1 1 13.75rem; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .my-bot-name { font-weight: 800; }
 .my-bot-id { font-size: 0.85rem; opacity: 0.85; }
-.my-bot-active { font-size: 0.75rem; font-weight: 800; }
+.my-bot-active { font-size: 0.75rem; font-weight: 800; color: var(--accent-gold, #ffd24a); }
+.setup-step h2 { margin: 0.15rem 0 0.7rem; font-size: 1.15rem; }
+.setup-optional { margin-top: 0.75rem; }
+.setup-optional > summary { cursor: pointer; font-weight: 800; }
+.setup-optional[open] > summary { margin-bottom: 0.6rem; }
 .my-bot-actions, .my-bot-rename { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .my-bot-rename { flex: 1 1 100%; }
 .bench-avatar-scene.staged,
