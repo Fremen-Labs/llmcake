@@ -5,6 +5,7 @@ import { publishPublicLedger } from './sliceEvents.js'
 import { canonicalGearId } from '../domain/gearAliases.js'
 import { canonicalAvatarId } from '../domain/avatarAliases.js'
 import { getOwnerKeysMap, importOwnerKeysMap, syncPublishedLocalSlices } from './registry.js'
+import { resolveClaimIdentity } from './botIdentity.js'
 
 const STORAGE_KEY = 'llmcake.publicLedger.v1'
 const SLICES_PER_CAKE = 7
@@ -153,8 +154,10 @@ function claimsForBot(claims, botId) {
 
 export async function staticPostClaim(feedback, botId = '', botName = '') {
   const ledger = loadLedger()
-  const normId = botId ? normalizeBotId(botId) : 'default'
-  const normName = botDisplayName(normId, botName)
+  const requestedId = botId ? normalizeBotId(botId) : 'default'
+  const identity = resolveClaimIdentity(requestedId, botDisplayName(requestedId, botName))
+  const normId = identity.bot_id
+  const normName = botDisplayName(normId, identity.bot_name)
   const res = await evaluatePraise({
     text: feedback,
     botId: normId === 'default' ? '' : normId,
@@ -175,10 +178,11 @@ export async function staticPostClaim(feedback, botId = '', botName = '') {
   }
   const claim = {
     ...res.claim,
-    bot_id: normalizeBotId(res.claim.bot_id || normId),
-    bot_name: botDisplayName(res.claim.bot_id || normId, res.claim.bot_name || normName),
+    bot_id: identity.remappedFrom ? normId : normalizeBotId(res.claim.bot_id || normId),
+    bot_name: identity.remappedFrom ? normName : botDisplayName(res.claim.bot_id || normId, res.claim.bot_name || normName),
     receipt_origin: 'public',
     install_id: ledger.install_id,
+    ...(identity.remappedFrom ? { remapped_from: identity.remappedFrom } : {}),
   }
   ledger.claims.push(claim)
   saveLedger(ledger)
@@ -189,6 +193,18 @@ export async function staticPostClaim(feedback, botId = '', botName = '') {
     message: '',
     claim,
   }
+}
+
+function findSeenClaim(ledger, seen) {
+  if (!seen) return null
+  const claims = Array.isArray(ledger.claims) ? ledger.claims : []
+  if (seen.claim_id) {
+    const hit = claims.find((c) => c && String(c.id) === String(seen.claim_id))
+    if (hit) return hit
+  }
+  // Older receipts did not store claim_id; fall back to bot + claim time.
+  const at = Number(seen.claimed_at) || 0
+  return claims.find((c) => c && Number(c.created_unix_ms) === at && (!seen.bot_id || normalizeBotId(c.bot_id) === normalizeBotId(seen.bot_id))) || null
 }
 
 export async function claimFromCakeLink(rawParam) {
@@ -213,11 +229,14 @@ export async function claimFromCakeLink(rawParam) {
       claim: null,
       payload,
       existing: ledger.seen_links[linkHash],
+      existingClaim: findSeenClaim(ledger, ledger.seen_links[linkHash]),
     }
   }
 
-  const normId = normalizeBotId(payload.bot_id)
-  const normName = botDisplayName(normId, payload.bot_name)
+  const requestedId = normalizeBotId(payload.bot_id)
+  const identity = resolveClaimIdentity(requestedId, botDisplayName(requestedId, payload.bot_name))
+  const normId = identity.bot_id
+  const normName = botDisplayName(normId, identity.bot_name)
   const res = await evaluatePraise({
     text: payload.praise,
     botId: normId === 'default' ? '' : normId,
@@ -239,10 +258,11 @@ export async function claimFromCakeLink(rawParam) {
 
   const claim = {
     ...res.claim,
-    bot_id: normalizeBotId(res.claim.bot_id || normId),
-    bot_name: botDisplayName(res.claim.bot_id || normId, res.claim.bot_name || normName),
+    bot_id: identity.remappedFrom ? normId : normalizeBotId(res.claim.bot_id || normId),
+    bot_name: identity.remappedFrom ? normName : botDisplayName(res.claim.bot_id || normId, res.claim.bot_name || normName),
     receipt_origin: 'public',
     install_id: ledger.install_id,
+    ...(identity.remappedFrom ? { remapped_from: identity.remappedFrom } : {}),
   }
   ledger.claims.push(claim)
   ledger.seen_links[linkHash] = {

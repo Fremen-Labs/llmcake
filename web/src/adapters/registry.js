@@ -1,4 +1,5 @@
 import { checkPublicName, NAME_NOT_ALLOWED_MESSAGE } from '../../../shared/namefilter.js'
+import { sharedKindFor, defaultFamilyFor, browserOwnsSharedId, resolveClaimIdentity, rehomeLocalClaims, autoNamedBot, regenerateCakeBot } from './botIdentity.js'
 // Client adapter for llmcake's free public bot registry (Cloudflare Workers + D1).
 // All network calls degrade gracefully when the Worker is unconfigured or unreachable.
 
@@ -482,7 +483,24 @@ async function backfillClaims(id, claims, { showPraise, onlyPending = false } = 
   return { uploaded, deduped, skipped, lastError, ownershipConflict }
 }
 
-export function publishBotWithLocalSlices(botId, {
+export function publishBotWithLocalSlices(botId, opts = {}) {
+  const id = normalizeBotId(botId)
+  return enqueuePublish(id, () => publishBotInner(id, opts, false))
+}
+
+async function rehomeSharedBotAfterConflict(id, botName) {
+  if (!defaultFamilyFor(id)) return null
+  const target = resolveClaimIdentity(id, botName, { createIfMissing: true })
+  if (!target.remappedFrom || target.bot_id === id) return null
+  rehomeLocalClaims(id, target.bot_id, target.bot_name)
+  // The shared id belongs to someone else; stop treating it as this browser's bot.
+  setBotPublishSettings(id, { enabled: false, ownershipConflict: false, lastError: '' })
+  // Tell open views (the cake link claim page) that the slice changed bots.
+  notifyRegistryChanged(target.bot_id)
+  return target
+}
+
+async function publishBotInner(id, {
   botName = '',
   avatarConfig = {},
   claims = [],
@@ -490,9 +508,25 @@ export function publishBotWithLocalSlices(botId, {
   assistantKind = '',
   isPublic = true,
   includeLocal = false,
-} = {}) {
-  const id = normalizeBotId(botId)
-  return enqueuePublish(id, async () => {
+} = {}, rehomed = false) {
+  {
+    if (!rehomed && isPublic && defaultFamilyFor(id) && !browserOwnsSharedId(id)) {
+      const own = resolveClaimIdentity(id, botName)
+      if (own.remappedFrom && own.bot_id !== id) {
+        rehomeLocalClaims(id, own.bot_id, own.bot_name)
+        const retried = await enqueuePublish(own.bot_id, () => publishBotInner(own.bot_id, {
+          botName: own.bot_name,
+          avatarConfig,
+          claims: [],
+          showPraise,
+          assistantKind: assistantKind || (sharedKindFor(id) ? inferAssistantKind(id, botName) : ''),
+          isPublic: true,
+          includeLocal: true,
+        }, true))
+        notifyRegistryChanged(own.bot_id)
+        return { ...retried, rehomed_from: id, bot_id: retried.bot_id || own.bot_id, bot_name: retried.bot_name || own.bot_name }
+      }
+    }
     const kind = assistantKind || inferAssistantKind(id, botName)
     const reg = await registerOrUpdateBot({
       bot_id: id,
@@ -501,6 +535,36 @@ export function publishBotWithLocalSlices(botId, {
       avatar_config: avatarConfig,
       isPublic,
     })
+    if (!reg.ok && reg.status === 403 && rehomed && isPublic && autoNamedBot(id)) {
+      // Our generated cake id is taken by someone else: mint a new one and retry.
+      const fresh = regenerateCakeBot(id)
+      const retried = await enqueuePublish(fresh.bot_id, () => publishBotInner(fresh.bot_id, {
+        botName: fresh.bot_name,
+        avatarConfig,
+        claims: [],
+        showPraise,
+        assistantKind,
+        isPublic: true,
+        includeLocal: true,
+      }, true))
+      notifyRegistryChanged(fresh.bot_id)
+      return { ...retried, bot_id: fresh.bot_id, bot_name: fresh.bot_name }
+    }
+    if (!reg.ok && reg.status === 403 && !rehomed && isPublic) {
+      const target = await rehomeSharedBotAfterConflict(id, botName)
+      if (target) {
+        const retried = await enqueuePublish(target.bot_id, () => publishBotInner(target.bot_id, {
+          botName: target.bot_name,
+          avatarConfig,
+          claims: [],
+          showPraise,
+          assistantKind: sharedKindFor(id),
+          isPublic: true,
+          includeLocal: true,
+        }, true))
+        return { ...retried, rehomed_from: id, bot_id: target.bot_id, bot_name: target.bot_name }
+      }
+    }
     if (!reg.ok) return reg
 
     setBotPublishSettings(id, {
@@ -540,15 +604,19 @@ export function publishBotWithLocalSlices(botId, {
       bot: reg.data && reg.data.bot,
       ...counts,
     }
-  })
+  }
 }
 
 export async function autoPublishClaimIfEnabled(claim, { avatarConfig = {} } = {}) {
   if (!claim || !isRegistryConfigured()) return { ok: false, skipped: true }
   const id = normalizeBotId(claim.bot_id)
   const includeLocal = Boolean(import.meta.env && import.meta.env.VITE_STATIC_MODE === '1')
+  const pre = getBotPublishSettings(id)
+  if (sharedKindFor(id) && pre.ownershipConflict && !publishQueues.has(id)) {
+    return rehomeAndPublishAfterConflict(id, claim, avatarConfig)
+  }
   // A claim made before or without consent must never publish automatically.
-  if (!getBotPublishSettings(id).enabled && !publishQueues.has(id)) return { ok: false, skipped: true }
+  if (!pre.enabled && !publishQueues.has(id)) return { ok: false, skipped: true }
 
   return enqueuePublish(id, async () => {
     const settings = getBotPublishSettings(id)
@@ -755,4 +823,20 @@ export async function fetchMyBotsEverywhere(localClaims = []) {
     bots: results,
     offline: results.some((r) => r.offline),
   }
+}
+
+// A shared default id (grok-bot, chatgpt, ...) is owned by another person. If this
+// browser already tried to publish it and was refused, move its local slices to this
+// browser's own named identity. They publish automatically only if that identity is
+// already published; otherwise they stay local until the owner taps publish.
+async function rehomeAndPublishAfterConflict(id, claim, avatarConfig) {
+  const target = await rehomeSharedBotAfterConflict(id, claim.bot_name)
+  if (!target) return { ok: false, skipped: true }
+  notifyRegistryChanged(target.bot_id)
+  const moved = { ...claim, bot_id: target.bot_id, bot_name: target.bot_name }
+  if (!getBotPublishSettings(target.bot_id).enabled) {
+    return { ok: false, skipped: true, rehomed_from: id, bot_id: target.bot_id }
+  }
+  const res = await autoPublishClaimIfEnabled(moved, { avatarConfig })
+  return { ...res, rehomed_from: id, bot_id: target.bot_id }
 }

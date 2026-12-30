@@ -2,11 +2,12 @@
 import { isStaticMode } from '../adapters/mode.js'
 import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { shareSliceCard } from '../utils/shareCard.js'
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { claimFromCakeLink, loadLedger, staticGetAvatarOptions, staticGetBalance } from '../adapters/staticStore.js'
-import { autoPublishClaimIfEnabled } from '../adapters/registry.js'
+import { autoPublishClaimIfEnabled, REGISTRY_CHANGED_EVENT } from '../adapters/registry.js'
 import RegistryPublishControl from './RegistryPublishControl.vue'
 import { sentenceForReason } from '../domain/reasons.js'
+import { autoNamedBot, familyLabel } from '../adapters/botIdentity.js'
 
 const props = defineProps({
   paramD: {
@@ -26,6 +27,41 @@ const payload = ref(null)
 const reason = ref('')
 const message = ref('')
 const botBalance = ref(null)
+const revisited = ref(false)
+const assignedBot = ref(null)
+
+// When a shared default id (grok-bot, ...) or an unnamed bot was credited to this
+// browser's own cake-named bot, say so and offer a rename.
+function refreshAssignedBot(c) {
+  const bot = c ? autoNamedBot(c.bot_id) : null
+  assignedBot.value = bot ? { name: bot.bot_name, family: familyLabel(bot.kind) } : null
+}
+
+async function showCreditedBot(c) {
+  botBalance.value = await staticGetBalance(c.bot_id)
+  localClaims.value = loadLedger().claims || []
+  try {
+    const av = await staticGetAvatarOptions(c.bot_id)
+    botAvatarConfig.value = (av && av.avatar) || {}
+  } catch {
+    botAvatarConfig.value = {}
+  }
+}
+
+// Publishing can move a shared-id slice (grok-bot, chatgpt, ...) to this
+// browser's own named bot after an ownership conflict; show where it landed.
+async function refreshCreditedBot() {
+  if (!claim.value) return
+  const ledger = loadLedger()
+  const fresh = (ledger.claims || []).find((c) => c && claim.value && String(c.id) === String(claim.value.id))
+  localClaims.value = ledger.claims || []
+  if (fresh && fresh.bot_id !== claim.value.bot_id) {
+    claim.value = fresh
+    await showCreditedBot(fresh)
+    refreshAssignedBot(fresh)
+    emit('claimed', fresh)
+  }
+}
 
 async function runClaim() {
   state.value = 'loading'
@@ -34,6 +70,8 @@ async function runClaim() {
   reason.value = ''
   message.value = ''
   botBalance.value = null
+  revisited.value = false
+  assignedBot.value = null
 
   try {
     const res = await claimFromCakeLink(props.paramD)
@@ -51,9 +89,19 @@ async function runClaim() {
       }
       publishing.value = true
       autoPublishClaimIfEnabled(res.claim, { avatarConfig: botAvatarConfig.value })
+        .then(() => refreshCreditedBot())
         .catch(() => {})
         .finally(() => { publishing.value = false })
+      refreshAssignedBot(res.claim)
       emit('claimed', res.claim)
+    } else if (res.reason === 'already-claimed' && res.existingClaim) {
+      // Reopening or reloading a redeemed link: keep showing the slice and its
+      // publish control so the bot can still be added to the public leaderboard.
+      claim.value = res.existingClaim
+      state.value = 'awarded'
+      revisited.value = true
+      await showCreditedBot(res.existingClaim)
+      refreshAssignedBot(res.existingClaim)
     } else {
       reason.value = res.reason || 'refused'
       message.value = res.message || sentenceForReason(res.reason) || 'This cake link did not award a slice.'
@@ -89,7 +137,24 @@ async function onShare() {
   }
 }
 
-onMounted(runClaim)
+// A manual publish (the "Add to public leaderboard" button) can also move a
+// shared-id slice to this browser's own bot after an ownership conflict.
+function onRegistryChanged() {
+  refreshCreditedBot().catch(() => {})
+}
+function onStorageChanged(event) {
+  if (!event || !event.key || event.key === 'llmcake.publicLedger.v1') onRegistryChanged()
+}
+
+onMounted(() => {
+  runClaim()
+  globalThis.window.addEventListener(REGISTRY_CHANGED_EVENT, onRegistryChanged)
+  globalThis.window.addEventListener('storage', onStorageChanged)
+})
+onBeforeUnmount(() => {
+  globalThis.window.removeEventListener(REGISTRY_CHANGED_EVENT, onRegistryChanged)
+  globalThis.window.removeEventListener('storage', onStorageChanged)
+})
 watch(() => props.paramD, runClaim)
 </script>
 
@@ -184,6 +249,22 @@ watch(() => props.paramD, runClaim)
           </div>
         </dl>
 
+        <p
+          v-if="assignedBot"
+          class="cake-link-assigned"
+          data-testid="cake-link-assigned-name"
+        >
+          Your {{ assignedBot.family }} is now <strong>{{ assignedBot.name }}</strong> 🍰
+          <button
+            class="cake-link-rename"
+            data-testid="cake-link-rename"
+            type="button"
+            @click="emit('open-setup')"
+          >
+            (rename)
+          </button>
+        </p>
+
         <div class="cake-link-actions">
           <button
             class="arcade-btn btn-primary"
@@ -221,6 +302,7 @@ watch(() => props.paramD, runClaim)
           :publishing="publishing"
           @import-sync="emit('import-sync')"
           @open-profile="(id) => emit('open-bot', id)"
+          @published="onRegistryChanged"
         />
       </section>
 
@@ -284,6 +366,19 @@ watch(() => props.paramD, runClaim)
 </template>
 
 <style scoped>
+.cake-link-assigned {
+  margin: 0.75rem 0 0;
+  font-size: 1rem;
+}
+.cake-link-rename {
+  background: none;
+  border: 0;
+  padding: 0 0.15rem;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 @media (max-width: 600px) {
   .cake-link-awarded .cake-link-actions {
     flex-direction: column;

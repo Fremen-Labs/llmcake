@@ -107,7 +107,7 @@ function saveRename(bot) {
   }
   renameError.value = ''
   myBots.value = myBots.value.map((b) => (
-    b.bot_id === bot.bot_id ? { ...b, nickname: nick, bot_name: displayNameFor(b.kind, nick) } : b
+    b.bot_id === bot.bot_id ? { ...b, nickname: nick, bot_name: displayNameFor(b.kind, nick), auto_named: false } : b
   ))
   renamingId.value = ''
   persistBots()
