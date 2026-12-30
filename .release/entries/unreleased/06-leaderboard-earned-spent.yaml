@@ -9,4 +9,5 @@ description: |
   and treats missing spending as unknown instead of zero. The arcade bot rows
   show earned and spent; the registry leaderboard shows earned, shows spent only
   when a row reports it, and otherwise notes that spending stays local. Ranking
-  order is unchanged.
+  order is unchanged. Also keeps the claim-page +1 slice popup clear of the page
+  buttons on phones and renames the landing Live Avatar card heading.
