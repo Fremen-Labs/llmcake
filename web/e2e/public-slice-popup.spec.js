@@ -1,4 +1,4 @@
-/* global document, window, localStorage, StorageEvent, BroadcastChannel, MutationObserver, Element, process */
+/* global document, window, StorageEvent, BroadcastChannel, MutationObserver, Element */
 import { test, expect } from '@playwright/test'
 import { createServer } from 'node:http'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
@@ -228,7 +228,11 @@ test('cake link and another tab each show the public +1 slice popup once', async
   await second.reload()
   await expect(second.getByTestId('claim-input')).toBeVisible()
   await second.goto(firstUrl)
-  await expect(second.locator('[data-testid="cake-link-claim"]')).toContainText(/already redeemed/i)
+  // A redeemed link re-shows its original slice (so it can still be published)
+  // without awarding again; the ledger must not gain a claim.
+  await expect(second.getByTestId('cake-link-awarded')).toBeVisible()
+  await expect(second.getByTestId('cake-link-cake-name')).toHaveText(one.cake_name)
+  expect((await ledger(second)).claims).toHaveLength(2)
   await replayAndFlush(second, [second])
   expect(await popups(second)).toHaveLength(0)
 
