@@ -518,3 +518,40 @@ main > .avatar-library {
     box-sizing: border-box;
   }
 }
+
+/* Phone arcade lobby: give each difficulty enough room and keep badges intact. */
+@media (max-width: 640px) {
+  .arcade-cabinet .crypt-difficulty {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .arcade-cabinet .crypt-difficulty-label {
+    grid-column: 1 / -1;
+  }
+  .arcade-cabinet .crypt-diff-btn {
+    min-width: 0;
+    padding: 0.375rem 0.5rem;
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .arcade-cabinet .cart-head {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .arcade-cabinet .cart-head > div {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: normal;
+  }
+  .arcade-cabinet .cart-pill {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 0.2rem 0.45rem;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+}
