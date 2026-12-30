@@ -211,6 +211,10 @@ const avatarFullscreenClose = ref(null)
 const liveToastKey = ref(0)
 const liveToastReceipt = ref('')
 let liveToastTimer = null
+// On the claim page the toast host becomes a slot above the page nav (styled for phones only),
+// so it never covers the nav or the claim actions. The slot stays once used to avoid a layout jump.
+// The toast element itself is never re-created when the host changes.
+const liveToastSlotUsed = ref(false)
 let stopPublicSlices = null
 let eventSource = null
 let lastCelebratedSeq = 0
@@ -249,6 +253,7 @@ const hashRoute = ref(parseHashRoute(globalThis.location ? globalThis.location.h
 
 function onHashChange() {
   hashRoute.value = parseHashRoute(globalThis.location ? globalThis.location.hash : '')
+  if (hashRoute.value.route !== 'claim') liveToastSlotUsed.value = false
 }
 
 function openBench(botId = '') {
@@ -930,6 +935,7 @@ function onPopState() {
 }
 
 function showLiveToast(message, receiptId = '') {
+  if (hashRoute.value.route === 'claim') liveToastSlotUsed.value = true
   liveToast.value = message
   if (isStaticMode) {
     liveToastKey.value += 1
@@ -1133,6 +1139,22 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <div
+    class="live-toast-host"
+    :class="{ 'live-toast-slot': hashRoute.route === 'claim' && liveToastSlotUsed }"
+  >
+    <div
+      v-if="liveToast"
+      :key="liveToastKey"
+      aria-live="polite"
+      class="live-toast"
+      data-testid="live-toast"
+      :data-receipt-id="isStaticMode ? liveToastReceipt : undefined"
+      role="status"
+    >
+      {{ liveToast }}
+    </div>
+  </div>
   <CakeLinkClaim
     v-if="hashRoute.route === 'claim'"
     :param-d="hashRoute.paramD"
@@ -2056,17 +2078,6 @@ onUnmounted(() => {
       />
     </template>
   </main>
-  <div
-    v-if="liveToast"
-    :key="liveToastKey"
-    aria-live="polite"
-    class="live-toast"
-    data-testid="live-toast"
-    :data-receipt-id="isStaticMode ? liveToastReceipt : undefined"
-    role="status"
-  >
-    {{ liveToast }}
-  </div>
   <SiteFooter />
   <Teleport to="body">
     <div
