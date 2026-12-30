@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - **Smaller Stage Zoom Buttons:** The + / − (and full screen) buttons on the live avatar stage, on the landing page and in the bakery app, are about 28px (30px on touch screens) instead of 44px on phones, so they no longer cover the avatar. A slightly larger invisible hit area keeps them easy to tap.
 
+- **Smaller How It Works Art on Phones:** On phone widths (under 768px) the three **Here's how it works** step images are half as wide (for example 287px → 142px at 375px), centered and with their aspect ratio kept. Tablet and desktop are unchanged.
+
 ### Removed
 - **Slice Cabinet Card:** The decorative "Slice cabinet" card is gone from the landing page Rewards section; the Baker Rank track now spans the row.
 

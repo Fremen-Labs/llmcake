@@ -1,4 +1,4 @@
-/* global window */
+/* global document, window */
 import { test, expect } from '@playwright/test'
 import { startPage } from './home-server.js'
 
@@ -44,3 +44,25 @@ for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mob
     await expect(page.locator('#rewards')).toBeInViewport()
   })
 }
+
+test('how it works art is about half width on phones and unchanged on desktop', async ({ page }) => {
+  const sizes = async () => page.locator('#how .arcade-step').evaluateAll((cards) => cards.map((card) => {
+    const img = card.querySelector('.arcade-step-art img').getBoundingClientRect()
+    return { card: card.getBoundingClientRect().width, w: img.width, h: img.height, nw: card.querySelector('.arcade-step-art img').naturalWidth, nh: card.querySelector('.arcade-step-art img').naturalHeight }
+  }))
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(ctx.origin + '/')
+  await expect(page.locator('#how .arcade-step-art img').first()).toBeVisible()
+  await page.waitForFunction(() => [...document.querySelectorAll('#how .arcade-step-art img')].every((img) => img.complete && img.naturalWidth > 0))
+  for (const s of await sizes()) {
+    expect(s.w).toBeGreaterThan(100)
+    expect(s.w).toBeLessThan(s.card * 0.6)
+    // Aspect ratio is kept.
+    expect(Math.abs(s.w / s.h - s.nw / s.nh)).toBeLessThan(0.03)
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const s of await sizes()) expect(s.w).toBeGreaterThan(300)
+})

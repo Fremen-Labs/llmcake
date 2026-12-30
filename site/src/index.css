@@ -2247,6 +2247,15 @@ body.arcade-home .avatar-stage {
   image-rendering: auto;
 }
 
+/* Phones (one column): the How it works art is half width, centered, so the
+   three steps take less scrolling. Tablets and desktop are unchanged. */
+@media (max-width: 767px) {
+  .arcade-step-art {
+    width: 50%;
+    margin-inline: auto;
+  }
+}
+
 .arcade-step-num {
   font-family: "Press Start 2P", ui-monospace, monospace;
   font-size: 0.85rem;
