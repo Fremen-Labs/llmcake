@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 
+	"llmcake/internal/clean"
 	"llmcake/internal/positive"
 )
 
@@ -43,9 +44,14 @@ func main() {
 	}
 	out := make([]outRow, 0, len(inputs))
 	for _, in := range inputs {
-		norm, reason := positive.Normalize(in)
-		if reason == "" {
-			reason = lex.Match(norm)
+		norm, reason := "", positive.Reason("")
+		if clean.Bad(in) {
+			reason = clean.Reason
+		} else {
+			norm, reason = positive.Normalize(in)
+			if reason == "" {
+				reason = lex.Match(norm)
+			}
 		}
 		out = append(out, outRow{Input: in, Norm: norm, Reason: string(reason)})
 	}

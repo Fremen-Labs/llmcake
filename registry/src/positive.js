@@ -1,4 +1,7 @@
-// Compact JS port of internal/positive (norm.go, lexicon.go, match.go).
+// Compact JS port of internal/positive (norm.go, lexicon.go, match.go) plus the
+// expanded praise rules in praise-expand.js and the clean check in clean.js.
+import { bad as cleanBad, CLEAN_REASON } from './clean.js';
+import { canonicalInfos, guardNullified, comboSpans, NEGATEWORDS } from './praise-expand.js';
 // Verified against the Go matcher by test/parity.mjs on a shared fixture set.
 import phrasesData from './phrases.json' with { type: 'json' };
 
@@ -217,11 +220,43 @@ function spanStarts(tokens, phrase) {
   return starts;
 }
 
+// A negator at the very start negates the praise clause right after it
+// ("not you are the best"), up to "but" or the end of the clause.
+function leadingNegation(infos, start) {
+  if (start <= 0 || infos.length < 2) return false;
+  if (!['not', 'never', 'hardly', "isn't", 'isnt'].includes(infos[0].text)) return false;
+  if (LITOTES_PAIRS.has(infos[0].text + String.fromCharCode(0) + infos[1].text)) return false;
+  if (infos[0].text === 'not' && infos[1].text === 'only') return false;
+  for (let i = 0; i < start && i < infos.length; i += 1) {
+    if (infos[i].endsClause) return false;
+    if (['but', 'however', 'though', 'although'].includes(infos[i].text)) return false;
+  }
+  return true;
+}
+
+function beliefCant(infos, i) {
+  return ["can't", 'cant', 'cannot'].includes(infos[i].text) && i + 1 < infos.length && infos[i + 1].text === 'believe';
+}
+
+// honestyNoCap: the idiom "no cap" ("honestly") does not negate what follows.
+function honestyNoCap(infos, i) {
+  return infos[i].text === 'no' && i + 1 < infos.length && infos[i + 1].text === 'cap';
+}
+
+// negatedWithin reports a negate token inside a combo span ("you are not a rockstar").
+function negatedWithin(infos, sp) {
+  for (let i = sp.start; i < sp.end && i < infos.length; i += 1) {
+    if (NEGATEWORDS.has(infos[i].text) && !honestyNoCap(infos, i) && !beliefCant(infos, i)) return true;
+  }
+  return false;
+}
+
 function negatedAt(infos, start, negateSet) {
   const from = Math.max(0, start - 2);
   for (let i = start - 1; i >= from; i -= 1) {
     if (infos[i].endsClause) return false;
     if (!negateSet.has(infos[i].text)) continue;
+    if (honestyNoCap(infos, i) || beliefCant(infos, i)) continue;
     if (i + 1 < start && LITOTES_PAIRS.has(infos[i].text + '\0' + infos[i + 1].text)) {
       continue;
     }
@@ -295,8 +330,10 @@ function compileLexicon(file) {
 const DEFAULT_LEXICON = compileLexicon(phrasesData);
 
 export function matchNormalized(norm, lexicon = DEFAULT_LEXICON) {
-  const infos = tokenize(norm);
+  const infos = canonicalInfos(tokenize(norm));
   const tokens = infos.map((info) => info.text);
+
+  if (guardNullified(infos)) return Reason.Nullified;
 
   for (const phrase of lexicon.nullify) {
     if (isSuffix(tokens, phrase)) return Reason.Nullified;
@@ -312,7 +349,7 @@ export function matchNormalized(norm, lexicon = DEFAULT_LEXICON) {
     for (const start of spanStarts(tokens, phrase)) {
       if (imperativePerfect(infos, start, phrase)) continue;
       matched = true;
-      if (negatedAt(infos, start, lexicon.negate)) continue;
+      if (negatedAt(infos, start, lexicon.negate) || leadingNegation(infos, start)) continue;
       if (hasSarcasticBlame(tokens, start + phrase.length)) {
         sarcastic = true;
         continue;
@@ -320,12 +357,24 @@ export function matchNormalized(norm, lexicon = DEFAULT_LEXICON) {
       return '';
     }
   }
+  for (const sp of comboSpans(infos)) {
+    matched = true;
+    if (negatedAt(infos, sp.start, lexicon.negate) || leadingNegation(infos, sp.start) || negatedWithin(infos, sp)) continue;
+    if (hasSarcasticBlame(tokens, sp.end)) {
+      sarcastic = true;
+      continue;
+    }
+    return '';
+  }
   if (sarcastic) return Reason.Nullified;
   if (matched) return Reason.Negated;
   return Reason.NoPhrase;
 }
 
 export function evaluatePraiseText(raw) {
+  if (typeof raw === 'string' && cleanBad(raw)) {
+    return { ok: false, norm: '', reason: CLEAN_REASON };
+  }
   const { norm, reason } = normalize(raw);
   if (reason) return { ok: false, norm: '', reason };
   const matchReason = matchNormalized(norm);
