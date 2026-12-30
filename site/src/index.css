@@ -2335,3 +2335,92 @@ body.arcade-home .avatar-stage {
     animation: none;
   }
 }
+
+/* Collapsible shop panels (combos and shop items) on the landing page. */
+.shop-panel {
+  margin-top: 0;
+}
+
+.shop-panel + .shop-panel {
+  margin-top: 1.5rem;
+}
+
+.shop-panel-heading {
+  margin: 0 0 0.75rem;
+}
+
+.shop-panel-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border: 0.125rem solid #3ce0ff;
+  border-radius: 0.5rem;
+  background: #161022;
+  color: #f6ebd4;
+  box-shadow: 0 0 0 0.125rem #12081c, 0.25rem 0.25rem 0 #ff3db5;
+  font-family: "Pixelify Sans", sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shop-panel-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shop-panel-count {
+  flex: 0 0 auto;
+  padding: 0.15rem 0.55rem;
+  border: 0.125rem solid #ffd24a;
+  border-radius: 0.35rem;
+  color: #ffd24a;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.shop-panel-chevron {
+  flex: 0 0 auto;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-right: 0.18rem solid #3ce0ff;
+  border-bottom: 0.18rem solid #3ce0ff;
+  transform: rotate(45deg) translate(-0.1rem, -0.1rem);
+  transition: transform 0.15s ease;
+}
+
+.shop-panel-toggle[aria-expanded="true"] .shop-panel-chevron {
+  transform: rotate(-135deg) translate(-0.1rem, -0.1rem);
+}
+
+.shop-panel-toggle.sets-strip-toggle {
+  display: flex;
+  padding: 0.65rem 0.9rem;
+  background: #161022;
+  color: #f6ebd4;
+  font-weight: 700;
+  border: 0.125rem solid #3ce0ff;
+  box-shadow: 0 0 0 0.125rem #12081c, 0.25rem 0.25rem 0 #ff3db5;
+}
+
+/* Combo cards inside the panel follow the arcade theme (light cards made the
+   inherited cream title unreadable). */
+body.arcade-home .shop-panel .set-card {
+  border: 0.125rem solid #3ce0ff;
+  border-radius: 0.5rem;
+  background: #161022;
+  color: #f6ebd4;
+  box-shadow: 0.2rem 0.2rem 0 #ff3db5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-panel-chevron {
+    transition: none;
+  }
+}

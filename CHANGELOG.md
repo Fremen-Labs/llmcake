@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 - **Live Avatar Card:** The landing page card is labeled "Live avatar" and no longer repeats the slice balance next to its heading.
 - **Landing Page Order:** **Rewards & progression** now comes right after **Agent Wardrobe & Shop**, and the header and footer links follow the same order (How It Works, Wardrobe, Rewards, Leaderboard).
+- **Collapsible Shop Sections:** The landing page wardrobe splits into two collapsible sections: **Combos** (collapsed by default, with the completed / total count in its header and the combo cards inside) and **Shop items** (expanded by default, with the item count, category tabs, and item cards). **Pin Missing Pieces** reopens the item list if it was collapsed.
 
 ### Removed
 - **Slice Cabinet Card:** The decorative "Slice cabinet" card is gone from the landing page Rewards section; the Baker Rank track now spans the row.

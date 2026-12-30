@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AgentPreview } from "@/components/AgentPreview";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
@@ -16,7 +16,9 @@ import { progressCombos, comboChipForItem } from "@/domain/combos";
 export function ShopSection() {
   const { toggleItem, pinWishlist, owned, equipped, wishlistId, balanceInfo, items: apiItems, sets, highlightSetId, huntSet, selectSet, avatarStage, gearManifest } = useCake();
   const [category, setCategory] = useState<ShopCategorySlug>("all");
+  // Combos start collapsed; the shop item list starts expanded.
   const [setsOpen, setSetsOpen] = useState(false);
+  const [itemsOpen, setItemsOpen] = useState(true);
   const [openChipId, setOpenChipId] = useState("");
   const [pinnedChipId, setPinnedChipId] = useState("");
   const ownedIds = useMemo(() => [...owned], [owned]);
@@ -36,6 +38,11 @@ export function ShopSection() {
     [category, apiItems],
   );
 
+  // "Pin Missing Pieces" highlights items in the list, so make sure it is open.
+  useEffect(() => {
+    if (highlightSetId) setItemsOpen(true);
+  }, [highlightSetId]);
+
   return (
     <section id="shop" className="scroll-mt-28 py-12 lg:py-16">
       <div className="container mx-auto">
@@ -51,39 +58,30 @@ export function ShopSection() {
           </div>
         </ScrollReveal>
 
-        <div className="mb-6 flex flex-wrap justify-center gap-2">
-          {SHOP_CATEGORIES.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setCategory(tab.id)}
-              className={cn(
-                "voxel-press rounded-[10px] border-[2.5px] border-cocoa px-4 py-2 font-display text-sm font-bold shadow-toy-sm",
-                category === tab.id ? "bg-frosting text-white" : "bg-white",
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
         <div className="mb-8">
           <AgentPreview />
         </div>
 
         {setRows.length ? (
-          <div className="sets-strip mb-6" data-testid="front-sets-strip">
-            <button
-              type="button"
-              className="sets-strip-toggle"
-              data-testid="front-sets-strip-toggle"
-              aria-expanded={setsOpen}
-              onClick={() => setSetsOpen((open) => !open)}
-            >
-              Combos: {completedSetCount} / {setRows.length}
-            </button>
+          <section className="shop-panel sets-strip mb-6" data-testid="front-sets-strip" aria-labelledby="shop-combos-heading">
+            <h3 id="shop-combos-heading" className="shop-panel-heading">
+              <button
+                type="button"
+                className="shop-panel-toggle sets-strip-toggle"
+                data-testid="front-sets-strip-toggle"
+                aria-expanded={setsOpen}
+                aria-controls="shop-combos-panel"
+                onClick={() => setSetsOpen((open) => !open)}
+              >
+                <span className="shop-panel-title">Combos</span>
+                <span className="shop-panel-count" data-testid="front-sets-count">
+                  {completedSetCount} / {setRows.length}
+                </span>
+                <span className="shop-panel-chevron" aria-hidden="true" />
+              </button>
+            </h3>
             {setsOpen ? (
-              <div className="sets-strip-grid" data-testid="front-sets-strip-grid">
+              <div className="sets-strip-grid" id="shop-combos-panel" data-testid="front-sets-strip-grid">
                 {setRows.map((row) => (
                   <article key={row.id} className="set-card" data-testid={`front-set-card-${row.id}`}>
                     <h3 className="font-display text-sm font-bold">
@@ -121,8 +119,44 @@ export function ShopSection() {
                 ))}
               </div>
             ) : null}
-          </div>
+          </section>
         ) : null}
+
+        <section className="shop-panel" data-testid="shop-items-panel" aria-labelledby="shop-items-heading">
+          <h3 id="shop-items-heading" className="shop-panel-heading">
+            <button
+              type="button"
+              className="shop-panel-toggle"
+              data-testid="shop-items-toggle"
+              aria-expanded={itemsOpen}
+              aria-controls="shop-items-panel"
+              onClick={() => setItemsOpen((open) => !open)}
+            >
+              <span className="shop-panel-title">Shop items</span>
+              <span className="shop-panel-count" data-testid="shop-items-count">
+                {items.length} {items.length === 1 ? "item" : "items"}
+              </span>
+              <span className="shop-panel-chevron" aria-hidden="true" />
+            </button>
+          </h3>
+          {itemsOpen ? (
+          <div id="shop-items-panel" className="shop-panel-body">
+        <div className="mb-6 flex flex-wrap justify-center gap-2">
+          {SHOP_CATEGORIES.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={category === tab.id}
+              onClick={() => setCategory(tab.id)}
+              className={cn(
+                "voxel-press rounded-[10px] border-[2.5px] border-cocoa px-4 py-2 font-display text-sm font-bold shadow-toy-sm",
+                category === tab.id ? "bg-frosting text-white" : "bg-white",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => {
@@ -250,6 +284,9 @@ export function ShopSection() {
               );
             })}
         </div>
+          </div>
+          ) : null}
+        </section>
       </div>
     </section>
   );
