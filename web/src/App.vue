@@ -27,6 +27,7 @@ import RegistryBotProfileView from './components/RegistryBotProfileView.vue'
 import RegistryPublishControl from './components/RegistryPublishControl.vue'
 import { autoPublishClaimIfEnabled } from './adapters/registry.js'
 import { isStaticMode } from './adapters/mode.js'
+import { subscribeToPublicSlices } from './adapters/sliceEvents.js'
 import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
 import { parseHashRoute } from './adapters/cakeLinks.js'
 import {
@@ -203,7 +204,10 @@ const celebrateToken = ref(0)
 const shuffleBusy = ref(false)
 const liveToast = ref('')
 const showArcade = ref(false)
+const liveToastKey = ref(0)
+const liveToastReceipt = ref('')
 let liveToastTimer = null
+let stopPublicSlices = null
 let eventSource = null
 let lastCelebratedSeq = 0
 let lastLocalAwardAt = 0
@@ -896,14 +900,38 @@ function onPopState() {
   query.value = readQuery()
 }
 
-function showLiveToast(message) {
+function showLiveToast(message, receiptId = '') {
   liveToast.value = message
+  if (isStaticMode) {
+    liveToastKey.value += 1
+    liveToastReceipt.value = receiptId
+  }
   if (liveToastTimer !== null) globalThis.clearTimeout(liveToastTimer)
   liveToastTimer = globalThis.setTimeout(() => {
     liveToast.value = ''
     liveToastTimer = null
   }, 4000)
 }
+
+function onPublicSlices({ claims: added, source }) {
+  if (!alive || !added.length) return
+  const last = added[added.length - 1]
+  if (added.length === 1) {
+    showLiveToast(`+1 Slice · ${last.cake_name || 'cake'}!`, String(last.id || ''))
+  } else {
+    showLiveToast(`+${added.length} Slices · Fresh from the bakery!`, added.map((c) => c.id).join(','))
+  }
+  if (source !== 'local') {
+    celebrateToken.value += 1
+    loadClaims()
+    loadEconomy()
+    loadSocialMirror()
+  }
+}
+
+// Subscribe during setup so receipts saved by child pages on mount are seen.
+// The existing ledger is the baseline; only newly added receipts celebrate.
+if (isStaticMode) stopPublicSlices = subscribeToPublicSlices(onPublicSlices)
 
 function connectEvents() {
   if (isStaticMode || typeof globalThis.EventSource !== 'function') return
@@ -1040,6 +1068,10 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  if (stopPublicSlices) {
+    stopPublicSlices()
+    stopPublicSlices = null
+  }
   globalThis.removeEventListener('mousedown', onFurnitureMenuPointer)
   if (heroObserver) {
     heroObserver.disconnect()
@@ -1142,15 +1174,6 @@ onUnmounted(() => {
     v-else
     class="bench-main"
   >
-    <div
-      v-if="liveToast"
-      aria-live="polite"
-      class="live-toast"
-      data-testid="live-toast"
-      role="status"
-    >
-      {{ liveToast }}
-    </div>
     <header class="intro">
       <div class="intro-top">
         <a
@@ -1968,4 +1991,15 @@ onUnmounted(() => {
       />
     </template>
   </main>
+  <div
+    v-if="liveToast"
+    :key="liveToastKey"
+    aria-live="polite"
+    class="live-toast"
+    data-testid="live-toast"
+    :data-receipt-id="isStaticMode ? liveToastReceipt : undefined"
+    role="status"
+  >
+    {{ liveToast }}
+  </div>
 </template>
