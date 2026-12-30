@@ -1696,3 +1696,19 @@ img, canvas { image-rendering: pixelated; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Readable landing text: at least 15px on phones and 20px on 4K screens. */
+@media (max-width: 480px) {
+  body :where(:not(svg, svg *, canvas)) {
+    font-size: max(15px, 1em) !important;
+  }
+  .voxel-chip {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+@media (min-width: 3200px) {
+  body :where(:not(svg, svg *, canvas)) {
+    font-size: max(20px, 1em) !important;
+  }
+}

@@ -280,3 +280,223 @@ main.bench-main > .give {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ======================================================================
+   Local bakery views: same fluid scaling as the public site, plus fixes for
+   views the static site hides (arcade games, live avatar, avatar library).
+   ====================================================================== */
+
+/* ---------- Sugar Crypt: keep the inline canvas inside the viewport ---------- */
+.crypt-canvas:not(.fs-canvas) {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+  max-height: calc(100dvh - 1.5rem);
+}
+
+/* ---------- Spectator TV: the replay grows with the screen ---------- */
+.tv-canvas-bezel .tv-canvas {
+  width: min(100%, calc(34.125rem * (1 + (var(--fluid-root) - 16px) / 16px)));
+  max-width: 100%;
+  height: auto;
+}
+
+/* ---------- Crumb Zero: terminal fills the column height, sidebar scales ---------- */
+.mud-terminal:not(.is-fullscreen) .mud-grid {
+  align-items: stretch;
+}
+.mud-terminal:not(.is-fullscreen) .mud-grid > .crt-bezel {
+  display: flex;
+  flex-direction: column;
+  min-height: min(78dvh, 60rem);
+}
+.mud-terminal:not(.is-fullscreen) .crt-output {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 21.875rem;
+}
+.mud-terminal:not(.is-fullscreen) .mud-sidebar {
+  display: flex;
+  flex-direction: column;
+}
+.mud-terminal:not(.is-fullscreen) .mud-sidebar > .crt-card {
+  flex: 1 1 auto;
+}
+.mud-terminal .mud-sidebar .crt-label,
+.mud-terminal .mud-sidebar .mini-map,
+.mud-terminal .mud-sidebar .ascii-art,
+.mud-terminal .mud-sidebar .attr-list,
+.mud-terminal .mud-sidebar .crt-exp {
+  font-size: clamp(0.8125rem, 0.62rem + 0.55cqi, 1.2rem);
+  line-height: 1.4;
+}
+.mud-terminal .crt-status {
+  font-size: clamp(0.8125rem, 0.66rem + 0.35cqi, 1.15rem);
+}
+.mud-terminal .mud-sidebar .mini-map,
+.mud-terminal .mud-sidebar .ascii-art {
+  overflow-x: auto;
+}
+@media (max-width: 900px) {
+  .mud-terminal:not(.is-fullscreen) .mud-grid > .crt-bezel {
+    min-height: 0;
+  }
+}
+
+/* ---------- Avatar library (local only): use the wide content column ---------- */
+main:has(> .avatar-library) {
+  max-width: min(94vw, max(1280px, calc(1280px + (100vw - 1280px) * 1.05)));
+}
+main > .avatar-library {
+  max-width: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+.avatar-library-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+}
+
+/* ---------- Live avatar (local only): full-width frame, scene beside its controls ---------- */
+/* OBS minimal mode keeps its original compact layout. */
+@media (min-width: 1200px) {
+  main.live-avatar-stage:not(.minimal) {
+    max-width: var(--content-max);
+    width: 100%;
+    box-sizing: border-box;
+  }
+  main.live-avatar-stage:not(.minimal) .live-avatar-frame,
+  main.live-avatar-stage:not(.minimal) .live-avatar-pills,
+  main.live-avatar-stage:not(.minimal) .live-avatar-nav,
+  main.live-avatar-stage:not(.minimal) > .bot-switcher,
+  main.live-avatar-stage:not(.minimal) > .live-avatar-chips,
+  main.live-avatar-stage:not(.minimal) > .live-avatar-drawer {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  main.live-avatar-stage:not(.minimal) .live-avatar-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+    row-gap: 0.75rem;
+    align-items: center;
+  }
+  main.live-avatar-stage:not(.minimal) .live-avatar-frame > * {
+    grid-column: 2;
+    min-width: 0;
+    max-width: 100%;
+  }
+  main.live-avatar-stage:not(.minimal) .live-avatar-frame > .live-avatar-scene {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    align-self: center;
+    justify-self: center;
+    width: 100%;
+  }
+  main.live-avatar-stage:not(.minimal) .live-avatar-frame.staged > .live-avatar-scene {
+    width: min(100%, calc(72dvh * var(--stage-w, 512) / var(--stage-h, 290)));
+  }
+  main.live-avatar-stage:not(.minimal) .live-avatar-frame:not(.staged) > .live-avatar-scene {
+    height: min(40vw, 60dvh);
+  }
+}
+
+/* ---------- Local bench on phones: header pills and hook snippet stay in view ---------- */
+.bowl-snippet,
+.bowl-snippet pre {
+  max-width: 100%;
+  min-width: 0;
+}
+.bowl-snippet pre {
+  overflow-x: auto;
+}
+.bowl-card,
+.progress-grid > * {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .intro-top .status-pills,
+  .intro-top > .status-pills {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .bowl-snippet pre,
+  .bowl-snippet code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---------- Text floors: 15px on phones, 20px on 4K ---------- */
+@media (max-width: 480px) {
+  body :where(:not(svg, svg *, canvas)) {
+    font-size: max(15px, 1em) !important;
+  }
+}
+@media (min-width: 3200px) {
+  body :where(:not(svg, svg *, canvas)) {
+    font-size: max(20px, 1em) !important;
+  }
+}
+
+/* ---------- Phones: chips, pills and Crumb Zero stay inside the screen ---------- */
+@media (max-width: 760px) {
+  body .hero-preview-hud,
+  body .live-avatar-pills,
+  body .avatar-stage-hud,
+  body .live-bot-switcher {
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+  }
+  body .hero-preview-chip,
+  body .live-avatar-pills .pill,
+  body .live-bot-switcher .pill,
+  body .avatar-stage-hud .voxel-chip {
+    box-sizing: border-box;
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  body .intro-top .status-pills > .pill,
+  body .intro-top .status-pills > button {
+    height: auto;
+    min-height: 2.75rem;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 900px) {
+  .mud-terminal:not(.is-fullscreen),
+  .mud-terminal:not(.is-fullscreen) .mud-grid {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .mud-terminal:not(.is-fullscreen) .mud-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mud-terminal:not(.is-fullscreen) .mud-grid > *,
+  .mud-terminal:not(.is-fullscreen) .mud-sidebar > *,
+  .mud-terminal:not(.is-fullscreen) .crt-output {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .mud-terminal:not(.is-fullscreen) .mud-sidebar .mini-map,
+  .mud-terminal:not(.is-fullscreen) .mud-sidebar .ascii-art {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .mud-terminal:not(.is-fullscreen) .crt-status,
+  .mud-terminal:not(.is-fullscreen) .crt-label,
+  .mud-terminal:not(.is-fullscreen) .crt-exp,
+  .mud-terminal:not(.is-fullscreen) .attr-list li {
+    overflow-wrap: anywhere;
+  }
+}
