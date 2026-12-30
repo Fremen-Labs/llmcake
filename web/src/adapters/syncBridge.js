@@ -11,6 +11,7 @@ import {
   decodeSyncBundle,
   encodeSyncBundle,
 } from './wasm.js'
+import { getOwnerKeysMap, importOwnerKeysMap, syncPublishedLocalSlices } from './registry.js'
 
 const LOCAL_API_BASE = 'http://127.0.0.1:8787'
 const AUTO_SYNC_KEY = 'llmcake.autoSyncLocal.v1'
@@ -95,6 +96,7 @@ export async function syncPublicWithLocal(localBase = LOCAL_API_BASE) {
     throw new Error((mergeRes && mergeRes.error) || 'WASM merge failed')
   }
   applyMergedPublicReceipts(mergeRes.result.merged || [])
+  syncPublishedLocalSlices((mergeRes.result.merged || []).map((r) => r && r.bot_id).filter(Boolean)).catch(() => {})
   return {
     ok: true,
     addedToLocal: Number(data.added) || 0,
@@ -110,11 +112,13 @@ export async function syncPublicWithLocal(localBase = LOCAL_API_BASE) {
 export async function exportCurrentSyncBundle() {
   if (isStaticMode) {
     const receipts = exportPublicReceipts()
+    const ownerKeys = getOwnerKeysMap()
     const bundle = {
       v: 2,
       origin: 'public',
       exported: Date.now(),
       receipts,
+      ...(Object.keys(ownerKeys).length ? { owner_keys: ownerKeys } : {}),
     }
     const [encPlain, encZip] = await Promise.all([
       encodeSyncBundle(bundle, false),
@@ -227,12 +231,20 @@ export async function applyIncomingSyncCode(rawCode) {
     if (!decoded || !decoded.ok || !decoded.bundle) {
       return { ok: false, error: (decoded && decoded.error) || 'Could not decode sync bundle.' }
     }
+    if (decoded.bundle.owner_keys && typeof decoded.bundle.owner_keys === 'object') {
+      importOwnerKeysMap(decoded.bundle.owner_keys)
+    }
     const existing = exportPublicReceipts()
     const mergeRes = await mergeSyncReceipts(existing, decoded.bundle.receipts || [])
     if (!mergeRes || !mergeRes.ok || !mergeRes.result) {
       return { ok: false, error: (mergeRes && mergeRes.error) || 'Merge failed.' }
     }
     applyMergedPublicReceipts(mergeRes.result.merged || [])
+    const importedIds = [
+      ...Object.keys(decoded.bundle.owner_keys || {}),
+      ...(decoded.bundle.receipts || []).map((r) => r && r.bot_id),
+    ].filter(Boolean)
+    syncPublishedLocalSlices(importedIds).catch(() => {})
     return {
       ok: true,
       added: Number(mergeRes.result.added_count) || 0,

@@ -691,3 +691,66 @@ func (s *Store) AllLeaderboardEntries() []LeaderboardEntry {
 	}
 	return out
 }
+
+// ExportJSON serializes the current store state for browser persistence (WASM).
+func (s *Store) ExportJSON() ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.loadLocked()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(doc)
+}
+
+// ImportJSON hydrates the store from a JSON snapshot (WASM localStorage restore).
+func (s *Store) ImportJSON(raw []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc := emptyDoc()
+	if len(bytes.TrimSpace(raw)) > 0 {
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return err
+		}
+	}
+	if doc.V == 0 {
+		doc.V = 1
+	}
+	if doc.Unlocked == nil {
+		doc.Unlocked = make(map[string]int64)
+	}
+	if doc.Sessions == nil {
+		doc.Sessions = make(map[string]SessionState)
+	}
+	if doc.Leaderboard == nil {
+		doc.Leaderboard = make(map[string][]LeaderboardEntry)
+	}
+	if doc.UnlockedAwards == nil {
+		doc.UnlockedAwards = make(map[string]AwardRecord)
+	}
+	if doc.SolvedPuzzles == nil {
+		doc.SolvedPuzzles = make(map[string]int64)
+	}
+	if doc.FloorNotes == nil {
+		doc.FloorNotes = make(map[int][]FloorNote)
+	}
+	if doc.DailyAttempts == nil {
+		doc.DailyAttempts = make(map[string]bool)
+	}
+	if doc.DailyLeaderboard == nil {
+		doc.DailyLeaderboard = make(map[string][]LeaderboardEntry)
+	}
+	if doc.MUDWorld.Graffiti == nil {
+		doc.MUDWorld.Graffiti = make(map[string][]MUDGraffiti)
+	}
+	if doc.MUDWorld.Chat == nil {
+		doc.MUDWorld.Chat = make(map[string][]MUDChatLine)
+	}
+	if doc.MUDWorld.Presence == nil {
+		doc.MUDWorld.Presence = make(map[string]MUDPresence)
+	}
+	if doc.MUDWorld.Safehouses == nil {
+		doc.MUDWorld.Safehouses = make(map[string]MUDSafehouse)
+	}
+	return s.saveLocked(doc)
+}

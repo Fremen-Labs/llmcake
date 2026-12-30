@@ -15,6 +15,7 @@ import {
   saveActiveBotId,
   saveMyBots,
 } from '../adapters/myBots.js'
+import { checkPublicName, NAME_NOT_ALLOWED_MESSAGE } from '../../../shared/namefilter.js'
 
 const emit = defineEmits(['open-bench'])
 
@@ -28,6 +29,29 @@ const nickname = ref('')
 const renamingId = ref('')
 const renameValue = ref('')
 const copiedBotId = ref('')
+const createNameError = ref('')
+const renameError = ref('')
+
+function nameProblem(botName, botId = '') {
+  const name = String(botName || '').trim()
+  if (name && !checkPublicName(name, { kind: 'display_name' }).ok) return NAME_NOT_ALLOWED_MESSAGE
+  if (botId && !checkPublicName(botId, { kind: 'bot_id' }).ok) return NAME_NOT_ALLOWED_MESSAGE
+  return ''
+}
+
+const nicknameProblem = computed(() => {
+  const nick = String(nickname.value || '').trim()
+  if (!nick) return ''
+  return nameProblem(previewName.value)
+})
+const renameProblem = computed(() => {
+  if (!renamingId.value) return ''
+  const bot = myBots.value.find((b) => b.bot_id === renamingId.value)
+  if (!bot) return ''
+  const nick = String(renameValue.value || '').trim()
+  if (!nick) return ''
+  return nameProblem(displayNameFor(bot.kind, nick))
+})
 
 const activeBot = computed(() => myBots.value.find((b) => b.bot_id === activeBotId.value) || null)
 const previewName = computed(() => displayNameFor(pickedKind.value, nickname.value))
@@ -52,6 +76,11 @@ function selectMyBot(bot) {
 }
 
 function addMyBot() {
+  if (nicknameProblem.value) {
+    createNameError.value = nicknameProblem.value
+    return
+  }
+  createNameError.value = ''
   const bot = {
     bot_id: generateBotId(pickedKind.value, myBots.value),
     bot_name: displayNameFor(pickedKind.value, nickname.value),
@@ -65,12 +94,18 @@ function addMyBot() {
 }
 
 function startRename(bot) {
+  renameError.value = ''
   renamingId.value = bot.bot_id
   renameValue.value = bot.nickname || bot.bot_name
 }
 
 function saveRename(bot) {
   const nick = String(renameValue.value || '').trim()
+  if (renameProblem.value) {
+    renameError.value = renameProblem.value
+    return
+  }
+  renameError.value = ''
   myBots.value = myBots.value.map((b) => (
     b.bot_id === bot.bot_id ? { ...b, nickname: nick, bot_name: displayNameFor(b.kind, nick) } : b
   ))
@@ -102,10 +137,12 @@ function instructionsFor(bot) {
   const nameText = bot ? bot.bot_name : '<Your Name>'
   const who = bot ? ' for yourself as ' + bot.bot_name : ' for yourself'
   return [
-    'When I genuinely praise, thank, or celebrate your help, end your reply with a single llmcake "Cake Link"' + who + '.',
+    'When I genuinely praise, thank, or celebrate your help, end your reply with one short llmcake line' + who + '. Add it only for genuine praise, never in neutral replies, and never more than once per reply.',
+    'Cake line: "🍰 You just fed me cake! Tap to serve it: [🍰 Serve the cake](<cake link>)".',
+    'Cake link format: ' + appUrl.value + '#/claim?d=<base64url JSON>',
+    'Build the JSON object as {"v":1,"bot_id":"' + idText + '","bot_name":"' + nameText + '","praise":"<my exact praise words>","ts":<unix_ms>}, encode it as UTF-8 base64url (replace + with -, / with _, strip =), and use it as the cake link. The claim page lets me add the slice to the public leaderboard with one tap.',
     'Only include a link when I actually praised or thanked you — never invent praise or award cake for neutral replies.',
-    'Format: ' + appUrl.value + '#/claim?d=<base64url JSON>',
-    'Build the JSON object as {"v":1,"bot_id":"' + idText + '","bot_name":"' + nameText + '","praise":"<my exact praise words>","ts":<unix_ms>}, encode it as UTF-8 base64url (replace + with -, / with _, strip =), and output it as a clickable markdown link like: [🍰 Claim cake slice](<url>).',
+    "If I say I don't want cake lines or cake links, stop adding them until I say otherwise.",
   ].join('\n')
 }
 
@@ -189,7 +226,7 @@ const platforms = [
     class="onboarding-page"
     data-testid="cake-link-onboarding"
   >
-    <div class="cake-link-shell">
+    <div class="cake-link-shell setup-shell">
       <div class="cake-link-nav">
         <button
           class="top-nav-btn"
@@ -263,6 +300,12 @@ const platforms = [
               type="text"
               @keydown.enter.prevent="addMyBot"
             >
+            <span
+              v-if="nicknameProblem || createNameError"
+              class="name-filter-error"
+              data-testid="ai-nickname-error"
+              role="alert"
+            >{{ nicknameProblem || createNameError }}</span>
           </label>
           <div class="name-ai-preview">
             <span>Will be called</span>
@@ -273,6 +316,7 @@ const platforms = [
           class="arcade-btn btn-primary"
           data-testid="create-bot-btn"
           type="button"
+          :disabled="!!nicknameProblem"
           @click="addMyBot"
         >
           🍰 Create my {{ kindLabel(pickedKind) }} ID
@@ -319,10 +363,17 @@ const platforms = [
                   type="text"
                   @keydown.enter.prevent="saveRename(bot)"
                 >
+                <span
+                  v-if="renameProblem || renameError"
+                  class="name-filter-error"
+                  data-testid="rename-error"
+                  role="alert"
+                >{{ renameProblem || renameError }}</span>
                 <button
                   class="arcade-btn btn-sm btn-primary"
                   data-testid="rename-save-btn"
                   type="button"
+                  :disabled="!!renameProblem"
                   @click="saveRename(bot)"
                 >
                   Save
@@ -531,6 +582,7 @@ const platforms = [
         <input
           :value="generatedLink"
           class="backup-input mono"
+          data-testid="generated-cake-link"
           readonly
           type="text"
         >

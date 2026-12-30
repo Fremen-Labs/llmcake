@@ -3,10 +3,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   getBots,
   getCartridgeAwards,
-  getDailyChallenge,
-  getMilestones,
   getCartridgeLeaderboard,
   getCartridges,
+  getCartridgeSession,
+  getDailyChallenge,
+  getMilestones,
+  isStaticMode,
   postCartridgeExpand,
   postCartridgeSession,
   postCartridgeUnlock,
@@ -18,6 +20,11 @@ import BakeryMudTerminal from './BakeryMudTerminal.vue'
 import ChiptuneJukebox from './ChiptuneJukebox.vue'
 import LoreCodexModal from './LoreCodexModal.vue'
 import SugarCryptGame from './SugarCryptGame.vue'
+
+const props = defineProps({
+  botId: { type: String, default: 'default' },
+  botName: { type: String, default: '' },
+})
 
 const emit = defineEmits(['close', 'balance-changed'])
 
@@ -42,6 +49,12 @@ const leaderboard = ref([])
 const awards = ref([])
 const awardsUnlocked = ref(0)
 const awardsTotal = ref(0)
+const awardsStats = ref({})
+const storageError = ref('')
+const savedSessions = ref({})
+const dungeonBestScore = ref(0)
+const mudBestScore = ref(0)
+let unsubscribeStorageErr = null
 const leaderboardCartridgeId = ref('dungeon-crawler')
 const busyId = ref('')
 const botsList = ref([])
@@ -121,6 +134,10 @@ const totalExpansionTiers = computed(() =>
   expansionTracks.value.reduce((sum, t) => sum + (t.tier || 0), 0),
 )
 
+const mudVisible = computed(() =>
+  cartridges.value.some((c) => c.id === 'hidden-mud'),
+)
+
 const selectedAvatar = computed(() => {
   return avatarPresets.value.find((a) => a.id === selectedAvatarId.value) || avatarPresets.value[0] || null
 })
@@ -173,11 +190,38 @@ function drawAvatarPreview() {
   }
 }
 
+async function refreshSavedSessions() {
+  if (!isStaticMode) return
+  try {
+    const mod = await import('../adapters/arcadeWasm.js')
+    savedSessions.value = mod.getSavedArcadeSessions()
+    storageError.value = mod.getArcadeStorageError() || ''
+  } catch {
+    // ignore
+  }
+}
+
+async function loadPersonalBests() {
+  try {
+    const [dEntries, mEntries] = await Promise.all([
+      getCartridgeLeaderboard('dungeon-crawler'),
+      getCartridgeLeaderboard('hidden-mud'),
+    ])
+    dungeonBestScore.value = dEntries.reduce((m, e) => Math.max(m, Number(e.score) || 0), 0)
+    mudBestScore.value = mEntries.reduce((m, e) => Math.max(m, Number(e.score) || 0), 0)
+  } catch {
+    // ignore
+  }
+}
+
 async function loadCatalog() {
   loading.value = true
   error.value = ''
   try {
-    const data = await getCartridges(hiddenDiscovered.value)
+    if (props.botName && (!playerName.value || playerName.value === 'Bimble')) {
+      playerName.value = props.botName
+    }
+    const data = await getCartridges(hiddenDiscovered.value, props.botId)
     slicesEarned.value = data.slices_earned
     walletBalance.value = typeof data.wallet_balance === 'number' ? data.wallet_balance : data.slices_earned
     cartridges.value = data.cartridges
@@ -188,7 +232,7 @@ async function loadCatalog() {
     if (!selectedAvatarId.value && avatarPresets.value.length > 0) {
       selectedAvatarId.value = avatarPresets.value[0].id
     }
-    await Promise.all([loadLeaderboard(leaderboardCartridgeId.value), loadAwards()])
+    await Promise.all([loadLeaderboard(leaderboardCartridgeId.value), loadAwards(), loadPersonalBests(), refreshSavedSessions()])
   } catch {
     error.value = 'Could not load Cartridge Arcade catalog.'
   } finally {
@@ -255,6 +299,7 @@ async function onLaunchSeedCode() {
 async function loadAwards() {
   const data = await getCartridgeAwards()
   awards.value = data.awards || []
+  awardsStats.value = data.stats || {}
   awardsUnlocked.value = data.unlocked_count || 0
   awardsTotal.value = data.total_count || awards.value.length
 }
@@ -268,7 +313,7 @@ async function onUnlock(cart) {
   busyId.value = cart.id
   error.value = ''
   try {
-    const res = await postCartridgeUnlock(cart.id)
+    const res = await postCartridgeUnlock(cart.id, props.botId)
     if (!res.ok) {
       error.value = res.reason || 'Need more cake slices to unlock this cartridge.'
       return
@@ -285,7 +330,7 @@ async function onExpandMud(track) {
   expandBusyId.value = track.id
   error.value = ''
   try {
-    const res = await postCartridgeExpand('hidden-mud', track.id)
+    const res = await postCartridgeExpand('hidden-mud', track.id, props.botId)
     if (!res.ok) {
       error.value = res.reason || 'Could not expand Crumb Zero yet.'
       return
@@ -306,7 +351,7 @@ async function onExpandDungeon(track) {
   expandBusyId.value = track.id
   error.value = ''
   try {
-    const res = await postCartridgeExpand('dungeon-crawler', track.id)
+    const res = await postCartridgeExpand('dungeon-crawler', track.id, props.botId)
     if (!res.ok) {
       error.value = res.reason || 'Could not expand dungeon.'
       return
@@ -322,23 +367,44 @@ async function onExpandDungeon(track) {
   }
 }
 
-async function onInsertCartridge(cartId) {
-  busyId.value = cartId
+async function onInsertCartridge(cartId, { practice = false } = {}) {
+  busyId.value = practice ? cartId + '-practice' : cartId
   error.value = ''
   try {
     const payload = {
-      player_name: playerName.value.trim() || 'Bimble',
+      player_name: playerName.value.trim() || props.botName || 'Bimble',
+      bot_id: props.botId || undefined,
       avatar_id: selectedAvatarId.value,
+      practice: Boolean(practice),
     }
-    if (cartId === 'dungeon-crawler' && hardcoreEnabled.value) {
+    if (cartId === 'dungeon-crawler' && hardcoreEnabled.value && !practice) {
       payload.hardcore = true
     }
     if (cartId === 'dungeon-crawler') {
-      payload.difficulty = cryptDifficultyPayload()
+      payload.difficulty = practice ? 'standard' : cryptDifficultyPayload()
     }
-    const res = await postCartridgeSession(cartId, payload)
+    const res = await postCartridgeSession(cartId, payload, props.botId)
     if (!res.ok) {
       error.value = res.reason || 'Could not start cartridge session.'
+      return
+    }
+    chiptune.playSFX('cartridge_insert')
+    activeSession.value = res.session
+    refreshSavedSessions()
+  } finally {
+    busyId.value = ''
+  }
+}
+
+async function onResumeCartridge(cartId) {
+  const sid = savedSessions.value && savedSessions.value[cartId]
+  if (!sid) return
+  busyId.value = cartId + '-resume'
+  error.value = ''
+  try {
+    const res = await getCartridgeSession(cartId, sid)
+    if (!res.ok || !res.session) {
+      error.value = res.reason || 'Saved run is no longer available.'
       return
     }
     chiptune.playSFX('cartridge_insert')
@@ -355,6 +421,7 @@ function onSessionUpdate(sess) {
 }
 
 async function revealHiddenMud(triggerLabel) {
+  if (isStaticMode && slicesEarned.value < 10) return
   if (hiddenDiscovered.value) return
   hiddenDiscovered.value = true
   chiptune.playSFX('shrine')
@@ -403,6 +470,8 @@ function onExitGame() {
   chiptune.startTrack('lobby')
   loadLeaderboard(prevId)
   loadAwards()
+  loadPersonalBests()
+  refreshSavedSessions()
 }
 
 function onGlobalKeyDown(e) {
@@ -468,7 +537,19 @@ onMounted(() => {
   }, 15000)
 })
 
+watch(() => props.botId, () => {
+  if (!activeSession.value) loadCatalog()
+})
+
 onMounted(async () => {
+  if (isStaticMode) {
+    import('../adapters/arcadeWasm.js').then((mod) => {
+      storageError.value = mod.getArcadeStorageError() || ''
+      unsubscribeStorageErr = mod.onArcadeStorageError((msg) => {
+        storageError.value = msg || ''
+      })
+    }).catch(() => {})
+  }
   await Promise.all([loadCatalog(), loadV6Panels()])
   drawAvatarPreview()
   globalThis.window.addEventListener('keydown', onGlobalKeyDown)
@@ -480,6 +561,7 @@ onUnmounted(() => {
   chiptune.stopTrack()
   clearExpandConfirm()
   if (expansionToastTimer !== null) globalThis.clearTimeout(expansionToastTimer)
+  if (unsubscribeStorageErr) unsubscribeStorageErr()
 })
 </script>
 
@@ -498,6 +580,7 @@ onUnmounted(() => {
 
       <div class="bezel-controls">
         <button
+          v-if="!isStaticMode || slicesEarned >= 10"
           :title="hiddenDiscovered ? 'Secret MUD discovered!' : 'Blinking 1989 terminal LED...'"
           class="secret-led"
           data-testid="secret-mud-led"
@@ -575,6 +658,39 @@ onUnmounted(() => {
     >
       {{ expansionToast }}
     </p>
+    <div
+      v-if="isStaticMode"
+      class="public-arcade-bar"
+      data-testid="public-arcade-notice"
+    >
+      <span>
+        🌐 <strong>Browser Arcade</strong> · Progress saves in this browser. Puzzle wins award trophies &amp; score only (no public cake slices; nothing is sent to the registry).
+      </span>
+      <a
+        class="arcade-btn btn-secondary btn-sm local-arcade-link"
+        data-testid="open-local-arcade-link"
+        href="http://localhost:8787/app/"
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        Open your local arcade ↗
+      </a>
+    </div>
+    <p
+      v-if="storageError"
+      class="arcade-error"
+      data-testid="arcade-storage-error"
+      role="alert"
+    >
+      ⚠️ {{ storageError }}
+    </p>
+    <p
+      v-if="activeSession && activeSession.practice"
+      class="practice-banner"
+      data-testid="practice-run-banner"
+    >
+      🧪 <strong>PRACTICE RUN (Free · Unscored)</strong> — Try Sugar Crypt freely! Earn 5 cake slices to unlock ranked runs, daily challenges &amp; expansions.
+    </p>
     <p
       v-if="error"
       class="arcade-error"
@@ -589,7 +705,7 @@ onUnmounted(() => {
       :total-tiers="totalExpansionTiers"
       @exit="onExitGame"
       @open-lore="showLoreModal = true"
-      @restart="onInsertCartridge('dungeon-crawler')"
+      @restart="onInsertCartridge('dungeon-crawler', { practice: Boolean(activeSession?.practice) })"
       @unlock-hardcore="unlockHardcoreMode($event)"
       @watch-auto-delve="onLaunchAutoDelve({ daily: false })"
       @update:session="onSessionUpdate"
@@ -681,6 +797,26 @@ onUnmounted(() => {
                   {{ cart.slices_needed > 0 ? 'Need ' + cart.slices_needed + ' more slices' : 'Unlock Cartridge (' + cart.unlock_slices + ' slices)' }}
                 </button>
                 <button
+                  v-if="cart.id === 'dungeon-crawler' && !cart.unlocked"
+                  :disabled="busyId === 'dungeon-crawler-practice'"
+                  class="arcade-btn btn-gold btn-sm"
+                  data-testid="practice-dungeon-crawler"
+                  type="button"
+                  @click="onInsertCartridge('dungeon-crawler', { practice: true })"
+                >
+                  {{ busyId === 'dungeon-crawler-practice' ? 'Booting…' : '🧪 Practice Run (Free · Unscored)' }}
+                </button>
+                <button
+                  v-if="isStaticMode && cart.unlocked && savedSessions[cart.id]"
+                  :disabled="busyId === cart.id + '-resume'"
+                  :data-testid="'resume-' + cart.id"
+                  class="arcade-btn btn-gold btn-sm"
+                  type="button"
+                  @click="onResumeCartridge(cart.id)"
+                >
+                  {{ busyId === cart.id + '-resume' ? 'Resuming…' : '▶ Resume Saved Run' }}
+                </button>
+                <button
                   v-if="cart.id === 'dungeon-crawler' && cart.unlocked"
                   :disabled="autoDelveBusy"
                   class="arcade-btn btn-gold btn-sm"
@@ -699,6 +835,39 @@ onUnmounted(() => {
                 </button>
               </div>
             </article>
+          </div>
+        </div>
+
+        <div
+          class="arcade-card personal-bests-card"
+          data-testid="arcade-personal-bests"
+        >
+          <div class="card-head">
+            <p class="eyebrow">
+              Personal Bests · Browser Trophies
+            </p>
+            <span class="badge-gold">🏆 {{ awardsUnlocked }} / {{ awardsTotal }} Trophies</span>
+          </div>
+          <div class="bests-grid">
+            <div class="best-tile">
+              <span class="best-label">Sugar Crypt Best</span>
+              <strong>{{ dungeonBestScore }} pts</strong>
+            </div>
+            <div class="best-tile">
+              <span class="best-label">Deepest Floor</span>
+              <strong>F{{ awardsStats.max_dungeon_floor || maxFloorSeen || 1 }}</strong>
+            </div>
+            <div
+              v-if="!isStaticMode || mudVisible"
+              class="best-tile"
+            >
+              <span class="best-label">Crumb Zero Best</span>
+              <strong>{{ mudBestScore }} pts</strong>
+            </div>
+            <div class="best-tile">
+              <span class="best-label">Puzzles Solved</span>
+              <strong>{{ awardsStats.puzzles_solved || 0 }}</strong>
+            </div>
           </div>
         </div>
 
@@ -767,6 +936,7 @@ onUnmounted(() => {
         </div>
 
         <div
+          v-if="!isStaticMode || mudVisible"
           class="arcade-card"
           data-testid="mud-expansions-panel"
         >
@@ -866,6 +1036,7 @@ onUnmounted(() => {
               ▶ Daily Sugar Crypt ({{ dailyData?.dungeon_seed_code || 'CRYPT-DAILY' }})
             </button>
             <button
+              v-if="!isStaticMode || mudVisible"
               class="arcade-btn btn-cyan btn-sm"
               data-testid="launch-daily-mud"
               :disabled="busyId !== ''"
@@ -1130,10 +1301,10 @@ onUnmounted(() => {
 }
 .cabinet-bezel {
   background: var(--surface);
-  border: 3px solid var(--border);
-  border-radius: 16px;
+  border: 0.1875rem solid var(--border);
+  border-radius: 1rem;
   padding: 1rem 1.2rem;
-  box-shadow: 6px 6px 0 var(--shadow);
+  box-shadow: 0.375rem 0.375rem 0 var(--shadow);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -1149,8 +1320,8 @@ onUnmounted(() => {
 .secret-led {
   background: #07130a;
   color: #5cff7e;
-  border: 2px solid #1d5c2d;
-  border-radius: 6px;
+  border: 0.125rem solid #1d5c2d;
+  border-radius: 0.375rem;
   padding: 0.25rem 0.5rem;
   font-family: ui-monospace, monospace;
   font-weight: 800;
@@ -1168,8 +1339,8 @@ onUnmounted(() => {
 .secret-banner {
   background: #07130a;
   color: #5cff7e;
-  border: 2px solid #5cff7e;
-  border-radius: 10px;
+  border: 0.125rem solid #5cff7e;
+  border-radius: 0.625rem;
   padding: 0.65rem 0.9rem;
   font-family: ui-monospace, monospace;
   font-size: 0.85rem;
@@ -1177,8 +1348,8 @@ onUnmounted(() => {
 }
 .arcade-error {
   background: var(--bad-bg);
-  border: 2px solid var(--bad-border);
-  border-radius: 10px;
+  border: 0.125rem solid var(--bad-border);
+  border-radius: 0.625rem;
   padding: 0.65rem 0.9rem;
   font-weight: 700;
 }
@@ -1205,15 +1376,15 @@ onUnmounted(() => {
 }
 .cart-slot {
   background: var(--surface-alt);
-  border: 2.5px solid var(--border);
-  border-radius: 12px;
+  border: 0.15625rem solid var(--border);
+  border-radius: 0.75rem;
   padding: 0.9rem;
   display: grid;
   gap: 0.5rem;
 }
 .cart-slot.hidden {
   border-color: #1d5c2d;
-  box-shadow: 0 0 12px rgba(92, 255, 126, 0.2);
+  box-shadow: 0 0 0.75rem rgba(92, 255, 126, 0.2);
 }
 .cart-head {
   display: flex;
@@ -1231,8 +1402,8 @@ onUnmounted(() => {
   font-size: 0.72rem;
   font-weight: 800;
   padding: 0.2rem 0.55rem;
-  border-radius: 99px;
-  border: 2px solid var(--border);
+  border-radius: 6.1875rem;
+  border: 0.125rem solid var(--border);
   background: var(--surface);
 }
 .cart-pill.unlocked {
@@ -1244,10 +1415,10 @@ onUnmounted(() => {
   color: var(--muted);
 }
 .cart-progress {
-  height: 8px;
+  height: 0.5rem;
   background: var(--surface);
-  border: 1.5px solid var(--border);
-  border-radius: 99px;
+  border: 0.09375rem solid var(--border);
+  border-radius: 6.1875rem;
   overflow: hidden;
 }
 .cart-progress-fill {
@@ -1268,8 +1439,8 @@ onUnmounted(() => {
 }
 .expand-card {
   background: var(--surface-alt);
-  border: 2px solid var(--border);
-  border-radius: 12px;
+  border: 0.125rem solid var(--border);
+  border-radius: 0.75rem;
   padding: 0.75rem;
   display: grid;
   gap: 0.45rem;
@@ -1283,13 +1454,13 @@ onUnmounted(() => {
 }
 .tier-pips {
   display: flex;
-  gap: 4px;
+  gap: 0.25rem;
 }
 .tier-pip {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  border: 1.5px solid var(--border);
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.1875rem;
+  border: 0.09375rem solid var(--border);
   background: var(--surface);
 }
 .tier-pip.filled {
@@ -1314,8 +1485,8 @@ onUnmounted(() => {
 }
 .pilot-input {
   padding: 0.45rem 0.6rem;
-  border: 2px solid var(--border);
-  border-radius: 8px;
+  border: 0.125rem solid var(--border);
+  border-radius: 0.5rem;
   background: var(--surface-alt);
   color: var(--fg);
   font: inherit;
@@ -1326,11 +1497,11 @@ onUnmounted(() => {
   gap: 0.85rem;
 }
 .avatar-canvas {
-  width: 84px;
-  height: 84px;
+  width: 5.25rem;
+  height: 5.25rem;
   image-rendering: pixelated;
-  border: 2.5px solid var(--border);
-  border-radius: 10px;
+  border: 0.15625rem solid var(--border);
+  border-radius: 0.625rem;
   background: #18111c;
 }
 .preset-chips {
@@ -1339,10 +1510,10 @@ onUnmounted(() => {
   gap: 0.4rem;
 }
 .preset-btn {
-  border: 2px solid var(--border);
+  border: 0.125rem solid var(--border);
   background: var(--surface-alt);
   color: var(--fg);
-  border-radius: 8px;
+  border-radius: 0.5rem;
   padding: 0.3rem 0.55rem;
   font-size: 0.78rem;
   font-weight: 700;
@@ -1356,8 +1527,8 @@ onUnmounted(() => {
   margin: 0;
   background: #07130a;
   color: #5cff7e;
-  border: 2px solid #1d5c2d;
-  border-radius: 8px;
+  border: 0.125rem solid #1d5c2d;
+  border-radius: 0.5rem;
   padding: 0.5rem;
   font-size: 0.58rem;
   line-height: 1.05;
@@ -1382,10 +1553,10 @@ onUnmounted(() => {
 }
 
 .awards-progress-track {
-  height: 8px;
-  border-radius: 999px;
+  height: 0.5rem;
+  border-radius: 62.4375rem;
   background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(255, 210, 77, 0.25);
+  border: 0.0625rem solid rgba(255, 210, 77, 0.25);
   overflow: hidden;
   margin-bottom: 0.75rem;
 }
@@ -1396,20 +1567,20 @@ onUnmounted(() => {
 }
 .awards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(10.9375rem, 1fr));
   gap: 0.55rem;
 }
 .award-tile {
   background: #141926;
-  border: 2px solid #2b354b;
-  border-radius: 10px;
+  border: 0.125rem solid #2b354b;
+  border-radius: 0.625rem;
   padding: 0.6rem 0.7rem;
   transition: transform 0.15s ease, border-color 0.15s ease;
 }
 .award-tile.unlocked {
   border-color: #facc15;
   background: linear-gradient(155deg, #272112 0%, #141926 70%);
-  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.18);
+  box-shadow: 0 0.25rem 0.875rem rgba(250, 204, 21, 0.18);
 }
 .award-top {
   display: flex;
@@ -1425,13 +1596,13 @@ onUnmounted(() => {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   padding: 0.12rem 0.42rem;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   font-weight: 800;
 }
-.rarity-pill.bronze { background: rgba(217, 119, 6, 0.28); color: #fdba74; border: 1px solid rgba(251, 146, 60, 0.45); }
-.rarity-pill.silver { background: rgba(148, 163, 184, 0.25); color: #e2e8f0; border: 1px solid rgba(203, 213, 225, 0.45); }
-.rarity-pill.gold { background: rgba(250, 204, 21, 0.24); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.55); }
-.rarity-pill.mythic { background: rgba(192, 132, 252, 0.26); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.55); }
+.rarity-pill.bronze { background: rgba(217, 119, 6, 0.28); color: #fdba74; border: 0.0625rem solid rgba(251, 146, 60, 0.45); }
+.rarity-pill.silver { background: rgba(148, 163, 184, 0.25); color: #e2e8f0; border: 0.0625rem solid rgba(203, 213, 225, 0.45); }
+.rarity-pill.gold { background: rgba(250, 204, 21, 0.24); color: #fde047; border: 0.0625rem solid rgba(250, 204, 21, 0.55); }
+.rarity-pill.mythic { background: rgba(192, 132, 252, 0.26); color: #e9d5ff; border: 0.0625rem solid rgba(192, 132, 252, 0.55); }
 .award-tile h4 {
   margin: 0 0 0.22rem;
   font-size: 0.82rem;
@@ -1449,17 +1620,17 @@ onUnmounted(() => {
 }
 .award-done { color: #fde047; font-weight: 700; }
 .award-prog { color: #94a3b8; font-weight: 600; }
-.v6-daily-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.v6-seed-row { display: flex; gap: 8px; margin-top: 10px; }
+.v6-daily-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.625rem; }
+.v6-seed-row { display: flex; gap: 0.5rem; margin-top: 0.625rem; }
 .v6-seed-input { flex: 1; min-width: 0; font-family: monospace; text-transform: uppercase; }
-.v6-mini-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-.v6-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,0.04); font-size: 0.84rem; font-family: monospace; }
-.daily-reset { margin: 8px 0 0; }
+.v6-mini-list { display: flex; flex-direction: column; gap: 0.375rem; margin-top: 0.625rem; }
+.v6-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 0.625rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; background: rgba(255,255,255,0.04); font-size: 0.84rem; font-family: monospace; }
+.daily-reset { margin: 0.5rem 0 0; }
 .daily-reset-badge {
   display: inline-block;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 0.1875rem 0.5rem;
+  border: 0.0625rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--fg);
   font-family: var(--font-display);
@@ -1467,20 +1638,20 @@ onUnmounted(() => {
   font-weight: 700;
   white-space: nowrap;
 }
-.badge-cyan { padding: 3px 8px; border-radius: 999px; background: rgba(56,189,248,0.16); color: #0c4a6e; font-size: 0.78rem; font-weight: 700; }
+.badge-cyan { padding: 0.1875rem 0.5rem; border-radius: 62.4375rem; background: rgba(56,189,248,0.16); color: #0c4a6e; font-size: 0.78rem; font-weight: 700; }
 @media (prefers-color-scheme: dark) {
   .badge-cyan { color: #7dd3fc; }
 }
-.btn-crimson { background: linear-gradient(135deg, #9f1239, #e11d48); color: #fff1f2; border-color: #fb7185; box-shadow: 0 0 14px rgba(244, 63, 94, 0.45); }
-.crypt-difficulty { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 2px solid #3b3352; border-radius: 6px; background: #15111f; }
-.crypt-difficulty-label { font-family: monospace; font-size: 10px; letter-spacing: 0.08em; color: #94a3b8; margin-right: 4px; }
-.crypt-diff-btn { font-family: monospace; font-size: 11px; font-weight: 700; color: #cbd5e1; background: #221c31; border: 1px solid #3b3352; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
-.crypt-diff-btn small { opacity: 0.75; margin-left: 2px; }
+.btn-crimson { background: linear-gradient(135deg, #9f1239, #e11d48); color: #fff1f2; border-color: #fb7185; box-shadow: 0 0 0.875rem rgba(244, 63, 94, 0.45); }
+.crypt-difficulty { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1875rem 0.375rem; border: 0.125rem solid #3b3352; border-radius: 0.375rem; background: #15111f; }
+.crypt-difficulty-label { font-family: monospace; font-size: 0.625rem; letter-spacing: 0.08em; color: #94a3b8; margin-right: 0.25rem; }
+.crypt-diff-btn { font-family: monospace; font-size: 0.6875rem; font-weight: 700; color: #cbd5e1; background: #221c31; border: 0.0625rem solid #3b3352; border-radius: 0.25rem; padding: 0.25rem 0.5rem; cursor: pointer; }
+.crypt-diff-btn small { opacity: 0.75; margin-left: 0.125rem; }
 .crypt-diff-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .crypt-diff-btn.active.diff-casual { background: #14532d; border-color: #4ade80; color: #dcfce7; }
 .crypt-diff-btn.active.diff-standard { background: #1e3a5f; border-color: #60a5fa; color: #dbeafe; }
 .crypt-diff-btn.active.diff-nightmare { background: #581c3f; border-color: #f472b6; color: #fce7f3; }
-.crypt-diff-burnt { font-family: monospace; font-size: 11px; font-weight: 700; color: #fecaca; }
+.crypt-diff-burnt { font-family: monospace; font-size: 0.6875rem; font-weight: 700; color: #fecaca; }
 @media (max-width: 40rem) {
   .crypt-difficulty {
     display: grid;
@@ -1489,10 +1660,69 @@ onUnmounted(() => {
   }
   .crypt-difficulty-label { grid-column: 1 / -1; }
   .crypt-diff-btn {
-    padding: 4px 2px;
+    padding: 0.25rem 0.125rem;
     overflow-wrap: normal;
     word-break: normal;
     hyphens: none;
   }
+}
+
+.public-arcade-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.625rem;
+  border: 0.0625rem solid rgba(114, 241, 184, 0.35);
+  background: rgba(20, 32, 42, 0.78);
+  color: #e6f7f0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.local-arcade-link {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.practice-banner {
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.5rem;
+  border: 0.0625rem solid rgba(255, 209, 102, 0.45);
+  background: rgba(66, 48, 16, 0.55);
+  color: #ffe8a3;
+  font-size: 0.85rem;
+}
+
+.bests-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.best-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.5rem;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.12);
+  background: rgba(16, 12, 24, 0.55);
+}
+
+.best-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #b7a8c9;
+}
+
+.best-tile strong {
+  font-size: 1.05rem;
+  color: #ffd166;
 }
 </style>

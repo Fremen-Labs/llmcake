@@ -1,6 +1,6 @@
 #!/bin/sh
-# Compile the Go praise matcher + anti-gaming engine to WebAssembly and place
-# both llmcake.wasm and Go's matching wasm_exec.js under web/public/wasm/.
+# Compile the Go praise matcher + anti-gaming engine AND the lazily-loaded
+# Cartridge Arcade engine to WebAssembly under web/public/wasm/.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -26,4 +26,5 @@ cp "$wasm_exec" "$out_dir/wasm_exec.js"
 chmod 0644 "$out_dir/wasm_exec.js"
 
 GOOS=js GOARCH=wasm CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$out_dir/llmcake.wasm" ./cmd/llmcake-wasm
-ls -lh "$out_dir/llmcake.wasm" "$out_dir/wasm_exec.js"
+GOOS=js GOARCH=wasm CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$out_dir/arcade.wasm" ./cmd/llmcake-arcade-wasm
+ls -lh "$out_dir/llmcake.wasm" "$out_dir/arcade.wasm" "$out_dir/wasm_exec.js"

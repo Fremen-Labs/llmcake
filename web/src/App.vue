@@ -19,6 +19,11 @@ import CakeLinkOnboarding from './components/CakeLinkOnboarding.vue'
 import SyncHubCard from './components/SyncHubCard.vue'
 import SyncHandoffView from './components/SyncHandoffView.vue'
 import BotProfileCard from './components/BotProfileCard.vue'
+import RegistryLeaderboardView from './components/RegistryLeaderboardView.vue'
+import RegistryGalleryView from './components/RegistryGalleryView.vue'
+import RegistryBotProfileView from './components/RegistryBotProfileView.vue'
+import RegistryPublishControl from './components/RegistryPublishControl.vue'
+import { autoPublishClaimIfEnabled } from './adapters/registry.js'
 import { isStaticMode } from './adapters/mode.js'
 import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
 import { parseHashRoute } from './adapters/cakeLinks.js'
@@ -235,9 +240,37 @@ function openBench(botId = '') {
   loadSocialMirror()
 }
 
+async function openSyncImport() {
+  openBench()
+  await nextTick()
+  const hub = globalThis.document.querySelector('[data-testid="sync-hub-card"]')
+  if (hub) {
+    hub.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const input = hub.querySelector('[data-testid="sync-import-input"]')
+    if (input) input.focus({ preventScroll: true })
+  }
+}
+
 function openSetup() {
   if (globalThis.location) globalThis.location.hash = '#/setup'
   hashRoute.value = { route: 'setup', paramD: '' }
+}
+
+function openLeaderboard() {
+  if (globalThis.location) globalThis.location.hash = '#/leaderboard'
+  hashRoute.value = { route: 'leaderboard', paramD: '' }
+}
+
+function openGallery() {
+  if (globalThis.location) globalThis.location.hash = '#/bots'
+  hashRoute.value = { route: 'bots', paramD: '' }
+}
+
+function openBotProfile(botId) {
+  const id = String(botId || '').trim()
+  if (!id) return openGallery()
+  if (globalThis.location) globalThis.location.hash = '#/bot/' + encodeURIComponent(id)
+  hashRoute.value = { route: 'bot', paramD: id }
 }
 
 function onLinkClaimed(claim) {
@@ -479,6 +512,13 @@ async function onGive(feedback) {
     lastLocalAwardAt = Date.now()
     celebrateToken.value += 1
     feedbackPending.value = false
+    autoPublishClaimIfEnabled(outcome.claim, {
+      avatarConfig: {
+        style: 'voxel-art',
+        character: avatarCharacter.value || 'bacondude',
+        stage: avatarStage.value || 'none',
+      },
+    }).catch(() => {})
     await Promise.all([loadClaims(), loadEconomy(), loadSocialMirror()])
     return
   }
@@ -985,12 +1025,34 @@ onUnmounted(() => {
     v-if="hashRoute.route === 'claim'"
     :param-d="hashRoute.paramD"
     @claimed="onLinkClaimed"
+    @import-sync="openSyncImport"
     @open-bench="openBench"
+    @open-bot="openBotProfile"
     @open-setup="openSetup"
   />
   <CakeLinkOnboarding
     v-else-if="hashRoute.route === 'setup'"
     @open-bench="openBench"
+  />
+  <RegistryLeaderboardView
+    v-else-if="hashRoute.route === 'leaderboard'"
+    @open-bench="openBench"
+    @open-bot="openBotProfile"
+    @open-gallery="openGallery"
+  />
+  <RegistryGalleryView
+    v-else-if="hashRoute.route === 'bots'"
+    :local-claims="claims"
+    @open-bench="openBench"
+    @open-bot="openBotProfile"
+    @open-leaderboard="openLeaderboard"
+  />
+  <RegistryBotProfileView
+    v-else-if="hashRoute.route === 'bot'"
+    :bot-id="hashRoute.paramD"
+    @open-bench="openBench"
+    @open-gallery="openGallery"
+    @open-leaderboard="openLeaderboard"
   />
   <main
     v-else-if="hashRoute.route === 'sync'"
@@ -1030,7 +1092,10 @@ onUnmounted(() => {
     :bot-id="activeBotId"
     @select-bot="selectActiveBot"
   />
-  <main v-else>
+  <main
+    v-else
+    class="bench-main"
+  >
     <div
       v-if="liveToast"
       aria-live="polite"
@@ -1054,6 +1119,22 @@ onUnmounted(() => {
         >
           🍰 Cake Links Setup
         </button>
+        <button
+          class="top-nav-btn"
+          data-testid="leaderboard-nav-link"
+          type="button"
+          @click="openLeaderboard"
+        >
+          🏆 Leaderboard
+        </button>
+        <button
+          class="top-nav-btn"
+          data-testid="bots-gallery-nav-link"
+          type="button"
+          @click="openGallery"
+        >
+          🤖 Bots
+        </button>
         <a
           v-if="!isStaticMode"
           class="top-nav"
@@ -1068,7 +1149,6 @@ onUnmounted(() => {
         >Live avatar</a>
         <div class="status-pills">
           <button
-            v-if="!isStaticMode"
             class="arcade-btn btn-sm"
             data-testid="open-arcade-btn"
             type="button"
@@ -1158,17 +1238,17 @@ onUnmounted(() => {
       </p>
     </section>
 
+    <div class="hero-copy">
+      <h1>llmcake</h1>
+      <p class="lede">
+        Bots get cake based on positive feedback and verified work.
+      </p>
+    </div>
     <section
       ref="heroStage"
       aria-label="Avatar preview"
       class="hero-stage"
     >
-      <div class="hero-copy">
-        <h1>llmcake</h1>
-        <p class="lede">
-          Bots get cake based on positive feedback and verified work.
-        </p>
-      </div>
       <div class="hero-preview">
         <div class="hero-preview-head">
           <div>
@@ -1444,6 +1524,8 @@ onUnmounted(() => {
 
     <CartridgeArcade
       v-if="showArcade"
+      :bot-id="activeBotId"
+      :bot-name="activeBotName"
       @balance-changed="loadBalance"
       @close="showArcade = false"
     />
@@ -1623,14 +1705,25 @@ onUnmounted(() => {
         {{ shopNotice }}
       </p>
 
-      <BotProfileCard
-        :avatar-url="activeBotRow ? botAvatarSrc(activeBotRow) : ''"
-        :balance="balanceInfo"
-        :bot-id="activeBotId"
-        :bot-name="activeBotName"
-        :claims="claims"
-        @open-setup="openSetup"
-      />
+      <div class="bench-side">
+        <BotProfileCard
+          :avatar-url="activeBotRow ? botAvatarSrc(activeBotRow) : ''"
+          :balance="balanceInfo"
+          :bot-id="activeBotId"
+          :bot-name="activeBotName"
+          :claims="claims"
+          @open-setup="openSetup"
+        />
+
+        <RegistryPublishControl
+          :avatar-config="{ style: 'voxel-art', character: avatarCharacter || 'bacondude', stage: avatarStage || 'none' }"
+          :bot-id="activeBotId"
+          :bot-name="activeBotName"
+          :claims="claims"
+          @import-sync="openSyncImport"
+          @open-profile="openBotProfile"
+        />
+      </div>
 
       <WardrobeShop
         :bot-name="activeBotName"

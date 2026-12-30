@@ -107,6 +107,20 @@ export function parseHashRoute(hashStr = '') {
   if (pathPart === 'sync') {
     return { route: 'sync', paramD: params.get('d') || '' }
   }
+  if (pathPart === 'leaderboard') {
+    return { route: 'leaderboard', paramD: '' }
+  }
+  if (pathPart === 'bots' || pathPart === 'gallery') {
+    return { route: 'bots', paramD: '' }
+  }
+  if (pathPart.startsWith('bot/')) {
+    const rawBot = raw.slice(0, qIndex >= 0 ? qIndex : raw.length).replace(/^\/+|\/+$/g, '').slice(4)
+    try {
+      return { route: 'bot', paramD: decodeURIComponent(rawBot) }
+    } catch {
+      return { route: 'bot', paramD: rawBot }
+    }
+  }
   return { route: 'bench', paramD: '' }
 }
 

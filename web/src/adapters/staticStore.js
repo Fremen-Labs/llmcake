@@ -1,6 +1,7 @@
 // Browser-local llmcake ledger powered by Go WebAssembly + localStorage.
 import { decodeCakeLinkPayload, hashLinkPayload } from './cakeLinks.js'
 import { evaluatePraise, getWasmCatalog } from './wasm.js'
+import { getOwnerKeysMap, importOwnerKeysMap, syncPublishedLocalSlices } from './registry.js'
 
 const STORAGE_KEY = 'llmcake.publicLedger.v1'
 const SLICES_PER_CAKE = 7
@@ -272,7 +273,7 @@ export async function staticGetBalance(botId = '') {
   const ledger = loadLedger()
   const scoped = botId ? claimsForBot(ledger.claims, botId) : claimsForBot(ledger.claims, 'default')
   const slices = scoped.length
-  const spent = staticBotSpent(botId || 'default')
+  const spent = staticBotSpent(botId || 'default') + staticBotArcadeSpent(botId || 'default')
   const balance = Math.max(0, slices - spent)
   const { rank, title, nextMin } = computeRank(slices)
   const { streak, best } = computeStreaks(scoped)
@@ -439,7 +440,9 @@ export async function staticPostBotShoutout(payload) {
 
 export function exportLedgerCode() {
   const ledger = loadLedger()
-  const json = JSON.stringify(ledger)
+  const ownerKeys = getOwnerKeysMap()
+  const payload = Object.keys(ownerKeys).length ? { ...ledger, owner_keys: ownerKeys } : ledger
+  const json = JSON.stringify(payload)
   const bytes = new globalThis.TextEncoder().encode(json)
   let bin = ''
   for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i])
@@ -466,6 +469,9 @@ export function importLedgerCode(code, { replace = false } = {}) {
   if (!imported || typeof imported !== 'object' || !Array.isArray(imported.claims)) {
     return { ok: false, error: 'Ledger code does not contain a valid claims list.' }
   }
+  if (imported.owner_keys && typeof imported.owner_keys === 'object') {
+    importOwnerKeysMap(imported.owner_keys)
+  }
 
   if (replace) {
     const next = {
@@ -479,6 +485,7 @@ export function importLedgerCode(code, { replace = false } = {}) {
       shoutouts: Array.isArray(imported.shoutouts) ? imported.shoutouts : [],
     }
     saveLedger(next)
+    syncPublishedLocalSlices([...next.claims.map((c) => c && c.bot_id), ...Object.keys(imported.owner_keys || {})].filter(Boolean)).catch(() => {})
     return { ok: true, count: next.claims.length }
   }
 
@@ -499,6 +506,7 @@ export function importLedgerCode(code, { replace = false } = {}) {
   current.seen_links = { ...(imported.seen_links || {}), ...(current.seen_links || {}) }
   current.notes = { ...(imported.notes || {}), ...(current.notes || {}) }
   saveLedger(current)
+  syncPublishedLocalSlices([...imported.claims.map((c) => c && c.bot_id), ...Object.keys(imported.owner_keys || {})].filter(Boolean)).catch(() => {})
   return { ok: true, count: current.claims.length, added }
 }
 
@@ -559,6 +567,7 @@ export function applyMergedPublicReceipts(mergedReceipts = []) {
 // ---------- Static Wardrobe Store & Interactive Avatars (origin-local spending) ----------
 
 const WARDROBE_KEY = 'llmcake.publicWardrobe.v1'
+const ARCADE_KEY = 'llmcake.publicArcade.v1'
 let wardrobeCatalogPromise = null
 
 function assetBase() {
@@ -618,6 +627,32 @@ function getBotWardrobe(doc, botId, characters = []) {
     }
   }
   return doc.bots[id]
+}
+
+export function staticBotArcadeSpent(botId) {
+  try {
+    const raw = globalThis.localStorage.getItem(ARCADE_KEY)
+    if (!raw) return 0
+    const parsed = JSON.parse(raw)
+    const id = normalizeBotId(botId)
+    const val = parsed && parsed.spentByBot ? Number(parsed.spentByBot[id]) : 0
+    return Number.isFinite(val) && val > 0 ? val : 0
+  } catch {
+    return 0
+  }
+}
+
+export async function staticGetBotEconomy(botId = 'default') {
+  const ledger = loadLedger()
+  const id = normalizeBotId(botId)
+  const scoped = claimsForBot(ledger.claims, id)
+  const bal = await staticGetBalance(id)
+  return {
+    bot_id: id,
+    claims: scoped,
+    slices_earned: bal.slices,
+    wallet_balance: bal.balance,
+  }
 }
 
 export function staticBotSpent(botId) {
