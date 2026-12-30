@@ -190,17 +190,16 @@ export function StageViewport({
           >
             −
           </button>
-          {onFullscreenToggle ? (
+          {onFullscreenToggle && !fullscreen ? (
             <button
-              aria-label={fullscreen ? "Exit full screen" : "Full screen"}
-              aria-pressed={fullscreen}
+              aria-label="Full screen"
               className="stage-zoom-btn stage-fullscreen-btn"
               data-testid="stage-fullscreen"
-              title={fullscreen ? "Exit full screen" : "Full screen"}
+              title="Full screen"
               type="button"
               onClick={onFullscreenToggle}
             >
-              <span aria-hidden="true">{fullscreen ? "✕" : "⛶"}</span>
+              <span aria-hidden="true">⛶</span>
             </button>
           ) : null}
         </div>

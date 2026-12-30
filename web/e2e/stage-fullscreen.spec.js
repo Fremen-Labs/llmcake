@@ -1,4 +1,4 @@
-/* global document, window */
+/* global document, window, getComputedStyle */
 import { test, expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -39,9 +39,28 @@ async function openStage(page) {
   await page.goto(ctx.origin + '/')
   const toggle = page.getByTestId('stage-fullscreen')
   await toggle.scrollIntoViewIfNeeded()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect(toggle).toHaveAccessibleName('Full screen')
+  await controlsAreSmall(page)
   return toggle
+}
+
+// The stage controls are drawn at about 28-30px so they don't cover the avatar,
+// with a slightly larger hit area that doesn't overlap the next button's.
+async function controlsAreSmall(page) {
+  const boxes = await page.locator('.stage-zoom .stage-zoom-btn').evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect()
+    const pad = -parseFloat(getComputedStyle(el, '::before').top) || 0
+    return { left: r.left, right: r.right, w: r.width, h: r.height, hitLeft: r.left - pad, hitRight: r.right + pad, hit: r.width + 2 * pad }
+  }))
+  expect(boxes.length).toBeGreaterThanOrEqual(2)
+  for (const b of boxes) {
+    expect(b.w).toBeGreaterThanOrEqual(26)
+    expect(b.w).toBeLessThanOrEqual(31)
+    expect(b.h).toBeGreaterThanOrEqual(26)
+    expect(b.h).toBeLessThanOrEqual(31)
+    expect(b.hit).toBeGreaterThan(b.w)
+  }
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].hitLeft).toBeGreaterThanOrEqual(boxes[i - 1].hitRight - 0.5)
 }
 
 test('phone: full screen fills the viewport in portrait and landscape, keeps zoom and pan, locks scroll', async ({ browser }) => {
@@ -57,7 +76,9 @@ test('phone: full screen fills the viewport in portrait and landscape, keeps zoo
   const exit = page.getByTestId('stage-fullscreen-exit')
   await expect(exit).toBeVisible()
   await expect(exit).toBeFocused()
-  await expect(page.getByTestId('stage-fullscreen')).toHaveAttribute('aria-pressed', 'true')
+  // Only the top "Exit full screen" button (and Escape) close it; the toggle hides.
+  await expect(page.getByTestId('stage-fullscreen')).toHaveCount(0)
+  await controlsAreSmall(page)
 
   const fits = async (w, h) => {
     const box = await stage(page).boundingBox()
@@ -120,6 +141,5 @@ test('desktop: Escape exits full screen and returns focus to the toggle', async 
   await page.keyboard.press('Escape')
   await expect(stage(page)).not.toHaveClass(/stage-fullscreen/)
   await expect(page.getByTestId('stage-fullscreen')).toBeFocused()
-  await expect(page.getByTestId('stage-fullscreen')).toHaveAttribute('aria-pressed', 'false')
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore)
 })

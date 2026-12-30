@@ -4,8 +4,8 @@ title: Full screen live avatar stage on the landing page
 customerImpact: The Live avatar stage on the landing page can go full screen from a button next to the zoom controls, including on iPhone, with zoom and pan still working.
 author: howezies1988
 description: |
-  StageViewport.tsx gains an optional full screen toggle beside + / −
-  (aria-pressed, "Full screen" / "Exit full screen"). AgentPreview.tsx keeps
+  StageViewport.tsx gains an optional "Full screen" toggle beside + / −,
+  hidden while full screen (the top bar's Exit button and Escape close it). AgentPreview.tsx keeps
   the same stage element and switches it to a CSS viewport-filling layout
   (no Fullscreen API, which iPhone Safari lacks for elements): an opaque
   backdrop with the avatar name and an "Exit full screen" button, the stage
