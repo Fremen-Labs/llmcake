@@ -1697,18 +1697,19 @@ img, canvas { image-rendering: pixelated; }
   }
 }
 
-/* Readable landing text: at least 15px on phones and 20px on 4K screens. */
+/* Allow landing chips to wrap when phone text is enlarged. */
 @media (max-width: 480px) {
-  body :where(:not(svg, svg *, canvas)) {
-    font-size: max(15px, 1em) !important;
-  }
   .voxel-chip {
     max-width: 100%;
     white-space: normal;
   }
 }
+
+/* Minimum readable text, applied to font sizes at build time by shared/textFloor.mjs. */
+:root { --text-floor: 0px; }
+@media (max-width: 480px) {
+  :root { --text-floor: 15px; }
+}
 @media (min-width: 3200px) {
-  body :where(:not(svg, svg *, canvas)) {
-    font-size: max(20px, 1em) !important;
-  }
+  :root { --text-floor: 20px; }
 }

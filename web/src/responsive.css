@@ -427,18 +427,6 @@ main > .avatar-library {
   }
 }
 
-/* ---------- Text floors: 15px on phones, 20px on 4K ---------- */
-@media (max-width: 480px) {
-  body :where(:not(svg, svg *, canvas)) {
-    font-size: max(15px, 1em) !important;
-  }
-}
-@media (min-width: 3200px) {
-  body :where(:not(svg, svg *, canvas)) {
-    font-size: max(20px, 1em) !important;
-  }
-}
-
 /* ---------- Phones: chips, pills and Crumb Zero stay inside the screen ---------- */
 @media (max-width: 760px) {
   body .hero-preview-hud,
@@ -499,4 +487,13 @@ main > .avatar-library {
   .mud-terminal:not(.is-fullscreen) .attr-list li {
     overflow-wrap: anywhere;
   }
+}
+
+/* Minimum readable text, applied to font sizes at build time by shared/textFloor.mjs. */
+:root { --text-floor: 0px; }
+@media (max-width: 480px) {
+  :root { --text-floor: 15px; }
+}
+@media (min-width: 3200px) {
+  :root { --text-floor: 20px; }
 }
