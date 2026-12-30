@@ -1651,6 +1651,21 @@ watch(() => props.session, (sess) => {
   else scheduleInlineFit()
 }, { deep: true })
 watch(isFullscreen, () => nextTick(() => scheduleInlineFit()))
+// On phones, bring a newly opened run's canvas into view.
+let phoneRunScrollTimer = null
+function revealPhoneRun() {
+  globalThis.clearTimeout(phoneRunScrollTimer)
+  if (!globalThis.matchMedia?.('(max-width: 760px)').matches) return
+  phoneRunScrollTimer = globalThis.setTimeout(() => {
+    const canvas = canvasRef.value
+    if (!canvas || isFullscreen.value) return
+    canvas.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    scheduleInlineFit()
+  }, 150)
+}
+onMounted(revealPhoneRun)
+watch(() => props.session?.id, revealPhoneRun, { flush: 'post' })
+onUnmounted(() => globalThis.clearTimeout(phoneRunScrollTimer))
 watch(showControls, () => scheduleFit())
 watch(nearMerchant, (near) => { if (!near) shopOpen.value = false })
 
