@@ -5,6 +5,7 @@ import { shareSliceCard } from '../utils/shareCard.js'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { claimFromCakeLink, loadLedger, staticGetAvatarOptions, staticGetBalance } from '../adapters/staticStore.js'
 import { autoPublishClaimIfEnabled, REGISTRY_CHANGED_EVENT } from '../adapters/registry.js'
+import BrandLogo from './BrandLogo.vue'
 import RegistryPublishControl from './RegistryPublishControl.vue'
 import { sentenceForReason } from '../domain/reasons.js'
 import { autoNamedBot, familyLabel } from '../adapters/botIdentity.js'
@@ -165,6 +166,7 @@ watch(() => props.paramD, runClaim)
   >
     <div class="cake-link-shell">
       <div class="cake-link-nav">
+        <BrandLogo />
         <button
           class="top-nav-btn"
           type="button"
@@ -188,7 +190,7 @@ watch(() => props.paramD, runClaim)
         data-testid="cake-link-loading"
       >
         <p class="eyebrow">
-          WebAssembly Praise Matcher
+          Checking your compliment
         </p>
         <h1>Warming the oven…</h1>
         <p class="card-sub">
