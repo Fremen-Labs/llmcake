@@ -1424,11 +1424,9 @@ const portionBreakdown = computed(() => {
   opacity: 0.22;
 }
 
-@media (prefers-color-scheme: dark) {
-  .dex-mystery-art img {
-    filter: brightness(0) invert(1);
-    opacity: 0.28;
-  }
+.dex-mystery-art img {
+  filter: brightness(0) invert(1);
+  opacity: 0.28;
 }
 
 .dex-qmark {
@@ -1752,11 +1750,9 @@ const portionBreakdown = computed(() => {
   opacity: 0.22;
 }
 
-@media (prefers-color-scheme: dark) {
-  .dex-dialog .dialog-art.is-mystery img {
-    filter: brightness(0) invert(1);
-    opacity: 0.28;
-  }
+.dex-dialog .dialog-art.is-mystery img {
+  filter: brightness(0) invert(1);
+  opacity: 0.28;
 }
 
 .dex-dialog .dialog-qmark {

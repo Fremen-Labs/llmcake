@@ -1,65 +1,38 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   --space-1: 0.5rem;
   --space-2: 1rem;
   --space-3: 1.5rem;
   --space-4: 2.25rem;
   --space-5: 3rem;
-  --bg: #fff7ea;
-  --grid: #f3e6d3;
-  --fg: #2a1b2e;
-  --muted: #5f4b64;
-  --surface: #ffffff;
-  --surface-alt: #fffaf2;
-  --border: #2a1b2e;
-  --shadow: #2a1b2e;
-  --primary: #ff4d8d;
-  --primary-fg: #2a1b2e;
-  --pink-text: #b5175a;
-  --accent-gold: #ffc82c;
-  --accent-cyan: #2ec4ff;
-  --focus: #2ec4ff;
-  --link: #0b4f9c;
-  --bad-border: #b3263e;
-  --bad-bg: #fdecef;
-  --good-border: #1d7a4c;
-  --good-bg: #e7f8ef;
-  --pending-border: #9a6d16;
-  --swatch-top: #f3e6d3;
-  --swatch-bottom: #6b4a2e;
+  --bg: #1d1520;
+  --grid: #2c2030;
+  --fg: #fff5e8;
+  --muted: #cbbad0;
+  --surface: #281d2c;
+  --surface-alt: #332538;
+  --border: #6c5574;
+  --shadow: #120c14;
+  --primary: #ff5d98;
+  --primary-fg: #1d1520;
+  --pink-text: #ff5d98;
+  --accent-gold: #ffd24d;
+  --accent-cyan: #57d2ff;
+  --focus: #57d2ff;
+  --link: #8bdcff;
+  --bad-border: #f09aa8;
+  --bad-bg: #3b1e25;
+  --good-border: #7fd4a8;
+  --good-bg: #193126;
+  --pending-border: #e6c675;
+  --swatch-top: #6d5874;
+  --swatch-bottom: #332538;
   --font-display: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Trebuchet MS", system-ui, sans-serif;
   --font-sans: "SF Pro Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-family: var(--font-sans);
   background: var(--bg);
   color: var(--fg);
   line-height: 1.5;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1d1520;
-    --grid: #2c2030;
-    --fg: #fff5e8;
-    --muted: #cbbad0;
-    --surface: #281d2c;
-    --surface-alt: #332538;
-    --border: #6c5574;
-    --shadow: #120c14;
-    --primary: #ff5d98;
-    --primary-fg: #1d1520;
-    --pink-text: #ff5d98;
-    --accent-gold: #ffd24d;
-    --accent-cyan: #57d2ff;
-    --focus: #57d2ff;
-    --link: #8bdcff;
-    --bad-border: #f09aa8;
-    --bad-bg: #3b1e25;
-    --good-border: #7fd4a8;
-    --good-bg: #193126;
-    --pending-border: #e6c675;
-    --swatch-top: #6d5874;
-    --swatch-bottom: #332538;
-  }
 }
 
 *,
@@ -1287,11 +1260,9 @@ html.avatar-fullscreen-open body {
 
 .rarity-common { background: #f3e6d3; color: #2a1b2e; }
 
-@media (prefers-color-scheme: dark) {
-  .rarity-common {
-    background: var(--surface-alt);
-    color: var(--fg);
-  }
+.rarity-common {
+  background: var(--surface-alt);
+  color: var(--fg);
 }
 .rarity-uncommon { background: var(--accent-cyan); color: #2a1b2e; }
 .rarity-epic { background: var(--primary); color: var(--primary-fg); }
@@ -1312,11 +1283,9 @@ html.avatar-fullscreen-open body {
   color: #1d7a4c;
 }
 
-@media (prefers-color-scheme: dark) {
-  .rank-chip.unlocked {
-    background: var(--good-bg);
-    color: var(--good-border);
-  }
+.rank-chip.unlocked {
+  background: var(--good-bg);
+  color: var(--good-border);
 }
 
 .shop-card-title {
@@ -1619,18 +1588,16 @@ html.avatar-fullscreen-open body {
   background: #FFC82C;
 }
 
-@media (prefers-color-scheme: dark) {
-  .gate-pill {
-    background: var(--surface);
-    color: var(--fg);
-    border-color: var(--border);
-  }
+.gate-pill {
+  background: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+}
 
-  .gate-pill.active {
-    background: var(--accent-cyan);
-    color: #1d1520;
-    box-shadow: 0.125rem 0.125rem 0 var(--shadow);
-  }
+.gate-pill.active {
+  background: var(--accent-cyan);
+  color: #1d1520;
+  box-shadow: 0.125rem 0.125rem 0 var(--shadow);
 }
 
 .bowl-actions {
@@ -1684,39 +1651,37 @@ html.avatar-fullscreen-open body {
   box-shadow: 0.25rem 0.25rem 0 #FFC82C, 0.4375rem 0.4375rem 0 #2A1B2E;
 }
 
-@media (prefers-color-scheme: dark) {
-  .treat-card {
-    background: var(--surface);
-    color: var(--fg);
-    border-color: var(--border);
-    box-shadow: 0.25rem 0.25rem 0 var(--shadow);
-  }
+.treat-card {
+  background: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+  box-shadow: 0.25rem 0.25rem 0 var(--shadow);
+}
 
-  .treat-card .treat-name {
-    color: var(--fg);
-  }
+.treat-card .treat-name {
+  color: var(--fg);
+}
 
-  .treat-card .shop-card-blurb {
-    color: var(--muted);
-  }
+.treat-card .shop-card-blurb {
+  color: var(--muted);
+}
 
-  .treat-card .rank-chip {
-    background: var(--surface-alt);
-    color: var(--fg);
-    border-color: var(--border);
-  }
+.treat-card .rank-chip {
+  background: var(--surface-alt);
+  color: var(--fg);
+  border-color: var(--border);
+}
 
-  .treat-card.active {
-    background: var(--surface-alt);
-    box-shadow: 0.25rem 0.25rem 0 var(--accent-gold), 0.4375rem 0.4375rem 0 var(--shadow);
-  }
+.treat-card.active {
+  background: var(--surface-alt);
+  box-shadow: 0.25rem 0.25rem 0 var(--accent-gold), 0.4375rem 0.4375rem 0 var(--shadow);
+}
 
-  .treat-card .arcade-btn.btn-muted:disabled {
-    opacity: 1;
-    background: var(--surface-alt);
-    color: var(--muted);
-    border-color: var(--border);
-  }
+.treat-card .arcade-btn.btn-muted:disabled {
+  opacity: 1;
+  background: var(--surface-alt);
+  color: var(--muted);
+  border-color: var(--border);
 }
 
 .treat-name {
@@ -3952,18 +3917,16 @@ main.live-avatar-stage {
   background: #ffc82c;
 }
 
-@media (prefers-color-scheme: dark) {
-  .preset-bot-chip {
-    background: var(--surface);
-    color: var(--fg);
-    border-color: var(--border);
-  }
+.preset-bot-chip {
+  background: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+}
 
-  .preset-bot-chip.active {
-    background: var(--accent-gold);
-    color: #1d1520;
-    border-color: var(--border);
-  }
+.preset-bot-chip.active {
+  background: var(--accent-gold);
+  color: #1d1520;
+  border-color: var(--border);
 }
 
 .bookmarklet-drag-row {
@@ -4466,28 +4429,26 @@ button.set-chip {
   background: #fff;
 }
 
-@media (prefers-color-scheme: dark) {
-  .sets-strip-toggle,
-  .set-chip,
-  .set-chip-list,
-  .set-badge-pill,
-  .set-vibe-pill,
-  .set-card,
-  .sets-pin-btn {
-    background: var(--surface);
-    color: var(--fg);
-    border-color: var(--border);
-    box-shadow: 0.125rem 0.125rem 0 var(--shadow);
-  }
+.sets-strip-toggle,
+.set-chip,
+.set-chip-list,
+.set-badge-pill,
+.set-vibe-pill,
+.set-card,
+.sets-pin-btn {
+  background: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+  box-shadow: 0.125rem 0.125rem 0 var(--shadow);
+}
 
-  .set-silhouette {
-    border-color: var(--border);
-    background: var(--surface-alt);
-  }
+.set-silhouette {
+  border-color: var(--border);
+  background: var(--surface-alt);
+}
 
-  .set-silhouette.owned {
-    background: var(--surface);
-  }
+.set-silhouette.owned {
+  background: var(--surface);
 }
 
 .set-card h3 {

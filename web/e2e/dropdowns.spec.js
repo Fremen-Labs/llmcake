@@ -116,9 +116,8 @@ for (const scheme of ['light', 'dark']) {
       await expect(page.getByTestId(id + '-listbox')).toHaveCount(0)
     }
 
-    // Theme check: menu background follows the light/dark tokens.
-    if (scheme === 'dark') expect(styles.bg).toBe('rgb(40, 29, 44)')
-    else expect(styles.bg).toBe('rgb(255, 255, 255)')
+    // Bakery stays on the dark tokens even when the OS asks for light.
+    expect(styles.bg).toBe('rgb(40, 29, 44)')
 
     // Live stage dropdowns, including the controls drawer.
     await page.goto(ctx.origin + '/app/avatar')

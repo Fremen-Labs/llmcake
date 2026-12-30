@@ -1409,33 +1409,31 @@ function primaryButtonText(item) {
   width: auto;
 }
 
-@media (prefers-color-scheme: dark) {
-  .wardrobe-art-frame {
-    background: radial-gradient(circle at 50% 42%, #47364e 0 54%, #2e2234 100%);
-  }
+.wardrobe-art-frame {
+  background: radial-gradient(circle at 50% 42%, #47364e 0 54%, #2e2234 100%);
+}
 
-  .shop-card.equipped {
-    background: linear-gradient(180deg, rgba(255, 210, 77, 0.16) 0%, #2b2030 100%);
-    color: var(--fg);
-    border-color: var(--accent-gold);
-  }
+.shop-card.equipped {
+  background: linear-gradient(180deg, rgba(255, 210, 77, 0.16) 0%, #2b2030 100%);
+  color: var(--fg);
+  border-color: var(--accent-gold);
+}
 
-  .shop-card.equipped .wardrobe-lore {
-    background: rgba(51, 37, 56, 0.85);
-    color: var(--fg);
-    border-left-color: var(--accent-gold);
-  }
+.shop-card.equipped .wardrobe-lore {
+  background: rgba(51, 37, 56, 0.85);
+  color: var(--fg);
+  border-left-color: var(--accent-gold);
+}
 
-  .shop-card.equipped .rank-chip,
-  .shop-card.equipped .slot-chip {
-    background: #3d2d44;
-    color: var(--fg);
-  }
+.shop-card.equipped .rank-chip,
+.shop-card.equipped .slot-chip {
+  background: #3d2d44;
+  color: var(--fg);
+}
 
-  .state-pinned {
-    background: #462332;
-    color: #ff8ab5;
-  }
+.state-pinned {
+  background: #462332;
+  color: #ff8ab5;
 }
 
 @media (max-width: 44rem) {
