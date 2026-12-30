@@ -2,8 +2,8 @@
 import { isStaticMode } from '../adapters/mode.js'
 import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { shareSliceCard } from '../utils/shareCard.js'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { claimFromCakeLink, loadLedger, staticGetAvatarOptions, staticGetBalance, staticGetGear, staticPostGear, staticSetControlMode, staticClearPendingClaim, staticSetLookLock, staticRedecorate } from '../adapters/staticStore.js'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { claimFromCakeLink, getStorageHealth, loadLedger, staticAssignItem, staticChooseAvatar, staticClearPendingClaim, staticGetAvatarOptions, staticGetBalance, staticGetBots, staticGetGear, staticPurchaseItem, staticRedecorate, staticSetControlMode, staticSetLookLock } from '../adapters/staticStore.js'
 import ControlModePanel from './ControlModePanel.vue'
 import { buildDecisionPrompt, canHumanPurchase, normalizeMode } from '../domain/controlMode.js'
 import { maybeRedecorateHint } from '../domain/redecorate.js'
@@ -11,6 +11,7 @@ import { autoPublishClaimIfEnabled, REGISTRY_CHANGED_EVENT } from '../adapters/r
 import BrandLogo from './BrandLogo.vue'
 import RegistryPublishControl from './RegistryPublishControl.vue'
 import { sentenceForReason } from '../domain/reasons.js'
+import { buildClaimReceipt } from '../domain/claimReceipt.js'
 import { autoNamedBot, familyLabel } from '../adapters/botIdentity.js'
 
 const props = defineProps({
@@ -24,6 +25,85 @@ const emit = defineEmits(['open-bench', 'open-setup', 'open-bot', 'claimed', 'im
 const publishing = ref(false)
 const botAvatarConfig = ref({})
 const localClaims = ref([])
+const receipt = ref(null)
+const receiptCopied = ref('')
+const clipboardFallback = ref(false)
+const fallbackTextarea = ref(null)
+const storageWarning = ref('')
+const slicesAdded = ref(1)
+const avatarChoices = ref([])
+const avatarChosen = ref(true)
+const avatarPickMsg = ref('')
+const showAvatarPicker = computed(() => Boolean(claim.value) && !avatarChosen.value && (humanCanBuy.value || lookLocked.value))
+
+async function onPickAvatar(id) {
+  if (!claim.value) return
+  const res = await staticChooseAvatar(claim.value.bot_id, id, 'human')
+  avatarPickMsg.value = res.ok ? 'Avatar set to ' + id + '.' : (res.reason || 'Could not set that avatar.')
+  if (res.ok) await showCreditedBot(claim.value)
+}
+
+async function refreshReceipt(c) {
+  if (!c) {
+    receipt.value = null
+    return
+  }
+  try {
+    const [balance, gear, bots] = await Promise.all([
+      staticGetBalance(c.bot_id),
+      staticGetGear(c.bot_id),
+      staticGetBots().catch(() => null),
+    ])
+    let leaderboardPosition = 0
+    if (bots && Array.isArray(bots.bots)) {
+      const idx = bots.bots.findIndex((b) => b && b.bot_id === c.bot_id)
+      leaderboardPosition = idx >= 0 ? idx + 1 : 0
+    }
+    avatarChosen.value = Boolean(gear.avatarChosen)
+    avatarChoices.value = (Array.isArray(gear.characters) ? gear.characters : []).slice(0, 12)
+    receipt.value = buildClaimReceipt(
+      { balance, gear, leaderboardPosition, stateVersion: gear.stateVersion },
+      { claim: c, slicesAdded: slicesAdded.value, claimId: c.claim_id || c.id },
+    )
+    const health = getStorageHealth()
+    storageWarning.value = health.fallbackActive
+      ? 'Browser storage is unavailable (private mode or quota limit). State is temporary for this session.'
+      : ''
+  } catch {
+    receipt.value = null
+  }
+}
+
+async function onCopyReceipt() {
+  if (!receipt.value) return
+  try {
+    if (!globalThis.navigator || !globalThis.navigator.clipboard || typeof globalThis.navigator.clipboard.writeText !== 'function') {
+      throw new Error('clipboard-unavailable')
+    }
+    await globalThis.navigator.clipboard.writeText(receipt.value.text)
+    clipboardFallback.value = false
+    receiptCopied.value = receipt.value.agentLocked
+      ? 'Claim Receipt copied.'
+      : 'Claim Receipt copied. Paste it back to your agent.'
+  } catch {
+    clipboardFallback.value = true
+    await nextTick()
+    let copied = false
+    const el = fallbackTextarea.value
+    if (el && typeof el.select === 'function') {
+      el.focus()
+      el.select()
+      try {
+        copied = Boolean(globalThis.document && typeof globalThis.document.execCommand === 'function' && globalThis.document.execCommand('copy'))
+      } catch {
+        copied = false
+      }
+    }
+    receiptCopied.value = copied
+      ? 'Claim Receipt copied via fallback.'
+      : 'Clipboard unavailable. Press Ctrl+C / Cmd+C to copy the selected receipt below.'
+  }
+}
 
 const state = ref('loading')
 const claim = ref(null)
@@ -70,6 +150,7 @@ function refreshAssignedBot(c) {
 }
 
 async function showCreditedBot(c) {
+  await refreshReceipt(c)
   botBalance.value = await staticGetBalance(c.bot_id)
   localClaims.value = loadLedger().claims || []
   try {
@@ -140,7 +221,8 @@ function onHold() {
 async function onBuyNow(item, decidedBy) {
   if (!claim.value || !item) return
   buyBusy.value = item.id
-  const res = await staticPostGear(item.id, true, claim.value.bot_id, decidedBy)
+  const receiptId = receipt.value && receipt.value.payload ? receipt.value.payload.receipt_id : ''
+  const res = await staticPurchaseItem(item.id, claim.value.bot_id, decidedBy, { equip: !lookLocked.value, receiptId })
   buyBusy.value = ''
   if (!res.ok) {
     promptCopied.value = res.reason || 'Could not buy that item.'
@@ -155,8 +237,14 @@ async function onBuyNow(item, decidedBy) {
 async function onAssignItem(item) {
   if (!claim.value || !item) return
   buyBusy.value = item.id
-  await staticPostGear(item.id, true, claim.value.bot_id)
+  const receiptId = receipt.value && receipt.value.payload ? receipt.value.payload.receipt_id : ''
+  const res = await staticAssignItem(claim.value.bot_id, item.id, true, 'human', { receiptId })
   buyBusy.value = ''
+  if (!res.ok) {
+    promptCopied.value = res.reason || 'Could not assign that item.'
+    return
+  }
+  promptCopied.value = `Equipped ${item.name}.`
   await showCreditedBot(claim.value)
 }
 
@@ -185,6 +273,10 @@ async function runClaim() {
   revisited.value = false
   assignedBot.value = null
   promptCopied.value = ''
+  receipt.value = null
+  receiptCopied.value = ''
+  clipboardFallback.value = false
+  slicesAdded.value = 1
 
   try {
     const res = await claimFromCakeLink(props.paramD)
@@ -214,6 +306,7 @@ async function runClaim() {
       claim.value = res.existingClaim
       state.value = 'awarded'
       revisited.value = true
+      slicesAdded.value = 0
       await showCreditedBot(res.existingClaim)
       refreshAssignedBot(res.existingClaim)
     } else {
@@ -257,7 +350,12 @@ function onRegistryChanged() {
   refreshCreditedBot().catch(() => {})
 }
 function onStorageChanged(event) {
-  if (!event || !event.key || event.key === 'llmcake.publicLedger.v1') onRegistryChanged()
+  if (!event || !event.key || event.key === 'llmcake.publicLedger.v1') {
+    onRegistryChanged()
+    if (claim.value) showCreditedBot(claim.value).catch(() => {})
+  } else if (event.key === 'llmcake.publicWardrobe.v1') {
+    if (claim.value) showCreditedBot(claim.value).catch(() => {})
+  }
 }
 
 onMounted(() => {
@@ -380,6 +478,82 @@ watch(() => props.paramD, runClaim)
           </button>
         </p>
 
+        <div
+          v-if="receipt"
+          class="claim-receipt"
+          data-testid="claim-receipt"
+        >
+          <p
+            class="claim-receipt-line"
+            data-testid="claim-receipt-line"
+          >
+            {{ receipt.line }}
+          </p>
+          <pre
+            class="claim-receipt-json"
+            data-testid="claim-receipt-json"
+          >{{ receipt.json }}</pre>
+          <div
+            v-if="showAvatarPicker"
+            class="claim-avatar-picker"
+            data-testid="claim-avatar-picker"
+          >
+            <p class="eyebrow">
+              Pick this bot's avatar
+            </p>
+            <button
+              v-for="c in avatarChoices"
+              :key="c.id"
+              class="arcade-btn btn-secondary"
+              :data-testid="'pick-avatar-' + c.id"
+              type="button"
+              @click="onPickAvatar(c.id)"
+            >
+              {{ c.name }}
+            </button>
+          </div>
+          <p
+            v-if="avatarPickMsg"
+            class="card-sub"
+            data-testid="claim-avatar-status"
+          >
+            {{ avatarPickMsg }}
+          </p>
+          <button
+            class="arcade-btn btn-primary"
+            data-testid="copy-claim-receipt"
+            type="button"
+            @click="onCopyReceipt"
+          >
+            Copy Claim Receipt
+          </button>
+          <p
+            v-if="receiptCopied"
+            class="card-sub"
+            data-testid="claim-receipt-copy-status"
+          >
+            {{ receiptCopied }}
+          </p>
+          <textarea
+            v-if="clipboardFallback"
+            ref="fallbackTextarea"
+            aria-label="Copyable Claim Receipt fallback"
+            class="claim-receipt-fallback"
+            data-testid="claim-receipt-fallback"
+            readonly
+            rows="4"
+            :value="receipt.text"
+            @focus="$event.target.select()"
+          />
+          <p
+            v-if="storageWarning"
+            class="card-sub"
+            data-testid="claim-storage-warning"
+          >
+            {{ storageWarning }}
+          </p>
+        </div>
+
         <ControlModePanel
           :decision-prompt="decisionPrompt"
           :look-locked="lookLocked"
@@ -401,12 +575,12 @@ watch(() => props.paramD, runClaim)
           {{ promptCopied }}
         </p>
         <div
-          v-if="humanCanBuy"
+          v-if="humanCanBuy || lookLocked"
           class="cake-link-override"
           data-testid="human-override-actions"
         >
           <p class="eyebrow">
-            Human Override · Buy Now / Assign Item
+            {{ humanCanBuy ? 'Human Override' : 'Room locked' }} · Buy Now / Assign Item
           </p>
           <button
             v-for="item in affordableItems"
@@ -424,7 +598,7 @@ watch(() => props.paramD, runClaim)
             :key="'assign-' + item.id"
             class="arcade-btn btn-secondary"
             :data-testid="'assign-item-' + item.id"
-            :disabled="buyBusy === item.id"
+            :disabled="buyBusy === item.id || lookLocked"
             type="button"
             @click="onAssignItem(item)"
           >
@@ -552,6 +726,42 @@ watch(() => props.paramD, runClaim)
 </template>
 
 <style scoped>
+.claim-avatar-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+.claim-avatar-picker .eyebrow {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.claim-receipt {
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  border: 2px solid var(--accent, #f5b942);
+  border-radius: 10px;
+}
+.claim-receipt-line {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
+.claim-receipt-fallback {
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  font-family: monospace;
+  font-size: 0.8rem;
+  border-radius: 6px;
+}
+.claim-receipt-json {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 0.8rem;
+  user-select: all;
+}
 .cake-link-assigned {
   margin: 0.75rem 0 0;
   font-size: 1rem;

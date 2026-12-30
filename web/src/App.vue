@@ -17,6 +17,7 @@ import CartridgeArcade from './components/CartridgeArcade.vue'
 import WardrobeShop from './components/WardrobeShop.vue'
 import FeedbackMirror from './components/FeedbackMirror.vue'
 import CakeLinkClaim from './components/CakeLinkClaim.vue'
+import CookieNotice from './components/CookieNotice.vue'
 import CakeLinkOnboarding from './components/CakeLinkOnboarding.vue'
 import SyncHubCard from './components/SyncHubCard.vue'
 import SyncHandoffView from './components/SyncHandoffView.vue'
@@ -28,6 +29,7 @@ import RegistryPublishControl from './components/RegistryPublishControl.vue'
 import BrandLogo from './components/BrandLogo.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import PurchaseReceipt from './components/PurchaseReceipt.vue'
+import BotActionReveal from './components/BotActionReveal.vue'
 import { autoPublishClaimIfEnabled } from './adapters/registry.js'
 import { isStaticMode } from './adapters/mode.js'
 import { subscribeToPublicSlices } from './adapters/sliceEvents.js'
@@ -1249,6 +1251,12 @@ onUnmounted(() => {
     :param-d="hashRoute.paramD"
     @open-bench="openBench"
   />
+  <BotActionReveal
+    v-else-if="hashRoute.route === 'act'"
+    :param-d="hashRoute.paramD"
+    @open-bench="openBench"
+    @open-setup="openSetup"
+  />
   <CakeLinkClaim
     v-else-if="hashRoute.route === 'claim'"
     :param-d="hashRoute.paramD"
@@ -2298,4 +2306,5 @@ onUnmounted(() => {
       </label>
     </div>
   </Teleport>
+  <CookieNotice />
 </template>

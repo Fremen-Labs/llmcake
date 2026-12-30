@@ -104,6 +104,9 @@ export function parseHashRoute(hashStr = '') {
   if (pathPart === 'purchase') {
     return { route: 'purchase', paramD: params.get('d') || '' }
   }
+  if (pathPart === 'act') {
+    return { route: 'act', paramD: params.get('d') || '' }
+  }
   if (pathPart === 'setup' || pathPart === 'onboarding') {
     return { route: 'setup', paramD: '' }
   }
