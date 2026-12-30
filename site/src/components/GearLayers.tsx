@@ -1,8 +1,9 @@
-import { gearOverlays, overlayStyle, type AnchorNudge, type AvatarFit } from "@/assets/gear/catalog";
+import { canonicalGearId } from "@/domain/gearAliases";
+import { gearOverlays, handSideForSku, overlayStyle, type AnchorNudge, type AvatarFit } from "@/assets/gear/catalog";
 
 function Glyph({ id }: { id: string }) {
-  switch (id) {
-    case "chef-hat":
+  switch (canonicalGearId(id)) {
+    case "snowflake-beanie":
       return (
         <>
           <rect x="3" y="3" width="10" height="6" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
@@ -49,7 +50,7 @@ function Glyph({ id }: { id: string }) {
           <rect x="4" y="8" width="8" height="6" fill="#ff4d8d" stroke="#2a1b2e" strokeWidth="1" />
         </>
       );
-    case "ball-cap":
+    case "baseball-cap":
       return (
         <>
           <rect x="4" y="4" width="8" height="5" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
@@ -65,41 +66,41 @@ function Glyph({ id }: { id: string }) {
           <rect x="7" y="8" width="2" height="1" fill="#201c28" />
         </>
       );
-    case "bucket-hat":
+    case "cowboy-hat":
       return (
         <>
           <rect x="4" y="4" width="8" height="5" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
           <rect x="2" y="9" width="12" height="3" fill="#7c5838" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "visor":
+    case "rainbow-cap":
       return (
         <>
           <rect x="2" y="8" width="12" height="3" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "bandana":
+    case "candy-stripe-top-hat":
       return (
         <>
           <rect x="3" y="6" width="10" height="5" fill="#4070b8" stroke="#201c28" strokeWidth="1" />
           <rect x="12" y="7" width="2" height="3" fill="#7c5838" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "paper-toque":
+    case "trapper-hat":
       return (
         <>
           <rect x="4" y="3" width="8" height="6" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
           <rect x="3" y="9" width="10" height="2" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "beret":
+    case "elf-hat":
       return (
         <>
           <rect x="3" y="5" width="10" height="5" fill="#28447c" stroke="#201c28" strokeWidth="1" />
           <rect x="7" y="3" width="2" height="2" fill="#7c5838" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "headband-ears":
+    case "jester-hat":
       return (
         <>
           <rect x="2" y="3" width="3" height="4" fill="#e8d098" stroke="#201c28" strokeWidth="1" />
@@ -107,21 +108,21 @@ function Glyph({ id }: { id: string }) {
           <rect x="4" y="7" width="8" height="2" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "party-cone":
+    case "rainbow-hat":
       return (
         <>
           <rect x="6" y="2" width="4" height="10" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
           <rect x="7" y="5" width="1" height="1" fill="#4070b8" />
         </>
       );
-    case "chef-cloche":
+    case "top-hat":
       return (
         <>
           <rect x="3" y="5" width="10" height="6" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
           <rect x="7" y="3" width="2" height="2" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "crown-crumb":
+    case "crown":
       return (
         <>
           <rect x="2" y="6" width="12" height="5" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
@@ -130,7 +131,7 @@ function Glyph({ id }: { id: string }) {
           <rect x="11" y="3" width="2" height="4" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "sleep-mask":
+    case "nap-mask":
       return (
         <>
           <rect x="2" y="6" width="12" height="4" fill="#f8ecd0" stroke="#201c28" strokeWidth="1" />
@@ -152,7 +153,7 @@ function Glyph({ id }: { id: string }) {
           <rect x="9" y="6" width="5" height="4" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "visor-tint":
+    case "arcade-visor-lens":
       return (
         <>
           <rect x="1" y="6" width="14" height="4" fill="#3868b0" stroke="#201c28" strokeWidth="1" />
@@ -171,7 +172,7 @@ function Glyph({ id }: { id: string }) {
           <rect x="8" y="5" width="5" height="5" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
         </>
       );
-    case "aviators":
+    case "diner-aviators":
       return (
         <>
           <rect x="1" y="6" width="6" height="4" fill="#d4a840" stroke="#201c28" strokeWidth="1" />
@@ -320,6 +321,11 @@ export function GearLayers({
   fit,
   baseline,
   skipIds = [],
+  setAura = "",
+  setFx = "",
+  setShape = "",
+  roomVibe = false,
+  face = 1,
 }: {
   equippedIds: string[];
   treatIds: string[];
@@ -328,10 +334,21 @@ export function GearLayers({
   fit?: AvatarFit | null;
   baseline?: AvatarFit | null;
   skipIds?: string[];
+  setAura?: string;
+  setFx?: string;
+  setShape?: string;
+  roomVibe?: boolean;
+  face?: number;
 }) {
   const showFx = clip === "celebrate" || clip === "victory" || treatIds.length > 0;
+  const fxKind = setFx || (roomVibe ? "room" : "");
   return (
     <>
+      {setAura ? (
+        <div className="gear-layer set-layer-aura" data-aura={setAura} aria-hidden="true">
+          <div className={`set-aura set-aura-${setAura}`} data-aura={setAura} data-shape={setShape || "ring"} />
+        </div>
+      ) : null}
       <div className="gear-layer gear-layer-aura" aria-hidden="true">
         {treatIds.length ? (
           <div className={`gear-aura${treatIds.includes("frosting-refill") ? " shimmer" : ""}${treatIds.includes("hobby-club") ? " notes" : ""}`} />
@@ -341,7 +358,7 @@ export function GearLayers({
         {equippedIds.map((id) => {
           if (id !== "cape" || skipIds.includes(id)) return null;
           const meta = gearOverlays[id];
-          const style = overlayStyle(id, offsets, fit, baseline);
+          const style = overlayStyle(id, offsets, fit, baseline, face);
           if (!meta || !style) return null;
           return (
             <svg
@@ -358,11 +375,34 @@ export function GearLayers({
           );
         })}
       </div>
+      <div className="gear-layer gear-layer-hands" aria-hidden="true">
+        {equippedIds.map((id) => {
+          const hand = handSideForSku(id);
+          if (!hand || skipIds.includes(id)) return null;
+          const meta = gearOverlays[id];
+          const style = overlayStyle(id, offsets, fit, baseline, face);
+          if (!meta || !style) return null;
+          return (
+            <svg
+              key={id}
+              className="gear-item"
+              data-sku={id}
+              data-slot={meta.slot}
+              data-hand={hand}
+              style={style}
+              viewBox="0 0 16 16"
+              shapeRendering="crispEdges"
+            >
+              <Glyph id={id} />
+            </svg>
+          );
+        })}
+      </div>
       <div className="gear-layer gear-layer-body" aria-hidden="true">
         {equippedIds.map((id) => {
-          if (id === "cape" || skipIds.includes(id)) return null;
+          if (id === "cape" || skipIds.includes(id) || handSideForSku(id)) return null;
           const meta = gearOverlays[id];
-          const style = overlayStyle(id, offsets, fit, baseline);
+          const style = overlayStyle(id, offsets, fit, baseline, face);
           if (!meta || !style) return null;
           return (
             <svg
@@ -384,6 +424,17 @@ export function GearLayers({
           <span className="gear-spark gear-spark-a" />
           <span className="gear-spark gear-spark-b" />
           <span className="gear-spark gear-spark-c" />
+        </div>
+      ) : null}
+      {fxKind ? (
+        <div className="gear-layer set-layer-fx" data-fx={setFx || "room_vibe"} aria-hidden="true">
+          <span className={`set-fx-pixel set-fx-a set-fx-${fxKind}`} data-fx={setFx || "room_vibe"} />
+          <span className={`set-fx-pixel set-fx-b set-fx-${fxKind}`} data-fx={setFx || "room_vibe"} />
+          <span className={`set-fx-pixel set-fx-c set-fx-${fxKind}`} data-fx={setFx || "room_vibe"} />
+          <span className="set-fx-pixel set-fx-mote set-fx-d" data-fx={setFx || "room_vibe"} />
+          <span className="set-fx-pixel set-fx-mote set-fx-e" data-fx={setFx || "room_vibe"} />
+          <span className="set-fx-pixel set-fx-mote set-fx-f" data-fx={setFx || "room_vibe"} />
+          <span className="set-fx-pixel set-fx-mote set-fx-g" data-fx={setFx || "room_vibe"} />
         </div>
       ) : null}
     </>

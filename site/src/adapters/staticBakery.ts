@@ -13,6 +13,9 @@ import type {
 import { bakeryStaticAsset, staticCatalogUrl } from "@/lib/utils";
 
 const LEDGER_KEY = "llmcake.publicLedger.v1";
+import { canonicalGearId } from "@/domain/gearAliases";
+import { canonicalAvatarId } from "@/domain/avatarAliases";
+
 const WARDROBE_KEY = "llmcake.publicWardrobe.v1";
 const SLICES_PER_CAKE = 7;
 
@@ -58,6 +61,7 @@ type Catalog = {
   layouts?: Record<string, { avatar?: { left?: number; bottom_y?: number } }>;
   manifest?: GearManifestItem[];
   shop_items?: Array<GearItem & { stage_id?: string; wardrobe_slot?: string }>;
+  combos?: GearResponse["combos"];
 };
 
 let catalogPromise: Promise<Catalog> | null = null;
@@ -98,6 +102,15 @@ function ledgerClaims(): LedgerClaim[] {
 function wardrobeDoc(): { v: number; bots: Record<string, WardrobeBot> } {
   const doc = readJson<{ v: number; bots: Record<string, WardrobeBot> }>(WARDROBE_KEY, { v: 1, bots: {} });
   if (!doc.bots || typeof doc.bots !== "object") doc.bots = {};
+  // Saved public wardrobes may still hold legacy gear ids (renamed SKUs) and
+  // legacy avatar ids (the old -voxel names). Map them onto the current ids.
+  for (const bot of Object.values(doc.bots)) {
+    if (!bot || typeof bot !== "object") continue;
+    if (Array.isArray(bot.owned)) bot.owned = Array.from(new Set(bot.owned.map((id) => canonicalGearId(id))));
+    if (Array.isArray(bot.equipped)) bot.equipped = Array.from(new Set(bot.equipped.map((id) => canonicalGearId(id))));
+    if (typeof bot.wishlist === "string" && bot.wishlist) bot.wishlist = canonicalGearId(bot.wishlist);
+    if (typeof bot.character === "string" && bot.character) bot.character = canonicalAvatarId(bot.character);
+  }
   return doc;
 }
 
@@ -189,7 +202,7 @@ export async function staticGear(): Promise<GearResponse> {
     owned: owned.has(it.id),
     equipped: equipped.has(it.id),
   }));
-  return { items, wishlist_id: bot.wishlist || "", treats: [] };
+  return { items, wishlist_id: bot.wishlist || "", treats: [], combos: Array.isArray(cat.combos) ? cat.combos : [] };
 }
 
 export async function staticGearManifest(): Promise<GearManifestItem[]> {
@@ -212,6 +225,7 @@ export async function staticAvatarOptions(): Promise<{
   const shop = new Map((cat.shop_items || []).map((it) => [it.id, it]));
   const equippedItems: Record<string, string> = {
     hair: "",
+    eyewear: "",
     neck_tattoo: "",
     clothing: "",
     held_prop: "",
@@ -258,6 +272,7 @@ export async function staticFeed(): Promise<Claim[]> {
 }
 
 export async function staticPostGear(id: string, equip: boolean) {
+  id = canonicalGearId(id);
   const cat = await loadCatalog();
   const shopItems = cat.shop_items || [];
   const item = shopItems.find((it) => it.id === id);

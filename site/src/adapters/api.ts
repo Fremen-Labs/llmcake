@@ -1,3 +1,5 @@
+import type { GearCombo } from "@/domain/combos";
+
 export type Balance = {
   slices: number;
   spent: number;
@@ -31,10 +33,13 @@ export type Treat = {
   expires_unix_ms?: number;
 };
 
+export type { GearCombo };
+
 export type GearResponse = {
   items: GearItem[];
   wishlist_id: string;
   treats: Treat[];
+  combos: GearCombo[];
 };
 
 export type Claim = {
@@ -127,6 +132,7 @@ export async function getGear(): Promise<GearResponse> {
     items: body.items as GearItem[],
     wishlist_id: typeof body.wishlist_id === "string" ? body.wishlist_id : "",
     treats: Array.isArray(body.treats) ? (body.treats as Treat[]) : [],
+    combos: Array.isArray(body.combos) ? (body.combos as GearCombo[]) : [],
   };
 }
 
@@ -247,7 +253,7 @@ export async function getAvatarOptions(): Promise<{
   avatar: Record<string, unknown>;
   characters: AvatarCharacter[];
   furniture: FurniturePiece[];
-  layouts: Record<string, { avatar?: { left?: number; bottom_y?: number } }>;
+  layouts: Record<string, { datums?: { floor_y?: number; floor_bottom_y?: number }; avatar?: { left?: number; bottom_y?: number }; lights?: { id?: string; x: number; y: number; radius: number; kind: string }[] }>;
 }> {
   if (isStaticSite) return staticAvatarOptions();
   const response = await fetch("/v1/avatar/options", { headers: { Accept: "application/json" } });
@@ -256,7 +262,7 @@ export async function getAvatarOptions(): Promise<{
   if (!body || typeof body.avatar !== "object" || body.avatar === null) throw new Error("avatar");
   const characters = Array.isArray(body.characters) ? (body.characters as AvatarCharacter[]) : [];
   const furniture = Array.isArray(body.furniture) ? (body.furniture as FurniturePiece[]) : [];
-  const layouts = body.layouts && typeof body.layouts === "object" ? (body.layouts as Record<string, { avatar?: { left?: number; bottom_y?: number } }>) : {};
+  const layouts = body.layouts && typeof body.layouts === "object" ? (body.layouts as Record<string, { datums?: { floor_y?: number; floor_bottom_y?: number }; avatar?: { left?: number; bottom_y?: number }; lights?: { id?: string; x: number; y: number; radius: number; kind: string }[] }>) : {};
   return { avatar: body.avatar as Record<string, unknown>, characters, furniture, layouts };
 }
 

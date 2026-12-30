@@ -2,7 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AgentAvatar from './components/AgentAvatar.vue'
 import RoomFurniture from './components/RoomFurniture.vue'
+import StageLighting from './components/StageLighting.vue'
 import StageViewport from './components/StageViewport.vue'
+import TodSwitcher from './components/TodSwitcher.vue'
 import AvatarLibrary from './components/AvatarLibrary.vue'
 import LiveAvatarStage from './components/LiveAvatarStage.vue'
 import ThemedSelect from './components/ThemedSelect.vue'
@@ -47,8 +49,11 @@ import {
   postWishlist,
 } from './adapters/api.js'
 import { overlaysFromManifest } from './assets/gear/catalog.js'
+import { presentCombos, readActiveCombo, readAuraOn, writeActiveCombo, writeAuraOn } from './domain/combos.js'
 import { furnitureFitsRoom, previewFurniture, previewRoom, previewStageSrc, stageAvatarStyle } from './domain/rooms.js'
 import { stageFocus } from './domain/stageView.js'
+import { lightsFromLayout, todLabel, visibleStageLights } from './domain/timeOfDay.js'
+import { useTimeOfDay } from './domain/useTimeOfDay.js'
 import { unverifiedCount } from './domain/claims.js'
 import { readQuery, writeQuery } from './domain/query.js'
 import { FALLBACK, sentenceForReason } from './domain/reasons.js'
@@ -176,6 +181,10 @@ const avatarStage = ref('none')
 const avatarFurniture = ref([])
 const avatarLayouts = ref({})
 const gearItems = ref([])
+const gearCombos = ref([])
+const highlightSetId = ref('')
+const activeSetId = ref('')
+const setAuraOn = ref(true)
 const gearManifest = ref([])
 const treats = ref([])
 const nowMs = ref(Date.now())
@@ -209,6 +218,9 @@ const benchFurniture = computed(() => previewFurniture(gearItems.value, previewI
 const benchRoom = computed(() => previewRoom(avatarStage.value, previewItem.value, avatarFurniture.value))
 const benchStageStyle = computed(() => stageAvatarStyle(avatarLayouts.value[benchRoom.value], benchRoom.value, avatarStages.value))
 const benchFocus = computed(() => stageFocus(avatarLayouts.value[benchRoom.value]))
+const { band: todBand, override: todOverride, instant: todInstant, pick: pickTod } = useTimeOfDay()
+const benchLights = computed(() => visibleStageLights(lightsFromLayout(avatarLayouts.value[benchRoom.value]), benchFurniture.value))
+const todCaption = computed(() => todLabel(todBand.value, benchRoom.value, benchLights.value))
 
 const query = ref(readQuery())
 const libraryPage = computed(() => {
@@ -330,6 +342,37 @@ const activeTreatIds = computed(() =>
     .map((tr) => tr.id),
 )
 
+const ownedIds = computed(() => gearItems.value.filter((item) => item.owned).map((item) => item.id))
+const equippedIds = computed(() => gearItems.value.filter((item) => item.equipped).map((item) => item.id))
+const setLook = computed(() => presentCombos(
+  gearCombos.value,
+  ownedIds.value,
+  equippedIds.value,
+  avatarStage.value,
+  activeSetId.value,
+  setAuraOn.value,
+  gearSlotById.value,
+))
+
+function toggleSetAura() {
+  if (!setLook.value.badge) return
+  setAuraOn.value = !setAuraOn.value
+  writeAuraOn(activeBotId.value, setAuraOn.value)
+}
+
+function selectSet(id) {
+  activeSetId.value = id
+  writeActiveCombo(activeBotId.value, id)
+  setAuraOn.value = true
+  writeAuraOn(activeBotId.value, true)
+}
+
+async function huntSet(row) {
+  highlightSetId.value = row && row.id ? row.id : ''
+  const missing = row && Array.isArray(row.missing) ? row.missing[0] : ''
+  if (missing) await onPinWishlist(missing)
+}
+
 const wishlistTarget = computed(() => {
   const unowned = gearItems.value.filter((item) => !item.owned)
   if (unowned.length === 0) return null
@@ -387,8 +430,11 @@ async function loadEconomy() {
     if (!alive || gen !== economyGen || bot !== activeBotId.value) return
     balanceInfo.value = bal
     gearItems.value = gear.items
+    gearCombos.value = Array.isArray(gear.combos) ? gear.combos : []
     wishlistId.value = gear.wishlistId
     treats.value = gear.treats
+    activeSetId.value = readActiveCombo(bot)
+    setAuraOn.value = readAuraOn(bot)
     refundedRetiredSlices.value = typeof gear.refundedRetiredSlices === 'number'
       ? gear.refundedRetiredSlices
       : (typeof bal.refunded_retired_slices === 'number' ? bal.refunded_retired_slices : 0)
@@ -1156,8 +1202,24 @@ onUnmounted(() => {
           >
             {{ showArcade ? '🍰 Bakery Bench' : '🕹️ Cartridge Arcade' }}
           </button>
-          <span class="pill pill-rank">
+          <button
+            class="pill pill-rank"
+            data-testid="set-badge-pill"
+            type="button"
+            :aria-pressed="setAuraOn ? 'true' : 'false'"
+            @click="toggleSetAura"
+          >
             Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+            <template v-if="setLook.badge">
+              · {{ setLook.badge }}
+            </template>
+          </button>
+          <span
+            v-if="setLook.roomVibe"
+            class="set-vibe-pill"
+            data-testid="set-vibe-pill"
+          >
+            {{ setLook.roomVibe }}
           </span>
           <span class="pill pill-wallet">
             {{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}
@@ -1264,8 +1326,22 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="hero-preview-hud">
-          <span class="hero-preview-chip rank">
+          <button
+            class="hero-preview-chip rank"
+            data-testid="hero-set-badge"
+            type="button"
+            @click="toggleSetAura"
+          >
             Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+            <template v-if="setLook.badge">
+              · {{ setLook.badge }}
+            </template>
+          </button>
+          <span
+            v-if="setLook.roomVibe"
+            class="set-vibe-pill"
+          >
+            {{ setLook.roomVibe }}
           </span>
           <span class="hero-preview-chip">
             {{ balanceInfo.balance }} slices
@@ -1277,6 +1353,8 @@ onUnmounted(() => {
         <div
           class="bench-avatar-scene"
           :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
+          :data-tod="avatarStageSrc ? todBand : undefined"
+          :data-tod-instant="avatarStageSrc && todInstant ? '1' : undefined"
           :style="benchStageStyle"
         >
           <StageViewport
@@ -1296,6 +1374,11 @@ onUnmounted(() => {
               :pieces="benchFurniture"
               :room="benchRoom"
             />
+            <StageLighting
+              v-if="avatarStageSrc"
+              :layout="avatarLayouts[benchRoom]"
+              :pieces="benchFurniture"
+            />
             <AgentAvatar
               :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
               :animations="currentAvatar ? currentAvatar.animations : null"
@@ -1307,9 +1390,25 @@ onUnmounted(() => {
               :equipped-ids="displayEquippedIds"
               :gear-items="displayGearItems"
               :treat-ids="activeTreatIds"
+              :set-aura="setLook.activeAura"
+              :set-fx="setLook.activeFx"
+              :set-shape="setLook.activeShape"
+              :room-vibe="Boolean(setLook.roomVibe)"
+              :bot-id="activeBotId"
+              :walk-enabled="Boolean(avatarStageSrc)"
+              :walk-furniture="benchFurniture"
+              :walk-layout="avatarLayouts[benchRoom]"
+              :walk-room="benchRoom"
             />
           </StageViewport>
         </div>
+        <TodSwitcher
+          v-if="avatarStageSrc"
+          :band="todBand"
+          :override="todOverride"
+          :label="todCaption"
+          @pick="pickTod"
+        />
         <label
           v-if="avatarCharacters.length"
           class="avatar-picker"
@@ -1488,6 +1587,8 @@ onUnmounted(() => {
       <div
         class="tryon-dock-scene"
         :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
+        :data-tod="avatarStageSrc ? todBand : undefined"
+        :data-tod-instant="avatarStageSrc && todInstant ? '1' : undefined"
         :style="benchStageStyle"
       >
         <StageViewport
@@ -1507,6 +1608,11 @@ onUnmounted(() => {
             :pieces="benchFurniture"
             :room="benchRoom"
           />
+          <StageLighting
+            v-if="avatarStageSrc"
+            :layout="avatarLayouts[benchRoom]"
+            :pieces="benchFurniture"
+          />
           <AgentAvatar
             :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
             :animations="currentAvatar ? currentAvatar.animations : null"
@@ -1517,6 +1623,15 @@ onUnmounted(() => {
             :equipped-ids="displayEquippedIds"
             :gear-items="displayGearItems"
             :treat-ids="activeTreatIds"
+            :set-aura="setLook.activeAura"
+            :set-fx="setLook.activeFx"
+            :set-shape="setLook.activeShape"
+            :room-vibe="Boolean(setLook.roomVibe)"
+            :bot-id="activeBotId"
+            :walk-enabled="Boolean(avatarStageSrc)"
+            :walk-furniture="benchFurniture"
+            :walk-layout="avatarLayouts[benchRoom]"
+            :walk-room="benchRoom"
           />
         </StageViewport>
       </div>
@@ -1735,9 +1850,16 @@ onUnmounted(() => {
         :busy-id="gearBusyId"
         :items="gearItems"
         :wishlist-id="wishlistId"
+        :sets="gearCombos"
+        :equipped-ids="equippedIds"
+        :room="avatarStage"
+        :owned-ids="ownedIds"
+        :highlight-set-id="highlightSetId"
         @action="onGearAction"
         @pin="onPinWishlist"
         @preview="onPreviewItem"
+        @hunt-set="huntSet"
+        @select-set="selectSet"
       />
 
       <section

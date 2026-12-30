@@ -151,6 +151,16 @@ func loadGear() {
 		gearItems = items
 		gearBySKU = bySKU
 		gearByFile = byFile
+		for old, next := range GearAliases() {
+			if _, ok := bySKU[next]; !ok {
+				gearErr = fmt.Errorf("data: gear alias %q -> missing %q", old, next)
+				return
+			}
+			if _, ok := bySKU[old]; ok {
+				gearErr = fmt.Errorf("data: gear alias %q is still a catalog sku", old)
+				return
+			}
+		}
 	})
 }
 
@@ -263,7 +273,7 @@ func shopCategoryOK(category string) bool {
 
 func wardrobeSlotOK(slot string) bool {
 	switch slot {
-	case "hair", "neck_tattoo", "clothing", "held_prop", "held_prop_left", "bottoms":
+	case "hair", "eyewear", "neck_tattoo", "clothing", "held_prop", "held_prop_left", "bottoms":
 		return true
 	default:
 		return false
@@ -281,8 +291,10 @@ func defaultShopCategory(slot string) string {
 
 func defaultWardrobeSlot(slot string) string {
 	switch slot {
-	case "head", "eyewear":
+	case "head":
 		return "hair"
+	case "eyewear":
+		return "eyewear"
 	case "neck":
 		return "clothing"
 	case "feet":
@@ -298,6 +310,7 @@ func GearLookup(sku string) (GearPublic, bool) {
 	if gearErr != nil || sku == "" {
 		return GearPublic{}, false
 	}
+	sku = CanonicalGearID(sku)
 	it, ok := gearBySKU[sku]
 	if !ok {
 		return GearPublic{}, false

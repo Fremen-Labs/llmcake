@@ -11,3 +11,5 @@
 /web/test-results/
 
 web/public/wasm/
+/llmcake
+/llmcake-wasm

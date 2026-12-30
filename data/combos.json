@@ -1,0 +1,1545 @@
+{
+  "combos": [
+    {
+      "id": "royal_bakery",
+      "name": "Royal Bakery",
+      "kind": "outfit",
+      "room_affinity": "kitchen",
+      "require": {
+        "hat": [
+          "crown"
+        ],
+        "hand": [
+          "cheesecake",
+          "chocolate-cake",
+          "matcha-cake",
+          "red-velvet-cake",
+          "strawberry-cake"
+        ],
+        "eyewear": [
+          "gold-monocle"
+        ]
+      },
+      "reward": {
+        "badge": "Patisserie Sovereign",
+        "aura": "gold_crown",
+        "fx": "crown_glint",
+        "color": "#f0c14a",
+        "shape": "ring",
+        "motion": "rise"
+      }
+    },
+    {
+      "id": "diner_shift",
+      "name": "Diner Shift",
+      "kind": "outfit",
+      "room_affinity": "kitchen",
+      "require": {
+        "hat": [
+          "baseball-cap"
+        ],
+        "hand": [
+          "dark-roast",
+          "espresso-coffee",
+          "foam-coffee",
+          "light-roast",
+          "medium-roast",
+          "mocha",
+          "cola",
+          "orange-soda",
+          "dark-cola",
+          "lemon-lime-soda",
+          "brown-egg",
+          "fried-egg",
+          "over-easy-eggs",
+          "scrambled-eggs",
+          "soft-boiled-egg",
+          "white-egg"
+        ],
+        "eyewear": [
+          "diner-aviators"
+        ]
+      },
+      "reward": {
+        "badge": "Short Order",
+        "aura": "warm_neon",
+        "fx": "neon_tick",
+        "color": "#ff8a3d",
+        "shape": "halo",
+        "motion": "bob"
+      }
+    },
+    {
+      "id": "midnight_study",
+      "name": "Midnight Study",
+      "kind": "outfit",
+      "room_affinity": "bedroom",
+      "require": {
+        "hat": [
+          "snowflake-beanie"
+        ],
+        "hand": [
+          "green-tea",
+          "tea",
+          "coffee-boba",
+          "mango-boba",
+          "matcha-boba",
+          "milk-tea-boba",
+          "strawberry-boba",
+          "taro-boba",
+          "thai-tea-boba",
+          "onigiri",
+          "salmon-onigiri",
+          "ume-onigiri",
+          "yaki-onigiri",
+          "nori-onigiri"
+        ],
+        "eyewear": [
+          "round-glasses"
+        ]
+      },
+      "reward": {
+        "badge": "Night Owl",
+        "aura": "lamp_halo",
+        "fx": "lamp_mote",
+        "color": "#f4e1a8",
+        "shape": "dither",
+        "motion": "blink"
+      }
+    },
+    {
+      "id": "arcade_run",
+      "name": "Arcade Run",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "rainbow-cap"
+        ],
+        "hand": [
+          "cola",
+          "orange-soda",
+          "dark-cola",
+          "lemon-lime-soda",
+          "blue-popsicle",
+          "green-popsicle",
+          "pink-popsicle",
+          "red-popsicle",
+          "yellow-popsicle"
+        ],
+        "eyewear": [
+          "arcade-visor-lens"
+        ]
+      },
+      "reward": {
+        "badge": "High Score",
+        "aura": "pixel_shimmer",
+        "fx": "pixel_shimmer",
+        "color": "#7ad7ff",
+        "shape": "dash",
+        "motion": "drift"
+      }
+    },
+    {
+      "id": "rainbow_parade",
+      "name": "Rainbow Parade",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "rainbow-hat"
+        ],
+        "hand": [
+          "ice-cream",
+          "double-scoop",
+          "triple-scoop",
+          "blue-popsicle",
+          "green-popsicle",
+          "pink-popsicle",
+          "red-popsicle",
+          "yellow-popsicle"
+        ],
+        "eyewear": [
+          "heart-frames"
+        ]
+      },
+      "reward": {
+        "badge": "Sugar Rush",
+        "aura": "pastel_confetti",
+        "fx": "pastel_confetti",
+        "color": "#ff7eb6",
+        "shape": "square",
+        "motion": "rise"
+      }
+    },
+    {
+      "id": "rainbow_cozy",
+      "name": "Rainbow Cozy",
+      "kind": "outfit",
+      "room_affinity": "bedroom",
+      "require": {
+        "hat": [
+          "rainbow-pom-beanie"
+        ],
+        "hand": [
+          "almond-milk",
+          "banana-milk",
+          "chocolate-soy-milk",
+          "chocomint-soy-milk",
+          "coffee-milk",
+          "mango-milk",
+          "matcha-soy-milk",
+          "peach-milk",
+          "soy-milk",
+          "strawberry-milk",
+          "milk-jug"
+        ],
+        "eyewear": [
+          "nap-mask"
+        ]
+      },
+      "reward": {
+        "badge": "Cloud Nine",
+        "aura": "sleepy_sparkle",
+        "fx": "sleepy_sparkle",
+        "color": "#c9b6ff",
+        "shape": "ring",
+        "motion": "bob"
+      }
+    },
+    {
+      "id": "wizards_brew",
+      "name": "Wizard's Brew",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "wizard-hat"
+        ],
+        "hand": [
+          "cauldron",
+          "scroll"
+        ],
+        "eyewear": [
+          "round-glasses"
+        ]
+      },
+      "reward": {
+        "badge": "Kitchen Mage",
+        "aura": "plum_ember",
+        "fx": "plum_ember",
+        "color": "#c084b8",
+        "shape": "halo",
+        "motion": "blink"
+      }
+    },
+    {
+      "id": "shop_class",
+      "name": "Shop Class",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "trapper-hat"
+        ],
+        "hand": [
+          "lumber-stack",
+          "metal-ingot",
+          "battery-pack"
+        ],
+        "eyewear": [
+          "safety-goggles"
+        ]
+      },
+      "reward": {
+        "badge": "Tinkerer",
+        "aura": "copper_spark",
+        "fx": "copper_spark",
+        "color": "#d08a4c",
+        "shape": "dither",
+        "motion": "drift"
+      }
+    },
+    {
+      "id": "pixel_cool",
+      "name": "Pixel Cool",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "baseball-cap"
+        ],
+        "hand": [
+          "coffee-boba",
+          "mango-boba",
+          "matcha-boba",
+          "milk-tea-boba",
+          "strawberry-boba",
+          "taro-boba",
+          "thai-tea-boba",
+          "cola",
+          "orange-soda",
+          "dark-cola",
+          "lemon-lime-soda"
+        ],
+        "eyewear": [
+          "pixel-shades"
+        ]
+      },
+      "reward": {
+        "badge": "8-Bit Regular",
+        "aura": "pixel_border",
+        "fx": "pixel_border",
+        "color": "#9be7c4",
+        "shape": "dash",
+        "motion": "rise"
+      }
+    },
+    {
+      "id": "candy_maestro",
+      "name": "Candy Maestro",
+      "kind": "outfit",
+      "room_affinity": "kitchen",
+      "require": {
+        "hat": [
+          "candy-stripe-top-hat"
+        ],
+        "hand": [
+          "cheesecake",
+          "chocolate-cake",
+          "matcha-cake",
+          "red-velvet-cake",
+          "strawberry-cake",
+          "blueberry-jam",
+          "grape-jam",
+          "kiwi-jam",
+          "peach-jam",
+          "strawberry-jam",
+          "ice-cream",
+          "double-scoop",
+          "triple-scoop"
+        ],
+        "eyewear": [
+          "gold-monocle"
+        ]
+      },
+      "reward": {
+        "badge": "Confectioner",
+        "aura": "sugar_dust",
+        "fx": "sugar_dust",
+        "color": "#ffe08a",
+        "shape": "square",
+        "motion": "bob"
+      }
+    },
+    {
+      "id": "fancy_tea_time",
+      "name": "Fancy Tea Time",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "top-hat"
+        ],
+        "hand": [
+          "green-tea",
+          "tea",
+          "cheesecake",
+          "chocolate-cake",
+          "matcha-cake",
+          "red-velvet-cake",
+          "strawberry-cake"
+        ],
+        "eyewear": [
+          "gold-monocle"
+        ]
+      },
+      "reward": {
+        "badge": "Parlor Guest",
+        "aura": "cream_steam",
+        "fx": "cream_steam",
+        "color": "#f3e2b8",
+        "shape": "ring",
+        "motion": "blink"
+      }
+    },
+    {
+      "id": "court_jester",
+      "name": "Court Jester",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "jester-hat"
+        ],
+        "hand": [
+          "pickle",
+          "plunger"
+        ],
+        "eyewear": [
+          "heart-frames"
+        ]
+      },
+      "reward": {
+        "badge": "Wildcard",
+        "aura": "bouncy_sparkle",
+        "fx": "bouncy_sparkle",
+        "color": "#ffd36a",
+        "shape": "halo",
+        "motion": "drift"
+      }
+    },
+    {
+      "id": "ranch_hand",
+      "name": "Ranch Hand",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "cowboy-hat"
+        ],
+        "hand": [
+          "grain-sack",
+          "rope-coil",
+          "bucket"
+        ],
+        "eyewear": [
+          "diner-aviators"
+        ]
+      },
+      "reward": {
+        "badge": "Trail Boss",
+        "aura": "dusty_amber",
+        "fx": "dusty_amber",
+        "color": "#e0b15a",
+        "shape": "dither",
+        "motion": "rise"
+      }
+    },
+    {
+      "id": "garden_elf",
+      "name": "Garden Elf",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "elf-hat"
+        ],
+        "hand": [
+          "watering-can",
+          "apple-slice",
+          "apple",
+          "banana",
+          "blueberry",
+          "cherry",
+          "red-grapes",
+          "green-grapes",
+          "kiwi",
+          "lemon",
+          "lime",
+          "orange",
+          "orange-slice",
+          "peach",
+          "strawberry",
+          "watermelon",
+          "watermelon-slice",
+          "green-pepper",
+          "red-pepper",
+          "yellow-pepper",
+          "carrot",
+          "corn",
+          "cucumber",
+          "eggplant",
+          "garlic",
+          "ginger",
+          "jalapeno",
+          "onion",
+          "potato",
+          "pumpkin",
+          "tomato"
+        ],
+        "eyewear": [
+          "safety-goggles"
+        ]
+      },
+      "reward": {
+        "badge": "Sprout Keeper",
+        "aura": "soft_leaf",
+        "fx": "soft_leaf",
+        "color": "#8fd46a",
+        "shape": "dash",
+        "motion": "bob"
+      }
+    },
+    {
+      "id": "fiesta_hour",
+      "name": "Fiesta Hour",
+      "kind": "outfit",
+      "room_affinity": "kitchen",
+      "require": {
+        "hat": [
+          "sombrero"
+        ],
+        "hand": [
+          "apple-slice",
+          "apple",
+          "banana",
+          "blueberry",
+          "cherry",
+          "red-grapes",
+          "green-grapes",
+          "kiwi",
+          "lemon",
+          "lime",
+          "orange",
+          "orange-slice",
+          "peach",
+          "strawberry",
+          "watermelon",
+          "watermelon-slice",
+          "blue-cheese",
+          "camembert",
+          "gouda",
+          "mozzarella",
+          "cola",
+          "orange-soda",
+          "dark-cola",
+          "lemon-lime-soda"
+        ],
+        "eyewear": [
+          "pixel-shades"
+        ]
+      },
+      "reward": {
+        "badge": "Crowd Pleaser",
+        "aura": "warm_confetti",
+        "fx": "warm_confetti",
+        "color": "#f4a6c1",
+        "shape": "square",
+        "motion": "blink"
+      }
+    },
+    {
+      "id": "line_cook_plus",
+      "name": "Line Cook Plus",
+      "kind": "outfit",
+      "room_affinity": "kitchen",
+      "require": {
+        "hat": [
+          "top-hat",
+          "candy-stripe-top-hat"
+        ],
+        "hand": [
+          "oven-mitt",
+          "wooden-spoon"
+        ],
+        "eyewear_any": true,
+        "eyewear": [
+          "round-glasses",
+          "nap-mask",
+          "pixel-shades",
+          "safety-goggles",
+          "arcade-visor-lens",
+          "heart-frames",
+          "gold-monocle",
+          "diner-aviators"
+        ]
+      },
+      "reward": {
+        "badge": "Sous Chef",
+        "aura": "warm_steam",
+        "fx": "sparkle_amber",
+        "color": "#7dce6a",
+        "shape": "ring",
+        "motion": "drift"
+      }
+    },
+    {
+      "id": "late_night_spa",
+      "name": "Late-Night Spa",
+      "kind": "outfit",
+      "room_affinity": "bathroom",
+      "require": {
+        "hat": [
+          "snowflake-beanie"
+        ],
+        "hand": [
+          "plunger",
+          "bucket"
+        ],
+        "eyewear": [
+          "nap-mask"
+        ]
+      },
+      "reward": {
+        "badge": "Self-Care",
+        "aura": "mint_bubble",
+        "fx": "mint_bubble",
+        "color": "#f7d36a",
+        "shape": "halo",
+        "motion": "rise"
+      }
+    },
+    {
+      "id": "trailblazer",
+      "name": "Trailblazer",
+      "kind": "outfit",
+      "room_affinity": "living_room",
+      "require": {
+        "hat": [
+          "trapper-hat"
+        ],
+        "hand": [
+          "backpack"
+        ],
+        "eyewear": [
+          "diner-aviators"
+        ]
+      },
+      "reward": {
+        "badge": "Day Tripper",
+        "aura": "compass_glint",
+        "fx": "compass_glint",
+        "color": "#9ad0ff",
+        "shape": "dither",
+        "motion": "bob"
+      }
+    },
+    {
+      "id": "boba_flight",
+      "name": "Boba Flight",
+      "kind": "owned",
+      "items": [
+        "coffee-boba",
+        "mango-boba",
+        "matcha-boba",
+        "milk-tea-boba",
+        "strawberry-boba",
+        "taro-boba",
+        "thai-tea-boba"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Boba Fan",
+        "aura": "pearl_pop",
+        "fx": "pearl_pop",
+        "color": "#ffb347",
+        "shape": "dash",
+        "motion": "blink"
+      }
+    },
+    {
+      "id": "boba_completionist",
+      "name": "Boba Completionist",
+      "kind": "owned",
+      "items": [
+        "coffee-boba",
+        "mango-boba",
+        "matcha-boba",
+        "milk-tea-boba",
+        "strawberry-boba",
+        "taro-boba",
+        "thai-tea-boba"
+      ],
+      "count": 7,
+      "reward": {
+        "badge": "Tapioca Legend",
+        "aura": "milky_swirl",
+        "fx": "milky_swirl",
+        "color": "#d4a017",
+        "shape": "square",
+        "motion": "drift"
+      }
+    },
+    {
+      "id": "patisserie_case",
+      "name": "Patisserie Case",
+      "kind": "owned",
+      "items": [
+        "cheesecake",
+        "chocolate-cake",
+        "matcha-cake",
+        "red-velvet-cake",
+        "strawberry-cake"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Cake Club",
+        "aura": "frosting_sparkle",
+        "fx": "frosting_sparkle",
+        "color": "#ff6b6b",
+        "shape": "ring",
+        "motion": "rise"
+      }
+    },
+    {
+      "id": "grand_bakery",
+      "name": "Grand Bakery",
+      "kind": "owned",
+      "items": [
+        "cheesecake",
+        "chocolate-cake",
+        "matcha-cake",
+        "red-velvet-cake",
+        "strawberry-cake"
+      ],
+      "count": 5,
+      "reward": {
+        "badge": "Master Baker",
+        "aura": "golden_crumb",
+        "fx": "golden_crumb",
+        "color": "#6ad0c8",
+        "shape": "halo",
+        "motion": "bob"
+      }
+    },
+    {
+      "id": "fruit_stand",
+      "name": "Fruit Stand",
+      "kind": "owned",
+      "items": [
+        "apple-slice",
+        "apple",
+        "banana",
+        "blueberry",
+        "cherry",
+        "red-grapes",
+        "green-grapes",
+        "kiwi",
+        "lemon",
+        "lime",
+        "orange",
+        "orange-slice",
+        "peach",
+        "strawberry",
+        "watermelon",
+        "watermelon-slice"
+      ],
+      "count": 5,
+      "reward": {
+        "badge": "Fresh Pick",
+        "aura": "citrus_glint",
+        "fx": "citrus_glint",
+        "color": "#b8e986",
+        "shape": "dither",
+        "motion": "blink"
+      }
+    },
+    {
+      "id": "orchard_keeper",
+      "name": "Orchard Keeper",
+      "kind": "owned",
+      "items": [
+        "apple-slice",
+        "apple",
+        "banana",
+        "blueberry",
+        "cherry",
+        "red-grapes",
+        "green-grapes",
+        "kiwi",
+        "lemon",
+        "lime",
+        "orange",
+        "orange-slice",
+        "peach",
+        "strawberry",
+        "watermelon",
+        "watermelon-slice"
+      ],
+      "count": 16,
+      "reward": {
+        "badge": "Pomologist",
+        "aura": "blossom_halo",
+        "fx": "blossom_halo",
+        "color": "#f2c14e",
+        "shape": "dash",
+        "motion": "drift"
+      }
+    },
+    {
+      "id": "farmers_market",
+      "name": "Farmers' Market",
+      "kind": "owned",
+      "items": [
+        "green-pepper",
+        "red-pepper",
+        "yellow-pepper",
+        "carrot",
+        "corn",
+        "cucumber",
+        "eggplant",
+        "garlic",
+        "ginger",
+        "jalapeno",
+        "onion",
+        "potato",
+        "pumpkin",
+        "tomato"
+      ],
+      "count": 5,
+      "reward": {
+        "badge": "Green Grocer",
+        "aura": "leaf_ring",
+        "fx": "leaf_ring",
+        "color": "#c77dff",
+        "shape": "square",
+        "motion": "rise"
+      }
+    },
+    {
+      "id": "harvest_haul",
+      "name": "Harvest Haul",
+      "kind": "owned",
+      "items": [
+        "green-pepper",
+        "red-pepper",
+        "yellow-pepper",
+        "carrot",
+        "corn",
+        "cucumber",
+        "eggplant",
+        "garlic",
+        "ginger",
+        "jalapeno",
+        "onion",
+        "potato",
+        "pumpkin",
+        "tomato"
+      ],
+      "count": 14,
+      "reward": {
+        "badge": "Veggie Champ",
+        "aura": "garden_shimmer",
+        "fx": "garden_shimmer",
+        "color": "#80ed99",
+        "shape": "ring",
+        "motion": "bob"
+      }
+    },
+    {
+      "id": "coffee_tea_bar",
+      "name": "Coffee & Tea Bar",
+      "kind": "owned",
+      "items": [
+        "dark-roast",
+        "espresso-coffee",
+        "foam-coffee",
+        "light-roast",
+        "medium-roast",
+        "mocha",
+        "green-tea",
+        "tea"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Barista",
+        "aura": "warm_steam_fx",
+        "fx": "warm_steam_fx",
+        "color": "#ff9f1c",
+        "shape": "halo",
+        "motion": "blink"
+      }
+    },
+    {
+      "id": "breakfast_tray",
+      "name": "Breakfast Tray",
+      "kind": "owned",
+      "items": [
+        "dark-roast",
+        "espresso-coffee",
+        "foam-coffee",
+        "light-roast",
+        "medium-roast",
+        "milk-jug",
+        "mocha",
+        "brown-egg",
+        "fried-egg",
+        "over-easy-eggs",
+        "scrambled-eggs",
+        "soft-boiled-egg",
+        "white-egg",
+        "baguette",
+        "bread",
+        "brioche",
+        "croissant",
+        "pretzel",
+        "almond-milk",
+        "banana-milk",
+        "chocolate-soy-milk",
+        "chocomint-soy-milk",
+        "coffee-milk",
+        "mango-milk",
+        "matcha-soy-milk",
+        "peach-milk",
+        "soy-milk",
+        "strawberry-milk"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Early Bird",
+        "aura": "sunrise_amber",
+        "fx": "sunrise_amber",
+        "color": "#4cc9f0",
+        "shape": "dither",
+        "motion": "drift"
+      },
+      "groups": [
+        {
+          "any": [
+            "brown-egg",
+            "fried-egg",
+            "over-easy-eggs",
+            "scrambled-eggs",
+            "soft-boiled-egg",
+            "white-egg"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "baguette",
+            "bread",
+            "brioche",
+            "croissant",
+            "pretzel"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "dark-roast",
+            "espresso-coffee",
+            "foam-coffee",
+            "light-roast",
+            "medium-roast",
+            "mocha",
+            "almond-milk",
+            "banana-milk",
+            "chocolate-soy-milk",
+            "chocomint-soy-milk",
+            "coffee-milk",
+            "mango-milk",
+            "matcha-soy-milk",
+            "peach-milk",
+            "soy-milk",
+            "strawberry-milk",
+            "milk-jug"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "charcuterie_board",
+      "name": "Charcuterie Board",
+      "kind": "owned",
+      "items": [
+        "blue-cheese",
+        "camembert",
+        "gouda",
+        "mozzarella",
+        "blueberry-jam",
+        "grape-jam",
+        "kiwi-jam",
+        "peach-jam",
+        "strawberry-jam",
+        "baguette",
+        "bread",
+        "brioche",
+        "croissant",
+        "pretzel"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Host",
+        "aura": "soft_gold",
+        "fx": "soft_gold",
+        "color": "#f72585",
+        "shape": "dash",
+        "motion": "rise"
+      },
+      "groups": [
+        {
+          "any": [
+            "blue-cheese",
+            "camembert",
+            "gouda",
+            "mozzarella"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "blueberry-jam",
+            "grape-jam",
+            "kiwi-jam",
+            "peach-jam",
+            "strawberry-jam"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "baguette",
+            "bread",
+            "brioche",
+            "croissant",
+            "pretzel"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "sweet_tooth",
+      "name": "Sweet Tooth",
+      "kind": "owned",
+      "items": [
+        "ice-cream",
+        "double-scoop",
+        "triple-scoop",
+        "blueberry-jam",
+        "grape-jam",
+        "kiwi-jam",
+        "peach-jam",
+        "strawberry-jam",
+        "blue-popsicle",
+        "green-popsicle",
+        "pink-popsicle",
+        "red-popsicle",
+        "yellow-popsicle"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Sugar Fiend",
+        "aura": "pastel_dot",
+        "fx": "pastel_dot",
+        "color": "#b5179e",
+        "shape": "square",
+        "motion": "bob"
+      },
+      "groups": [
+        {
+          "any": [
+            "ice-cream",
+            "double-scoop",
+            "triple-scoop"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "blue-popsicle",
+            "green-popsicle",
+            "pink-popsicle",
+            "red-popsicle",
+            "yellow-popsicle"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "blueberry-jam",
+            "grape-jam",
+            "kiwi-jam",
+            "peach-jam",
+            "strawberry-jam"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "corner_store",
+      "name": "Corner Store",
+      "kind": "owned",
+      "items": [
+        "milk-jug",
+        "onigiri",
+        "salmon-onigiri",
+        "ume-onigiri",
+        "yaki-onigiri",
+        "nori-onigiri",
+        "cola",
+        "dark-cola",
+        "lemon-lime-soda",
+        "orange-soda",
+        "almond-milk",
+        "banana-milk",
+        "chocolate-soy-milk",
+        "chocomint-soy-milk",
+        "coffee-milk",
+        "mango-milk",
+        "matcha-soy-milk",
+        "peach-milk",
+        "soy-milk",
+        "strawberry-milk"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Snack Runner",
+        "aura": "neon_fizz",
+        "fx": "neon_fizz",
+        "color": "#90be6d",
+        "shape": "ring",
+        "motion": "blink"
+      },
+      "groups": [
+        {
+          "any": [
+            "cola",
+            "orange-soda",
+            "dark-cola",
+            "lemon-lime-soda"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "almond-milk",
+            "banana-milk",
+            "chocolate-soy-milk",
+            "chocomint-soy-milk",
+            "coffee-milk",
+            "mango-milk",
+            "matcha-soy-milk",
+            "peach-milk",
+            "soy-milk",
+            "strawberry-milk",
+            "milk-jug"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "onigiri",
+            "salmon-onigiri",
+            "ume-onigiri",
+            "yaki-onigiri",
+            "nori-onigiri"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "bento_box",
+      "name": "Bento Box",
+      "kind": "owned",
+      "items": [
+        "brown-egg",
+        "fried-egg",
+        "over-easy-eggs",
+        "scrambled-eggs",
+        "soft-boiled-egg",
+        "white-egg",
+        "onigiri",
+        "salmon-onigiri",
+        "ume-onigiri",
+        "yaki-onigiri",
+        "nori-onigiri",
+        "green-pepper",
+        "red-pepper",
+        "yellow-pepper",
+        "carrot",
+        "corn",
+        "cucumber",
+        "eggplant",
+        "garlic",
+        "ginger",
+        "jalapeno",
+        "onion",
+        "potato",
+        "pumpkin",
+        "tomato"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Lunch Packed",
+        "aura": "tidy_mint",
+        "fx": "tidy_mint",
+        "color": "#f94144",
+        "shape": "halo",
+        "motion": "drift"
+      },
+      "groups": [
+        {
+          "any": [
+            "onigiri",
+            "salmon-onigiri",
+            "ume-onigiri",
+            "yaki-onigiri",
+            "nori-onigiri"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "brown-egg",
+            "fried-egg",
+            "over-easy-eggs",
+            "scrambled-eggs",
+            "soft-boiled-egg",
+            "white-egg"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "green-pepper",
+            "red-pepper",
+            "yellow-pepper",
+            "carrot",
+            "corn",
+            "cucumber",
+            "eggplant",
+            "garlic",
+            "ginger",
+            "jalapeno",
+            "onion",
+            "potato",
+            "pumpkin",
+            "tomato"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "late_night_fridge",
+      "name": "Late-Night Fridge",
+      "kind": "owned",
+      "items": [
+        "blue-cheese",
+        "camembert",
+        "gouda",
+        "mozzarella",
+        "cola",
+        "dark-cola",
+        "lemon-lime-soda",
+        "orange-soda",
+        "pickle"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Fridge Raider",
+        "aura": "cool_blue",
+        "fx": "cool_blue",
+        "color": "#577590",
+        "shape": "dither",
+        "motion": "rise"
+      },
+      "groups": [
+        {
+          "any": [
+            "pickle"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "blue-cheese",
+            "camembert",
+            "gouda",
+            "mozzarella"
+          ],
+          "count": 1
+        },
+        {
+          "any": [
+            "cola",
+            "orange-soda",
+            "dark-cola",
+            "lemon-lime-soda"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "line_cook",
+      "name": "Line Cook",
+      "kind": "owned",
+      "items": [
+        "oven-mitt",
+        "wooden-spoon"
+      ],
+      "count": 2,
+      "reward": {
+        "badge": "Line Cook",
+        "aura": "warm_steam_ring",
+        "fx": "warm_steam_ring",
+        "color": "#43aa8b",
+        "shape": "dash",
+        "motion": "bob"
+      },
+      "room_affinity": "kitchen"
+    },
+    {
+      "id": "chore_day",
+      "name": "Chore Day",
+      "kind": "owned",
+      "items": [
+        "plunger",
+        "bucket",
+        "rope-coil"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Tidy Hero",
+        "aura": "mint_bubble_ring",
+        "fx": "mint_bubble_ring",
+        "color": "#f3722c",
+        "shape": "square",
+        "motion": "blink"
+      },
+      "room_affinity": "bathroom"
+    },
+    {
+      "id": "yard_work",
+      "name": "Yard Work",
+      "kind": "owned",
+      "items": [
+        "watering-can",
+        "grain-sack"
+      ],
+      "count": 2,
+      "reward": {
+        "badge": "Green Thumb",
+        "aura": "soft_petal",
+        "fx": "soft_petal",
+        "color": "#277da1",
+        "shape": "ring",
+        "motion": "drift"
+      },
+      "room_affinity": "living_room"
+    },
+    {
+      "id": "tinker_crew",
+      "name": "Tinker Crew",
+      "kind": "owned",
+      "items": [
+        "battery-pack",
+        "metal-ingot",
+        "lumber-stack"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Shop Hand",
+        "aura": "copper_spark_ring",
+        "fx": "copper_spark_ring",
+        "color": "#f8961e",
+        "shape": "halo",
+        "motion": "rise"
+      },
+      "room_affinity": "living_room"
+    },
+    {
+      "id": "spell_stew",
+      "name": "Spell & Stew",
+      "kind": "owned",
+      "items": [
+        "cauldron",
+        "scroll"
+      ],
+      "count": 2,
+      "reward": {
+        "badge": "Apprentice",
+        "aura": "plum_wisp",
+        "fx": "plum_wisp",
+        "color": "#90e0ef",
+        "shape": "dither",
+        "motion": "bob"
+      },
+      "room_affinity": "kitchen"
+    },
+    {
+      "id": "dungeon_loot",
+      "name": "Dungeon Loot",
+      "kind": "owned",
+      "items": [
+        "supply-chest",
+        "metal-ingot",
+        "scroll"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Collector",
+        "aura": "gold_coin",
+        "fx": "gold_coin",
+        "color": "#e9c46a",
+        "shape": "dash",
+        "motion": "blink"
+      },
+      "room_affinity": "living_room"
+    },
+    {
+      "id": "camp_prep",
+      "name": "Camp Prep",
+      "kind": "owned",
+      "items": [
+        "backpack",
+        "rope-coil",
+        "bucket"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Ready to Go",
+        "aura": "lantern_glow",
+        "fx": "lantern_glow",
+        "color": "#2a9d8f",
+        "shape": "square",
+        "motion": "drift"
+      },
+      "room_affinity": "living_room"
+    },
+    {
+      "id": "kitchen_chaos",
+      "name": "Kitchen Chaos",
+      "kind": "owned",
+      "items": [
+        "cauldron",
+        "pickle",
+        "oven-mitt"
+      ],
+      "count": 3,
+      "reward": {
+        "badge": "Experimental",
+        "aura": "green_bubble",
+        "fx": "green_bubble",
+        "color": "#e76f51",
+        "shape": "ring",
+        "motion": "rise"
+      },
+      "room_affinity": "kitchen"
+    },
+    {
+      "id": "room_kitchen",
+      "name": "Kitchen Counter",
+      "kind": "room",
+      "room_affinity": "kitchen",
+      "items": [
+        "oven-mitt",
+        "wooden-spoon",
+        "cauldron",
+        "cheesecake",
+        "chocolate-cake",
+        "matcha-cake",
+        "red-velvet-cake",
+        "strawberry-cake",
+        "dark-roast",
+        "espresso-coffee",
+        "foam-coffee",
+        "light-roast",
+        "medium-roast",
+        "mocha",
+        "green-tea",
+        "tea",
+        "brown-egg",
+        "fried-egg",
+        "over-easy-eggs",
+        "scrambled-eggs",
+        "soft-boiled-egg",
+        "white-egg",
+        "blue-cheese",
+        "camembert",
+        "gouda",
+        "mozzarella",
+        "baguette",
+        "bread",
+        "brioche",
+        "croissant",
+        "pretzel"
+      ],
+      "reward": {
+        "badge": "Kitchen Hand",
+        "aura": "hearth_ring",
+        "fx": "hearth_mote",
+        "color": "#8ecae6",
+        "shape": "halo",
+        "motion": "bob"
+      }
+    },
+    {
+      "id": "room_bathroom",
+      "name": "Bath Shelf",
+      "kind": "room",
+      "room_affinity": "bathroom",
+      "items": [
+        "plunger",
+        "bucket",
+        "nap-mask"
+      ],
+      "reward": {
+        "badge": "Spa Day",
+        "aura": "mint_tile",
+        "fx": "mint_tile",
+        "color": "#ffb703",
+        "shape": "dither",
+        "motion": "blink"
+      }
+    },
+    {
+      "id": "room_living_room",
+      "name": "Lounge Prop",
+      "kind": "room",
+      "room_affinity": "living_room",
+      "items": [
+        "watering-can",
+        "scroll",
+        "supply-chest",
+        "backpack",
+        "coffee-boba",
+        "mango-boba",
+        "matcha-boba",
+        "milk-tea-boba",
+        "strawberry-boba",
+        "taro-boba",
+        "thai-tea-boba",
+        "green-tea",
+        "tea"
+      ],
+      "reward": {
+        "badge": "House Guest",
+        "aura": "lamp_glow",
+        "fx": "lamp_glow",
+        "color": "#fb8500",
+        "shape": "dash",
+        "motion": "drift"
+      }
+    },
+    {
+      "id": "room_bedroom",
+      "name": "Nightstand",
+      "kind": "room",
+      "room_affinity": "bedroom",
+      "items": [
+        "nap-mask",
+        "snowflake-beanie",
+        "rainbow-pom-beanie",
+        "almond-milk",
+        "banana-milk",
+        "chocolate-soy-milk",
+        "chocomint-soy-milk",
+        "coffee-milk",
+        "mango-milk",
+        "matcha-soy-milk",
+        "peach-milk",
+        "soy-milk",
+        "strawberry-milk",
+        "milk-jug",
+        "green-tea",
+        "tea"
+      ],
+      "reward": {
+        "badge": "Tucked In",
+        "aura": "moon_halo",
+        "fx": "moon_halo",
+        "color": "#adb5bd",
+        "shape": "square",
+        "motion": "rise"
+      }
+    }
+  ]
+}

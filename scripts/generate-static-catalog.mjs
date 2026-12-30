@@ -107,7 +107,7 @@ for (const room of ['living_room', 'bedroom', 'bathroom', 'kitchen']) {
   const path = join('data/stages', room, 'manifest.json')
   if (!existsSync(path)) continue
   const doc = JSON.parse(readFileSync(path, 'utf8'))
-  roomLayouts[room] = { datums: doc.datums || {}, avatar: doc.avatar || {} }
+  roomLayouts[room] = { datums: doc.datums || {}, avatar: doc.avatar || {}, ...(Array.isArray(doc.lights) ? { lights: doc.lights } : {}) }
   for (const obj of doc.objects || []) {
     if (!roomSlots[obj.id]) roomSlots[obj.id] = {}
     roomSlots[obj.id][room] = {
@@ -161,6 +161,14 @@ const shopItems = [
   ...roomShopItems,
 ]
 
+const combos = JSON.parse(readFileSync('data/combos.json', 'utf8')).combos || []
+let avatarAliases = {}
+try {
+  avatarAliases = JSON.parse(readFileSync('data/avatar_aliases.json', 'utf8'))
+} catch {
+  // Legacy avatar ids simply stay unresolved when the alias file is absent.
+}
+
 const catalogOut = {
   v: 1,
   characters,
@@ -169,6 +177,8 @@ const catalogOut = {
   layouts: stagesManifest.layouts || roomLayouts,
   manifest: manifestItems,
   shop_items: shopItems,
+  combos,
+  avatar_aliases: avatarAliases,
 }
 
 writeFileSync(join(outRoot, 'wardrobe-catalog.json'), JSON.stringify(catalogOut))

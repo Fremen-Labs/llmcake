@@ -1,7 +1,10 @@
 <script setup>
 import { isStaticMode } from '../adapters/mode.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { boundsOK, groundShiftPct, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
+import { boundsOK, groundShiftPct, handSideForSku, measureAvatarFit, measureSpriteFits, pngOverlayStyle, portraitSrc, spriteFrameIndex, spriteSrc } from '../assets/gear/catalog.js'
+import { advanceWalk, createWalkState, walkFace, walkShiftPx, walkableRange } from '../domain/walk.js'
+import { handSwing } from '../domain/walkCycle.js'
+import { buildWalkSprites, drawWalkSprite } from '../domain/walkSprite.js'
 import GearLayers from './GearLayers.vue'
 
 const props = defineProps({
@@ -19,6 +22,14 @@ const props = defineProps({
   bounds: { type: Object, default: null },
   boundsSource: { type: String, default: '' },
   gearItems: { type: Array, default: () => [] },
+  setAura: { type: String, default: '' },
+  setFx: { type: String, default: '' },
+  setShape: { type: String, default: '' },
+  roomVibe: { type: Boolean, default: false },
+  walkEnabled: { type: Boolean, default: false },
+  walkRoom: { type: String, default: '' },
+  walkLayout: { type: Object, default: null },
+  walkFurniture: { type: Array, default: () => [] },
 })
 
 const MOVES = {
@@ -44,6 +55,16 @@ const fit = ref(null)
 const baseline = ref(null)
 const hovering = ref(false)
 const failedGear = ref({})
+const rootEl = ref(null)
+const walkShift = ref(0)
+const walkFacing = ref(1)
+const walkMoving = ref(false)
+const walkPose = ref('idle')
+const walkStride = ref(0)
+const walkCycleOn = ref(false)
+const walkCanvas = ref(null)
+let walkPack = null
+let walkPackKey = ''
 let hoverTimer = null
 let moveTimer = null
 let idleRestTimer = null
@@ -52,6 +73,14 @@ let frameFits = null
 let fitRaf = null
 let fitStarted = 0
 let fitLoad = 0
+let walkRaf = null
+let walkState = null
+let walkStageW = 512
+let walkHalfPct = 8
+let walkHeld = false
+let walkHidden = false
+let walkMotionQuery = null
+let walkStageEl = null
 
 function hasSprite(name) {
   const row = props.animations && props.animations[name]
@@ -139,6 +168,12 @@ const groundStyle = computed(() => {
   const style = {
     '--ground-shift': String(shift) + '%',
     '--sil-h': String(sil > 0.2 ? sil : 0.7),
+    '--walk-shift': `${walkShift.value}px`,
+    '--walk-face': String(walkFacing.value),
+    '--walk-hand-l-x': `${walkHands.value.left.x}px`,
+    '--walk-hand-l-y': `${walkHands.value.left.y}px`,
+    '--walk-hand-r-x': `${walkHands.value.right.x}px`,
+    '--walk-hand-r-y': `${walkHands.value.right.y}px`,
   }
   let box = portraitBox.value
   if ((!box || spec.value) && boundsOK(planted)) {
@@ -161,6 +196,12 @@ const groundStyle = computed(() => {
   return style
 })
 
+const walkHands = computed(() => {
+  if (!walkCycleOn.value || walkPose.value !== 'walk') {
+    return { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } }
+  }
+  return handSwing(walkStride.value, walkFacing.value)
+})
 
 const clipDuration = computed(() => {
   if (hasSprite(clip.value)) return props.animations[clip.value].duration_ms
@@ -198,6 +239,174 @@ const stripStyle = computed(() => {
 function reducedMotion() {
   return typeof globalThis.matchMedia === 'function'
     && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function walkPaused() {
+  return !props.walkEnabled
+    || reducedMotion()
+    || walkHidden
+    || walkHeld
+    || hovering.value
+    || clip.value !== 'idle'
+}
+
+function measureWalkBox() {
+  const el = rootEl.value
+  const stage = el && el.closest ? (el.closest('.stage-world') || el.closest('.stage-viewport')) : null
+  const stageW = stage && stage.clientWidth ? stage.clientWidth : 512
+  const avatarW = el && el.offsetWidth ? el.offsetWidth : stageW * 0.16
+  walkStageW = stageW
+  walkHalfPct = Math.max(4, (avatarW / 2 / stageW) * 100)
+}
+
+function walkRangeNow() {
+  measureWalkBox()
+  return walkableRange(props.walkLayout, props.walkFurniture, props.walkRoom, walkHalfPct)
+}
+
+function resetWalk() {
+  walkShift.value = 0
+  walkFacing.value = 1
+  walkMoving.value = false
+  if (!props.walkEnabled || !props.walkRoom || props.walkRoom === 'none') {
+    walkState = null
+    return
+  }
+  const range = walkRangeNow()
+  const seed = `${props.botId || 'default'}:${props.character || 'avatar'}:${props.walkRoom}`
+  walkState = createWalkState({
+    seed,
+    range,
+    stageW: walkStageW,
+    now: globalThis.performance.now(),
+  })
+}
+
+function syncWalkRange() {
+  if (!walkState || !props.walkEnabled || !props.walkRoom || props.walkRoom === 'none') {
+    resetWalk()
+    return
+  }
+  const range = walkRangeNow()
+  const next = createWalkState({
+    seed: `${props.botId || 'default'}:${props.character || 'avatar'}:${props.walkRoom}`,
+    range,
+    stageW: walkStageW,
+    now: globalThis.performance.now(),
+  })
+  const x = Math.min(next.max, Math.max(next.min, walkState.x))
+  walkState = {
+    ...walkState,
+    min: next.min,
+    max: next.max,
+    home: next.home,
+    x,
+  }
+  paintWalk()
+}
+
+function paintWalk() {
+  walkShift.value = walkShiftPx(walkState)
+  walkFacing.value = walkFace(walkState)
+  walkMoving.value = Boolean(walkState && walkState.walking && !walkPaused())
+  walkPose.value = (walkState && walkState.pose) || 'idle'
+  walkStride.value = (walkState && walkState.stride) || 0
+  const show = Boolean(props.walkEnabled && !reducedMotion() && walkPack && clip.value === 'idle' && walkPose.value !== 'idle')
+  walkCycleOn.value = show
+  if (show) drawWalkSprite(walkCanvas.value, walkPack, walkPose.value, walkStride.value)
+}
+
+async function loadWalkPack() {
+  if (isStaticMode || !props.walkEnabled || !props.character) {
+    walkPack = null
+    walkCycleOn.value = false
+    return
+  }
+  const src = props.currentSprite
+    ? currentSpriteUrl('idle')
+    : `/v1/avatar/sprites/${props.character}/idle.png?v=${props.cacheKey}`
+  const key = `${src}|${props.cacheKey}`
+  if (key === walkPackKey && walkPack) return
+  walkPackKey = key
+  walkPack = await buildWalkSprites(src)
+  paintWalk()
+}
+
+function tickWalk(now) {
+  walkRaf = null
+  if (!props.walkEnabled) {
+    paintWalk()
+    return
+  }
+  if (!walkState) resetWalk()
+  walkState = advanceWalk(walkState, now, walkPaused())
+  paintWalk()
+  walkRaf = globalThis.requestAnimationFrame(tickWalk)
+}
+
+function startWalkLoop() {
+  if (walkRaf !== null) return
+  if (!props.walkEnabled) return
+  walkRaf = globalThis.requestAnimationFrame(tickWalk)
+}
+
+function stopWalkLoop() {
+  if (walkRaf === null) return
+  globalThis.cancelAnimationFrame(walkRaf)
+  walkRaf = null
+}
+
+function onWalkPointerDown() {
+  walkHeld = true
+  walkMoving.value = false
+}
+
+function onWalkPointerUp() {
+  walkHeld = false
+}
+
+function onWalkVisibility() {
+  walkHidden = Boolean(globalThis.document && globalThis.document.hidden)
+  if (walkHidden) walkMoving.value = false
+}
+
+function onWalkMotionChange() {
+  if (reducedMotion()) {
+    walkShift.value = 0
+    walkFacing.value = 1
+    walkMoving.value = false
+    if (walkState) walkState = { ...walkState, x: walkState.home, face: 1, walking: false }
+  }
+}
+
+function bindWalkChrome() {
+  const el = rootEl.value
+  walkStageEl = el && el.closest ? el.closest('.stage-viewport') : null
+  if (walkStageEl) {
+    walkStageEl.addEventListener('pointerdown', onWalkPointerDown)
+    walkStageEl.addEventListener('pointerup', onWalkPointerUp)
+    walkStageEl.addEventListener('pointercancel', onWalkPointerUp)
+  }
+  if (globalThis.document) globalThis.document.addEventListener('visibilitychange', onWalkVisibility)
+  onWalkVisibility()
+  if (typeof globalThis.matchMedia === 'function') {
+    walkMotionQuery = globalThis.matchMedia('(prefers-reduced-motion: reduce)')
+    if (walkMotionQuery.addEventListener) walkMotionQuery.addEventListener('change', onWalkMotionChange)
+  }
+}
+
+function unbindWalkChrome() {
+  if (walkStageEl) {
+    walkStageEl.removeEventListener('pointerdown', onWalkPointerDown)
+    walkStageEl.removeEventListener('pointerup', onWalkPointerUp)
+    walkStageEl.removeEventListener('pointercancel', onWalkPointerUp)
+    walkStageEl = null
+  }
+  if (globalThis.document) globalThis.document.removeEventListener('visibilitychange', onWalkVisibility)
+  if (walkMotionQuery && walkMotionQuery.removeEventListener) {
+    walkMotionQuery.removeEventListener('change', onWalkMotionChange)
+  }
+  walkMotionQuery = null
 }
 
 function stopFitLoop() {
@@ -328,6 +537,10 @@ function onEnd(event) {
 
 onMounted(() => {
   enterIdleRest()
+  bindWalkChrome()
+  resetWalk()
+  startWalkLoop()
+  loadWalkPack()
   if (portraitImage.value && portraitImage.value.complete) measurePortrait(portraitImage.value)
 })
 
@@ -336,6 +549,8 @@ onUnmounted(() => {
   stopMoveTimer()
   stopIdleRest()
   stopFitLoop()
+  stopWalkLoop()
+  unbindWalkChrome()
 })
 
 watch(
@@ -410,15 +625,39 @@ watch(
     enterIdleRest()
   },
 )
+
+watch(
+  () => [props.walkEnabled, props.walkRoom, props.botId, props.character, Boolean(spec.value)],
+  () => {
+    unbindWalkChrome()
+    bindWalkChrome()
+    resetWalk()
+    startWalkLoop()
+    loadWalkPack()
+  },
+)
+
+watch(
+  () => [props.walkLayout, props.walkFurniture],
+  () => {
+    syncWalkRange()
+  },
+)
 </script>
 
 <template>
   <div
     v-if="spec"
+    ref="rootEl"
     aria-label="Agent avatar"
     class="agent-avatar agent-avatar-sprite"
     :data-clip="clip"
     :data-idle-rest="idleHolding ? '1' : '0'"
+    :data-walk-face="walkFacing < 0 ? 'left' : 'right'"
+    :data-walking="walkMoving ? '1' : '0'"
+    :data-walk-cycle="walkCycleOn ? '1' : '0'"
+    :data-walk-pose="walkPose"
+    :data-walk-stride="String(walkStride)"
     data-testid="agent-avatar"
     role="img"
     :style="groundStyle"
@@ -442,17 +681,40 @@ watch(
           :offsets="anchorOffsets"
           :skip-ids="pngSkipIds"
           :treat-ids="treatIds"
+          :set-aura="setAura"
+          :set-fx="setFx"
+          :set-shape="setShape"
+          :room-vibe="roomVibe"
+          :face="walkFacing"
         />
+        <div class="gear-layer gear-layer-hands">
+          <img
+            v-for="row in pngGear.filter((item) => gearSlot(item) === 'hand' || gearSlot(item) === 'hand_left')"
+            :key="row.url"
+            alt=""
+            class="agent-avatar-gear"
+            :class="[`agent-avatar-gear-${gearSlot(row)}`]"
+            :data-hand="gearSlot(row) === 'hand_left' || handSideForSku(row.sku) === 'left' ? 'left' : 'right'"
+            :src="row.url"
+            :style="pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)"
+            @error="hideGear(row.url)"
+          >
+        </div>
         <img
-          v-for="row in pngGear"
+          v-for="row in pngGear.filter((item) => gearSlot(item) !== 'hand' && gearSlot(item) !== 'hand_left')"
           :key="row.url"
           alt=""
           class="agent-avatar-gear"
           :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
           :src="row.url"
-          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
+          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)"
           @error="hideGear(row.url)"
         >
+        <canvas
+          ref="walkCanvas"
+          class="agent-avatar-walk"
+          aria-hidden="true"
+        />
         <div class="agent-avatar-viewport">
           <div
             class="agent-avatar-strip"
@@ -466,7 +728,10 @@ watch(
   </div>
   <div
     v-else
+    ref="rootEl"
     class="agent-avatar agent-avatar-sprite"
+    :data-walk-face="walkFacing < 0 ? 'left' : 'right'"
+    :data-walking="walkMoving ? '1' : '0'"
     data-testid="agent-avatar"
     :style="groundStyle"
   >
@@ -480,15 +745,33 @@ watch(
           :offsets="anchorOffsets"
           :skip-ids="pngSkipIds"
           :treat-ids="treatIds"
+          :set-aura="setAura"
+          :set-fx="setFx"
+          :set-shape="setShape"
+          :room-vibe="roomVibe"
+          :face="walkFacing"
         />
+        <div class="gear-layer gear-layer-hands">
+          <img
+            v-for="row in pngGear.filter((item) => gearSlot(item) === 'hand' || gearSlot(item) === 'hand_left')"
+            :key="row.url"
+            alt=""
+            class="agent-avatar-gear"
+            :class="[`agent-avatar-gear-${gearSlot(row)}`]"
+            :data-hand="gearSlot(row) === 'hand_left' || handSideForSku(row.sku) === 'left' ? 'left' : 'right'"
+            :src="row.url"
+            :style="pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)"
+            @error="hideGear(row.url)"
+          >
+        </div>
         <img
-          v-for="row in pngGear"
+          v-for="row in pngGear.filter((item) => gearSlot(item) !== 'hand' && gearSlot(item) !== 'hand_left')"
           :key="row.url"
           alt=""
           class="agent-avatar-gear"
           :class="[`agent-avatar-gear-${gearSlot(row)}`, { 'agent-avatar-gear-behind': row.sku === 'cape' }]"
           :src="row.url"
-          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline)"
+          :style="pngOverlayStyle(row, anchorOffsets, fit, baseline, walkFacing)"
           @error="hideGear(row.url)"
         >
         <img

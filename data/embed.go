@@ -1,6 +1,6 @@
 //go:build !(js && wasm)
 
-// Package data embeds the lexicon, cake catalog, CC0 avatar portraits, gear overlays, and stage plates.
+// Package data embeds the lexicon, cake catalog, CC0 avatar portraits, gear overlays, stage plates, and gear sets.
 package data
 
 import (
@@ -14,6 +14,9 @@ import (
 //go:embed avatars/manifest.json
 var avatarManifest []byte
 
+//go:embed avatar_aliases.json
+var avatarAliasesJSON []byte
+
 //go:embed avatars/*.png avatars/*/*.png
 var avatarPortraits embed.FS
 
@@ -22,6 +25,9 @@ var gearFS embed.FS
 
 //go:embed stages/manifest.json stages/*.png stages/furniture/*.png stages/living_room/manifest.json stages/bedroom/manifest.json stages/bathroom/manifest.json stages/kitchen/manifest.json
 var stageFS embed.FS
+
+//go:embed combos.json
+var combosJSON []byte
 
 // AvatarClip is one offline-baked sprite strip.
 type AvatarClip struct {
@@ -73,6 +79,10 @@ var (
 	avatarOnce sync.Once
 	avatarList []AvatarCharacter
 	avatarErr  error
+
+	avatarAliasOnce sync.Once
+	avatarAliasMap  map[string]string
+	avatarAliasErr  error
 )
 
 func loadAvatars() {
@@ -107,8 +117,49 @@ func AvatarCharacters() ([]AvatarCharacter, error) {
 	return out, nil
 }
 
+func loadAvatarAliases() {
+	avatarAliasOnce.Do(func() {
+		var doc map[string]string
+		if err := json.Unmarshal(avatarAliasesJSON, &doc); err != nil {
+			avatarAliasErr = fmt.Errorf("data: avatar aliases: %w", err)
+			return
+		}
+		avatarAliasMap = doc
+	})
+}
+
+// CanonicalAvatarID maps a legacy avatar id onto the current manifest id.
+// Unknown ids are returned unchanged.
+func CanonicalAvatarID(id string) string {
+	if id == "" {
+		return ""
+	}
+	loadAvatarAliases()
+	if avatarAliasErr != nil || avatarAliasMap == nil {
+		return id
+	}
+	if next, ok := avatarAliasMap[id]; ok && next != "" {
+		return next
+	}
+	return id
+}
+
+// AvatarAliases returns the legacy id map. Callers must not mutate it.
+func AvatarAliases() (map[string]string, error) {
+	loadAvatarAliases()
+	if avatarAliasErr != nil {
+		return nil, avatarAliasErr
+	}
+	out := make(map[string]string, len(avatarAliasMap))
+	for k, v := range avatarAliasMap {
+		out[k] = v
+	}
+	return out, nil
+}
+
 // AvatarPortrait returns the embedded PNG for id, or nil if it is missing.
 func AvatarPortrait(id string) []byte {
+	id = CanonicalAvatarID(id)
 	if id == "" {
 		return nil
 	}
@@ -121,6 +172,7 @@ func AvatarPortrait(id string) []byte {
 
 // AvatarSprite returns one embedded sprite strip, or nil if it is missing.
 func AvatarSprite(id, clip string) []byte {
+	id = CanonicalAvatarID(id)
 	if id == "" || clip == "" {
 		return nil
 	}

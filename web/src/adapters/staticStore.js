@@ -1,6 +1,8 @@
 // Browser-local llmcake ledger powered by Go WebAssembly + localStorage.
 import { decodeCakeLinkPayload, hashLinkPayload } from './cakeLinks.js'
 import { evaluatePraise, getWasmCatalog } from './wasm.js'
+import { canonicalGearId } from '../domain/gearAliases.js'
+import { canonicalAvatarId } from '../domain/avatarAliases.js'
 import { getOwnerKeysMap, importOwnerKeysMap, syncPublishedLocalSlices } from './registry.js'
 
 const STORAGE_KEY = 'llmcake.publicLedger.v1'
@@ -583,12 +585,25 @@ export async function loadStaticWardrobeCatalog() {
   return wardrobeCatalogPromise
 }
 
+// Saved public wardrobes may still hold legacy gear ids (renamed SKUs) and
+// legacy avatar ids (the old -voxel names). Map them onto the current ids.
+function migrateWardrobeIds(doc) {
+  for (const bot of Object.values(doc.bots)) {
+    if (!bot || typeof bot !== 'object') continue
+    if (Array.isArray(bot.owned)) bot.owned = Array.from(new Set(bot.owned.map((id) => canonicalGearId(id))))
+    if (Array.isArray(bot.equipped)) bot.equipped = Array.from(new Set(bot.equipped.map((id) => canonicalGearId(id))))
+    if (typeof bot.wishlist === 'string' && bot.wishlist) bot.wishlist = canonicalGearId(bot.wishlist)
+    if (typeof bot.character === 'string' && bot.character) bot.character = canonicalAvatarId(bot.character)
+  }
+  return doc
+}
+
 function loadWardrobeState() {
   try {
     const raw = globalThis.localStorage && globalThis.localStorage.getItem(WARDROBE_KEY)
     const parsed = raw ? JSON.parse(raw) : null
     if (parsed && typeof parsed === 'object' && parsed.bots && typeof parsed.bots === 'object') {
-      return parsed
+      return migrateWardrobeIds(parsed)
     }
   } catch {
     // Ignore storage errors
@@ -692,6 +707,7 @@ export async function staticGetGear(botId = 'default') {
     wishlistId: b.wishlist || '',
     treats: [],
     refundedRetiredSlices: 0,
+    combos: (cat && Array.isArray(cat.combos)) ? cat.combos : [],
   }
 }
 
@@ -716,6 +732,7 @@ export async function staticGetAvatarOptions(botId = 'default') {
   const shopMap = new Map(((cat && cat.shop_items) || []).map((it) => [it.id, it]))
   const equippedItems = {
     hair: '',
+    eyewear: '',
     neck_tattoo: '',
     clothing: '',
     held_prop: '',
@@ -744,6 +761,7 @@ export async function staticGetAvatarOptions(botId = 'default') {
 }
 
 export async function staticPostGear(id, equip = true, botId = 'default') {
+  id = canonicalGearId(id)
   const cat = await loadStaticWardrobeCatalog()
   const shopItems = (cat && Array.isArray(cat.shop_items)) ? cat.shop_items : []
   const item = shopItems.find((it) => it.id === id)
