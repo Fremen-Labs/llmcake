@@ -544,7 +544,7 @@ export function AgentAvatar({
     return (
       <div
         ref={rootEl}
-        className={className}
+        className={`agent-avatar ${className}`}
         data-clip="idle"
         data-walk-face={walkFacing < 0 ? "left" : "right"}
         data-walking={walkMoving ? "1" : "0"}
@@ -592,7 +592,7 @@ export function AgentAvatar({
     <div
       ref={rootEl}
       aria-label="Agent avatar"
-      className={className}
+      className={`agent-avatar ${className}`}
       data-clip={clip}
       data-idle-rest={idleHolding ? "1" : "0"}
       data-walk-face={walkFacing < 0 ? "left" : "right"}

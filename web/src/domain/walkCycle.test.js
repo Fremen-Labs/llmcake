@@ -100,11 +100,11 @@ function avatarIds() {
 }
 
 describe('hand anchors under flip', () => {
-  it('moves each hand anchor with the mirrored body', () => {
+  it('keeps each hand anchor on the same screen side when the body turns', () => {
     assert.equal(visualHandSide(78, 1), 78)
-    assert.equal(visualHandSide(78, -1), 22)
+    assert.equal(visualHandSide(78, -1), 78)
     assert.equal(visualHandSide(22, 1), 22)
-    assert.equal(visualHandSide(22, -1), 78)
+    assert.equal(visualHandSide(22, -1), 22)
     assert.equal(handArtCounterFlip(-1), -1)
     assert.equal(handArtCounterFlip(1), 1)
   })
@@ -117,12 +117,54 @@ describe('hand anchors under flip', () => {
     assert.deepEqual(turned, swing)
   })
 
-  it('counter-flips held items inside the overlay transform when facing left', () => {
-    const item = { sku: 'boba_coffee', slot: 'hand', anchor: 'hand' }
-    const right = pngOverlayStyle(item, null, null, null, 1)
-    const left = pngOverlayStyle(item, null, null, null, -1)
-    assert.equal(String(right.transform || '').includes('scaleX(-1)'), false)
-    assert.equal(String(left.transform || '').endsWith('scaleX(-1)'), true)
+  it('does not counter-flip held-item art a second time when facing left', () => {
+    const coffee = { sku: 'coffee-boba', slot: 'hand', anchor: 'hand' }
+    const cake = { sku: 'strawberry-cake', slot: 'hand', anchor: 'hand_left' }
+    for (const face of [1, -1]) {
+      const right = pngOverlayStyle(coffee, null, null, null, face)
+      const left = pngOverlayStyle(cake, null, null, null, face)
+      assert.equal(String(right.transform || '').includes('scaleX(-1)'), false)
+      assert.equal(String(left.transform || '').split('scaleX(-1)').length - 1, 1)
+    }
+  })
+
+  it('keeps static portrait hand overlays on the same anchors when facing left', () => {
+    const root = dirname(fileURLToPath(import.meta.url))
+    const css = readFileSync(join(root, '../styles.css'), 'utf8')
+    const siteCss = readFileSync(join(root, '../../../site/src/index.css'), 'utf8')
+    const vueAvatar = readFileSync(join(root, '../components/AgentAvatar.vue'), 'utf8')
+    const reactAvatar = readFileSync(join(root, '../../../site/src/components/AgentAvatar.tsx'), 'utf8')
+    const webCatalog = readFileSync(join(root, '../assets/gear/catalog.js'), 'utf8')
+    const siteCatalog = readFileSync(join(root, '../../../site/src/assets/gear/catalog.ts'), 'utf8')
+    for (const sheet of [css, siteCss]) {
+      assert.match(sheet, /\.agent-avatar\[data-walk-face="left"\] \.gear-layer-hands,\s*\.agent-avatar-sprite\[data-walk-face="left"\] \.gear-layer-hands \{\s*transform: scaleX\(-1\);/)
+    }
+    assert.match(vueAvatar, /isStaticMode[\s\S]*portraitSrc\(props\.character, props\.cacheKey\)/)
+    assert.match(vueAvatar, /class="gear-layer gear-layer-hands"/)
+    assert.match(vueAvatar, /class="agent-avatar agent-avatar-sprite"/)
+    assert.match(reactAvatar, /isStaticSite[\s\S]*portraitSrc\(character, cacheKey\)/)
+    assert.match(reactAvatar, /className="gear-layer gear-layer-hands"/)
+    assert.match(reactAvatar, /className=\{`agent-avatar \$\{className\}`\}/)
+    assert.equal(webCatalog.includes('withHandFacing'), false)
+    assert.equal(siteCatalog.includes('withHandFacing'), false)
+    const portraitItem = {
+      sku: 'coffee-boba',
+      slot: 'hand',
+      anchor: 'hand',
+      url: './static-assets/gear/hand/boba_coffee.png',
+    }
+    const cakeItem = {
+      sku: 'strawberry-cake',
+      slot: 'hand',
+      anchor: 'hand_left',
+      url: './static-assets/gear/hand/cake_strawberry.png',
+    }
+    const coffeeLeft = pngOverlayStyle(portraitItem, null, null, null, -1)
+    const cakeLeft = pngOverlayStyle(cakeItem, null, null, null, -1)
+    assert.equal(String(coffeeLeft.transform || '').includes('scaleX(-1)'), false)
+    assert.equal(String(cakeLeft.transform || '').includes('scaleX(-1)'), true)
+    assert.equal(visualHandSide(78, -1), 78)
+    assert.equal(visualHandSide(22, -1), 22)
   })
 })
 
