@@ -6,8 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
+### Added
+- **Expanded Praise Matcher:** The Go matcher and its Worker JS port now recognize many more genuine compliments, including identity phrases such as *"You are a rockstar"*, intensifier + adjective combinations, praise slang inside praise frames, quality phrases, praise emoji, and multilingual thanks. Text is normalized for apostrophes, emoji, common typos, joined words, and stretched letters (*"amaazing"*). Guards still refuse negated praise, sarcastic complaints, sarcasm markers, and unkind words, while mild critiques after *"but"* still allow genuine praise. The Go and JS matchers agree across 790 shared parity fixtures.
+- **Passive-Aggressive Guard:** Backhanded praise such as *"great job, I guess"*, *"said no one"*, *"took you long enough"*, *"only took 5 tries"*, *"bless your heart"*, and *"per my last message"* earns no cake and is refused as `nullified`. Genuine relief such as *"finally works, thank you!"* still counts.
+- **Auto Cake-Named Bots (Public Bakery):** Cake links and in-app claims that carry a shared default bot id (such as `grok-bot`, `chatgpt`, `claude`, or `gemini`) or an unnamed bot are credited to the browser's own bot instead: its **Name Your AI** bot of the same family, or a new per-browser bot with a random cake-themed name (for example **Red Velvet Grok**). This keeps separate people from sharing one public cake identity, so their slices can reach the public leaderboard. The claim page and bench show *"Your Grok is now Red Velvet Grok 🍰 (rename)"*, and the bot can be renamed in **Name Your AI**. A browser that owns the shared id keeps it.
+- **Local Responsive Scaling:** The fluid phone-to-4K scaling now covers the local Docker bakery too: header pills, avatar chips, and the bowl hook snippet fit phones; avatar pages use the full width on wide screens; Sugar Crypt, Crumb Zero, and the Auto-Delve spectator scale with the viewport; and text stays at least 15px on phones and 20px at 4K.
+
+### Changed
+- **Sugar Crypt Standard Difficulty:** Standard (1x) is slightly easier: enemy attack damage after armor and shields is reduced by 12%, caramel trap damage by 15%, and Tiramisu Wraiths fire on 85% of their ranged opportunities. Casual, Nightmare, and Burnt Batch are unchanged.
+- **Reopened Cake Links:** Reopening a cake link that was already redeemed shows the original slice and its publish control again instead of an "Already Claimed" refusal, without awarding a second slice.
+
 ### Fixed
 - **Public Slice Popup:** The public bakery now shows the same +1 slice popup as the local app for cake links, bookmarklet claims, in-app claims, sync imports, and claims from other tabs. Each receipt celebrates once, including on the Slice Awarded page, and the popup respects reduced-motion preferences.
+- **Public Leaderboard Attribution:** Slices earned under shared default or unnamed bot ids no longer get stuck in the browser after a `403` ownership conflict when publishing; they move to the browser's own cake-named bot.
 
 ## [1.0.0] - 2026-12-29
 

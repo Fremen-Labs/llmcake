@@ -1,0 +1,10 @@
+type: feature
+component: web
+title: Responsive phone-to-4K scaling for the local bakery
+customerImpact: The local Docker bakery now scales fluidly from phones to 4K displays like the public site.
+author: jonathan
+description: |
+  Extends the shared responsive tokens (shared/textFloor.mjs, web/src/responsive.css)
+  to local views and both arcade games: header pills and avatar chips fit phones,
+  avatar pages use full width on wide screens, Sugar Crypt and Crumb Zero scale
+  with the viewport, and text minimums are 15px on phones and 20px at 4K.

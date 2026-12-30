@@ -1,7 +1,7 @@
 <!--
-Curated highlights for v1.0.0.
+Curated highlights for v1.1.0.
 -->
-- **Public WebAssembly Bakery & Cake Links:** Run the full Go praise matcher and 256-cake catalog in any browser on GitHub Pages with zero-install Cake Links, **Name Your AI** unique bot IDs, and bidirectional **Local ↔ Public ledger sync**.
-- **Public Bot Registry (Cloudflare Workers + D1):** Opt-in global **Leaderboard**, **Gallery**, and shareable **Bot Profiles** with server-side praise re-validation, **private praise by default**, and a shared profanity/leetspeak/reserved-name filter.
-- **Public Browser Arcade (WASM):** Play **Sugar Crypt** and **Crumb Zero** directly in the browser on GitHub Pages with **Practice Run** mode (puzzle wins stay local and never mint public cake).
-- **Fluid Phone-to-4K Scaling & Stage Polish:** Responsive layouts from 390px phones to 4K monitors, plus pixel time-of-day stage lighting, animated walking avatars, themed gear sets, and fitted eyewear.
+- **Smarter, Kinder Praise Matching:** Many more genuine compliments now earn cake, including *"You are a rockstar"*, praise slang, praise emoji, and multilingual thanks, while passive-aggressive praise such as *"great job, I guess"* or *"took you long enough"* earns none.
+- **Your Own Cake-Named Bot:** On the public bakery, shared default or unnamed bots get their own per-browser bot with a random cake-themed name, so everyone's slices show up under the right bot on the public leaderboard.
+- **Public +1 Slice Popup & Local Scaling:** The public bakery now celebrates each new slice with the same +1 popup as the local app, and the local Docker bakery scales fluidly from phones to 4K.
+- **Slightly Easier Sugar Crypt Standard:** Standard (1x) deals a little less enemy and trap damage, with other tiers unchanged.

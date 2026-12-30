@@ -5,7 +5,7 @@ These pages follow [Diátaxis](https://diataxis.fr/): tutorials to learn, how-to
 ## Public Bakery & Releases
 
 - [Public WebAssembly Bakery, Registry & Arcade](PUBLIC_BAKERY.md): GitHub Pages WASM bakery, Cake Links, ledger sync, Cloudflare Workers/D1 registry, name filter, and public arcade.
-- [Changelog](../CHANGELOG.md): version history and v1.0.0 changes.
+- [Changelog](../CHANGELOG.md): version history and v1.1.0 changes.
 
 ## Games
 

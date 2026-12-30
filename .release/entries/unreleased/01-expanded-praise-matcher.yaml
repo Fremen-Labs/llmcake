@@ -1,0 +1,12 @@
+type: feature
+component: backend
+title: Expanded praise matcher & passive-aggressive guard
+customerImpact: Many more genuine compliments, such as "You are a rockstar", now earn a slice, while passive-aggressive praise such as "great job, I guess" earns none.
+author: jonathan
+description: |
+  Expands internal/positive and the Worker JS port (registry/src/praise-expand.js)
+  with canonical token normalization (apostrophes, emoji, typos, joined words,
+  stretched letters) and a combo grammar for identity nouns, intensifier +
+  adjective, slang in praise frames, quality phrases, praise emoji, and
+  multilingual thanks. Adds sarcasm, complaint, and passive-aggressive guards
+  refused as nullified. 790 shared fixtures with identical Go and JS results.

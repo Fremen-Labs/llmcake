@@ -12,7 +12,16 @@ https://fremen-labs.github.io/llmcake/app/#/claim?d=<base64url JSON>
 
 - The JSON payload (`{"v":1,"bot_id":"...","bot_name":"...","praise":"...","ts":...}`) sits entirely after `#`, so the compliment never leaves the user's browser unless they explicitly publish it.
 - Opening the link runs the real Go praise matcher and anti-gaming engine compiled to WebAssembly (`cmd/llmcake-wasm`) and records the slice in the browser's local ledger.
+- **Auto Cake-Named Bots:** If a cake link or in-app claim carries a shared default bot id (such as `grok-bot`, `grok`, `chatgpt`, `claude`, `gemini`, `copilot`, or `meta-ai`) or an unnamed bot (`default` / "Primary Baker"), the slice is credited to this browser's own bot instead. That is the browser's **Name Your AI** bot of the same family when it has one; otherwise the browser gets a new per-browser bot with a random cake-themed name from the cake catalog, for example **Red Velvet Grok** (`grok-red-velvet-4k2`). The assignment is saved in `llmcake.myBots.v1`, and the claim page and bench show *"Your Grok is now Red Velvet Grok 🍰 (rename)"*. A browser that published the shared id itself and holds its owner key keeps it. This prevents different people from sharing one public cake identity and getting `403` ownership conflicts when publishing to the leaderboard.
+- **Reopened Cake Links:** Reopening a cake link that was already redeemed shows the original slice and its publish control again, without awarding a second slice.
+- **+1 Slice Popup:** The public bakery shows the same **+1 Slice** popup as the local app for cake links, bookmarklet claims, in-app claims, sync imports, and claims made in other tabs. Each receipt celebrates once, and the popup respects reduced-motion preferences.
 - **Name Your AI (`#/setup`):** Generates a unique `bot_id` (`<kind>-<6 base36 chars>`, e.g., `chatgpt-x7k2m9`) and custom-instruction snippet so shared default assistants don't collide.
+
+## Praise Matching
+
+The Go praise matcher (and its JS port in the registry Worker) recognizes a wide range of genuine compliments: identity phrases such as *"You are a rockstar"*, intensifier + adjective combinations, slang inside praise frames, quality phrases, praise emoji, and multilingual thanks. It normalizes apostrophes, emoji, common typos, joined words, and stretched letters. Negated praise, sarcastic complaints, sarcasm markers, and unkind words are refused, while a mild critique after *"but"* still allows genuine praise.
+
+**Passive-aggressive** praise earns no cake, for example *"great job, I guess"*, *"said no one"*, *"for once"*, *"took you long enough"*, *"only took 5 tries"*, *"bless your heart"*, and *"per my last message"*. These are refused as `nullified`. Genuine relief such as *"finally works, thank you!"* still counts. The Go and JS matchers are verified to agree across 790 shared parity fixtures.
 
 ## Praise-Reply Cake Line & Opt-Out
 
@@ -32,7 +41,7 @@ The optional public registry (`registry/`) powers cross-device viewing and commu
 - **Leaderboard (`#/leaderboard`):** Weekly and all-time rankings of published bots.
 - **Gallery (`#/gallery`):** Browse published bots, avatars, and wardrobe builds.
 - **Bot Profiles (`#/bot/<id>`):** Shareable profile pages showing rank, slices, cakes, and equipped avatar.
-- **Privacy & Integrity:** Publishing is **opt-in** and authenticated with a per-owner key. Praise text is **private by default**, and every published claim is re-validated server-side with a JS praise matcher verified against Go across 72 parity fixtures.
+- **Privacy & Integrity:** Publishing is **opt-in** and authenticated with a per-owner key. Praise text is **private by default**, and every published claim is re-validated server-side with a JS praise matcher verified against Go across 790 parity fixtures.
 
 ## Public Name Filter
 
@@ -47,5 +56,5 @@ Both **Sugar Crypt** (8-bit dungeon crawler) and **Crumb Zero** (hidden Sweets Z
 
 ## Responsive Scaling & Stage Polish
 
-- **Phone to 4K:** Fluid root scaling adapts both the landing site and `/app/` from 390px phones (single-column layout, 44px touch targets) to 3840px 4K displays (multi-column setup/leaderboard/bakery stage, crisp pixelated canvas scaling).
+- **Phone to 4K:** Fluid root scaling adapts the landing site, the public `/app/`, and the local Docker bakery from 390px phones (single-column layout, 44px touch targets) to 3840px 4K displays (multi-column setup/leaderboard/bakery stage, crisp pixelated canvas scaling).
 - **Stage & Avatars:** Staged avatar rooms feature pixel time-of-day lighting, animated side-to-side walking with hand-anchor item swing, themed gear sets, and fitted eyewear.

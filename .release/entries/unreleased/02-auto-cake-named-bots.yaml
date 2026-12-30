@@ -1,0 +1,13 @@
+type: fix
+component: web
+title: Auto cake-named bots for shared and unnamed public bot ids
+customerImpact: On the public bakery, slices claimed under a shared default bot id or an unnamed bot go to the browser's own bot with a random cake-themed name, so each person's slices can appear on the public leaderboard.
+author: jonathan
+description: |
+  Adds web/src/adapters/botIdentity.js and cakeNames.js. Claims and publishes
+  using shared default ids (grok-bot, chatgpt, claude, gemini, ...) or default
+  unnamed bots are remapped to the browser's Name Your AI bot of the same family
+  or a persisted per-browser cake-named bot checked against the name filter.
+  Older shared-id slices move on publish, and a 403 on a taken generated id
+  mints a fresh identity. Reopened redeemed cake links show the original slice
+  and publish control again without awarding twice.
