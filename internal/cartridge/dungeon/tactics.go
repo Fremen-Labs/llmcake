@@ -868,6 +868,7 @@ func applyVolatileDeath(st *State, e Enemy) []string {
 		if hasStatus(st.Player.Statuses, "shield") {
 			dmg = max(1, dmg/2)
 		}
+		dmg = easeStandardDamage(st, dmg, standardEnemyDamagePercent)
 		st.Player.HP -= dmg
 		st.LastEffects = append(st.LastEffects, FloatingText{X: st.Player.X, Y: st.Player.Y, Text: fmt.Sprintf("POP -%d!", dmg), Color: "#fb923c"})
 		return []string{fmt.Sprintf("💥 Volatile %s explodes on death for %d blast dmg!", e.Name, dmg)}
@@ -905,6 +906,7 @@ func stepEnemiesTactical(st *State, rng *cartridge.RNG, score *int, deltas *step
 				if hasStatus(st.Player.Statuses, "shield") {
 					dmg = max(1, dmg/2)
 				}
+				dmg = easeStandardDamage(st, dmg, standardEnemyDamagePercent)
 				st.Player.HP -= dmg
 				st.LastEffects = append(st.LastEffects, FloatingText{X: st.Player.X, Y: st.Player.Y, Text: fmt.Sprintf("SLAM -%d!", dmg), Color: "#ef4444"})
 				events = append(events, fmt.Sprintf("💢 %s's telegraphed slam crushes you for %d dmg!", tg.EnemyName, dmg))
@@ -970,6 +972,7 @@ func stepEnemiesTactical(st *State, rng *cartridge.RNG, score *int, deltas *step
 			if hasStatus(st.Player.Statuses, "shield") {
 				dmg = max(1, dmg/2)
 			}
+			dmg = easeStandardDamage(st, dmg, standardEnemyDamagePercent)
 			st.Player.HP -= dmg
 			st.LastEffects = append(st.LastEffects, FloatingText{X: st.Player.X, Y: st.Player.Y, Text: fmt.Sprintf("-%d", dmg), Color: "#ff4d8d"})
 			events = append(events, fmt.Sprintf("%s strikes you for %d dmg!", e.Name, dmg))
@@ -1034,10 +1037,15 @@ func stepEnemiesTactical(st *State, rng *cartridge.RNG, score *int, deltas *step
 				events = append(events, fmt.Sprintf("💨 You duck under %s's ranged bolt!", e.Name))
 				continue
 			}
+			// On Standard, Tiramisu Wraiths occasionally hold their position and fire less often.
+			if isStandardRun(st) && strings.HasSuffix(e.Name, "Tiramisu Wraith") && rng.Intn(100) >= standardWraithFirePercent {
+				continue
+			}
 			dmg := max(1, incomingDamage(e.ATK, st.Player.DEF, st.Floor, false, rng.Range(0, 1))*75/100)
 			if hasStatus(st.Player.Statuses, "shield") {
 				dmg = max(1, dmg/2)
 			}
+			dmg = easeStandardDamage(st, dmg, standardEnemyDamagePercent)
 			st.Player.HP -= dmg
 			st.LastEffects = append(st.LastEffects, FloatingText{X: st.Player.X, Y: st.Player.Y, Text: fmt.Sprintf("BOLT -%d", dmg), Color: "#f472b6"})
 			events = append(events, fmt.Sprintf("☄️ %s hurls a ranged glaze bolt for %d dmg!", e.Name, dmg))
