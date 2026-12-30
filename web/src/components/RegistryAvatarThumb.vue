@@ -69,30 +69,30 @@ const kindLabel = computed(() => assistantKindLabel(props.assistantKind))
 .reg-avatar-wrap {
   position: relative;
   flex-shrink: 0;
-  border-radius: 14px;
+  border-radius: 0.875rem;
   background: rgba(255, 255, 255, 0.08);
-  border: 2px solid rgba(255, 255, 255, 0.18);
+  border: 0.125rem solid rgba(255, 255, 255, 0.18);
   overflow: visible;
 }
 .reg-avatar-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   display: block;
 }
 .reg-kind-dot {
   position: absolute;
-  right: -6px;
-  bottom: -6px;
+  right: -0.375rem;
+  bottom: -0.375rem;
   font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.04em;
-  padding: 2px 5px;
-  border-radius: 999px;
+  padding: 0.125rem 0.3125rem;
+  border-radius: 62.4375rem;
   background: #2a1b2e;
   color: #ffc82c;
-  border: 1.5px solid #ffc82c;
+  border: 0.09375rem solid #ffc82c;
   line-height: 1.1;
 }
 </style>

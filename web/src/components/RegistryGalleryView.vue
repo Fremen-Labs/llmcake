@@ -288,7 +288,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
 
 <style scoped>
 .reg-shell {
-  max-width: 960px;
+  max-width: 60rem;
   margin: 0 auto;
 }
 .reg-my-bots,
@@ -315,12 +315,12 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
 }
 .reg-search-input {
   padding: 0.45rem 0.75rem;
-  border-radius: 10px;
-  border: 2px solid #2a1b2e;
+  border-radius: 0.625rem;
+  border: 0.125rem solid #2a1b2e;
   background: #fffdf8;
   color: inherit;
   font-size: 0.88rem;
-  min-width: 170px;
+  min-width: 10.625rem;
 }
 .reg-everywhere-summary {
   margin: 0 0 0.75rem;
@@ -328,7 +328,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
 }
 .reg-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(15.625rem, 1fr));
   gap: 0.85rem;
 }
 .reg-bot-card {
@@ -341,7 +341,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
   transition: transform 0.12s ease;
 }
 .reg-bot-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-0.125rem);
 }
 .reg-bot-card-top {
   display: flex;
@@ -363,10 +363,10 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
 .reg-kind-pill {
   font-size: 0.7rem;
   font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
+  padding: 0.125rem 0.4375rem;
+  border-radius: 62.4375rem;
   background: rgba(255, 200, 44, 0.16);
-  border: 1px solid rgba(255, 200, 44, 0.4);
+  border: 0.0625rem solid rgba(255, 200, 44, 0.4);
 }
 .reg-bot-card-stats {
   display: flex;
@@ -375,7 +375,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
   font-size: 0.84rem;
   opacity: 0.92;
   padding-top: 0.4rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 0.0625rem solid rgba(255, 255, 255, 0.12);
 }
 .reg-source-tag {
   margin-left: auto;

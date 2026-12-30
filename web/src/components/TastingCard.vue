@@ -211,11 +211,11 @@ function openDetail() {
   height: 100%;
   box-sizing: border-box;
   padding: 1rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 1.35rem;
   background: var(--surface);
   color: var(--fg);
-  box-shadow: 4px 4px 0 var(--shadow);
+  box-shadow: 0.25rem 0.25rem 0 var(--shadow);
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -236,8 +236,8 @@ function openDetail() {
 }
 
 .tasting-card:hover {
-  transform: translate(-1px, -2px);
-  box-shadow: 6px 6px 0 var(--shadow);
+  transform: translate(-0.0625rem, -0.125rem);
+  box-shadow: 0.375rem 0.375rem 0 var(--shadow);
 }
 
 .tasting-card.is-fresh {
@@ -245,9 +245,9 @@ function openDetail() {
 }
 
 @keyframes fresh-glow {
-  0% { box-shadow: 0 0 0 0 var(--accent-gold), 4px 4px 0 var(--shadow); }
-  25% { box-shadow: 0 0 0 6px var(--accent-gold), 4px 4px 0 var(--shadow); }
-  100% { box-shadow: 0 0 0 0 transparent, 4px 4px 0 var(--shadow); }
+  0% { box-shadow: 0 0 0 0 var(--accent-gold), 0.25rem 0.25rem 0 var(--shadow); }
+  25% { box-shadow: 0 0 0 0.375rem var(--accent-gold), 0.25rem 0.25rem 0 var(--shadow); }
+  100% { box-shadow: 0 0 0 0 transparent, 0.25rem 0.25rem 0 var(--shadow); }
 }
 
 .fresh-ribbon {
@@ -255,8 +255,8 @@ function openDetail() {
   top: -0.8rem;
   right: 0.9rem;
   padding: 0.1rem 0.6rem;
-  border: 2px solid var(--border);
-  border-radius: 999px;
+  border: 0.125rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--accent-gold);
   color: #2a1b2e;
   font-family: var(--font-display);
@@ -280,11 +280,11 @@ function openDetail() {
   height: 5.5rem;
   min-height: 0;
   padding: 0.3rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 1.1rem;
   background:
     radial-gradient(circle at 50% 40%, var(--surface) 0 55%, var(--surface-alt) 100%);
-  box-shadow: 3px 3px 0 var(--shadow);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
 }
 
 .art {
@@ -326,8 +326,8 @@ function openDetail() {
   align-items: center;
   gap: 0.35rem;
   padding: 0.05rem 0.55rem;
-  border: 2px solid var(--border);
-  border-radius: 999px;
+  border: 0.125rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--accent-gold);
   color: #2a1b2e;
   font-family: var(--font-display);
@@ -338,16 +338,16 @@ function openDetail() {
 .size-meter {
   display: inline-flex;
   align-items: flex-end;
-  gap: 1px;
+  gap: 0.0625rem;
   height: 0.7rem;
 }
 
 .size-meter i {
   display: block;
-  width: 3px;
+  width: 0.1875rem;
   background: #2a1b2e;
   opacity: 0.28;
-  border-radius: 1px;
+  border-radius: 0.0625rem;
 }
 
 .size-meter i:nth-child(1) { height: 30%; }
@@ -371,21 +371,21 @@ function openDetail() {
 
 .name-btn:hover {
   text-decoration: underline;
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 0.125rem;
   text-underline-offset: 0.15em;
 }
 
 .name-btn:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
+  outline: 0.1875rem solid var(--focus);
+  outline-offset: 0.1875rem;
 }
 
 .origin-tag {
   display: inline-block;
   margin-top: 0.35rem;
   padding: 0.05rem 0.55rem;
-  border: 1.5px dashed var(--border);
-  border-radius: 999px;
+  border: 0.09375rem dashed var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.78rem;
@@ -400,7 +400,7 @@ function openDetail() {
   position: relative;
   margin: 0;
   padding: 0.65rem 0.85rem;
-  border-left: 4px solid var(--primary);
+  border-left: 0.25rem solid var(--primary);
   border-radius: 0.35rem 0.8rem 0.8rem 0.35rem;
   background: var(--surface-alt);
   color: var(--fg);
@@ -453,19 +453,19 @@ function openDetail() {
   gap: 0.4rem;
   min-height: 1.8rem;
   padding: 0.1rem 0.65rem;
-  border: 2px solid var(--border);
-  border-radius: 999px;
+  border: 0.125rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.78rem;
-  box-shadow: 2px 2px 0 var(--shadow);
+  box-shadow: 0.125rem 0.125rem 0 var(--shadow);
 }
 
 .bot-dot {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
-  border: 1.5px solid var(--border);
+  border: 0.09375rem solid var(--border);
   background: var(--primary);
 }
 
@@ -483,10 +483,10 @@ function openDetail() {
   margin-left: auto;
   min-height: 1.8rem;
   padding: 0.1rem 0.65rem;
-  border-width: 2px;
-  border-radius: 999px;
+  border-width: 0.125rem;
+  border-radius: 62.4375rem;
   font-size: 0.78rem;
-  box-shadow: 2px 2px 0 var(--shadow);
+  box-shadow: 0.125rem 0.125rem 0 var(--shadow);
 }
 
 /* Journal variant: a compact horizontal ledger entry. */
@@ -540,8 +540,8 @@ function openDetail() {
 
   .tasting-card.is-fresh {
     animation: none;
-    outline: 3px solid var(--accent-gold);
-    outline-offset: 2px;
+    outline: 0.1875rem solid var(--accent-gold);
+    outline-offset: 0.125rem;
   }
 }
 </style>
