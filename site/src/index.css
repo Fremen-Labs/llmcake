@@ -325,6 +325,116 @@
   cursor: pointer;
 }
 
+.stage-fullscreen-btn {
+  display: inline-grid;
+  place-items: center;
+  font-size: 1rem;
+}
+
+/* Full screen live avatar stage: fills the viewport with CSS (works on iPhone,
+   where the Fullscreen API is not available for elements). The stage keeps its
+   aspect ratio and is as large as fits below the exit bar, in portrait and
+   landscape. */
+body.stage-fullscreen-open .arcade-nav {
+  visibility: hidden;
+}
+
+.stage-fullscreen-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding:
+    calc(0.5rem + env(safe-area-inset-top, 0px))
+    calc(0.75rem + env(safe-area-inset-right, 0px))
+    0.5rem
+    calc(0.75rem + env(safe-area-inset-left, 0px));
+  color: #f6ebd4;
+}
+
+.stage-fullscreen-bar::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #0b0614;
+}
+
+.stage-fullscreen-title {
+  min-width: 0;
+  overflow: hidden;
+  font-family: "Pixelify Sans", sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-fullscreen-exit {
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.85rem;
+  border: 0.125rem solid #f6ebd4;
+  border-radius: 0.35rem;
+  background: #ffd24a;
+  color: #12081c;
+  font-weight: 800;
+  box-shadow: 0.2rem 0.2rem 0 #ff3db5;
+  cursor: pointer;
+}
+
+.stage-fullscreen-hint {
+  display: none;
+}
+
+@media (orientation: portrait) and (max-width: 48rem) {
+  .stage-fullscreen-hint {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    display: block;
+    margin: 0;
+    padding: 0 1.5rem;
+    color: #b9a8ff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-align: center;
+  }
+}
+
+.avatar-stage.stage-fullscreen {
+  --fs-pad-x: calc(1rem + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px));
+  --fs-pad-y: calc(4.25rem + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+  --fs-w: min(calc(100vw - var(--fs-pad-x)), calc((100vh - var(--fs-pad-y)) * var(--stage-w, 512) / var(--stage-h, 290)));
+  position: fixed;
+  top: calc(3.5rem + env(safe-area-inset-top, 0px));
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: 0;
+  right: 0;
+  z-index: 1002;
+  width: var(--fs-w);
+  max-width: none;
+  height: calc(var(--fs-w) * var(--stage-h, 290) / var(--stage-w, 512));
+  margin: auto;
+}
+
+@supports (height: 100dvh) {
+  .avatar-stage.stage-fullscreen {
+    --fs-w: min(calc(100vw - var(--fs-pad-x)), calc((100dvh - var(--fs-pad-y)) * var(--stage-w, 512) / var(--stage-h, 290)));
+  }
+}
+
+.avatar-stage.stage-fullscreen:not(.staged) {
+  --fs-w: calc(100vw - var(--fs-pad-x));
+  height: auto;
+  min-height: 24rem;
+}
+
 .stage-zoom-btn:disabled {
   opacity: 0.45;
   cursor: default;

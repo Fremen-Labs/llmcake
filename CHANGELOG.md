@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 - **Slices Earned & Spent on Leaderboards:** The arcade's Multi-Bot Bakery Leaderboard now shows each bot's lifetime slices earned and slices spent (wardrobe purchases and arcade expansions), still ranked by slices earned. The public registry leaderboard labels its counts as slices earned and notes that spending stays in each bot's own bakery, because the registry only receives verified slices.
 
+- **Full Screen Live Avatar Stage:** The landing page Live avatar stage has a full screen button next to its + / − zoom buttons. The stage fills the screen (also on iPhone, which has no element Fullscreen API), keeps its zoom and pan, locks page scrolling, fits portrait and landscape, and closes with **Exit full screen**, the same button, or Escape.
+
 ### Fixed
 - **Claim Page Slice Popup on Phones:** The +1 slice popup on the Slice Awarded page now sits in its own space above the page buttons on phones instead of covering them.
 
