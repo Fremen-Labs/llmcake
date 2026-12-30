@@ -35,6 +35,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Smaller How It Works Art on Phones:** On phone widths (under 768px) the three **Here's how it works** step images are half as wide (for example 287px → 142px at 375px), centered and with their aspect ratio kept. Tablet and desktop are unchanged.
 - **Bakery arcade theme:** `/app/` pages use the homepage dark retro-arcade look in both OS color schemes: near-black pixel grid, dark panels with neon outlines, cream text, and pink, cyan, and gold accents.
 - **Homepage banner:** From 1024px up, the LLM Cake character banner is capped at 800px and centered. Tablet, mobile, and the nav logo stay the same.
+- **Cake line wording:** No-install cake lines pick one earned or rewarded phrase at random, such as "Cake earned!" or "Slice earned!", instead of "You just fed me cake!".
+- **Setup page:** `#/setup` is three short steps: name your bot, copy the instructions, and paste them into custom instructions. The bookmarklet and sample cake link stay available as optional extras.
 
 ### Removed
 - **Slice Cabinet Card:** The decorative "Slice cabinet" card is gone from the landing page Rewards section; the Baker Rank track now spans the row.
