@@ -91,6 +91,7 @@ beforeEach(() => {
   globalThis.localStorage.clear()
   served = CATALOG
   store.resetStaticWardrobeCatalog()
+  store.staticSetControlMode('default', 'human_override')
 })
 
 describe('static wardrobe purchases', () => {
@@ -177,7 +178,8 @@ describe('static wardrobe purchases', () => {
     assert.equal(missing.ok, false)
     assert.equal(missing.error, 'not-found')
     assert.match(missing.reason, /Reload the page/)
-    assert.equal(wardrobe(), null, 'failed purchases change nothing')
+    const saved = wardrobe()
+    assert.equal(saved && saved.bots && saved.bots.default && (saved.bots.default.owned || []).length, 0, 'failed purchases change nothing')
   })
 
   it('retries the catalog after a failed load', async () => {
@@ -210,5 +212,46 @@ describe('bot picker balance', () => {
     const tooMuch = await store.staticPostGear('wizard-hat', true, 'default')
     assert.equal(tooMuch.error, 'insufficient')
     assert.equal(await pickerBalance('default'), (await store.staticGetBalance('default')).balance)
+  })
+})
+
+describe('control mode and decidedBy', () => {
+  it('defaults to agent_led and blocks human buys until override', async () => {
+    globalThis.localStorage.removeItem(WARDROBE)
+    seedClaims(8)
+    const blocked = await store.staticPostGear('baseball-cap', true, 'default')
+    assert.equal(blocked.error, 'agent-led')
+    store.staticSetControlMode('default', 'human_override')
+    assert.equal((await store.staticPostGear('baseball-cap', true, 'default')).ok, true)
+    const gear = await store.staticGetGear('default')
+    assert.equal(gear.controlMode, 'human_override')
+    assert.equal(gear.purchases[0].decidedBy, 'human')
+  })
+
+  it('migrates legacy owned gear to human decidedBy tags', async () => {
+    globalThis.localStorage.setItem(WARDROBE, JSON.stringify({
+      v: 1,
+      bots: { default: { owned: ['baseball-cap'], equipped: [], spent: 2 } },
+    }))
+    const gear = await store.staticGetGear('default')
+    assert.equal(gear.controlMode, 'agent_led')
+    assert.equal(gear.purchases[0].itemId, 'baseball-cap')
+    assert.equal(gear.purchases[0].decidedBy, 'human')
+  })
+
+  it('records a zero-cost agent redecorate and refuses it when locked', async () => {
+    globalThis.localStorage.removeItem(WARDROBE)
+    seedClaims(8)
+    store.staticSetControlMode('default', 'agent_led')
+    assert.equal((await store.staticPostGear('baseball-cap', false, 'default', 'agent')).ok, true)
+    const look = await store.staticRedecorate('default', { theme: 'cozy winter', items: ['baseball-cap'], decidedBy: 'agent' })
+    assert.equal(look.ok, true)
+    assert.equal(look.cost, 0)
+    const gear = await store.staticGetGear('default')
+    assert.equal(gear.purchases.at(-1).kind, 'redecorate')
+    assert.equal(gear.purchases.at(-1).decidedBy, 'agent')
+    store.staticSetLookLock('default', true)
+    const locked = await store.staticRedecorate('default', { theme: 'cozy winter', items: ['baseball-cap'], decidedBy: 'agent' })
+    assert.equal(locked.error, 'look-locked')
   })
 })

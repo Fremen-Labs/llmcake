@@ -10,6 +10,7 @@ import (
 func TestBotsLeaderboardReportsEarnedAndSpent(t *testing.T) {
 	ts := newTestServerWithSlices(t, 12)
 	defer ts.Close()
+	enableHumanOverride(t, ts.URL)
 
 	before := fetchBots(t, ts.URL)["default"]
 	if before.Slices != 12 || before.Spent != 0 || before.Balance != 12 {

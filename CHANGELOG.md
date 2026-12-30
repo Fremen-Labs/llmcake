@@ -7,11 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- **Agent redecorating:** In Agent-Led mode, a claim includes a short `decision_prompt` with balance and at most three buys, and can include a `redecorate_hint` when owned items are idle, the look is stale, or the season changed, plus a small random chance. `LLMCAKE_THEME` and `LLMCAKE_REDECORATE_CHANCE` change the next claim without editing the agent setup text. Redecorating costs 0, is logged with `decidedBy` agent, and is refused when Human Override or **Lock my room/look** is on.
+
+- **Purchase notices:** After an Agent-Led buy, the agent tells the user the item, cost, and remaining balance and ends with a `🛍️ <Item> purchased` link. The bakery shows a matching toast and highlights the ledger row. Holding slices does not create a purchase notice.
+
+- **LLM Avatar Control Modes:** Each bot defaults to **Agent-Led**: a claimed slice is an evaluation trigger, and the claim page offers **Prompt Agent to Decide** with the wallet, catalog prices, and a hold-vs-buy choice. **Human Override** unlocks **Buy Now** / **Assign Item**. Purchases record `decidedBy` (`agent` or `human`). Legacy buys without a tag migrate to `human`, because those spends were made by the person at the keyboard. Cake Link payloads stay `{v, bot_id, bot_name, praise, ts}`.
+
 - **Slices Earned & Spent on Leaderboards:** The arcade's Multi-Bot Bakery Leaderboard now shows each bot's lifetime slices earned and slices spent (wardrobe purchases and arcade expansions), still ranked by slices earned. The public registry leaderboard labels its counts as slices earned and notes that spending stays in each bot's own bakery, because the registry only receives verified slices.
 
 - **Full Screen Live Avatar Stage:** The landing page Live avatar stage has a full screen button next to its + / − zoom buttons. The stage fills the screen (also on iPhone, which has no element Fullscreen API), keeps its zoom and pan, locks page scrolling, fits portrait and landscape, and closes with **Exit full screen** or Escape.
 
 ### Fixed
+- **Sticky Footer on Short Pages:** The neon-grid footer now sits at the bottom of the viewport when a page is shorter than the screen, on the landing site and every `/app/` route, and still follows the content on long pages.
 - **Claim Page Slice Popup on Phones:** The +1 slice popup on the Slice Awarded page now sits in its own space above the page buttons on phones instead of covering them.
 - **Public Wardrobe Purchases:** Renamed gear such as **Wizard Hat**, **Cola**, and **Baseball Cap** can be bought again in the public bakery. Browsers that had cached `wardrobe-catalog.json` before the gear SKU rename kept serving the legacy-id catalog from the service worker, so the shop's current ids were reported as missing and the purchase failed with *"Could not update gear right now."* The service worker now fetches the catalog, WASM engine, and other unhashed files network-first (cache `llmcake-pwa-v5` clears the old cache), and the static adapter maps any legacy catalog ids to current ids. Owned gear and spent slices are kept.
 - **Wardrobe Error Messages:** The public bakery's purchase errors now use the `insufficient` and `rank-locked` codes the shop expects, so it shows *"Not enough slices yet"* or the required Baker Rank. Other failures show the actual reason instead of a generic retry message.
@@ -19,7 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 - **Live Avatar Card:** The landing page card is labeled "Live avatar" and no longer repeats the slice balance next to its heading.
-- **Landing Page Order:** **Rewards & progression** now comes right after **Agent Wardrobe & Shop**, and the header and footer links follow the same order (How It Works, Wardrobe, Rewards, Leaderboard).
+- **Landing Page Order:** **Rewards & progression** now comes right after the **LLM Avatar** shop, and the header and footer links follow the same order (How It Works, Wardrobe, Rewards, Leaderboard).
+- **LLM Avatar Copy:** The landing shop heading is **Your LLM Avatar** instead of "Dress Up Your Agent", and the bakery closet is labeled **LLM Avatar Closet**.
 - **Collapsible Shop Sections:** The landing page wardrobe splits into two collapsible sections: **Combos** (collapsed by default, with the completed / total count in its header and the combo cards inside) and **Shop items** (expanded by default, with the item count, category tabs, and item cards). **Pin Missing Pieces** reopens the item list if it was collapsed.
 
 - **Smaller Stage Zoom Buttons:** The + / − (and full screen) buttons on the live avatar stage, on the landing page and in the bakery app, are about 28px (30px on touch screens) instead of 44px on phones, so they no longer cover the avatar. A slightly larger invisible hit area keeps them easy to tap.
