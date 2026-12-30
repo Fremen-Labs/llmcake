@@ -181,13 +181,15 @@ export function AgentPreview() {
 
   return (
     <aside className="toy-card w-full overflow-visible bg-cream p-5 sm:p-6" ref={previewRef}>
-      <div className="mb-3">
-        <p className="font-display text-xs font-bold uppercase tracking-wide text-frosting">
-          Live avatar
-        </p>
-        <h3 className="font-display text-2xl font-bold">
-          {currentAvatar?.display_name ?? "Bakery Stage"}
-        </h3>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-display text-xs font-bold uppercase tracking-wide text-frosting">
+            Live avatar
+          </p>
+          <h3 className="font-display text-2xl font-bold">
+            {currentAvatar?.display_name ?? "Bakery Stage"}
+          </h3>
+        </div>
       </div>
 
       <div className="avatar-stage-hud mb-3 flex flex-wrap gap-3">
