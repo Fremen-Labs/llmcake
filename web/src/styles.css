@@ -3972,23 +3972,16 @@ main.live-avatar-stage {
 }
 
 .bot-stat {
-  --stat-accent: var(--primary);
   padding: 0.7rem 0.75rem 0.65rem;
   border-radius: 0.75rem;
   background: var(--surface-alt);
   border: 0.125rem solid var(--border);
-  box-shadow: inset 0 0.22rem 0 var(--stat-accent);
+  box-shadow: inset 0 0.22rem 0 var(--pink-text);
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
   min-width: 0;
 }
-
-.bot-stat-slices { --stat-accent: var(--primary); }
-.bot-stat-cakes { --stat-accent: var(--accent-gold); }
-.bot-stat-streak { --stat-accent: var(--accent-cyan); }
-.bot-stat-fav { --stat-accent: var(--primary); }
-.bot-stat-next { --stat-accent: var(--accent-gold); }
 
 .bot-stat-val {
   font-family: var(--font-display);

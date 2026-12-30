@@ -206,18 +206,18 @@ useRegistryRefresh(() => loadProfile(true))
           </div>
 
           <div class="bot-stats-grid reg-profile-stats">
-            <div class="bot-stat bot-stat-slices">
+            <div class="bot-stat">
               <span
                 class="bot-stat-val"
                 data-testid="public-profile-slices"
               >{{ bot.slice_count }}</span>
               <span class="bot-stat-label">Slices</span>
             </div>
-            <div class="bot-stat bot-stat-cakes">
+            <div class="bot-stat">
               <span class="bot-stat-val">{{ bot.full_cakes }}</span>
               <span class="bot-stat-label">Full Cakes</span>
             </div>
-            <div class="bot-stat bot-stat-next">
+            <div class="bot-stat">
               <span class="bot-stat-val">{{ bot.cake_progress }}/7</span>
               <span class="bot-stat-label">Next Cake</span>
             </div>

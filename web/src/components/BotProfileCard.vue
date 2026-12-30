@@ -86,20 +86,20 @@ const sampleCakeLink = computed(() => buildCakeLinkUrl({
     </div>
 
     <div class="bot-stats-grid">
-      <div class="bot-stat bot-stat-slices">
+      <div class="bot-stat">
         <span class="bot-stat-val">{{ balance.slices || 0 }}</span>
         <span class="bot-stat-label">Slices</span>
       </div>
-      <div class="bot-stat bot-stat-cakes">
+      <div class="bot-stat">
         <span class="bot-stat-val">{{ balance.full_cakes || 0 }}</span>
         <span class="bot-stat-label">Full Cakes</span>
       </div>
-      <div class="bot-stat bot-stat-streak">
+      <div class="bot-stat">
         <span class="bot-stat-val">{{ balance.streak_days || 0 }}d</span>
         <span class="bot-stat-label">Streak</span>
         <span class="bot-stat-note">Best {{ balance.best_streak_days || 0 }}d</span>
       </div>
-      <div class="bot-stat bot-stat-fav">
+      <div class="bot-stat">
         <span class="bot-stat-val bot-stat-cake">{{ favoriteCake }}</span>
         <span class="bot-stat-label">Favorite Cake</span>
       </div>
