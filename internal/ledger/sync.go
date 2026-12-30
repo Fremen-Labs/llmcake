@@ -235,7 +235,11 @@ func ImportSynced(
 				return nil, fmt.Errorf("sync import: seq overflow")
 			}
 			max++
-			_, hexID, err := id.Compute(install, max, uint64(rec.CreatedUnixMs), rec.Feedback)
+			createdMs := rec.CreatedUnixMs
+			if createdMs < 0 {
+				createdMs = 0
+			}
+			_, hexID, err := id.Compute(install, max, uint64(createdMs), rec.Feedback) // #nosec G115 -- guarded non-negative above
 			if err != nil {
 				return nil, fmt.Errorf("sync import: compute id: %w", err)
 			}

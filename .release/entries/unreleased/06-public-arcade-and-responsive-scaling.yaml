@@ -1,0 +1,7 @@
+type: feature
+component: web
+title: Public Browser Arcade (WASM) & Fluid Phone-to-4K Responsive Scaling
+customerImpact: Both Sugar Crypt and Crumb Zero are now playable directly in the browser on GitHub Pages (including Practice Run), and the entire landing site and app scale fluidly from 390px phones to 4K desktop displays.
+author: jonathan
+description: |
+  Compiled the cartridge arcade engine to WebAssembly (cmd/llmcake-arcade-wasm) with browser persistence and Practice Run mode while ensuring puzzle wins never mint public registry cake. Added continuous fluid typography and responsive multi-column layouts across site/ and web/ (web/src/responsive.css).

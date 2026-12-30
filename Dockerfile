@@ -7,6 +7,7 @@ COPY web/package.json web/package-lock.json web/
 RUN npm ci --prefix site && npm ci --prefix web
 COPY site site
 COPY web web
+COPY shared shared
 COPY scripts/assemble-web.sh scripts/assemble-web.sh
 RUN sh scripts/assemble-web.sh
 

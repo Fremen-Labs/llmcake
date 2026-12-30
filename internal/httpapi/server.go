@@ -45,17 +45,17 @@ var _ Backend = (*engine.Engine)(nil)
 
 // Server is the HTTP API. POST /v1/claims is capped at 32 in flight.
 type Server struct {
-	backend    Backend
-	webDir     string
-	webOK      bool
-	sem        chan struct{}
-	logMu      sync.Mutex
-	log        io.Writer
-	mux        *http.ServeMux
-	broker     *eventBroker
+	backend      Backend
+	webDir       string
+	webOK        bool
+	sem          chan struct{}
+	logMu        sync.Mutex
+	log          io.Writer
+	mux          *http.ServeMux
+	broker       *eventBroker
 	cartridges   *cartridge.Registry
 	cartridgeSvc *cartridgesvc.Service
-	ledger     ledgerWatch
+	ledger       ledgerWatch
 }
 
 // New builds the routes. A missing web directory does not disable /v1.
@@ -331,4 +331,3 @@ func underlyingWriter(w http.ResponseWriter) http.ResponseWriter {
 	}
 	return w
 }
-

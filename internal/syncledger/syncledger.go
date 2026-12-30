@@ -412,7 +412,7 @@ func Merge(
 			// Synthesize a deterministic ID if the incoming receipt lacked one.
 			installBytes := make([]byte, 16)
 			copy(installBytes, []byte("llmcakesync00000"))
-			_, genID, err := id.Compute(installBytes, 1, uint64(maxInt64(inc.Ts, 0)), normP)
+			_, genID, err := id.Compute(installBytes, 1, nonNegUint64(inc.Ts), normP)
 			if err != nil {
 				rejected = append(rejected, RejectedReceipt{ID: inc.ID, Praise: inc.Praise, Reason: "invalid-id"})
 				continue
@@ -557,7 +557,7 @@ func resolveCakeAndSize(inc Receipt, normP string, cat *catalog.Catalog) (cakeID
 	}
 	installBytes := make([]byte, 16)
 	copy(installBytes, []byte("llmcakesync00000"))
-	digest, _, err := id.Compute(installBytes, 1, uint64(maxInt64(inc.Ts, 0)), normP)
+	digest, _, err := id.Compute(installBytes, 1, nonNegUint64(inc.Ts), normP)
 	if err == nil {
 		if cakeID == "" {
 			if idx, perr := pick.CakeIndex(digest, len(cat.Cakes)); perr == nil {
@@ -636,4 +636,11 @@ func maxInt64(a, b int64) int64 {
 		return a
 	}
 	return b
+}
+
+func nonNegUint64(v int64) uint64 {
+	if v <= 0 {
+		return 0
+	}
+	return uint64(v) // #nosec G115 -- guarded non-negative above
 }

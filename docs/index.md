@@ -2,6 +2,11 @@
 
 These pages follow [Diátaxis](https://diataxis.fr/): tutorials to learn, how-to guides to do a task, reference for the contract, and explanation for why the product is shaped this way.
 
+## Public Bakery & Releases
+
+- [Public WebAssembly Bakery, Registry & Arcade](PUBLIC_BAKERY.md): GitHub Pages WASM bakery, Cake Links, ledger sync, Cloudflare Workers/D1 registry, name filter, and public arcade.
+- [Changelog](../CHANGELOG.md): version history and v1.0.0 changes.
+
 ## Games
 
 - [Sugar Crypt: The Official Baker's Strategy Guide](SUGAR_CRYPT.md): the full manual for the main game.

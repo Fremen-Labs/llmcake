@@ -1,0 +1,14 @@
+title = "llmcake gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Verified non-secret localStorage key name in web/src/adapters/myBots.js"
+paths = ['''^web/src/adapters/myBots.js$''']
+regexes = ['''llmcake.myBots.v1''']
+
+[[allowlists]]
+description = "Synthetic owner_key_* test fixtures in registry/test/integration.mjs"
+paths = ['''^registry/test/integration.mjs$''']
+regexes = ['''owner_key_[a-z]+_[0-9a-f]{16}''']

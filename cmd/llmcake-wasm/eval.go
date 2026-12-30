@@ -84,7 +84,7 @@ type evalResponse struct {
 
 type catalogResponse struct {
 	Cakes  []catalog.Cake `json:"cakes"`
-	SHA256 string     `json:"sha256"`
+	SHA256 string         `json:"sha256"`
 }
 
 var defaultInstallBytes = []byte{

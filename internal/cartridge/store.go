@@ -700,7 +700,11 @@ func (s *Store) ExportJSON() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(doc)
+	b, err := jsonx.Encode(doc)
+	if err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(b, "\n"), nil
 }
 
 // ImportJSON hydrates the store from a JSON snapshot (WASM localStorage restore).

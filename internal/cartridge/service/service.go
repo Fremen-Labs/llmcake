@@ -4,6 +4,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -18,6 +19,7 @@ import (
 	"llmcake/internal/cartridge/dungeon"
 	"llmcake/internal/cartridge/mud"
 	"llmcake/internal/catalog"
+	"llmcake/internal/jsonx"
 	"llmcake/internal/ledger"
 )
 
@@ -128,11 +130,11 @@ func PublicSession(sess cartridge.SessionState) cartridge.SessionState {
 	if err := json.Unmarshal(sess.State, &st); err != nil {
 		return sess
 	}
-	raw, err := json.Marshal(dungeon.MaskFog(st))
+	raw, err := jsonx.Encode(dungeon.MaskFog(st))
 	if err != nil {
 		return sess
 	}
-	sess.State = raw
+	sess.State = bytes.TrimRight(raw, "\n")
 	return sess
 }
 

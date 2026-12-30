@@ -94,7 +94,7 @@ func bake(src, out string) error {
 		{"floor-lamp", "decorations_LRK.png", 48, 15, 16, 47},
 		{"rug", "livingroom_LRK.png", 144, 256, 64, 32},
 	}
-	if err := os.MkdirAll(filepath.Join(out, "furniture"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(out, "furniture"), 0o750); err != nil {
 		return err
 	}
 	plate := nearest(darkenOpaque(composeLivingRoom(floors), 75), plateScale)
@@ -150,7 +150,7 @@ func bakeBedroom(lrk, br, out string) error {
 	if err := writePNG(filepath.Join(out, "bedroom.png"), plate); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(out, "furniture"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(out, "furniture"), 0o750); err != nil {
 		return err
 	}
 	pieces := []struct {
@@ -206,7 +206,7 @@ func bakeBathroom(lrk, ba, out string) error {
 	if err := writePNG(filepath.Join(out, "bathroom.png"), plate); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(out, "furniture"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(out, "furniture"), 0o750); err != nil {
 		return err
 	}
 	cab, err := crop(cabinets, sprite{sx: 16, sy: 12, w: 32, h: 20})
@@ -321,7 +321,7 @@ func bakeKitchen(src, out string) error {
 	if err := writePNG(filepath.Join(out, "kitchen.png"), plate); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(out, "furniture"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(out, "furniture"), 0o750); err != nil {
 		return err
 	}
 	crops := []struct {
@@ -582,6 +582,17 @@ func crop(src *image.NRGBA, sp sprite) (*image.NRGBA, error) {
 	return dst, nil
 }
 
+func scaleByte(v uint8, pct int) uint8 {
+	n := int(v) * pct / 100
+	if n < 0 {
+		return 0
+	}
+	if n > 255 {
+		return 255
+	}
+	return uint8(n) // #nosec G115 -- clamped to [0,255]
+}
+
 func darkenOpaque(src *image.NRGBA, pct int) *image.NRGBA {
 	b := src.Bounds()
 	dst := image.NewNRGBA(b)
@@ -589,9 +600,9 @@ func darkenOpaque(src *image.NRGBA, pct int) *image.NRGBA {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			c := src.NRGBAAt(x, y)
 			dst.SetNRGBA(x, y, color.NRGBA{
-				R: uint8(int(c.R) * pct / 100),
-				G: uint8(int(c.G) * pct / 100),
-				B: uint8(int(c.B) * pct / 100),
+				R: scaleByte(c.R, pct),
+				G: scaleByte(c.G, pct),
+				B: scaleByte(c.B, pct),
 				A: 255,
 			})
 		}
@@ -609,9 +620,9 @@ func darkenAlpha(src *image.NRGBA, pct int) *image.NRGBA {
 				continue
 			}
 			dst.SetNRGBA(x, y, color.NRGBA{
-				R: uint8(int(c.R) * pct / 100),
-				G: uint8(int(c.G) * pct / 100),
-				B: uint8(int(c.B) * pct / 100),
+				R: scaleByte(c.R, pct),
+				G: scaleByte(c.G, pct),
+				B: scaleByte(c.B, pct),
 				A: c.A,
 			})
 		}
@@ -699,7 +710,7 @@ func nrgba(r, g, b, a uint8) color.NRGBA {
 }
 
 func readPNG(path string) (*image.NRGBA, error) {
-	f, err := os.Open(path)
+	f, err := os.Open(filepath.Clean(path)) // #nosec G304 -- offline stage asset baker CLI
 	if err != nil {
 		return nil, err
 	}
@@ -719,7 +730,7 @@ func readPNG(path string) (*image.NRGBA, error) {
 }
 
 func writePNG(path string, img *image.NRGBA) error {
-	f, err := os.Create(path)
+	f, err := os.Create(filepath.Clean(path)) // #nosec G304 -- offline stage asset baker CLI
 	if err != nil {
 		return err
 	}

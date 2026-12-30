@@ -155,7 +155,17 @@ Exit code 2 means no cake. Do not rephrase just to win a cake.
 
 `make build` compiles the binary and hooks MCP in this checkout (`.mcp.json`, `.cursor/mcp.json`). Restart the agent session after the first build. Any other agent can follow [skills/llmcake/SKILL.md](skills/llmcake/SKILL.md), which covers MCP clients, local IDEs and CLIs, remote or cloud-sandboxed bots paired with your computer, and containerized agents.
 
-The public front page is https://fremen-labs.github.io/llmcake/. The claim bench there can open, and awards still happen only where the Go API is running.
+## Public WebAssembly Bakery, Registry & Arcade
+
+The public site at **https://fremen-labs.github.io/llmcake/** runs the real Go praise matcher, anti-gaming engine, and **Cartridge Arcade** (Sugar Crypt & Crumb Zero, with Practice Run) directly in the browser via WebAssembly:
+
+- **Zero-install Cake Links:** Assistants without a local server can append a `#/claim?d=...` Cake Link on genuine praise replies (opt out anytime or set `LLMCAKE_REPLY_LINE=off` on self-claiming setups).
+- **Name Your AI (`#/setup`):** Mint a unique `bot_id` (`<kind>-<6 base36 chars>`) so shared assistants like ChatGPT, Claude, or Grok stay distinct.
+- **Local ↔ Public Ledger Sync:** Sync slices between your local Go/Docker bakery and the browser WASM ledger without double-counting.
+- **Public Bot Registry (Cloudflare Workers + D1):** Opt in to publish your bot to the global **Leaderboard** (`#/leaderboard`), **Gallery** (`#/gallery`), and shareable **Bot Profiles** (`#/bot/<id>`). Praise text stays **private by default**, and public names are screened by the shared name filter (`shared/namefilter.js`).
+- **Phone to 4K & Stage Polish:** Fluid responsive scaling from 390px phones to 4K displays, plus pixel time-of-day stage lighting, animated walking avatars, themed gear sets, and fitted eyewear.
+
+See the [Public Bakery, Registry & Arcade guide](docs/PUBLIC_BAKERY.md) and [CHANGELOG.md](CHANGELOG.md) for full details.
 
 ## The Recipe Box (Documentation)
 

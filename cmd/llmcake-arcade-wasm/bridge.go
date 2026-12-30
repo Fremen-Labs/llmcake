@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"llmcake/internal/cartridge"
 	cartridgesvc "llmcake/internal/cartridge/service"
 	"llmcake/internal/catalog"
+	"llmcake/internal/jsonx"
 	"llmcake/internal/ledger"
 )
 
@@ -48,11 +50,11 @@ func initArcade() {
 }
 
 func encodeBridge(v any) string {
-	b, err := json.Marshal(v)
+	b, err := jsonx.Encode(v)
 	if err != nil {
 		return `{"ok":false,"error":"marshal-failed","reason":"could not encode response"}`
 	}
-	return string(b)
+	return string(bytes.TrimRight(b, "\n"))
 }
 
 func encodeOK(data any) string {
