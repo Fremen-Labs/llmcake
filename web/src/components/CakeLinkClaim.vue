@@ -15,7 +15,8 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['open-bench', 'open-setup', 'open-bot', 'claimed'])
+const emit = defineEmits(['open-bench', 'open-setup', 'open-bot', 'claimed', 'import-sync'])
+const publishing = ref(false)
 const botAvatarConfig = ref({})
 const localClaims = ref([])
 
@@ -48,7 +49,10 @@ async function runClaim() {
       } catch {
         botAvatarConfig.value = {}
       }
-      autoPublishClaimIfEnabled(res.claim, { avatarConfig: botAvatarConfig.value }).catch(() => {})
+      publishing.value = true
+      autoPublishClaimIfEnabled(res.claim, { avatarConfig: botAvatarConfig.value })
+        .catch(() => {})
+        .finally(() => { publishing.value = false })
       emit('claimed', res.claim)
     } else {
       reason.value = res.reason || 'refused'
@@ -123,7 +127,7 @@ watch(() => props.paramD, runClaim)
         </p>
         <h1>Warming the oven…</h1>
         <p class="card-sub">
-          Checking your compliment locally in your browser. Nothing is sent to a server.
+          Checking your compliment locally in your browser.
         </p>
       </section>
 
@@ -212,7 +216,10 @@ watch(() => props.paramD, runClaim)
           :bot-id="claim.bot_id"
           :bot-name="claim.bot_name"
           :claims="localClaims"
+          claim-prompt
           compact
+          :publishing="publishing"
+          @import-sync="emit('import-sync')"
           @open-profile="(id) => emit('open-bot', id)"
         />
       </section>

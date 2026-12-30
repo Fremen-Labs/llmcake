@@ -11,7 +11,7 @@ import {
   decodeSyncBundle,
   encodeSyncBundle,
 } from './wasm.js'
-import { getOwnerKeysMap, importOwnerKeysMap } from './registry.js'
+import { getOwnerKeysMap, importOwnerKeysMap, syncPublishedLocalSlices } from './registry.js'
 
 const LOCAL_API_BASE = 'http://127.0.0.1:8787'
 const AUTO_SYNC_KEY = 'llmcake.autoSyncLocal.v1'
@@ -96,6 +96,7 @@ export async function syncPublicWithLocal(localBase = LOCAL_API_BASE) {
     throw new Error((mergeRes && mergeRes.error) || 'WASM merge failed')
   }
   applyMergedPublicReceipts(mergeRes.result.merged || [])
+  syncPublishedLocalSlices((mergeRes.result.merged || []).map((r) => r && r.bot_id).filter(Boolean)).catch(() => {})
   return {
     ok: true,
     addedToLocal: Number(data.added) || 0,
@@ -239,6 +240,11 @@ export async function applyIncomingSyncCode(rawCode) {
       return { ok: false, error: (mergeRes && mergeRes.error) || 'Merge failed.' }
     }
     applyMergedPublicReceipts(mergeRes.result.merged || [])
+    const importedIds = [
+      ...Object.keys(decoded.bundle.owner_keys || {}),
+      ...(decoded.bundle.receipts || []).map((r) => r && r.bot_id),
+    ].filter(Boolean)
+    syncPublishedLocalSlices(importedIds).catch(() => {})
     return {
       ok: true,
       added: Number(mergeRes.result.added_count) || 0,

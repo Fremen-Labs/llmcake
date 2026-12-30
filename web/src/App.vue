@@ -240,6 +240,17 @@ function openBench(botId = '') {
   loadSocialMirror()
 }
 
+async function openSyncImport() {
+  openBench()
+  await nextTick()
+  const hub = globalThis.document.querySelector('[data-testid="sync-hub-card"]')
+  if (hub) {
+    hub.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const input = hub.querySelector('[data-testid="sync-import-input"]')
+    if (input) input.focus({ preventScroll: true })
+  }
+}
+
 function openSetup() {
   if (globalThis.location) globalThis.location.hash = '#/setup'
   hashRoute.value = { route: 'setup', paramD: '' }
@@ -1014,6 +1025,7 @@ onUnmounted(() => {
     v-if="hashRoute.route === 'claim'"
     :param-d="hashRoute.paramD"
     @claimed="onLinkClaimed"
+    @import-sync="openSyncImport"
     @open-bench="openBench"
     @open-bot="openBotProfile"
     @open-setup="openSetup"
@@ -1703,6 +1715,7 @@ onUnmounted(() => {
         :bot-id="activeBotId"
         :bot-name="activeBotName"
         :claims="claims"
+        @import-sync="openSyncImport"
         @open-profile="openBotProfile"
       />
 

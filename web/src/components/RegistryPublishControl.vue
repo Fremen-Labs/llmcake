@@ -1,11 +1,13 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { isStaticMode } from '../adapters/mode.js'
 import {
   deletePublishedBot,
   getBotPublishSettings,
   isRegistryConfigured,
   publishBotWithLocalSlices,
   setBotPublishSettings,
+  REGISTRY_CHANGED_EVENT,
 } from '../adapters/registry.js'
 
 const props = defineProps({
@@ -14,16 +16,18 @@ const props = defineProps({
   avatarConfig: { type: Object, default: () => ({}) },
   claims: { type: Array, default: () => [] },
   compact: { type: Boolean, default: false },
+  claimPrompt: { type: Boolean, default: false },
+  publishing: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['published', 'open-profile'])
+const emit = defineEmits(['published', 'open-profile', 'import-sync'])
 
 const configured = computed(() => isRegistryConfigured())
 const settings = ref(getBotPublishSettings(props.botId))
 const showPraise = ref(settings.value.showPraise)
 const busy = ref(false)
 const notice = ref('')
-const errorMsg = ref('')
+const errorMsg = ref(getBotPublishSettings(props.botId).lastError)
 
 watch(() => props.botId, (nextId) => {
   settings.value = getBotPublishSettings(nextId)
@@ -31,6 +35,20 @@ watch(() => props.botId, (nextId) => {
   notice.value = ''
   errorMsg.value = ''
 })
+
+function refreshSettings() {
+  const previous = settings.value
+  settings.value = getBotPublishSettings(props.botId)
+  if (previous.showPraise !== settings.value.showPraise) showPraise.value = settings.value.showPraise
+  if (!busy.value) {
+    errorMsg.value = settings.value.lastError || ''
+    if (settings.value.enabled && !errorMsg.value) {
+      notice.value = 'Your latest slices are on the public leaderboard. Future slices publish automatically.'
+    }
+  }
+}
+onMounted(() => globalThis.window.addEventListener(REGISTRY_CHANGED_EVENT, refreshSettings))
+onBeforeUnmount(() => globalThis.window.removeEventListener(REGISTRY_CHANGED_EVENT, refreshSettings))
 
 async function onPublish() {
   busy.value = true
@@ -41,15 +59,20 @@ async function onPublish() {
       botName: props.botName || props.botId,
       avatarConfig: props.avatarConfig,
       claims: props.claims,
+      includeLocal: isStaticMode,
       showPraise: showPraise.value,
       isPublic: true,
     })
     if (!res.ok) {
+      settings.value = getBotPublishSettings(props.botId)
       errorMsg.value = res.error || 'Could not publish right now.'
       return
     }
     settings.value = getBotPublishSettings(props.botId)
-    notice.value = 'Published! Synced ' + (res.uploaded + res.deduped) + ' slice(s) to the public registry.'
+    notice.value = 'Published! Synced ' + (res.uploaded + res.deduped) + ' slice(s) to the public leaderboard. Future slices publish automatically.'
+    if (res.skipped > 0) {
+      errorMsg.value = res.skipped + ' slice(s) could not be published yet and remain saved in this browser.' + (res.lastError ? ' ' + res.lastError : '')
+    }
     emit('published', { botId: props.botId, res })
   } finally {
     busy.value = false
@@ -99,6 +122,13 @@ async function onUnpublish() {
         <h3 v-else>
           Publish {{ botName || botId }} to the leaderboard?
         </h3>
+        <p
+          v-if="claimPrompt && !settings.enabled"
+          class="card-sub"
+        >
+          This slice is saved only in this browser. Add {{ botName || botId }} and all of its slices here
+          to the public leaderboard with one tap. Future slices will then publish automatically.
+        </p>
         <p class="card-sub">
           Optional &amp; free. Your browser keeps an owner key (carried in Sync QR/export) — no account needed.
           Praise text stays private by default.
@@ -112,7 +142,7 @@ async function onUnpublish() {
           type="button"
           @click="onPublish"
         >
-          {{ busy ? 'Syncing…' : (settings.enabled ? '↻ Sync to Registry' : '🌐 Publish My Bot') }}
+          {{ busy ? 'Syncing…' : (settings.enabled ? '↻ Sync to Registry' : (claimPrompt ? '🏆 Add to public leaderboard' : '🌐 Publish My Bot')) }}
         </button>
         <button
           v-if="settings.enabled"
@@ -158,8 +188,25 @@ async function onUnpublish() {
       v-if="errorMsg"
       class="reg-notice-err"
       role="alert"
+      data-testid="registry-publish-error"
     >
       {{ errorMsg }}
+    </p>
+    <button
+      v-if="settings.ownershipConflict"
+      class="arcade-btn btn-sm"
+      data-testid="registry-import-sync-link"
+      type="button"
+      @click="emit('import-sync')"
+    >
+      Import a sync code →
+    </button>
+    <p
+      v-if="publishing"
+      class="card-sub"
+      role="status"
+    >
+      Adding this slice to the public leaderboard…
     </p>
   </section>
 </template>

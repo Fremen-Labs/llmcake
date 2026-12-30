@@ -3906,3 +3906,113 @@ textarea:focus-visible {
 .my-bot-actions, .my-bot-rename { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .my-bot-rename { flex: 1 1 100%; }
 .my-bot-rename .builder-input { flex: 1 1 160px; border: 2px solid var(--border); border-radius: 10px; padding: 0.4rem 0.6rem; background: var(--surface); color: var(--fg); font: inherit; }
+
+/* Consistent header navigation and status controls */
+.intro-top {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.intro-top > .top-nav,
+.intro-top > .top-nav-btn,
+.intro-top .status-pills > .pill,
+.intro-top .status-pills > button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 3px solid var(--border);
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.intro-top > .status-pills {
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
+.intro > .bot-switcher .bot-switcher-list {
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.intro > .bot-switcher .bot-switch-chip {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  line-height: 1;
+}
+
+.intro > .bot-switcher .bot-switch-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.intro > .bot-switcher .bot-switch-avatar {
+  flex: none;
+}
+
+.cake-link-nav {
+  align-items: center;
+}
+
+.cake-link-nav > .top-nav-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  line-height: 1;
+}
+
+@media (max-width: 760px) {
+  .intro-top {
+    gap: 0.5rem;
+  }
+  .intro-top > .top-nav,
+  .intro-top > .top-nav-btn {
+    flex: 1 1 auto;
+    padding: 0 0.6rem;
+  }
+  .intro-top > .status-pills {
+    flex: 1 1 100%;
+    margin-left: 0;
+    gap: 0.5rem;
+    justify-content: flex-start;
+  }
+  .intro-top .status-pills > .pill {
+    padding: 0 0.6rem;
+    font-size: 0.82rem;
+  }
+}
+
+/* Keep wrapped status pills aligned with the navigation when the row is full. */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .intro-top > .status-pills {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+.static-banner .cake-link-actions > button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+}

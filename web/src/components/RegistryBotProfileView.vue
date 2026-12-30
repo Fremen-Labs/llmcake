@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import RegistryAvatarThumb from './RegistryAvatarThumb.vue'
 import { buildCakeLinkUrl, cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { isStaticMode } from '../adapters/mode.js'
+import { useRegistryRefresh } from '../utils/registryRefresh.js'
 import {
   assistantKindLabel,
   deletePublishedBot,
@@ -54,22 +55,31 @@ function formatDate(ts) {
   }
 }
 
-async function loadProfile() {
-  loading.value = true
-  errorMsg.value = ''
-  bot.value = null
-  slices.value = []
+let profileSequence = 0
+async function loadProfile(background = false) {
+  const sequence = ++profileSequence
+  if (!background) {
+    loading.value = true
+    errorMsg.value = ''
+    bot.value = null
+    slices.value = []
+  }
   if (!isRegistryConfigured()) {
     loading.value = false
     errorMsg.value = 'Public bot registry is not configured on this build yet.'
     return
   }
   const res = await fetchPublicBotProfile(props.botId)
+  if (sequence !== profileSequence) return
   loading.value = false
   if (!res.ok || !res.data || !res.data.bot) {
+    if (background && bot.value && res.status !== 404) return
+    bot.value = null
+    slices.value = []
     errorMsg.value = res.error || 'Bot not found in the public registry.'
     return
   }
+  errorMsg.value = ''
   bot.value = res.data.bot
   slices.value = Array.isArray(res.data.slices) ? res.data.slices : []
 }
@@ -104,6 +114,7 @@ watch(() => props.botId, () => {
 onMounted(() => {
   loadProfile()
 })
+useRegistryRefresh(() => loadProfile(true))
 </script>
 
 <template>

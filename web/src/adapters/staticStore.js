@@ -1,7 +1,7 @@
 // Browser-local llmcake ledger powered by Go WebAssembly + localStorage.
 import { decodeCakeLinkPayload, hashLinkPayload } from './cakeLinks.js'
 import { evaluatePraise, getWasmCatalog } from './wasm.js'
-import { getOwnerKeysMap, importOwnerKeysMap } from './registry.js'
+import { getOwnerKeysMap, importOwnerKeysMap, syncPublishedLocalSlices } from './registry.js'
 
 const STORAGE_KEY = 'llmcake.publicLedger.v1'
 const SLICES_PER_CAKE = 7
@@ -485,6 +485,7 @@ export function importLedgerCode(code, { replace = false } = {}) {
       shoutouts: Array.isArray(imported.shoutouts) ? imported.shoutouts : [],
     }
     saveLedger(next)
+    syncPublishedLocalSlices([...next.claims.map((c) => c && c.bot_id), ...Object.keys(imported.owner_keys || {})].filter(Boolean)).catch(() => {})
     return { ok: true, count: next.claims.length }
   }
 
@@ -505,6 +506,7 @@ export function importLedgerCode(code, { replace = false } = {}) {
   current.seen_links = { ...(imported.seen_links || {}), ...(current.seen_links || {}) }
   current.notes = { ...(imported.notes || {}), ...(current.notes || {}) }
   saveLedger(current)
+  syncPublishedLocalSlices([...imported.claims.map((c) => c && c.bot_id), ...Object.keys(imported.owner_keys || {})].filter(Boolean)).catch(() => {})
   return { ok: true, count: current.claims.length, added }
 }
 

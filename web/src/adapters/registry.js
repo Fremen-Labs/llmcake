@@ -5,6 +5,77 @@ const STATE_KEY = 'llmcake.registryState.v1'
 const URL_OVERRIDE_KEY = 'llmcake.registryUrlOverride'
 const DEDUPE_WINDOW_MS = 15 * 60 * 1000
 const SLICES_PER_CAKE = 7
+const UPLOADED_KEY = 'llmcake.registryUploaded.v1'
+const ALTERNATE_KEYS_KEY = 'llmcake.registryImportedKeys.v1'
+export const REGISTRY_CHANGED_EVENT = 'llmcake:registry-changed'
+export const OWNERSHIP_CONFLICT_MESSAGE = 'This bot is owned on another device; import your sync code from that device to connect it. Your slices are still saved in this browser.'
+
+function readMap(key) {
+  try {
+    const value = JSON.parse(globalThis.localStorage.getItem(key) || '{}')
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeMap(key, value) {
+  try {
+    globalThis.localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // The registry still deduplicates receipts if local bookkeeping is unavailable.
+  }
+}
+
+function markUploaded(id, receiptId) {
+  const map = readMap(UPLOADED_KEY)
+  const list = Array.isArray(map[id]) ? map[id] : []
+  if (!list.includes(receiptId)) list.push(receiptId)
+  map[id] = list
+  writeMap(UPLOADED_KEY, map)
+}
+
+function notifyRegistryChanged(botId) {
+  try {
+    globalThis.dispatchEvent(new globalThis.CustomEvent(REGISTRY_CHANGED_EVENT, { detail: { botId } }))
+  } catch {
+    // Non-browser callers do not need UI notifications.
+  }
+  try {
+    if (typeof globalThis.BroadcastChannel === 'function') {
+      const channel = new globalThis.BroadcastChannel(REGISTRY_CHANGED_EVENT)
+      channel.postMessage({ botId })
+      channel.close()
+    }
+  } catch {
+    // Polling covers browsers without BroadcastChannel.
+  }
+}
+
+function localLedgerClaims() {
+  try {
+    const ledger = JSON.parse(globalThis.localStorage.getItem('llmcake.publicLedger.v1') || 'null')
+    return ledger && Array.isArray(ledger.claims) ? ledger.claims : []
+  } catch {
+    return []
+  }
+}
+
+function receiptIdFor(c) {
+  if (c.id !== undefined && c.id !== null && String(c.id).trim()) return String(c.id)
+  return 'legacy-' + (Number(c.created_unix_ms || c.ts) || 0) + '-' + String(c.cake_id || '') + '-' + String(c.seq || '')
+}
+
+const publishQueues = new Map()
+function enqueuePublish(id, task) {
+  const previous = publishQueues.get(id) || Promise.resolve()
+  const next = previous.catch(() => {}).then(task)
+  publishQueues.set(id, next)
+  next.finally(() => {
+    if (publishQueues.get(id) === next) publishQueues.delete(id)
+  }).catch(() => {})
+  return next
+}
 
 function normalizeBotId(botId) {
   const cleaned = String(botId || '')
@@ -99,16 +170,29 @@ export function importOwnerKeysMap(incoming) {
     return 0
   }
   const state = loadRegistryState()
+  const alternates = readMap(ALTERNATE_KEYS_KEY)
   let added = 0
+  let changedAlternates = false
   for (const [rawId, rawKey] of Object.entries(incoming)) {
     const id = normalizeBotId(rawId)
     const key = typeof rawKey === 'string' ? rawKey.trim() : ''
     if (!id || key.length < 16 || key.length > 128) continue
-    if (!state.owner_keys[id]) {
+    const current = state.owner_keys[id]
+    const row = state.published[id]
+    if (!current || (current !== key && row && row.ownershipConflict)) {
       state.owner_keys[id] = key
+      if (row && row.ownershipConflict) {
+        state.published[id] = { ...row, ownershipConflict: false, lastError: '' }
+      }
       added += 1
+    } else if (current !== key) {
+      // Keep the current key until the registry confirms which imported key is valid.
+      const list = Array.isArray(alternates[id]) ? alternates[id] : []
+      alternates[id] = [key, ...list.filter((k) => k !== key)].slice(0, 5)
+      changedAlternates = true
     }
   }
+  if (changedAlternates) writeMap(ALTERNATE_KEYS_KEY, alternates)
   if (added > 0) saveRegistryState(state)
   return added
 }
@@ -123,6 +207,8 @@ export function getBotPublishSettings(botId) {
     assistantKind: (row && row.assistantKind) || inferAssistantKind(id, ''),
     lastSyncedAt: Number(row && row.lastSyncedAt) || 0,
     hasOwnerKey: Boolean(state.owner_keys[id]),
+    ownershipConflict: Boolean(row && row.ownershipConflict),
+    lastError: (row && row.lastError) || '',
   }
 }
 
@@ -205,7 +291,8 @@ async function registryFetch(path, { method = 'GET', body, ownerKey, timeoutMs =
         offline: false,
         unconfigured: false,
         reason: (data && data.reason) || '',
-        error: (data && (data.error || data.message)) || ('Registry error (HTTP ' + res.status + ')'),
+        ownershipConflict: res.status === 403,
+        error: res.status === 403 ? OWNERSHIP_CONFLICT_MESSAGE : ((data && (data.error || data.message)) || ('Registry error (HTTP ' + res.status + ')')),
         data,
       }
     }
@@ -244,14 +331,48 @@ export async function registerOrUpdateBot({
       public: Boolean(isPublic),
     },
   })
-  if (res.ok) {
+  let result = res
+  if (!result.ok && result.status === 403) {
+    const alternates = readMap(ALTERNATE_KEYS_KEY)
+    for (const alternative of (Array.isArray(alternates[id]) ? alternates[id] : [])) {
+      const retry = await registryFetch('/v1/bots', {
+        method: 'POST',
+        ownerKey: alternative,
+        body: {
+          bot_id: id,
+          display_name: display_name || id,
+          assistant_kind: kind,
+          avatar_config: avatar_config || {},
+          public: Boolean(isPublic),
+        },
+      })
+      if (retry.ok) {
+        const latest = loadRegistryState()
+        latest.owner_keys[id] = alternative
+        saveRegistryState(latest)
+        delete alternates[id]
+        writeMap(ALTERNATE_KEYS_KEY, alternates)
+        result = retry
+        break
+      }
+      if (retry.status !== 403) {
+        result = retry
+        break
+      }
+    }
+  }
+  if (result.ok) {
     setBotPublishSettings(id, {
       enabled: Boolean(isPublic),
       assistantKind: kind,
       lastSyncedAt: Date.now(),
+      ownershipConflict: false,
+      lastError: '',
     })
+  } else if (result.status === 403) {
+    setBotPublishSettings(id, { ownershipConflict: true, lastError: OWNERSHIP_CONFLICT_MESSAGE })
   }
-  return res
+  return result
 }
 
 export async function publishSliceReceipt({
@@ -284,94 +405,213 @@ export async function publishSliceReceipt({
   })
 }
 
-export async function publishBotWithLocalSlices(botId, {
+function collectBotClaims(id, claims, includeLocal = false) {
+  const all = [...(Array.isArray(claims) ? claims : []), ...(includeLocal ? localLedgerClaims() : [])]
+  const seen = new Set()
+  const result = []
+  for (const c of all) {
+    if (!c || normalizeBotId(c.bot_id) !== id) continue
+    const receiptId = receiptIdFor(c)
+    if (seen.has(receiptId)) continue
+    seen.add(receiptId)
+    result.push({ ...c, id: receiptId })
+  }
+  return result.sort((a, b) => (Number(a.created_unix_ms || a.ts) || 0) - (Number(b.created_unix_ms || b.ts) || 0))
+}
+
+async function uploadClaim(id, c, showPraise) {
+  const receiptId = receiptIdFor(c)
+  const r = await publishSliceReceipt({
+    bot_id: id,
+    id: receiptId,
+    cake_id: c.cake_id,
+    cake_name: c.cake_name,
+    size: c.size,
+    ts: Number(c.created_unix_ms || c.ts) || Date.now(),
+    praise: c.feedback || c.praise || '',
+    praise_public: Boolean(showPraise),
+  })
+  if (r.ok) markUploaded(id, receiptId)
+  return r
+}
+
+async function backfillClaims(id, claims, { showPraise, onlyPending = false } = {}) {
+  let uploaded = 0
+  let deduped = 0
+  let skipped = 0
+  let lastError = ''
+  let ownershipConflict = false
+  const known = readMap(UPLOADED_KEY)[id]
+  const uploadedIds = new Set(Array.isArray(known) ? known : [])
+  let stop = false
+  for (const c of claims) {
+    if (onlyPending && uploadedIds.has(receiptIdFor(c))) continue
+    const latest = getBotPublishSettings(id)
+    if (stop || !latest.enabled) {
+      skipped += 1
+      continue
+    }
+    if (!(c.feedback || c.praise)) {
+      skipped += 1
+      continue
+    }
+    // Respect the latest privacy choice if it changed while uploads were queued.
+    const r = await uploadClaim(id, c, Boolean(showPraise) && latest.showPraise)
+    if (r.ok && r.data && r.data.deduped) deduped += 1
+    else if (r.ok) uploaded += 1
+    else {
+      skipped += 1
+      lastError = r.error || 'Some slices could not be published.'
+      ownershipConflict = ownershipConflict || r.status === 403
+      if (r.offline || r.status === 403 || r.reason === 'ip-rate-limited' || r.status === 404) stop = true
+    }
+  }
+  return { uploaded, deduped, skipped, lastError, ownershipConflict }
+}
+
+export function publishBotWithLocalSlices(botId, {
   botName = '',
   avatarConfig = {},
   claims = [],
   showPraise = false,
   assistantKind = '',
   isPublic = true,
+  includeLocal = false,
 } = {}) {
   const id = normalizeBotId(botId)
-  const kind = assistantKind || inferAssistantKind(id, botName)
-  const reg = await registerOrUpdateBot({
-    bot_id: id,
-    display_name: botName || id,
-    assistant_kind: kind,
-    avatar_config: avatarConfig,
-    isPublic,
-  })
-  if (!reg.ok) return reg
-
-  setBotPublishSettings(id, {
-    enabled: Boolean(isPublic),
-    showPraise: Boolean(showPraise),
-    assistantKind: kind,
-    lastSyncedAt: Date.now(),
-  })
-
-  const botClaims = (claims || [])
-    .filter((c) => normalizeBotId(c && c.bot_id) === id)
-    .sort((a, b) => (Number(a.created_unix_ms) || 0) - (Number(b.created_unix_ms) || 0))
-
-  let uploaded = 0
-  let deduped = 0
-  let skipped = 0
-  for (const c of botClaims) {
-    const praise = c.feedback || c.praise || ''
-    if (!praise) {
-      skipped += 1
-      continue
-    }
-    const r = await publishSliceReceipt({
+  return enqueuePublish(id, async () => {
+    const kind = assistantKind || inferAssistantKind(id, botName)
+    const reg = await registerOrUpdateBot({
       bot_id: id,
-      id: c.id || '',
-      cake_id: c.cake_id,
-      cake_name: c.cake_name,
-      size: c.size,
-      ts: c.created_unix_ms || c.ts || Date.now(),
-      praise,
-      praise_public: Boolean(showPraise),
+      display_name: botName || id,
+      assistant_kind: kind,
+      avatar_config: avatarConfig,
+      isPublic,
     })
-    if (r.ok && r.data && r.data.deduped) deduped += 1
-    else if (r.ok) uploaded += 1
-    else skipped += 1
-  }
+    if (!reg.ok) return reg
 
-  return {
-    ok: true,
-    bot: reg.data && reg.data.bot,
-    uploaded,
-    deduped,
-    skipped,
-  }
+    setBotPublishSettings(id, {
+      enabled: Boolean(isPublic),
+      showPraise: Boolean(showPraise),
+      assistantKind: kind,
+      lastSyncedAt: Date.now(),
+    })
+    if (!isPublic) {
+      notifyRegistryChanged(id)
+      return { ok: true, bot: reg.data && reg.data.bot, uploaded: 0, deduped: 0, skipped: 0 }
+    }
+
+    const initial = collectBotClaims(id, claims, includeLocal)
+    let counts = await backfillClaims(id, initial, { showPraise })
+    if (includeLocal && !counts.ownershipConflict) {
+      // Pick up claims saved while the initial backfill was running.
+      const attempted = new Set(initial.map(receiptIdFor))
+      const added = collectBotClaims(id, [], true).filter((c) => !attempted.has(receiptIdFor(c)))
+      const later = await backfillClaims(id, added, { showPraise, onlyPending: true })
+      counts = {
+        uploaded: counts.uploaded + later.uploaded,
+        deduped: counts.deduped + later.deduped,
+        skipped: counts.skipped + later.skipped,
+        lastError: counts.lastError || later.lastError,
+        ownershipConflict: later.ownershipConflict,
+      }
+    }
+    setBotPublishSettings(id, {
+      lastSyncedAt: Date.now(),
+      lastError: counts.lastError,
+      ownershipConflict: counts.ownershipConflict,
+    })
+    notifyRegistryChanged(id)
+    return {
+      ok: true,
+      bot: reg.data && reg.data.bot,
+      ...counts,
+    }
+  })
 }
 
 export async function autoPublishClaimIfEnabled(claim, { avatarConfig = {} } = {}) {
   if (!claim || !isRegistryConfigured()) return { ok: false, skipped: true }
   const id = normalizeBotId(claim.bot_id)
-  const settings = getBotPublishSettings(id)
-  if (!settings.enabled) return { ok: false, skipped: true }
+  const includeLocal = Boolean(import.meta.env && import.meta.env.VITE_STATIC_MODE === '1')
+  // A claim made before or without consent must never publish automatically.
+  if (!getBotPublishSettings(id).enabled && !publishQueues.has(id)) return { ok: false, skipped: true }
 
-  const reg = await registerOrUpdateBot({
-    bot_id: id,
-    display_name: claim.bot_name || id,
-    assistant_kind: settings.assistantKind || inferAssistantKind(id, claim.bot_name),
-    avatar_config: avatarConfig,
-    isPublic: true,
-  })
-  if (!reg.ok) return reg
+  return enqueuePublish(id, async () => {
+    const settings = getBotPublishSettings(id)
+    if (!settings.enabled) return { ok: false, skipped: true }
+    if (!getOwnerKey(id)) {
+      const error = OWNERSHIP_CONFLICT_MESSAGE
+      setBotPublishSettings(id, { lastError: error, ownershipConflict: true })
+      notifyRegistryChanged(id)
+      return { ok: false, error, ownershipConflict: true }
+    }
 
-  return publishSliceReceipt({
-    bot_id: id,
-    id: claim.id || '',
-    cake_id: claim.cake_id,
-    cake_name: claim.cake_name,
-    size: claim.size,
-    ts: claim.created_unix_ms || claim.ts || Date.now(),
-    praise: claim.feedback || claim.praise || '',
-    praise_public: settings.showPraise,
+    // The bot is already registered. Send the new receipt immediately.
+    let res = await uploadClaim(id, claim, settings.showPraise)
+    if (!res.ok && res.status === 404) {
+      const reg = await registerOrUpdateBot({
+        bot_id: id,
+        display_name: claim.bot_name || id,
+        assistant_kind: settings.assistantKind || inferAssistantKind(id, claim.bot_name),
+        avatar_config: avatarConfig,
+        isPublic: true,
+      })
+      res = reg.ok ? await uploadClaim(id, claim, getBotPublishSettings(id).showPraise) : reg
+    } else if (!res.ok && res.status === 403 && (readMap(ALTERNATE_KEYS_KEY)[id] || []).length) {
+      const reg = await registerOrUpdateBot({
+        bot_id: id,
+        display_name: claim.bot_name || id,
+        assistant_kind: settings.assistantKind,
+        avatar_config: avatarConfig,
+        isPublic: true,
+      })
+      res = reg.ok ? await uploadClaim(id, claim, getBotPublishSettings(id).showPraise) : reg
+    }
+
+    let lastError = res.ok ? '' : (res.error || 'Could not publish this slice.')
+    let ownershipConflict = res.status === 403
+    if (res.ok && includeLocal) {
+      const pending = await backfillClaims(id, collectBotClaims(id, [], true), {
+        showPraise: getBotPublishSettings(id).showPraise,
+        onlyPending: true,
+      })
+      lastError = pending.lastError
+      ownershipConflict = pending.ownershipConflict
+    }
+    setBotPublishSettings(id, {
+      ...(!res.ok ? {} : { lastSyncedAt: Date.now() }),
+      lastError,
+      ownershipConflict,
+    })
+    notifyRegistryChanged(id)
+    return res
   })
+}
+
+// Explicit ledger imports may add slices for bots this browser already publishes.
+// Importing an owner key alone does not opt an unpublished browser into publishing.
+export function syncPublishedLocalSlices(botIds = []) {
+  if (!isRegistryConfigured()) return Promise.resolve([])
+  const allowed = Array.isArray(botIds) ? new Set(botIds.map(normalizeBotId)) : new Set()
+  const state = loadRegistryState()
+  const tasks = []
+  for (const [id, row] of Object.entries(state.published)) {
+    if (!row || !row.enabled || !state.owner_keys[id]) continue
+    if (!allowed.has(id)) continue
+    tasks.push(enqueuePublish(id, async () => {
+      const settings = getBotPublishSettings(id)
+      if (!settings.enabled) return { ok: false, skipped: true }
+      const result = await backfillClaims(id, collectBotClaims(id, [], true), {
+        showPraise: settings.showPraise,
+        onlyPending: true,
+      })
+      setBotPublishSettings(id, { lastError: result.lastError, ownershipConflict: result.ownershipConflict })
+      notifyRegistryChanged(id)
+      return { ok: true, ...result }
+    }))
+  }
+  return Promise.all(tasks)
 }
 
 export async function deletePublishedBot(botId) {
@@ -385,7 +625,11 @@ export async function deletePublishedBot(botId) {
     ownerKey,
   })
   if (res.ok) {
-    setBotPublishSettings(id, { enabled: false, lastSyncedAt: 0 })
+    setBotPublishSettings(id, { enabled: false, lastSyncedAt: 0, lastError: '' })
+    const uploaded = readMap(UPLOADED_KEY)
+    delete uploaded[id]
+    writeMap(UPLOADED_KEY, uploaded)
+    notifyRegistryChanged(id)
   }
   return res
 }

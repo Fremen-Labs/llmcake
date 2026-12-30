@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import RegistryAvatarThumb from './RegistryAvatarThumb.vue'
+import { useRegistryRefresh } from '../utils/registryRefresh.js'
 import {
   assistantKindLabel,
   fetchLeaderboard,
@@ -17,10 +18,14 @@ const offline = ref(false)
 const entries = ref([])
 const stats = ref(null)
 
-async function loadData() {
-  loading.value = true
-  errorMsg.value = ''
-  offline.value = false
+let loadSequence = 0
+async function loadData(background = false) {
+  const sequence = ++loadSequence
+  if (!background || !entries.value.length) loading.value = !background
+  if (!background) {
+    errorMsg.value = ''
+    offline.value = false
+  }
   if (!isRegistryConfigured()) {
     loading.value = false
     offline.value = true
@@ -31,12 +36,16 @@ async function loadData() {
     fetchLeaderboard(period.value, 50),
     fetchRegistryStats(),
   ])
+  if (sequence !== loadSequence) return
   loading.value = false
   if (!lbRes.ok) {
+    if (background && entries.value.length) return
     offline.value = Boolean(lbRes.offline)
     errorMsg.value = lbRes.error || 'Could not load leaderboard.'
     entries.value = []
   } else {
+    errorMsg.value = ''
+    offline.value = false
     entries.value = (lbRes.data && Array.isArray(lbRes.data.entries)) ? lbRes.data.entries : []
   }
   if (statsRes.ok && statsRes.data) {
@@ -58,6 +67,7 @@ watch(period, () => {
 onMounted(() => {
   loadData()
 })
+useRegistryRefresh(() => loadData(true))
 </script>
 
 <template>

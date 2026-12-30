@@ -1,6 +1,9 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import RegistryAvatarThumb from './RegistryAvatarThumb.vue'
+import { isStaticMode } from '../adapters/mode.js'
+import { loadLedger } from '../adapters/staticStore.js'
+import { useRegistryRefresh } from '../utils/registryRefresh.js'
 import {
   assistantKindLabel,
   fetchBotGallery,
@@ -36,28 +39,37 @@ const filteredGallery = computed(() => {
 
 const myTotalSlices = computed(() => myBots.value.reduce((acc, b) => acc + (b.total_slices || 0), 0))
 
-async function loadGallery() {
-  loading.value = true
-  errorMsg.value = ''
+let gallerySequence = 0
+async function loadGallery(background = false) {
+  const sequence = ++gallerySequence
+  if (!background) {
+    loading.value = true
+    errorMsg.value = ''
+  }
   if (!isRegistryConfigured()) {
     loading.value = false
     errorMsg.value = 'Public bot registry is not configured on this build yet.'
     return
   }
   const res = await fetchBotGallery(sort.value, 60)
+  if (sequence !== gallerySequence) return
   loading.value = false
   if (!res.ok) {
+    if (background && galleryBots.value.length) return
     errorMsg.value = res.error || 'Could not load bot gallery.'
     galleryBots.value = []
     return
   }
+  errorMsg.value = ''
   galleryBots.value = (res.data && Array.isArray(res.data.bots)) ? res.data.bots : []
 }
 
-async function loadMyBots() {
-  myBotsLoading.value = true
-  const res = await fetchMyBotsEverywhere(props.localClaims)
+async function loadMyBots(background = false) {
+  if (!background) myBotsLoading.value = true
+  const local = isStaticMode ? (loadLedger().claims || []) : props.localClaims
+  const res = await fetchMyBotsEverywhere(local)
   myBotsLoading.value = false
+  if (background && res.offline && myBots.value.length) return
   myBots.value = res.bots || []
   myBotsOffline.value = Boolean(res.offline)
 }
@@ -74,6 +86,7 @@ onMounted(() => {
   loadMyBots()
   loadGallery()
 })
+useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
 </script>
 
 <template>
