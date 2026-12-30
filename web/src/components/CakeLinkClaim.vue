@@ -371,8 +371,11 @@ watch(() => props.paramD, runClaim)
   font-size: 1rem;
 }
 .cake-link-rename {
+  min-height: 0;
   background: none;
   border: 0;
+  border-radius: 0;
+  box-shadow: none;
   padding: 0 0.15rem;
   color: inherit;
   font: inherit;
@@ -386,5 +389,9 @@ watch(() => props.paramD, runClaim)
   .cake-link-awarded .cake-link-actions > button {
     width: 100%;
   }
+}
+.cake-link-rename:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
 }
 </style>

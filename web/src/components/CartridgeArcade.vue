@@ -1297,7 +1297,11 @@ onUnmounted(() => {
 <style scoped>
 .arcade-cabinet {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
+}
+.arcade-cabinet > * {
+  min-width: 0;
 }
 .cabinet-bezel {
   background: var(--surface);
@@ -1368,6 +1372,7 @@ onUnmounted(() => {
 .lobby-side {
   display: grid;
   gap: 1rem;
+  min-width: 0;
 }
 .cartridge-list {
   display: grid;
