@@ -2145,32 +2145,6 @@ body.arcade-home .avatar-stage {
   box-shadow: 0 0 0.7rem rgba(255, 210, 74, 0.7);
 }
 
-.arcade-cake-visual {
-  display: grid;
-  justify-items: center;
-  gap: 0.85rem;
-  margin: 0;
-  padding: 1.1rem 0.8rem 1rem;
-  border: 0.125rem solid rgba(255, 210, 74, 0.55);
-  background:
-    radial-gradient(circle at 50% 30%, rgba(255, 61, 181, 0.18), transparent 46%),
-    #10081a;
-}
-
-.arcade-cake-visual img {
-  width: min(13.5rem, 70vw);
-  height: auto;
-  image-rendering: pixelated;
-}
-
-.arcade-cake-caption {
-  font-family: "Press Start 2P", ui-monospace, monospace;
-  font-size: 0.58rem;
-  letter-spacing: 0.06em;
-  color: #ffd24a;
-  text-align: center;
-}
-
 .arcade-rank-list {
   display: grid;
   gap: 0.6rem;
