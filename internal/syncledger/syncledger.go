@@ -63,10 +63,11 @@ type Receipt struct {
 
 // Bundle is a versioned, portable set of slice receipts.
 type Bundle struct {
-	V        int       `json:"v"`
-	Origin   string    `json:"origin"`
-	Exported int64     `json:"exported"`
-	Receipts []Receipt `json:"receipts"`
+	V         int               `json:"v"`
+	Origin    string            `json:"origin"`
+	Exported  int64             `json:"exported"`
+	Receipts  []Receipt         `json:"receipts"`
+	OwnerKeys map[string]string `json:"owner_keys,omitempty"`
 }
 
 // RejectedReceipt explains why an incoming receipt was skipped during merge.

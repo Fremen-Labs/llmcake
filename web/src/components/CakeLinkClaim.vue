@@ -3,7 +3,9 @@ import { isStaticMode } from '../adapters/mode.js'
 import { cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { shareSliceCard } from '../utils/shareCard.js'
 import { onMounted, ref, watch } from 'vue'
-import { claimFromCakeLink, staticGetBalance } from '../adapters/staticStore.js'
+import { claimFromCakeLink, loadLedger, staticGetAvatarOptions, staticGetBalance } from '../adapters/staticStore.js'
+import { autoPublishClaimIfEnabled } from '../adapters/registry.js'
+import RegistryPublishControl from './RegistryPublishControl.vue'
 import { sentenceForReason } from '../domain/reasons.js'
 
 const props = defineProps({
@@ -13,7 +15,10 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['open-bench', 'open-setup', 'claimed'])
+const emit = defineEmits(['open-bench', 'open-setup', 'open-bot', 'claimed', 'import-sync'])
+const publishing = ref(false)
+const botAvatarConfig = ref({})
+const localClaims = ref([])
 
 const state = ref('loading')
 const claim = ref(null)
@@ -37,6 +42,17 @@ async function runClaim() {
       claim.value = res.claim
       state.value = 'awarded'
       botBalance.value = await staticGetBalance(res.claim.bot_id)
+      localClaims.value = loadLedger().claims || []
+      try {
+        const av = await staticGetAvatarOptions(res.claim.bot_id)
+        botAvatarConfig.value = (av && av.avatar) || {}
+      } catch {
+        botAvatarConfig.value = {}
+      }
+      publishing.value = true
+      autoPublishClaimIfEnabled(res.claim, { avatarConfig: botAvatarConfig.value })
+        .catch(() => {})
+        .finally(() => { publishing.value = false })
       emit('claimed', res.claim)
     } else {
       reason.value = res.reason || 'refused'
@@ -111,7 +127,7 @@ watch(() => props.paramD, runClaim)
         </p>
         <h1>Warming the oven…</h1>
         <p class="card-sub">
-          Checking your compliment locally in your browser. Nothing is sent to a server.
+          Checking your compliment locally in your browser.
         </p>
       </section>
 
@@ -194,6 +210,18 @@ watch(() => props.paramD, runClaim)
             Add Cake Links to another AI
           </button>
         </div>
+        <RegistryPublishControl
+          v-if="claim"
+          :avatar-config="botAvatarConfig"
+          :bot-id="claim.bot_id"
+          :bot-name="claim.bot_name"
+          :claims="localClaims"
+          claim-prompt
+          compact
+          :publishing="publishing"
+          @import-sync="emit('import-sync')"
+          @open-profile="(id) => emit('open-bot', id)"
+        />
       </section>
 
       <section
