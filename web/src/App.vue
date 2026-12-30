@@ -27,6 +27,7 @@ import RegistryBotProfileView from './components/RegistryBotProfileView.vue'
 import RegistryPublishControl from './components/RegistryPublishControl.vue'
 import { autoPublishClaimIfEnabled } from './adapters/registry.js'
 import { isStaticMode } from './adapters/mode.js'
+import { autoNamedBot, familyLabel } from './adapters/botIdentity.js'
 import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
 import { parseHashRoute } from './adapters/cakeLinks.js'
 import {
@@ -130,6 +131,10 @@ const requestedShopCategory = ref('')
 const refundedRetiredSlices = ref(0)
 let economyGen = 0
 
+const assignedBenchBot = computed(() => {
+  const bot = autoNamedBot(activeBotId.value)
+  return bot ? { name: bot.bot_name, family: familyLabel(bot.kind) } : null
+})
 const activeBotRow = computed(() => crewBots.value.find((bot) => bot.bot_id === activeBotId.value) || null)
 const activeBotName = computed(() => {
   if (activeBotRow.value && activeBotRow.value.bot_name) return activeBotRow.value.bot_name
@@ -1246,6 +1251,21 @@ onUnmounted(() => {
           data-testid="active-bot-editing"
         >
           Editing {{ activeBotName }} · {{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}
+        </p>
+        <p
+          v-if="isStaticMode && assignedBenchBot"
+          class="assigned-bot-note"
+          data-testid="assigned-bot-note"
+        >
+          Your {{ assignedBenchBot.family }} is now <strong>{{ assignedBenchBot.name }}</strong> 🍰
+          <button
+            class="assigned-bot-rename"
+            data-testid="assigned-bot-rename"
+            type="button"
+            @click="openSetup"
+          >
+            (rename)
+          </button>
         </p>
         <div
           aria-label="Choose which bot's avatar and wallet to edit"

@@ -3387,6 +3387,19 @@ main.live-avatar-stage {
   box-shadow: 0.25rem 0.25rem 0 var(--shadow);
 }
 
+.assigned-bot-note {
+  margin: 0.5rem 0;
+  font-size: 1rem;
+}
+.assigned-bot-rename {
+  background: none;
+  border: 0;
+  padding: 0 0.15rem;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .bot-switcher-editing {
   margin: 0;
   font-family: var(--font-display);
