@@ -1,0 +1,7 @@
+type: feature
+component: web
+title: Public WebAssembly Bakery, Cake Links, Ledger Sync & Bot Registry
+customerImpact: Users can now claim cake slices for any AI assistant with zero local setup via GitHub Pages Cake Links, sync slices with a local server, and opt in to the public Cloudflare Workers + D1 leaderboard, gallery, and bot profiles.
+author: jonathan
+description: |
+  Added browser WebAssembly compilation of the Go praise matcher and sync engine (cmd/llmcake-wasm), Cake Link claiming (#/claim) and Name Your AI setup (#/setup), bidirectional local<->public ledger sync (internal/syncledger), the Cloudflare Workers + D1 public registry (registry/) with private-by-default praise and 72-fixture Go<->JS parity tests, LLMCAKE_REPLY_LINE=off opt-out, expanded praise phrases, and the LDNOOBW-backed shared name filter (shared/namefilter.js).

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useCake } from "@/context/CakeContext";
-import { bakeryPath } from "@/lib/utils";
+import { bakeryPath, homePath } from "@/lib/utils";
+import { portraitSrc } from "@/assets/gear/catalog";
 import { AgentAvatar } from "@/components/AgentAvatar";
 
 export function AvatarLibrary() {
@@ -11,11 +12,11 @@ export function AvatarLibrary() {
     <div className="bakery-grid min-h-screen overflow-x-hidden text-cocoa">
       <header className="border-b-[2.5px] border-cocoa bg-cream">
         <div className="container mx-auto flex h-16 items-center justify-between gap-4 md:h-20">
-          <a href="/" className="font-display text-2xl font-bold">
+          <a href={homePath} className="font-display text-2xl font-bold">
             LLM Cake
           </a>
           <nav className="flex items-center gap-4">
-            <a href="/#shop" className="font-display font-semibold hover:text-frosting">
+            <a href={`${homePath}#shop`} className="font-display font-semibold hover:text-frosting">
               Shop
             </a>
             <a href={bakeryPath} className="toy-btn bg-frosting py-2 text-base text-white">
@@ -62,7 +63,7 @@ export function AvatarLibrary() {
                   <img
                     alt={row.display_name}
                     className="aspect-square w-full object-contain [image-rendering:pixelated]"
-                    src={`/v1/avatar/portraits/${row.id}.png`}
+                    src={portraitSrc(row.id, 0)}
                   />
                 )}
                 <span className="font-display text-sm font-bold">{row.display_name}</span>

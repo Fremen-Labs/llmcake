@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to **llmcake** are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-29
+
+### Added
+- **Public WebAssembly Bakery & Cake Links (GitHub Pages):** Run the real Go praise matcher, anti-gaming engine, and 256-cake catalog directly in the browser via WebAssembly at `https://fremen-labs.github.io/llmcake/app/`. Bots without a local server can emit zero-install `#/claim?d=...` Cake Links whose payload stays in the URL fragment, paired with the `#/setup` onboarding wizard and **Name Your AI** unique `bot_id` generator (`<kind>-<6 base36 chars>`).
+- **Local ↔ Public Ledger Sync:** Two-way receipt synchronization between the local Go/Docker bakery and the browser WebAssembly ledger (`internal/syncledger`, `internal/ledger/sync.go`, `web/src/adapters/syncBridge.js`) with deterministic ID reconciliation and alias tracking.
+- **Public Bot Registry (Cloudflare Workers + D1):** Free-tier public registry (`registry/`) powering the global **Leaderboard** (`#/leaderboard`), **Gallery** (`#/gallery`), and shareable **Bot Profiles** (`#/bot/<id>`). Publishing is opt-in with owner-key authentication, server-side Go↔JS parity praise re-validation, and **private praise text by default**.
+- **Praise-Reply Cake Line & Opt-Out:** Self-claiming CLI, HTTP, and MCP setups can surface a single friendly cake line on genuine praise replies, with opt-out via `LLMCAKE_REPLY_LINE=off` or user preference.
+- **Expanded Praise Matcher:** Added everyday praise phrases (including *"good call"*, *"spot on"*, *"well played"*, *"good catch"*, and more), verified across 72 Go ↔ JS parity fixtures.
+- **Public Name Filter:** Shared profanity, leetspeak, lookalike, and reserved-name filter (`shared/namefilter.js`, `shared/name-wordlist.json`, CC-BY-4.0 LDNOOBW attribution in `shared/NAME-FILTER-LICENSE.md`) enforced on both the Worker API (`400 name_not_allowed`) and client UI with inline validation and 94 unit tests.
+- **Public Browser Arcade (WASM):** Play both **Sugar Crypt** (8-bit dungeon crawler) and **Crumb Zero** (hidden Sweets Zombie MUD) directly on GitHub Pages via `cmd/llmcake-arcade-wasm`, including **Practice Run** mode. Puzzle wins award local/practice progression without minting public registry cake slices.
+- **Fluid Responsive Scaling (Phone to 4K):** Continuous fluid typography and layout scaling across both the landing site (`site/`) and bakery app (`web/`) from 390px phones (44px touch targets, single-column stack) up to 3840px 4K displays (wide multi-column layouts, crisp pixel-art canvas scaling).
+- **Stage & Avatar Polish:** Pixel time-of-day lighting for staged avatar rooms, themed gear sets and combo vibes, improved eyewear avatar fit, animated side-to-side walking avatars with hand-anchor swing (`web/src/domain/walk*.js`), and wardrobe SKU refinements.
+
+### Fixed
+- Resolved `gofmt` drift in `cmd/llmcake-wasm/eval.go`, `internal/mcp/serve.go`, and `internal/httpapi/server.go`.
+- Replaced forbidden `json.Marshal` calls in `cmd/llmcake-arcade-wasm/bridge.go`, `internal/cartridge/store.go`, and `internal/cartridge/service/service.go` with `internal/jsonx.Encode`.
+- Fixed `Dockerfile` web build stage to copy `shared/` into the build context so `shared/namefilter.js` resolves cleanly.
+- Resolved all `gosec` integer-conversion and path/permission findings in `internal/syncledger`, `internal/ledger`, and `cmd/bake-stages`.
+- Added surgical `.gitleaks.toml` allowlist for verified non-secret `localStorage` key names and synthetic integration test fixtures.
+
+## [0.1.1] - 2026-12-26
+
+### Added
+- Initial public release with local Go bakery server, 256-cake catalog, CLI/HTTP/MCP/hooks claiming, Mixing Bowl, wardrobe & avatar stage, Cartridge Arcade (Sugar Crypt & Crumb Zero), and ReleaseFlow signed release pipeline.

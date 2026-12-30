@@ -1,3 +1,23 @@
+import { isStaticMode } from './mode.js'
+export { isStaticMode }
+import {
+  staticGetBalance,
+  staticGetBots,
+  staticGetCakes,
+  staticGetCakesGallery,
+  staticGetClaims,
+  staticGetPraise,
+  staticPostBotShoutout,
+  staticPostCakeNote,
+  staticPostClaim,
+  staticGetGear,
+  staticGetGearCatalog,
+  staticGetGearManifest,
+  staticGetAvatarOptions,
+  staticPostGear,
+  staticPatchAvatar,
+  staticPostWishlist,
+} from './staticStore.js'
 // Per-bot wallet/avatar scoping. An empty bot id keeps the legacy default-bot behavior.
 function cleanBotId(botId) {
   return typeof botId === 'string' ? botId.trim() : ''
@@ -33,7 +53,8 @@ function isClaim(body) {
   )
 }
 
-export async function postClaim(feedback) {
+export async function postClaim(feedback, botId = '', botName = '') {
+  if (isStaticMode) return staticPostClaim(feedback, botId, botName)
   let response
   try {
     response = await globalThis.fetch('/v1/claims', {
@@ -61,6 +82,7 @@ export async function postClaim(feedback) {
 }
 
 export async function getClaims() {
+  if (isStaticMode) return staticGetClaims()
   const response = await globalThis.fetch('/v1/claims?limit=200&order=desc', {
     headers: { Accept: 'application/json' },
   })
@@ -71,6 +93,7 @@ export async function getClaims() {
 }
 
 export async function getCakes() {
+  if (isStaticMode) return staticGetCakes()
   const response = await globalThis.fetch('/v1/cakes', {
     headers: { Accept: 'application/json' },
   })
@@ -81,6 +104,7 @@ export async function getCakes() {
 }
 
 export async function getBalance(botId = '') {
+  if (isStaticMode) return staticGetBalance(botId)
   const response = await globalThis.fetch(botQuery('/v1/balance', botId), {
     headers: { Accept: 'application/json' },
   })
@@ -91,6 +115,7 @@ export async function getBalance(botId = '') {
 }
 
 export async function getGearCatalog() {
+  if (isStaticMode) return staticGetGearCatalog()
   const response = await globalThis.fetch('/v1/gear/catalog', {
     headers: { Accept: 'application/json' },
   })
@@ -101,6 +126,7 @@ export async function getGearCatalog() {
 }
 
 export async function getGearManifest() {
+  if (isStaticMode) return staticGetGearManifest()
   const response = await globalThis.fetch('/v1/gear/manifest', {
     headers: { Accept: 'application/json' },
   })
@@ -111,6 +137,18 @@ export async function getGearManifest() {
 }
 
 export async function getAvatarState(botId = '') {
+  if (isStaticMode) {
+    const options = await staticGetAvatarOptions(botId)
+    const [gear, ledger, balance] = await Promise.all([staticGetGear(botId), staticGetClaims(), staticGetBalance(botId)])
+    return {
+      character: options.avatar.character,
+      avatar: options.avatar,
+      equipped: gear.items.filter((item) => item.equipped).map((item) => item.id),
+      ledger,
+      balance,
+      state_hash: 'static',
+    }
+  }
   const response = await globalThis.fetch(botQuery('/v1/avatar/state', botId), {
     headers: { Accept: 'application/json' },
   })
@@ -123,6 +161,7 @@ export async function getAvatarState(botId = '') {
 }
 
 export async function getAvatarOptions(botId = '') {
+  if (isStaticMode) return staticGetAvatarOptions(botId)
   const response = await globalThis.fetch(botQuery('/v1/avatar/options', botId), {
     headers: { Accept: 'application/json' },
   })
@@ -133,6 +172,7 @@ export async function getAvatarOptions(botId = '') {
 }
 
 export async function patchAvatar(avatar, botId = '') {
+  if (isStaticMode) return staticPatchAvatar(avatar, botId)
   let response
   try {
     response = await globalThis.fetch('/v1/avatar', {
@@ -151,6 +191,7 @@ export async function patchAvatar(avatar, botId = '') {
 }
 
 export async function getGear(botId = '') {
+  if (isStaticMode) return staticGetGear(botId)
   const response = await globalThis.fetch(botQuery('/v1/gear', botId), {
     headers: { Accept: 'application/json' },
   })
@@ -166,12 +207,18 @@ export async function getGear(botId = '') {
     botName: typeof body.bot_name === 'string' ? body.bot_name : '',
     refundedRetiredSlices: refunded,
     refunded_retired_slices: refunded,
+    combos: Array.isArray(body.combos) ? body.combos : [],
+    comboProgress: Array.isArray(body.combo_progress) ? body.combo_progress : [],
+    completedCombos: Array.isArray(body.completed_combos) ? body.completed_combos : [],
+    ownedIds: Array.isArray(body.owned_ids) ? body.owned_ids : [],
+    equippedIds: Array.isArray(body.equipped_ids) ? body.equipped_ids : [],
   }
 }
 
 // equip may be a boolean (legacy) or an options object { equip, botId }.
 // equip: false on an unowned item buys it into inventory without wearing it.
 export async function postGear(id, equip, botId = '') {
+  if (isStaticMode) return staticPostGear(id, equip, botId)
   let equipFlag = equip
   let bot = botId
   if (equip && typeof equip === 'object') {
@@ -206,6 +253,7 @@ export async function postGear(id, equip, botId = '') {
 // postWishlist(itemId) | postWishlist(itemId, botId) | postWishlist(itemId, active, botId).
 // active === false clears the pin (sends an empty item_id).
 export async function postWishlist(itemId, active, botId = '') {
+  if (isStaticMode) return staticPostWishlist(itemId, typeof active === 'string' ? active : botId)
   let bot = botId
   let target = itemId
   if (typeof active === 'string') {
@@ -235,6 +283,7 @@ export async function postWishlist(itemId, active, botId = '') {
 }
 
 export async function getBowl() {
+  if (isStaticMode) return { ingredients: [], counts: { flour: 0, sugar_eggs: 0, frosting: 0 }, points: 0, bake_threshold: 3, ready_to_bake: false, golden_candle: false, slice_quality: 'light' }
   const response = await globalThis.fetch('/v1/bowl', {
     headers: { Accept: 'application/json' },
   })
@@ -245,6 +294,7 @@ export async function getBowl() {
 }
 
 export async function postBowlIngredient(payload) {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode', bowl: null }
   let response
   try {
     response = await globalThis.fetch('/v1/bowl/ingredients', {
@@ -271,6 +321,7 @@ export async function postBowlIngredient(payload) {
 }
 
 export async function postBowlBake() {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode', data: null }
   let response
   try {
     response = await globalThis.fetch('/v1/bowl/bake', {
@@ -297,6 +348,7 @@ export async function postBowlBake() {
 }
 
 export async function postTreat(treatId, botId = '') {
+  if (isStaticMode) return { ok: false, error: 'This feature is only available in the local bakery.', reason: 'static-mode', treat: null }
   let response
   try {
     response = await globalThis.fetch('/v1/gear/treat', {
@@ -322,7 +374,15 @@ export async function postTreat(treatId, botId = '') {
   }
 }
 
-export async function getCartridges(includeHidden = false) {
+async function loadArcadeAdapter() {
+  return import('./arcadeWasm.js')
+}
+
+export async function getCartridges(includeHidden = false, botId = '') {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadeGetCartridges(includeHidden, botId)
+  }
   const suffix = includeHidden ? '?include_hidden=true' : ''
   const response = await globalThis.fetch('/v1/cartridges' + suffix, {
     headers: { Accept: 'application/json' },
@@ -333,7 +393,11 @@ export async function getCartridges(includeHidden = false) {
   return body
 }
 
-export async function postCartridgeUnlock(id) {
+export async function postCartridgeUnlock(id, botId = '') {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadePostUnlock(id, botId)
+  }
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/unlock', {
     method: 'POST',
     headers: {
@@ -359,7 +423,11 @@ function browserTimeZone() {
   }
 }
 
-export async function postCartridgeSession(id, payload = {}) {
+export async function postCartridgeSession(id, payload = {}, botId = '') {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadePostSession(id, payload, botId)
+  }
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/sessions', {
     method: 'POST',
     headers: {
@@ -377,7 +445,29 @@ export async function postCartridgeSession(id, payload = {}) {
   }
 }
 
+export async function getCartridgeSession(id, sessionId) {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadeGetSession(id, sessionId)
+  }
+  const response = await globalThis.fetch(
+    '/v1/cartridges/' + encodeURIComponent(id) + '/sessions/' + encodeURIComponent(sessionId) + '?tz=' + encodeURIComponent(browserTimeZone()),
+    { headers: { Accept: 'application/json' } },
+  )
+  const body = await readJson(response)
+  if (response.ok) return { ok: true, session: body }
+  return {
+    ok: false,
+    error: body && typeof body.error === 'string' ? body.error : 'not-found',
+    reason: body && typeof body.reason === 'string' ? body.reason : '',
+  }
+}
+
 export async function postCartridgeAction(id, sessionId, action) {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadePostAction(id, sessionId, action)
+  }
   const response = await globalThis.fetch(
     '/v1/cartridges/' + encodeURIComponent(id) + '/sessions/' + encodeURIComponent(sessionId) + '/actions',
     {
@@ -399,6 +489,10 @@ export async function postCartridgeAction(id, sessionId, action) {
 }
 
 export async function getCartridgeLeaderboard(id) {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadeGetLeaderboard(id)
+  }
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/leaderboard', {
     headers: { Accept: 'application/json' },
   })
@@ -407,7 +501,11 @@ export async function getCartridgeLeaderboard(id) {
   return body && Array.isArray(body.entries) ? body.entries : []
 }
 
-export async function postDungeonAutoDelve(payload = {}) {
+export async function postDungeonAutoDelve(payload = {}, botId = '') {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadePostAutoDelve(payload, botId)
+  }
   const response = await globalThis.fetch('/v1/cartridges/dungeon-crawler/auto-delve', {
     method: 'POST',
     headers: {
@@ -425,7 +523,11 @@ export async function postDungeonAutoDelve(payload = {}) {
   }
 }
 
-export async function postCartridgeExpand(id, upgrade) {
+export async function postCartridgeExpand(id, upgrade, botId = '') {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadePostExpand(id, upgrade, botId)
+  }
   const response = await globalThis.fetch('/v1/cartridges/' + encodeURIComponent(id) + '/expand', {
     method: 'POST',
     headers: {
@@ -444,6 +546,10 @@ export async function postCartridgeExpand(id, upgrade) {
 }
 
 export async function getCartridgeAwards() {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadeGetAwards()
+  }
   const response = await globalThis.fetch('/v1/cartridges/awards', {
     headers: { Accept: 'application/json' },
   })
@@ -454,6 +560,7 @@ export async function getCartridgeAwards() {
 
 
 export async function getBots() {
+  if (isStaticMode) return staticGetBots()
   const response = await globalThis.fetch('/v1/bots', {
     headers: { Accept: 'application/json' },
   })
@@ -463,6 +570,7 @@ export async function getBots() {
 }
 
 export async function getMilestones() {
+  if (isStaticMode) return { milestones: [], release_cakes: 0, bug_squash_tarts: 0 }
   const response = await globalThis.fetch('/v1/milestones', {
     headers: { Accept: 'application/json' },
   })
@@ -472,6 +580,10 @@ export async function getMilestones() {
 }
 
 export async function getDailyChallenge() {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadeGetDaily()
+  }
   const response = await globalThis.fetch('/v1/cartridges/daily?tz=' + encodeURIComponent(browserTimeZone()), {
     headers: { Accept: 'application/json' },
   })
@@ -480,6 +592,10 @@ export async function getDailyChallenge() {
 }
 
 export async function postDungeonFloorNote(payload) {
+  if (isStaticMode) {
+    const a = await loadArcadeAdapter()
+    return a.arcadePostFloorNote(payload)
+  }
   const response = await globalThis.fetch('/v1/cartridges/dungeon-crawler/notes', {
     method: 'POST',
     headers: {
@@ -497,6 +613,7 @@ export async function postDungeonFloorNote(payload) {
 }
 
 export async function getPraise(limit = 10) {
+  if (isStaticMode) return staticGetPraise(limit)
   const response = await globalThis.fetch('/v1/praise?limit=' + encodeURIComponent(String(limit)), {
     headers: { Accept: 'application/json' },
   })
@@ -506,6 +623,7 @@ export async function getPraise(limit = 10) {
 }
 
 export async function getCakesGallery() {
+  if (isStaticMode) return staticGetCakesGallery()
   const response = await globalThis.fetch('/v1/cakes/gallery', {
     headers: { Accept: 'application/json' },
   })
@@ -519,6 +637,7 @@ export async function getCakesGallery() {
 }
 
 export async function postCakeNote(payload) {
+  if (isStaticMode) return staticPostCakeNote(payload)
   const response = await globalThis.fetch('/v1/cakes/notes', {
     method: 'POST',
     headers: {
@@ -536,6 +655,7 @@ export async function postCakeNote(payload) {
 }
 
 export async function postBotShoutout(payload) {
+  if (isStaticMode) return staticPostBotShoutout(payload)
   const response = await globalThis.fetch('/v1/bots/shoutouts', {
     method: 'POST',
     headers: {

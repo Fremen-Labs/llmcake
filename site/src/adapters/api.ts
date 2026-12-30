@@ -1,3 +1,5 @@
+import type { GearCombo } from "@/domain/combos";
+
 export type Balance = {
   slices: number;
   spent: number;
@@ -31,10 +33,13 @@ export type Treat = {
   expires_unix_ms?: number;
 };
 
+export type { GearCombo };
+
 export type GearResponse = {
   items: GearItem[];
   wishlist_id: string;
   treats: Treat[];
+  combos: GearCombo[];
 };
 
 export type Claim = {
@@ -42,11 +47,24 @@ export type Claim = {
   cake_name: string;
   size_label: string;
   created_unix_ms: number;
+  bot_name?: string;
 };
 
 export type Feed = {
   claims: Claim[];
 };
+
+import { isStaticSite } from "@/lib/utils";
+import {
+  staticAvatarOptions,
+  staticBalance,
+  staticFeed,
+  staticGear,
+  staticGearManifest,
+  staticPatchAvatar,
+  staticPostGear,
+  staticPostWishlist,
+} from "@/adapters/staticBakery";
 
 async function readJson(response: Response) {
   try {
@@ -57,6 +75,7 @@ async function readJson(response: Response) {
 }
 
 export async function getBalance(): Promise<Balance> {
+  if (isStaticSite) return staticBalance();
   const response = await fetch("/v1/balance", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("balance");
   const body = await readJson(response);
@@ -72,6 +91,10 @@ export type GearCatalog = {
 };
 
 export async function getGearCatalog(): Promise<GearCatalog> {
+  if (isStaticSite) {
+    const gear = await staticGear();
+    return { items: gear.items, slots: [], palette: { skin: [], hair: [], bg: [] }, slot_items: {} };
+  }
   const response = await fetch("/v1/gear/catalog", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("catalog");
   const body = await readJson(response);
@@ -91,6 +114,7 @@ export type GearManifestItem = {
 };
 
 export async function getGearManifest(): Promise<{ version: number; items: GearManifestItem[] }> {
+  if (isStaticSite) return { version: 1, items: await staticGearManifest() };
   const response = await fetch("/v1/gear/manifest", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("manifest");
   const body = await readJson(response);
@@ -99,6 +123,7 @@ export async function getGearManifest(): Promise<{ version: number; items: GearM
 }
 
 export async function getGear(): Promise<GearResponse> {
+  if (isStaticSite) return staticGear();
   const response = await fetch("/v1/gear", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("gear");
   const body = await readJson(response);
@@ -107,6 +132,7 @@ export async function getGear(): Promise<GearResponse> {
     items: body.items as GearItem[],
     wishlist_id: typeof body.wishlist_id === "string" ? body.wishlist_id : "",
     treats: Array.isArray(body.treats) ? (body.treats as Treat[]) : [],
+    combos: Array.isArray(body.combos) ? (body.combos as GearCombo[]) : [],
   };
 }
 
@@ -114,6 +140,7 @@ export async function postGear(
   id: string,
   equip: boolean,
 ): Promise<{ ok: boolean; insufficient: boolean; rankLocked: boolean; reason: string }> {
+  if (isStaticSite) return staticPostGear(id, equip);
   const response = await fetch(`/v1/gear/${encodeURIComponent(id)}`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -142,6 +169,7 @@ export async function postGear(
 }
 
 export async function postWishlist(itemId: string): Promise<{ ok: boolean; wishlist_id: string }> {
+  if (isStaticSite) return staticPostWishlist(itemId);
   const response = await fetch("/v1/gear/wishlist", {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -225,19 +253,21 @@ export async function getAvatarOptions(): Promise<{
   avatar: Record<string, unknown>;
   characters: AvatarCharacter[];
   furniture: FurniturePiece[];
-  layouts: Record<string, { avatar?: { left?: number; bottom_y?: number } }>;
+  layouts: Record<string, { datums?: { floor_y?: number; floor_bottom_y?: number }; avatar?: { left?: number; bottom_y?: number }; lights?: { id?: string; x: number; y: number; radius: number; kind: string }[] }>;
 }> {
+  if (isStaticSite) return staticAvatarOptions();
   const response = await fetch("/v1/avatar/options", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("avatar");
   const body = await readJson(response);
   if (!body || typeof body.avatar !== "object" || body.avatar === null) throw new Error("avatar");
   const characters = Array.isArray(body.characters) ? (body.characters as AvatarCharacter[]) : [];
   const furniture = Array.isArray(body.furniture) ? (body.furniture as FurniturePiece[]) : [];
-  const layouts = body.layouts && typeof body.layouts === "object" ? (body.layouts as Record<string, { avatar?: { left?: number; bottom_y?: number } }>) : {};
+  const layouts = body.layouts && typeof body.layouts === "object" ? (body.layouts as Record<string, { datums?: { floor_y?: number; floor_bottom_y?: number }; avatar?: { left?: number; bottom_y?: number }; lights?: { id?: string; x: number; y: number; radius: number; kind: string }[] }>) : {};
   return { avatar: body.avatar as Record<string, unknown>, characters, furniture, layouts };
 }
 
 export async function patchAvatar(avatar: Record<string, unknown>): Promise<boolean> {
+  if (isStaticSite) return staticPatchAvatar(avatar);
   const response = await fetch("/v1/avatar", {
     method: "PATCH",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -247,6 +277,7 @@ export async function patchAvatar(avatar: Record<string, unknown>): Promise<bool
 }
 
 export async function getFeed(): Promise<Claim[]> {
+  if (isStaticSite) return staticFeed();
   const response = await fetch("/v1/feed?limit=8&order=desc", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("feed");
   const body = await readJson(response);

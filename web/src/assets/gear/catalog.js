@@ -1,3 +1,7 @@
+import { isStaticMode } from '../../adapters/mode.js'
+import { GEAR_ALIASES, canonicalGearId } from '../../domain/gearAliases.js'
+import { canonicalAvatarId } from '../../domain/avatarAliases.js'
+
 export const SLOT_ANCHORS = {
   aura: { left: 50, top: 50, width: 100, origin: 'center center', z: 0, rotation: 0 },
   head: { left: 50, top: 2, width: 25, origin: 'bottom center', z: 2, rotation: 0 },
@@ -13,143 +17,143 @@ export const WEARABLE_SLOTS = { head: true, eyewear: true, neck: true, hand: tru
 export const STAGE_SLOTS = { aura: true, fx: true }
 
 export const gearOverlays = {
-  'chef-hat': { slot: 'head', scale: 1 },
-  'ball-cap': { slot: 'head', scale: 1 },
+  'snowflake-beanie': { slot: 'head', scale: 1 },
+  'baseball-cap': { slot: 'head', scale: 1 },
   'round-glasses': { slot: 'eyewear', scale: 1 },
-  'bucket-hat': { slot: 'head', scale: 1 },
-  visor: { slot: 'head', scale: 1 },
-  bandana: { slot: 'head', scale: 1 },
-  'paper-toque': { slot: 'head', scale: 1 },
-  beret: { slot: 'head', scale: 1 },
-  'headband-ears': { slot: 'head', scale: 1 },
-  'party-cone': { slot: 'head', scale: 1 },
-  'chef-cloche': { slot: 'head', scale: 1 },
-  'crown-crumb': { slot: 'head', scale: 1 },
-  hat_wizard: { slot: 'head', scale: 1 },
-  hat_santa: { slot: 'head', scale: 1 },
-  hat_sombrero: { slot: 'head', scale: 1 },
-  'sleep-mask': { slot: 'eyewear', scale: 1 },
+  'cowboy-hat': { slot: 'head', scale: 1 },
+  'rainbow-cap': { slot: 'head', scale: 1 },
+  'candy-stripe-top-hat': { slot: 'head', scale: 1 },
+  'trapper-hat': { slot: 'head', scale: 1 },
+  'elf-hat': { slot: 'head', scale: 1 },
+  'jester-hat': { slot: 'head', scale: 1 },
+  'rainbow-hat': { slot: 'head', scale: 1 },
+  'top-hat': { slot: 'head', scale: 1 },
+  'crown': { slot: 'head', scale: 1 },
+  'wizard-hat': { slot: 'head', scale: 1 },
+  'rainbow-pom-beanie': { slot: 'head', scale: 1 },
+  sombrero: { slot: 'head', scale: 1 },
+  'nap-mask': { slot: 'eyewear', scale: 1 },
   'pixel-shades': { slot: 'eyewear', scale: 1 },
   'safety-goggles': { slot: 'eyewear', scale: 1 },
-  'visor-tint': { slot: 'eyewear', scale: 1 },
+  'arcade-visor-lens': { slot: 'eyewear', scale: 1 },
   'heart-frames': { slot: 'eyewear', scale: 1 },
   'gold-monocle': { slot: 'eyewear', scale: 1 },
-  aviators: { slot: 'eyewear', scale: 1 },
-  'boba_coffee': { slot: 'hand', scale: 1 },
-  'boba_mango': { slot: 'hand', scale: 1 },
-  'boba_matcha': { slot: 'hand', scale: 1 },
-  'boba_milktea': { slot: 'hand', scale: 1 },
-  'boba_strawberry': { slot: 'hand', scale: 1 },
-  'boba_taro': { slot: 'hand', scale: 1 },
-  'boba_thai': { slot: 'hand', scale: 1 },
-  'cake_cheese': { slot: 'hand', scale: 1 },
-  'cake_chocolate': { slot: 'hand', scale: 1 },
-  'cake_matcha': { slot: 'hand', scale: 1 },
-  'cake_redvelvet': { slot: 'hand', scale: 1 },
-  'cake_strawberry': { slot: 'hand', scale: 1 },
-  'canned_soup': { slot: 'hand', scale: 1 },
-  'cheese_blue': { slot: 'hand', scale: 1 },
-  'cheese_camembert': { slot: 'hand', scale: 1 },
-  'cheese_gouda': { slot: 'hand', scale: 1 },
-  'cheese_mozzarella': { slot: 'hand', scale: 1 },
-  'coffee_darkroast': { slot: 'hand', scale: 1 },
-  'coffee_espresso': { slot: 'hand', scale: 1 },
-  'coffee_foam': { slot: 'hand', scale: 1 },
-  'coffee_greentea': { slot: 'hand', scale: 1 },
-  'coffee_lightroast': { slot: 'hand', scale: 1 },
-  'coffee_mediumroast': { slot: 'hand', scale: 1 },
-  'coffee_milkjug': { slot: 'hand', scale: 1 },
-  'coffee_mocha': { slot: 'hand', scale: 1 },
-  'coffee_raw': { slot: 'hand', scale: 1 },
-  'coffee_tea': { slot: 'hand', scale: 1 },
-  'eggs_brown': { slot: 'hand', scale: 1 },
-  'eggs_fried': { slot: 'hand', scale: 1 },
-  'eggs_overeasy': { slot: 'hand', scale: 1 },
-  'eggs_scrambled': { slot: 'hand', scale: 1 },
-  'eggs_softboiled': { slot: 'hand', scale: 1 },
-  'eggs_white': { slot: 'hand', scale: 1 },
-  'fruit_apple-slice': { slot: 'hand', scale: 1 },
-  'fruit_apple': { slot: 'hand', scale: 1 },
-  'fruit_banana': { slot: 'hand', scale: 1 },
-  'fruit_blueberry': { slot: 'hand', scale: 1 },
-  'fruit_cherry': { slot: 'hand', scale: 1 },
-  'fruit_grape_red': { slot: 'hand', scale: 1 },
-  'fruit_greengrape': { slot: 'hand', scale: 1 },
-  'fruit_kiwi': { slot: 'hand', scale: 1 },
-  'fruit_lemon': { slot: 'hand', scale: 1 },
-  'fruit_lime': { slot: 'hand', scale: 1 },
-  'fruit_orange': { slot: 'hand', scale: 1 },
-  'fruit_orange_slice': { slot: 'hand', scale: 1 },
-  'fruit_peach': { slot: 'hand', scale: 1 },
-  'fruit_strawberry': { slot: 'hand', scale: 1 },
-  'fruit_watermelon': { slot: 'hand', scale: 1 },
-  'fruit_watermelon_slice': { slot: 'hand', scale: 1 },
-  'icecream_1scoop': { slot: 'hand', scale: 1 },
-  'icecream_2scoops': { slot: 'hand', scale: 1 },
-  'icecream_3scoops': { slot: 'hand', scale: 1 },
-  'jam_blueberry': { slot: 'hand', scale: 1 },
-  'jam_grape': { slot: 'hand', scale: 1 },
-  'jam_kiwi': { slot: 'hand', scale: 1 },
-  'jam_peach': { slot: 'hand', scale: 1 },
-  'jam_strawberry': { slot: 'hand', scale: 1 },
-  'onigiri_1': { slot: 'hand', scale: 1 },
-  'onigiri_2': { slot: 'hand', scale: 1 },
-  'onigiri_3': { slot: 'hand', scale: 1 },
-  'onigiri_4': { slot: 'hand', scale: 1 },
-  'onigiri_5': { slot: 'hand', scale: 1 },
-  'pastry_baguette': { slot: 'hand', scale: 1 },
-  'pastry_bread': { slot: 'hand', scale: 1 },
-  'pastry_brioche': { slot: 'hand', scale: 1 },
-  'pastry_croissant': { slot: 'hand', scale: 1 },
-  'pastry_pretzel': { slot: 'hand', scale: 1 },
-  'popsicle_blue': { slot: 'hand', scale: 1 },
-  'popsicle_green': { slot: 'hand', scale: 1 },
-  'popsicle_pink': { slot: 'hand', scale: 1 },
-  'popsicle_red': { slot: 'hand', scale: 1 },
-  'popsicle_yellow': { slot: 'hand', scale: 1 },
-  'soda_cola': { slot: 'hand', scale: 1 },
-  'soda_orange': { slot: 'hand', scale: 1 },
-  'soda_dark': { slot: 'hand', scale: 1 },
-  'soda_lemonlime': { slot: 'hand', scale: 1 },
-  'soymilk_almond': { slot: 'hand', scale: 1 },
-  'soymilk_banana': { slot: 'hand', scale: 1 },
-  'soymilk_choco': { slot: 'hand', scale: 1 },
-  'soymilk_chocomint': { slot: 'hand', scale: 1 },
-  'soymilk_coffee': { slot: 'hand', scale: 1 },
-  'soymilk_mango': { slot: 'hand', scale: 1 },
-  'soymilk_match': { slot: 'hand', scale: 1 },
-  'soymilk_peach': { slot: 'hand', scale: 1 },
-  'soymilk_soy': { slot: 'hand', scale: 1 },
-  'soymilk_strawberry': { slot: 'hand', scale: 1 },
-  'vegetable_bellpepper_green': { slot: 'hand', scale: 1 },
-  'vegetable_bellpepper_red': { slot: 'hand', scale: 1 },
-  'vegetable_bellpepper_yellow': { slot: 'hand', scale: 1 },
-  'vegetable_carrot': { slot: 'hand', scale: 1 },
-  'vegetable_corn': { slot: 'hand', scale: 1 },
-  'vegetable_cucumber': { slot: 'hand', scale: 1 },
-  'vegetable_eggplant': { slot: 'hand', scale: 1 },
-  'vegetable_garlic': { slot: 'hand', scale: 1 },
-  'vegetable_ginger': { slot: 'hand', scale: 1 },
-  'vegetable_jalapeno': { slot: 'hand', scale: 1 },
-  'vegetable_onion': { slot: 'hand', scale: 1 },
-  'vegetable_potato': { slot: 'hand', scale: 1 },
-  'vegetable_pumpkin': { slot: 'hand', scale: 1 },
-  'vegetable_tomato': { slot: 'hand', scale: 1 },
-  'tool_backpack': { slot: 'hand', scale: 1 },
-  'tool_bow': { slot: 'hand', scale: 1 },
-  'tool_pickaxe': { slot: 'hand', scale: 1 },
-  'tool_wooden_sword': { slot: 'hand', scale: 1 },
-  'tool_quiver': { slot: 'hand', scale: 1 },
-  'tool_spear': { slot: 'hand', scale: 1 },
-  'tool_hammer': { slot: 'hand', scale: 1 },
-  'tool_cauldron': { slot: 'hand', scale: 1 },
-  'tool_axe': { slot: 'hand', scale: 1 },
-  'tool_shield': { slot: 'hand', scale: 1 },
-  'tool_staff': { slot: 'hand', scale: 1 },
-  'tool_tankard': { slot: 'hand', scale: 1 },
-  'tool_emerald_sword': { slot: 'hand', scale: 1 },
-  'tool_torch': { slot: 'hand', scale: 1 },
-  'tool_acorn': { slot: 'hand', scale: 1 },
+  'diner-aviators': { slot: 'eyewear', scale: 1 },
+  'coffee-boba': { slot: 'hand', scale: 1 },
+  'mango-boba': { slot: 'hand', scale: 1 },
+  'matcha-boba': { slot: 'hand', scale: 1 },
+  'milk-tea-boba': { slot: 'hand', scale: 1 },
+  'strawberry-boba': { slot: 'hand', scale: 1 },
+  'taro-boba': { slot: 'hand', scale: 1 },
+  'thai-tea-boba': { slot: 'hand', scale: 1 },
+  'cheesecake': { slot: 'hand', scale: 1 },
+  'chocolate-cake': { slot: 'hand', scale: 1 },
+  'matcha-cake': { slot: 'hand', scale: 1 },
+  'red-velvet-cake': { slot: 'hand', scale: 1 },
+  'strawberry-cake': { slot: 'hand', scale: 1 },
+  'canned-soup': { slot: 'hand', scale: 1 },
+  'blue-cheese': { slot: 'hand', scale: 1 },
+  'camembert': { slot: 'hand', scale: 1 },
+  'gouda': { slot: 'hand', scale: 1 },
+  'mozzarella': { slot: 'hand', scale: 1 },
+  'dark-roast': { slot: 'hand', scale: 1 },
+  'espresso-coffee': { slot: 'hand', scale: 1 },
+  'foam-coffee': { slot: 'hand', scale: 1 },
+  'green-tea': { slot: 'hand', scale: 1 },
+  'light-roast': { slot: 'hand', scale: 1 },
+  'medium-roast': { slot: 'hand', scale: 1 },
+  'milk-jug': { slot: 'hand', scale: 1 },
+  'mocha': { slot: 'hand', scale: 1 },
+  'coffee-beans': { slot: 'hand', scale: 1 },
+  'tea': { slot: 'hand', scale: 1 },
+  'brown-egg': { slot: 'hand', scale: 1 },
+  'fried-egg': { slot: 'hand', scale: 1 },
+  'over-easy-eggs': { slot: 'hand', scale: 1 },
+  'scrambled-eggs': { slot: 'hand', scale: 1 },
+  'soft-boiled-egg': { slot: 'hand', scale: 1 },
+  'white-egg': { slot: 'hand', scale: 1 },
+  'apple-slice': { slot: 'hand', scale: 1 },
+  'apple': { slot: 'hand', scale: 1 },
+  'banana': { slot: 'hand', scale: 1 },
+  'blueberry': { slot: 'hand', scale: 1 },
+  'cherry': { slot: 'hand', scale: 1 },
+  'red-grapes': { slot: 'hand', scale: 1 },
+  'green-grapes': { slot: 'hand', scale: 1 },
+  'kiwi': { slot: 'hand', scale: 1 },
+  'lemon': { slot: 'hand', scale: 1 },
+  'lime': { slot: 'hand', scale: 1 },
+  'orange': { slot: 'hand', scale: 1 },
+  'orange-slice': { slot: 'hand', scale: 1 },
+  'peach': { slot: 'hand', scale: 1 },
+  'strawberry': { slot: 'hand', scale: 1 },
+  'watermelon': { slot: 'hand', scale: 1 },
+  'watermelon-slice': { slot: 'hand', scale: 1 },
+  'ice-cream': { slot: 'hand', scale: 1 },
+  'double-scoop': { slot: 'hand', scale: 1 },
+  'triple-scoop': { slot: 'hand', scale: 1 },
+  'blueberry-jam': { slot: 'hand', scale: 1 },
+  'grape-jam': { slot: 'hand', scale: 1 },
+  'kiwi-jam': { slot: 'hand', scale: 1 },
+  'peach-jam': { slot: 'hand', scale: 1 },
+  'strawberry-jam': { slot: 'hand', scale: 1 },
+  'onigiri': { slot: 'hand', scale: 1 },
+  'salmon-onigiri': { slot: 'hand', scale: 1 },
+  'ume-onigiri': { slot: 'hand', scale: 1 },
+  'yaki-onigiri': { slot: 'hand', scale: 1 },
+  'nori-onigiri': { slot: 'hand', scale: 1 },
+  'baguette': { slot: 'hand', scale: 1 },
+  'bread': { slot: 'hand', scale: 1 },
+  'brioche': { slot: 'hand', scale: 1 },
+  'croissant': { slot: 'hand', scale: 1 },
+  'pretzel': { slot: 'hand', scale: 1 },
+  'blue-popsicle': { slot: 'hand', scale: 1 },
+  'green-popsicle': { slot: 'hand', scale: 1 },
+  'pink-popsicle': { slot: 'hand', scale: 1 },
+  'red-popsicle': { slot: 'hand', scale: 1 },
+  'yellow-popsicle': { slot: 'hand', scale: 1 },
+  'cola': { slot: 'hand', scale: 1 },
+  'orange-soda': { slot: 'hand', scale: 1 },
+  'dark-cola': { slot: 'hand', scale: 1 },
+  'lemon-lime-soda': { slot: 'hand', scale: 1 },
+  'almond-milk': { slot: 'hand', scale: 1 },
+  'banana-milk': { slot: 'hand', scale: 1 },
+  'chocolate-soy-milk': { slot: 'hand', scale: 1 },
+  'chocomint-soy-milk': { slot: 'hand', scale: 1 },
+  'coffee-milk': { slot: 'hand', scale: 1 },
+  'mango-milk': { slot: 'hand', scale: 1 },
+  'matcha-soy-milk': { slot: 'hand', scale: 1 },
+  'peach-milk': { slot: 'hand', scale: 1 },
+  'soy-milk': { slot: 'hand', scale: 1 },
+  'strawberry-milk': { slot: 'hand', scale: 1 },
+  'green-pepper': { slot: 'hand', scale: 1 },
+  'red-pepper': { slot: 'hand', scale: 1 },
+  'yellow-pepper': { slot: 'hand', scale: 1 },
+  'carrot': { slot: 'hand', scale: 1 },
+  'corn': { slot: 'hand', scale: 1 },
+  'cucumber': { slot: 'hand', scale: 1 },
+  'eggplant': { slot: 'hand', scale: 1 },
+  'garlic': { slot: 'hand', scale: 1 },
+  'ginger': { slot: 'hand', scale: 1 },
+  'jalapeno': { slot: 'hand', scale: 1 },
+  'onion': { slot: 'hand', scale: 1 },
+  'potato': { slot: 'hand', scale: 1 },
+  'pumpkin': { slot: 'hand', scale: 1 },
+  'tomato': { slot: 'hand', scale: 1 },
+  'backpack': { slot: 'hand', scale: 1 },
+  'watering-can': { slot: 'hand', scale: 1 },
+  'grain-sack': { slot: 'hand', scale: 1 },
+  'lumber-stack': { slot: 'hand', scale: 1 },
+  'metal-ingot': { slot: 'hand', scale: 1 },
+  'supply-chest': { slot: 'hand', scale: 1 },
+  'scroll': { slot: 'hand', scale: 1 },
+  'cauldron': { slot: 'hand', scale: 1 },
+  'battery-pack': { slot: 'hand', scale: 1 },
+  'oven-mitt': { slot: 'hand', scale: 1 },
+  'wooden-spoon': { slot: 'hand', scale: 1 },
+  'rope-coil': { slot: 'hand', scale: 1 },
+  'pickle': { slot: 'hand', scale: 1 },
+  'plunger': { slot: 'hand', scale: 1 },
+  'bucket': { slot: 'hand', scale: 1 },
 }
 
 const FRAME = 256
@@ -374,9 +378,77 @@ function pixLum(data, i) {
   return 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
 }
 
-function findEyes(data, w, h, full, bh) {
-  const y0 = full.miny
-  const y1 = Math.min(h - 1, full.miny + Math.max(16, Math.round(bh * 0.36)))
+function rowSpanAt(data, w, y) {
+  let minx = w
+  let maxx = -1
+  for (let x = 0; x < w; x += 1) {
+    if (data[(y * w + x) * 4 + 3] > 16) {
+      if (x < minx) minx = x
+      if (x > maxx) maxx = x
+    }
+  }
+  if (maxx < 0) return null
+  return { minx, maxx, w: maxx - minx + 1, cx: (minx + maxx + 1) / 2 }
+}
+
+function medianNum(vals) {
+  if (!vals.length) return 0
+  const sorted = vals.slice().sort((a, b) => a - b)
+  return sorted[Math.floor(sorted.length / 2)]
+}
+
+// Face box ignores a thin straw/antenna and a wide cap or brim above the eyes.
+function findFaceBox(data, w, h, full) {
+  const bh = full.maxy - full.miny + 1
+  const yEnd = Math.min(full.maxy, full.miny + Math.max(18, Math.round(bh * 0.48)))
+  const rows = []
+  for (let y = full.miny; y <= yEnd; y += 1) {
+    const span = rowSpanAt(data, w, y)
+    if (span) rows.push({ y, minx: span.minx, maxx: span.maxx, w: span.w, cx: span.cx })
+  }
+  if (!rows.length) return null
+  const maxW = Math.max(...rows.map((row) => row.w))
+  let start = 0
+  while (start < rows.length - 4 && rows[start].w < Math.max(8, maxW * 0.38)) start += 1
+  const head = rows.slice(start)
+  const topN = Math.max(3, Math.round(head.length * 0.38))
+  const botN = Math.max(3, Math.round(head.length * 0.38))
+  const topW = medianNum(head.slice(0, topN).map((row) => row.w))
+  const botW = medianNum(head.slice(-botN).map((row) => row.w))
+  let faceRows = head
+  if (topW >= 20 && botW >= 10 && topW > botW * 1.38) {
+    let cut = 0
+    for (let i = 0; i < head.length; i += 1) {
+      if (head[i].w <= botW * 1.18) {
+        cut = i
+        break
+      }
+    }
+    if (cut >= 2) faceRows = head.slice(cut)
+  }
+  const faceW = Math.max(8, medianNum(faceRows.map((row) => row.w)))
+  const cx = medianNum(faceRows.map((row) => row.cx))
+  return {
+    miny: faceRows[0].y,
+    maxy: faceRows[faceRows.length - 1].y,
+    minx: Math.round(cx - faceW / 2),
+    maxx: Math.round(cx + faceW / 2) - 1,
+    w: faceW,
+    cx,
+  }
+}
+
+function findEyesDark(data, w, h, full, bh) {
+  const face = findFaceBox(data, w, h, full) || {
+    miny: full.miny,
+    maxy: Math.min(h - 1, full.miny + Math.max(16, Math.round(bh * 0.36))),
+    minx: full.minx,
+    maxx: full.maxx,
+    w: full.maxx - full.minx + 1,
+    cx: (full.minx + full.maxx + 1) / 2,
+  }
+  const y0 = face.miny
+  const y1 = Math.min(h - 1, face.maxy)
   let hminx = w
   let hmaxx = -1
   const lums = []
@@ -453,7 +525,9 @@ function findEyes(data, w, h, full, bh) {
     }
     const bw = maxx - minx + 1
     const bhgt = maxy - miny + 1
-    if (cells.length < 4 || cells.length > 90 || bw > 16 || bhgt > 12) continue
+    const maxBW = Math.max(8, Math.round(face.w * 0.48))
+    const maxBH = Math.max(6, Math.round((face.maxy - face.miny + 1) * 0.5))
+    if (cells.length < 3 || bw > maxBW || bhgt > maxBH) continue
     blobs.push({
       n: cells.length,
       minx,
@@ -462,12 +536,10 @@ function findEyes(data, w, h, full, bh) {
       maxy,
       cx: (minx + maxx + 1) / 2,
       cy: (miny + maxy + 1) / 2,
+      bw,
+      bh: bhgt,
     })
   }
-  const cx = (hminx + hmaxx + 1) / 2
-  const headW = hmaxx - hminx + 1
-  const maxGap = Math.max(16, headW - 4)
-  const bandH = Math.max(1, y1 - y0)
   const pairs = []
   for (let i = 0; i < blobs.length; i += 1) {
     for (let j = i + 1; j < blobs.length; j += 1) {
@@ -475,60 +547,295 @@ function findEyes(data, w, h, full, bh) {
       const b = blobs[j]
       const left = a.cx < b.cx ? a : b
       const right = a.cx < b.cx ? b : a
-      if (left.cx >= cx || right.cx <= cx) continue
-      if (Math.abs(left.cy - right.cy) > 4) continue
-      if (Math.abs(left.n - right.n) > Math.max(8, 0.9 * Math.max(left.n, right.n))) continue
+      if (left.cx >= face.cx || right.cx <= face.cx) continue
+      if (Math.abs(left.cy - right.cy) > 6) continue
+      if (Math.abs(left.bw - right.bw) > Math.max(3, 0.6 * Math.max(left.bw, right.bw))) continue
       const gap = right.minx - left.maxx - 1
-      if (gap < 2 || gap > maxGap) continue
-      if (left.n + right.n < 8) continue
-      const ey = Math.round((left.cy + right.cy) / 2)
-      let holes = 0
-      for (let x = left.maxx + 1; x < right.minx; x += 1) {
-        if (data[(ey * w + x) * 4 + 3] <= 16) holes += 1
-      }
-      if (holes > 1) continue
-      if ((ey - y0) / bandH < 0.15 && (left.n < 12 || right.n < 12)) continue
-      pairs.push({ ey, gap, left, right })
+      if (gap < 1 || gap > face.w * 0.7) continue
+      const span = right.maxx - left.minx + 1
+      if (span < 6 || span > face.w * 1.05) continue
+      pairs.push({ ey: (left.cy + right.cy) / 2, span, left, right })
     }
   }
-  if (!pairs.length) return null
-  pairs.sort((a, b) => a.ey - b.ey || a.gap - b.gap)
-  const topY = pairs[0].ey
-  const same = pairs.filter((pair) => Math.abs(pair.ey - topY) <= 3)
-  same.sort((a, b) => a.gap - b.gap || Math.abs((a.left.cx + a.right.cx) / 2 - cx) - Math.abs((b.left.cx + b.right.cx) / 2 - cx))
-  const pick = same[0]
-  if (!standardEyePair(pick.left, pick.right, pick.gap)) return null
+  const targetY = face.miny + (face.maxy - face.miny) * 0.42
+  if (pairs.length) {
+    pairs.sort((a, b) => Math.abs(a.ey - targetY) - Math.abs(b.ey - targetY) || b.span - a.span)
+    const pick = pairs[0]
+    return {
+      minx: pick.left.minx,
+      maxx: pick.right.maxx,
+      miny: Math.min(pick.left.miny, pick.right.miny),
+      maxy: Math.max(pick.left.maxy, pick.right.maxy),
+    }
+  }
+  const mid = blobs.filter((blob) => Math.abs(blob.cx - face.cx) <= face.w * 0.22 && blob.bw >= 4)
+  if (!mid.length) return null
+  mid.sort((a, b) => Math.abs(a.cy - targetY) - Math.abs(b.cy - targetY) || b.n - a.n)
+  const one = mid[0]
+  return { minx: one.minx, maxx: one.maxx, miny: one.miny, maxy: one.maxy }
+}
+
+function contrastEyePairs(data, w, h, full, bh) {
+  const y0 = full.miny
+  const y1 = Math.min(h - 1, full.miny + Math.max(18, Math.round(bh * 0.52)))
+  const fullW = full.maxx - full.minx + 1
+  const darkFeat = new Set()
+  const lightFeat = new Set()
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = full.minx; x <= full.maxx; x += 1) {
+      const i = (y * w + x) * 4
+      if (data[i + 3] <= 16) continue
+      let sum = 0
+      let n = 0
+      for (let dy = -3; dy <= 3; dy += 1) {
+        for (let dx = -3; dx <= 3; dx += 1) {
+          const nx = x + dx
+          const ny = y + dy
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
+          const ni = (ny * w + nx) * 4
+          if (data[ni + 3] <= 16) continue
+          sum += pixLum(data, ni)
+          n += 1
+        }
+      }
+      if (n < 6) continue
+      const delta = pixLum(data, i) - sum / n
+      if (delta <= -26) darkFeat.add(y * w + x)
+      else if (delta >= 26) lightFeat.add(y * w + x)
+    }
+  }
+  const blobs = []
+  const maxBW = Math.max(10, Math.round(fullW * 0.38))
+  const maxBH = Math.max(8, Math.round(bh * 0.16))
+  for (const feat of [darkFeat, lightFeat]) {
+    const seen = new Set()
+    for (const start of feat) {
+      if (seen.has(start)) continue
+      const stack = [start]
+      seen.add(start)
+      const cells = []
+      while (stack.length) {
+        const key = stack.pop()
+        cells.push(key)
+        const x = key % w
+        const y = (key - x) / w
+        for (let dy = -1; dy <= 1; dy += 1) {
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (!dx && !dy) continue
+            const nx = x + dx
+            const ny = y + dy
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
+            const nk = ny * w + nx
+            if (feat.has(nk) && !seen.has(nk)) {
+              seen.add(nk)
+              stack.push(nk)
+            }
+          }
+        }
+      }
+      let minx = w
+      let miny = h
+      let maxx = -1
+      let maxy = -1
+      for (const key of cells) {
+        const x = key % w
+        const y = (key - x) / w
+        if (x < minx) minx = x
+        if (y < miny) miny = y
+        if (x > maxx) maxx = x
+        if (y > maxy) maxy = y
+      }
+      const bw = maxx - minx + 1
+      const bhgt = maxy - miny + 1
+      if (cells.length < 3 || bw < 2 || bhgt < 2 || bw > maxBW || bhgt > maxBH) continue
+      blobs.push({
+        minx, maxx, miny, maxy,
+        cx: (minx + maxx + 1) / 2,
+        cy: (miny + maxy + 1) / 2,
+        bw,
+      })
+    }
+  }
+  const midX = (full.minx + full.maxx + 1) / 2
+  const pairs = []
+  for (let i = 0; i < blobs.length; i += 1) {
+    for (let j = i + 1; j < blobs.length; j += 1) {
+      const a = blobs[i]
+      const b = blobs[j]
+      const left = a.cx < b.cx ? a : b
+      const right = a.cx < b.cx ? b : a
+      if (left.cx >= midX || right.cx <= midX) continue
+      if (Math.abs(left.cy - right.cy) > 6) continue
+      if (Math.abs(left.bw - right.bw) > Math.max(3, 0.7 * Math.max(left.bw, right.bw))) continue
+      const gap = right.minx - left.maxx - 1
+      if (gap < 1) continue
+      const ey = (left.cy + right.cy) / 2
+      if (ey > full.miny + bh * 0.5) continue
+      const row = rowSpanAt(data, w, Math.round(ey))
+      const rowW = row ? row.w : fullW
+      const span = right.maxx - left.minx + 1
+      if (span < 6 || span > rowW * 1.1 || gap > rowW * 0.75) continue
+      pairs.push({
+        ey,
+        span,
+        rowW,
+        minx: left.minx,
+        maxx: right.maxx,
+        miny: Math.min(left.miny, right.miny),
+        maxy: Math.max(left.maxy, right.maxy),
+      })
+    }
+  }
+  pairs.sort((a, b) => a.ey - b.ey || b.span - a.span)
+  return pairs
+}
+
+function eyeBox(pair) {
+  return { minx: pair.minx, maxx: pair.maxx, miny: pair.miny, maxy: pair.maxy }
+}
+
+function findEyes(data, w, h, full, bh) {
+  const dark = findEyesDark(data, w, h, full, bh)
+  const pairs = contrastEyePairs(data, w, h, full, bh)
+  const fullW = full.maxx - full.minx + 1
+  const face = findFaceBox(data, w, h, full)
+  const darkCy = dark ? (dark.miny + dark.maxy + 1) / 2 : null
+  const darkRow = darkCy != null ? rowSpanAt(data, w, Math.round(darkCy)) : null
+  const darkRowW = darkRow ? darkRow.w : fullW
+  const darkCx = dark ? (dark.minx + dark.maxx + 1) / 2 : null
+  const midX = (full.minx + full.maxx + 1) / 2
+  if (darkCy != null && bh <= 140 && darkCy < full.miny + bh * 0.12 && Math.abs(darkCx - midX) > 8) {
+    const dashes = pairs.filter((pair) => pair.ey >= full.miny + bh * 0.28 && pair.ey <= full.miny + bh * 0.42 && pair.span <= 36)
+    if (dashes.length) {
+      dashes.sort((a, b) => Math.abs(a.ey - (full.miny + bh * 0.34)) - Math.abs(b.ey - (full.miny + bh * 0.34)))
+      return eyeBox(dashes[0])
+    }
+  }
+  if (pairs.length && darkCy != null && darkRowW > fullW * 0.4 && darkCy > full.miny + bh * 0.36) {
+    const higher = pairs.filter((pair) => pair.ey < darkCy - 12 && pair.ey <= full.miny + bh * 0.36)
+    if (higher.length) return eyeBox(higher[0])
+  }
+  if (dark) return dark
+  if (face && face.w < fullW * 0.35) return null
+  const upper = pairs.filter((pair) => pair.ey <= full.miny + bh * 0.34 && pair.rowW >= fullW * 0.55)
+  return upper.length ? eyeBox(upper[0]) : null
+}
+
+// Tall narrow blades (cool-sword) have dark hilt marks that read as eyes.
+// A face on that sprite sits on the upper blade, so drop a low hit and use the blade face.
+function keepFaceEyes(data, w, full, bh, eyes) {
+  if (!eyes) return null
+  let upperMax = 0
+  const yEnd = Math.min(full.maxy, full.miny + Math.round(bh * 0.34))
+  for (let y = full.miny; y <= yEnd; y += 1) upperMax = Math.max(upperMax, rowWidth(data, w, y))
+  const cy = (eyes.miny + eyes.maxy + 1) / 2
+  if (upperMax > 0 && upperMax <= 22 && cy > full.miny + bh * 0.30) return null
+  return eyes
+}
+
+function hatCrownFit(data, w, full, bh, eyes, fallbackW, fallbackCX) {
+  const eyeY = eyes
+    ? Math.round((eyes.miny + eyes.maxy + 1) / 2)
+    : full.miny + Math.round(bh * 0.22)
+  const limit = Math.max(full.miny + 2, Math.min(full.maxy - 1, eyeY - 3))
+  const topW = rowWidth(data, w, full.miny)
+  let nearPeak = topW
+  const look = Math.min(limit, full.miny + 4)
+  for (let y = full.miny; y <= look; y += 1) nearPeak = Math.max(nearPeak, rowWidth(data, w, y))
+  const thinTip = topW > 0 && topW <= 9
+  const suddenCrown = topW > 0 && topW < 28 && nearPeak >= 40 && nearPeak >= topW * 2.2
+  if (!thinTip && !suddenCrown) return null
+  // Seat just under a tip or star. Do not walk down to the widest row above the eyes:
+  // a triangle or fruit slice keeps widening through the face.
+  const localEnd = Math.min(limit, full.miny + Math.max(14, Math.round(bh * 0.10)))
+  let localHead = topW
+  for (let y = full.miny; y <= localEnd; y += 1) localHead = Math.max(localHead, rowWidth(data, w, y))
+  const need = thinTip
+    ? Math.max(12, Math.round(localHead * 0.70))
+    : Math.max(topW + 3, Math.round(nearPeak * 0.72))
+  let seat = full.miny
+  while (seat < limit && rowWidth(data, w, seat) < need) seat += 1
+  // Keep the brim above the lenses so a hat and glasses still stack.
+  if (eyes) seat = Math.min(seat, Math.max(full.miny, eyeY - 16))
+  const bandBot = Math.min(limit, seat + Math.max(5, Math.round(bh * 0.05)))
+  const widths = []
+  const cxs = []
+  for (let y = seat; y <= bandBot; y += 1) {
+    const span = rowSpanAt(data, w, y)
+    if (!span) continue
+    widths.push(span.w)
+    cxs.push(span.cx)
+  }
+  const crownW = widths.length ? medianNum(widths) : fallbackW
+  const hatW = Math.min(64, Math.max(24, Math.round(crownW * 1.38)))
+  const hatH = Math.max(15, Math.round(hatW * 1.04 / 1.62))
+  const cx = cxs.length ? medianNum(cxs) : fallbackCX
   return {
-    minx: pick.left.minx,
-    maxx: pick.right.maxx,
-    miny: Math.min(pick.left.miny, pick.right.miny),
-    maxy: Math.max(pick.left.maxy, pick.right.maxy),
+    top: pct(seat - Math.round(hatH * 0.62)),
+    left: pct(cx),
+    width: pct(hatW),
+    height: pct(hatH),
   }
 }
 
-function standardEyePair(left, right, gap) {
-  const lw = left.maxx - left.minx + 1
-  const rw = right.maxx - right.minx + 1
-  const lh = left.maxy - left.miny + 1
-  const rh = right.maxy - right.miny + 1
-  if (lw < 2 || lw > 6 || rw < 2 || rw > 6) return false
-  if (lh < 2 || lh > 6 || rh < 2 || rh > 6) return false
-  if (Math.abs(lw - rw) > 1 || Math.abs(lh - rh) > 1) return false
-  if (gap < 8 || gap > 16) return false
-  const span = right.maxx - left.minx + 1
-  return span >= 14 && span <= 26
+function faceAtEyes(data, w, full, eyes) {
+  const cy = Math.round((eyes.miny + eyes.maxy + 1) / 2)
+  const widths = []
+  const cxs = []
+  for (let y = Math.max(full.miny, cy - 3); y <= Math.min(full.maxy, cy + 3); y += 1) {
+    const span = rowSpanAt(data, w, y)
+    if (!span) continue
+    widths.push(span.w)
+    cxs.push(span.cx)
+  }
+  if (!widths.length) return null
+  const faceW = Math.max(8, medianNum(widths))
+  const cx = medianNum(cxs)
+  return {
+    miny: eyes.miny,
+    maxy: eyes.maxy,
+    minx: Math.round(cx - faceW / 2),
+    maxx: Math.round(cx + faceW / 2) - 1,
+    w: faceW,
+    cx,
+  }
 }
 
-function glassesFitFromEyes(eyes) {
-  const eyeW = eyes.maxx - eyes.minx + 1
-  const eyeH = eyes.maxy - eyes.miny + 1
-  const padX = Math.max(3, Math.round(eyeW * 0.18))
-  const padY = Math.max(2, Math.round(eyeH * 0.45))
+function glassesFitFromFace(face, eyes) {
+  const faceW = Math.max(10, face.w)
+  let targetW = Math.round(faceW * 0.92)
+  if (eyes) targetW = Math.max(targetW, eyes.maxx - eyes.minx + 5)
+  targetW = Math.max(12, Math.min(targetW, Math.round(faceW * 1.08)))
+  const targetH = Math.max(6, Math.round(targetW * 0.36))
+  const cx = eyes ? (eyes.minx + eyes.maxx + 1) / 2 : face.cx
+  const cy = eyes ? (eyes.miny + eyes.maxy + 1) / 2 : face.miny + (face.maxy - face.miny) * 0.42
   return {
-    top: pct(eyes.miny - padY),
-    left: pct((eyes.minx + eyes.maxx + 1) / 2),
-    width: pct(eyeW + padX * 2),
-    height: pct(eyeH + padY * 2),
+    top: pct(cy - targetH / 2),
+    left: pct(cx),
+    width: pct(targetW),
+    height: pct(targetH),
+  }
+}
+
+export function eyewearAnchorFromImageData(data, w, h) {
+  const full = bandBoxRange(data, w, h, 0, h)
+  if (!full) return null
+  const bh = full.maxy - full.miny + 1
+  const face = findFaceBox(data, w, h, full)
+  if (!face) return null
+  const eyes = keepFaceEyes(data, w, full, bh, findEyes(data, w, h, full, bh))
+  const eyeFace = eyes ? faceAtEyes(data, w, full, eyes) : null
+  const fullW = full.maxx - full.minx + 1
+  const fitted = eyeFace && face && eyeFace.w > face.w * 1.25 && face.w < fullW * 0.55
+    ? eyeFace
+    : face
+  const glasses = glassesFitFromFace(fitted, eyes)
+  return {
+    face_cx: fitted.cx,
+    face_w: fitted.w,
+    eye_cx: eyes ? (eyes.minx + eyes.maxx + 1) / 2 : fitted.cx,
+    eye_cy: eyes ? (eyes.miny + eyes.maxy + 1) / 2 : fitted.miny + (fitted.maxy - fitted.miny) * 0.42,
+    glasses,
   }
 }
 
@@ -582,20 +889,28 @@ export function fitFromImageData(data, w, h) {
   const hatW = Math.min(64, Math.max(26, Math.round(headW * 1.62)))
   const hatH = Math.max(15, Math.round(hatW * 1.04 / 1.62))
   const phonesH = Math.max(10, Math.round(Math.max(headW * 0.46, headH * 0.36)))
-  const eyes = findEyes(data, w, h, full, bh)
+  const face = findFaceBox(data, w, h, full)
+  const eyes = keepFaceEyes(data, w, full, bh, findEyes(data, w, h, full, bh))
+  const eyeFace = eyes ? faceAtEyes(data, w, full, eyes) : null
+  const fullW = full.maxx - full.minx + 1
+  const fitted = eyeFace && face && eyeFace.w > face.w * 1.25 && face.w < fullW * 0.55
+    ? eyeFace
+    : (face || eyeFace)
+  const glasses = fitted ? glassesFitFromFace(fitted, eyes) : undefined
+  const crown = hatCrownFit(data, w, full, bh, eyes, headW, boxCX(head))
   return {
     ...bounds,
-    glasses: eyes ? glassesFitFromEyes(eyes) : undefined,
-    head: {
+    glasses,
+    head: crown || {
       top: pct(full.miny - Math.round(hatH * 0.80)),
       left: pct(boxCX(head)),
       width: pct(hatW),
       height: pct(hatH),
     },
-    eyewear: {
+    eyewear: glasses || {
       top: pct(full.miny + Math.round(headH * 0.46)),
       left: pct(boxCX(head)),
-      width: pct(Math.max(18, Math.round(headW * 2.08))),
+      width: pct(Math.max(18, Math.round(headW * 0.92))),
       height: pct(phonesH),
     },
     neck: {
@@ -747,12 +1062,20 @@ function overlayBox(slot, item, offsets, current, baseline) {
 }
 
 export function portraitSrc(character, cacheKey) {
+  character = canonicalAvatarId(character)
+  if (isStaticMode) {
+    const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : './'
+    const norm = base.endsWith('/') ? base : base + '/'
+    return norm + 'static-assets/avatars/' + encodeURIComponent(character || 'bacondude') + '.png'
+  }
   const v = cacheKey || 0
   if (character) return `/v1/avatar/portraits/${character}.png?v=${v}`
   return `/v1/avatar.png?v=${v}`
 }
 
 export function spriteSrc(character, clip, cacheKey, currentSprite) {
+  character = canonicalAvatarId(character)
+  if (isStaticMode) return ''
   const v = cacheKey || 0
   const action = clip || 'idle'
   if (currentSprite) return `/v1/avatar/sprite.png?action=${action}&v=${v}`
@@ -838,10 +1161,10 @@ export function measureSpriteFits(src, frames) {
 
 const HAND_GRIPS = {
 }
-const LEFT_HAND_SKUS = { 'cake_cheese': true, 'cake_chocolate': true, 'cake_matcha': true, 'cake_redvelvet': true, 'cake_strawberry': true, 'eggs_brown': true, 'eggs_fried': true, 'eggs_overeasy': true, 'eggs_scrambled': true, 'eggs_softboiled': true, 'eggs_white': true, 'fruit_apple-slice': true, 'fruit_apple': true, 'fruit_banana': true, 'fruit_blueberry': true, 'fruit_cherry': true, 'fruit_grape_red': true, 'fruit_greengrape': true, 'fruit_kiwi': true, 'fruit_lemon': true, 'fruit_lime': true, 'fruit_orange': true, 'fruit_orange_slice': true, 'fruit_peach': true, 'fruit_strawberry': true, 'fruit_watermelon': true, 'fruit_watermelon_slice': true, 'icecream_1scoop': true, 'icecream_2scoops': true, 'icecream_3scoops': true, 'onigiri_1': true, 'onigiri_2': true, 'onigiri_3': true, 'onigiri_4': true, 'onigiri_5': true, 'pastry_baguette': true, 'pastry_bread': true, 'pastry_brioche': true, 'pastry_croissant': true, 'pastry_pretzel': true, 'popsicle_blue': true, 'popsicle_green': true, 'popsicle_pink': true, 'popsicle_red': true, 'popsicle_yellow': true, 'vegetable_bellpepper_green': true, 'vegetable_bellpepper_red': true, 'vegetable_bellpepper_yellow': true, 'vegetable_carrot': true, 'vegetable_corn': true, 'vegetable_cucumber': true, 'vegetable_eggplant': true, 'vegetable_garlic': true, 'vegetable_ginger': true, 'vegetable_jalapeno': true, 'vegetable_onion': true, 'vegetable_potato': true, 'vegetable_pumpkin': true, 'vegetable_tomato': true }
-const HEAD_SKUS = { 'chef-hat': true, 'ball-cap': true, 'bucket-hat': true, 'visor': true, 'bandana': true, 'paper-toque': true, 'beret': true, 'headband-ears': true, 'party-cone': true, 'chef-cloche': true, 'crown-crumb': true, hat_wizard: true, hat_santa: true, hat_sombrero: true }
-const EYE_SKUS = { 'round-glasses': true, 'sleep-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'visor-tint': true, 'heart-frames': true, 'gold-monocle': true, 'aviators': true }
-const GLASS_SKUS = { 'round-glasses': true, 'sleep-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'visor-tint': true, 'heart-frames': true, 'gold-monocle': true, aviators: true }
+const LEFT_HAND_SKUS = { 'cheesecake': true, 'chocolate-cake': true, 'matcha-cake': true, 'red-velvet-cake': true, 'strawberry-cake': true, 'brown-egg': true, 'fried-egg': true, 'over-easy-eggs': true, 'scrambled-eggs': true, 'soft-boiled-egg': true, 'white-egg': true, 'apple-slice': true, 'apple': true, 'banana': true, 'blueberry': true, 'cherry': true, 'red-grapes': true, 'green-grapes': true, 'kiwi': true, 'lemon': true, 'lime': true, 'orange': true, 'orange-slice': true, 'peach': true, 'strawberry': true, 'watermelon': true, 'watermelon-slice': true, 'ice-cream': true, 'double-scoop': true, 'triple-scoop': true, 'onigiri': true, 'salmon-onigiri': true, 'ume-onigiri': true, 'yaki-onigiri': true, 'nori-onigiri': true, 'baguette': true, 'bread': true, 'brioche': true, 'croissant': true, 'pretzel': true, 'blue-popsicle': true, 'green-popsicle': true, 'pink-popsicle': true, 'red-popsicle': true, 'yellow-popsicle': true, 'green-pepper': true, 'red-pepper': true, 'yellow-pepper': true, 'carrot': true, 'corn': true, 'cucumber': true, 'eggplant': true, 'garlic': true, 'ginger': true, 'jalapeno': true, 'onion': true, 'potato': true, 'pumpkin': true, 'tomato': true }
+const HEAD_SKUS = { 'snowflake-beanie': true, 'baseball-cap': true, 'cowboy-hat': true, 'rainbow-cap': true, 'candy-stripe-top-hat': true, 'trapper-hat': true, 'elf-hat': true, 'jester-hat': true, 'rainbow-hat': true, 'top-hat': true, 'crown': true, 'wizard-hat': true, 'rainbow-pom-beanie': true, sombrero: true }
+const EYE_SKUS = { 'round-glasses': true, 'nap-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'arcade-visor-lens': true, 'heart-frames': true, 'gold-monocle': true, 'diner-aviators': true }
+const GLASS_SKUS = { 'round-glasses': true, 'nap-mask': true, 'pixel-shades': true, 'safety-goggles': true, 'arcade-visor-lens': true, 'heart-frames': true, 'gold-monocle': true, 'diner-aviators': true }
 const TOP_SKUS = {}
 const VEST_APRON_SKUS = {}
 const COAT_SKUS = {}
@@ -849,28 +1172,28 @@ const BOTTOM_SKUS = {}
 const TATTOO_SKUS = {}
 const TATTOO_CHEST = 0.52
 const GARMENT_CONTENT = {
-  'chef-hat': { x: 2, y: 0, w: 28, h: 31 },
-  'ball-cap': { x: 3, y: 12, w: 26, h: 19 },
+  'snowflake-beanie': { x: 2, y: 0, w: 28, h: 31 },
+  'baseball-cap': { x: 3, y: 12, w: 26, h: 19 },
   'round-glasses': { x: 2, y: 9, w: 29, h: 11 },
-  'bucket-hat': { x: 0, y: 12, w: 31, h: 19 },
-  visor: { x: 2, y: 12, w: 27, h: 19 },
-  bandana: { x: 7, y: 13, w: 17, h: 18 },
-  'paper-toque': { x: 7, y: 15, w: 18, h: 16 },
-  beret: { x: 2, y: 8, w: 28, h: 23 },
-  'headband-ears': { x: 2, y: 17, w: 27, h: 14 },
-  'party-cone': { x: 5, y: 11, w: 22, h: 20 },
-  'chef-cloche': { x: 5, y: 12, w: 21, h: 19 },
-  'crown-crumb': { x: 6, y: 12, w: 20, h: 19 },
-  hat_wizard: { x: 4, y: 11, w: 24, h: 20 },
-  hat_santa: { x: 4, y: 8, w: 23, h: 23 },
-  hat_sombrero: { x: 2, y: 14, w: 28, h: 17 },
-  'sleep-mask': { x: 3, y: 10, w: 26, h: 8 },
+  'cowboy-hat': { x: 0, y: 12, w: 31, h: 19 },
+  'rainbow-cap': { x: 2, y: 12, w: 27, h: 19 },
+  'candy-stripe-top-hat': { x: 7, y: 13, w: 17, h: 18 },
+  'trapper-hat': { x: 7, y: 15, w: 18, h: 16 },
+  'elf-hat': { x: 2, y: 8, w: 28, h: 23 },
+  'jester-hat': { x: 2, y: 17, w: 27, h: 14 },
+  'rainbow-hat': { x: 5, y: 11, w: 22, h: 20 },
+  'top-hat': { x: 5, y: 12, w: 21, h: 19 },
+  'crown': { x: 6, y: 12, w: 20, h: 19 },
+  'wizard-hat': { x: 4, y: 11, w: 24, h: 20 },
+  'rainbow-pom-beanie': { x: 4, y: 8, w: 23, h: 23 },
+  sombrero: { x: 2, y: 14, w: 28, h: 17 },
+  'nap-mask': { x: 3, y: 10, w: 26, h: 8 },
   'pixel-shades': { x: 3, y: 10, w: 25, h: 7 },
   'safety-goggles': { x: 2, y: 9, w: 29, h: 8 },
-  'visor-tint': { x: 2, y: 10, w: 28, h: 7 },
+  'arcade-visor-lens': { x: 2, y: 10, w: 28, h: 7 },
   'heart-frames': { x: 5, y: 9, w: 19, h: 9 },
   'gold-monocle': { x: 2, y: 8, w: 28, h: 11 },
-  aviators: { x: 4, y: 10, w: 23, h: 7 },
+  'diner-aviators': { x: 4, y: 10, w: 23, h: 7 },
 }
 
 const GARMENT_CANVAS = 32
@@ -923,6 +1246,28 @@ function garmentBoxStyle(sku, fitted) {
   if (!content || !fitted.height || !fitted.top) return null
   const boxW = pctNum(fitted.width)
   const boxH = pctNum(fitted.height)
+  if (GLASS_SKUS[sku] || HEAD_SKUS[sku]) {
+    const targetPx = (boxW / 100) * FRAME
+    const scale = Math.max(1, Math.round(targetPx / content.w))
+    const imgW = pxToPct(GARMENT_CANVAS * scale)
+    const imgH = pxToPct(GARMENT_CANVAS * scale)
+    if (HEAD_SKUS[sku]) {
+      const contentBottom = content.y + content.h
+      const fittedBottom = pctNum(fitted.top) + boxH
+      return {
+        top: `${fittedBottom - (contentBottom / GARMENT_CANVAS) * imgH}%`,
+        width: `${imgW}%`,
+        height: `${imgH}%`,
+      }
+    }
+    const contentCY = content.y + content.h / 2
+    const fittedCY = pctNum(fitted.top) + boxH / 2
+    return {
+      top: `${fittedCY - (contentCY / GARMENT_CANVAS) * imgH}%`,
+      width: `${imgW}%`,
+      height: `${imgH}%`,
+    }
+  }
   const imgW = (boxW * GARMENT_CANVAS) / content.w
   const imgH = (boxH * GARMENT_CANVAS) / content.h
   return {
@@ -1017,7 +1362,24 @@ function fittedOverlayStyle(item, offsets, fit) {
   return style
 }
 
-export function overlayStyle(sku, offsets, fit, baseline) {
+export function isHandSku(sku) {
+  return Boolean(gearOverlays[sku] && gearOverlays[sku].slot === 'hand')
+}
+
+export function handSideForSku(sku) {
+  if (!isHandSku(sku)) return ''
+  return LEFT_HAND_SKUS[sku] ? 'left' : 'right'
+}
+
+function withHandFacing(style, slot, face) {
+  if (!style || !(face < 0)) return style
+  if (slot !== 'hand' && slot !== 'hand_left') return style
+  const transform = style.transform ? `${style.transform} scaleX(-1)` : 'scaleX(-1)'
+  return { ...style, transform }
+}
+
+export function overlayStyle(sku, offsets, fit, baseline, face = 1) {
+  sku = canonicalGearId(sku)
   const row = gearOverlays[sku]
   if (!row) return null
   const item = {
@@ -1028,11 +1390,13 @@ export function overlayStyle(sku, offsets, fit, baseline) {
     rotation_deg: 0,
   }
   const stuck = stickFit(fit, baseline)
-  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit)
+  const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit)
+  const slot = LEFT_HAND_SKUS[sku] ? 'hand_left' : row.slot
+  return withHandFacing(style, slot, face)
 }
 
 export const gearGlyphs = {
-  'chef-hat': [
+  'snowflake-beanie': [
     [3, 3, 10, 6, '#f8ecd0', true],
     [2, 6, 2, 3, '#f8ecd0', true],
     [12, 6, 2, 3, '#f8ecd0', true],
@@ -1061,7 +1425,7 @@ export const gearGlyphs = {
     [7, 1, 2, 7, '#ffc82c', true],
     [4, 8, 8, 6, '#ff4d8d', true],
   ],
-  'ball-cap': [
+  'baseball-cap': [
     [4, 4, 8, 5, '#3868b0', true],
     [2, 9, 12, 3, '#7c5838', true],
     [7, 3, 2, 2, '#f8ecd0', true],
@@ -1073,45 +1437,45 @@ export const gearGlyphs = {
     [11, 7, 3, 3, '#2ec4ff', false],
     [6, 8, 4, 1, '#7c5838', false],
   ],
-  'bucket-hat': [
+  'cowboy-hat': [
     [4, 4, 8, 5, '#f8ecd0', true],
     [2, 9, 12, 3, '#7c5838', true],
   ],
-  visor: [
+  'rainbow-cap': [
     [2, 8, 12, 3, '#3868b0', true],
   ],
-  bandana: [
+  'candy-stripe-top-hat': [
     [3, 6, 10, 5, '#4070b8', true],
     [12, 7, 2, 3, '#7c5838', true],
   ],
-  'paper-toque': [
+  'trapper-hat': [
     [4, 3, 8, 6, '#f8ecd0', true],
     [3, 9, 10, 2, '#d4a840', true],
   ],
-  beret: [
+  'elf-hat': [
     [3, 5, 10, 5, '#28447c', true],
     [7, 3, 2, 2, '#7c5838', true],
   ],
-  'headband-ears': [
+  'jester-hat': [
     [2, 3, 3, 4, '#e8d098', true],
     [11, 3, 3, 4, '#e8d098', true],
     [4, 7, 8, 2, '#f8ecd0', true],
   ],
-  'party-cone': [
+  'rainbow-hat': [
     [6, 2, 4, 10, '#d4a840', true],
     [7, 5, 1, 1, '#4070b8', false],
   ],
-  'chef-cloche': [
+  'top-hat': [
     [3, 5, 10, 6, '#f8ecd0', true],
     [7, 3, 2, 2, '#d4a840', true],
   ],
-  'crown-crumb': [
+  'crown': [
     [2, 6, 12, 5, '#d4a840', true],
     [3, 3, 2, 4, '#d4a840', true],
     [7, 2, 2, 5, '#d4a840', true],
     [11, 3, 2, 4, '#d4a840', true],
   ],
-  'sleep-mask': [
+  'nap-mask': [
     [1, 6, 14, 4, '#f8ecd0', true],
     [3, 7, 3, 2, '#201c28', false],
     [10, 7, 3, 2, '#201c28', false],
@@ -1129,7 +1493,7 @@ export const gearGlyphs = {
     [9, 6, 5, 4, '#d4a840', true],
     [10, 7, 3, 2, '#2ec4ff', false],
   ],
-  'visor-tint': [
+  'arcade-visor-lens': [
     [1, 6, 14, 4, '#2ec4ff', true],
     [2, 7, 3, 1, '#bcecff', false],
   ],
@@ -1151,7 +1515,7 @@ export const gearGlyphs = {
     [10, 7, 3, 3, '#2ec4ff', false],
     [12, 11, 1, 3, '#d4a840', false],
   ],
-  aviators: [
+  'diner-aviators': [
     [1, 6, 6, 3, '#d4a840', true],
     [2, 7, 4, 2, '#7c5838', false],
     [2, 9, 4, 1, '#d4a840', true],
@@ -1259,16 +1623,28 @@ export function overlaysFromManifest(ids, items) {
     if (row && row.sku) bySku[row.sku] = row
   }
   return ids.map((id) => {
-    const row = bySku[id]
+    const canon = canonicalGearId(id)
+    const row = bySku[id] || bySku[canon]
     if (!row || !row.url || !row.slot) return null
-    if (LEFT_HAND_SKUS[id]) return { ...row, anchor: 'hand_left' }
+    if (LEFT_HAND_SKUS[id] || LEFT_HAND_SKUS[canon]) return { ...row, anchor: 'hand_left' }
     return row
   }).filter(Boolean)
 }
 
-export function pngOverlayStyle(item, offsets, fit, baseline) {
+export function pngOverlayStyle(item, offsets, fit, baseline, face = 1) {
   if (!item) return {}
   const slot = item.anchor || item.slot
   const stuck = stickFit(fit, baseline)
-  return fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {}
+  const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {}
+  return withHandFacing(style, slot, face)
+}
+
+for (const [oldId, newId] of Object.entries(GEAR_ALIASES)) {
+  if (gearOverlays[newId] && !gearOverlays[oldId]) gearOverlays[oldId] = gearOverlays[newId]
+  if (gearGlyphs[newId] && !gearGlyphs[oldId]) gearGlyphs[oldId] = gearGlyphs[newId]
+  if (GARMENT_CONTENT[newId] && !GARMENT_CONTENT[oldId]) GARMENT_CONTENT[oldId] = GARMENT_CONTENT[newId]
+  if (LEFT_HAND_SKUS[newId]) LEFT_HAND_SKUS[oldId] = true
+  if (HEAD_SKUS[newId]) HEAD_SKUS[oldId] = true
+  if (EYE_SKUS[newId]) EYE_SKUS[oldId] = true
+  if (GLASS_SKUS[newId]) GLASS_SKUS[oldId] = true
 }

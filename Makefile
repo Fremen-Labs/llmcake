@@ -1,4 +1,4 @@
-.PHONY: build install-hooks tools fmt-check vet test gosec vuln web-lint site-lint check-deps no-marshal security-audit release-notes-preview verify-fast verify verify-image docker-data compose-up
+.PHONY: build install-hooks tools fmt-check vet test gosec vuln web-lint site-lint web-unit check-deps no-marshal security-audit release-notes-preview verify-fast verify verify-image docker-data compose-up
 
 export GOTOOLCHAIN := go1.27.5
 export CGO_ENABLED := 0
@@ -47,6 +47,9 @@ site-lint:
 	npm --prefix site run lint
 	npm --prefix site audit --omit=dev --audit-level=high
 
+web-unit:
+	node --test web/src/domain/walk.test.js web/src/domain/walkCycle.test.js
+
 check-deps:
 	sh scripts/check-deps.sh
 
@@ -59,7 +62,7 @@ security-audit:
 release-notes-preview:
 	bash scripts/render-release-notes.sh --dry-run
 
-verify-fast: fmt-check vet test gosec vuln web-lint site-lint check-deps no-marshal
+verify-fast: fmt-check vet test gosec vuln web-lint site-lint web-unit check-deps no-marshal
 
 # Playwright (Chromium only) against llmcake serve. The image scan is verify-image.
 verify: verify-fast

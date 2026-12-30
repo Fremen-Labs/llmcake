@@ -21,18 +21,20 @@ import (
 
 // ClaimJSON is the award body for POST 201 and GET.
 type ClaimJSON struct {
-	ID            string `json:"id"`
-	Seq           uint64 `json:"seq"`
-	CreatedUnixMs int64  `json:"created_unix_ms"`
-	Feedback      string `json:"feedback"`
-	CakeID        string `json:"cake_id"`
-	CakeName      string `json:"cake_name"`
-	Size          string `json:"size"`
-	SizeLabel     string `json:"size_label"`
-	Description   string `json:"description"`
-	Origin        string `json:"origin"`
-	BotID         string `json:"bot_id,omitempty"`
-	BotName       string `json:"bot_name,omitempty"`
+	ID            string   `json:"id"`
+	Seq           uint64   `json:"seq"`
+	CreatedUnixMs int64    `json:"created_unix_ms"`
+	Feedback      string   `json:"feedback"`
+	CakeID        string   `json:"cake_id"`
+	CakeName      string   `json:"cake_name"`
+	Size          string   `json:"size"`
+	SizeLabel     string   `json:"size_label"`
+	Description   string   `json:"description"`
+	Origin        string   `json:"origin"`
+	BotID         string   `json:"bot_id,omitempty"`
+	BotName       string   `json:"bot_name,omitempty"`
+	ReceiptOrigin string   `json:"receipt_origin,omitempty"`
+	Aliases       []string `json:"aliases,omitempty"`
 }
 
 type claimsJSON struct {
@@ -57,6 +59,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/v1/balance", s.balance)
 	s.mux.HandleFunc("/v1/gear", s.gear)
 	s.mux.HandleFunc("/v1/gear/catalog", s.gearCatalog)
+	s.mux.HandleFunc("/v1/gear/combos", s.gearCombos)
 	s.mux.HandleFunc("/v1/gear/buy", s.gearBuy)
 	s.mux.HandleFunc("/v1/gear/wishlist", s.gearWishlist)
 	s.mux.HandleFunc("/v1/gear/treat", s.gearTreat)
@@ -95,6 +98,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/v1/cartridges/{id}/sessions/{sessionId}/actions", s.cartridgeSessionAction)
 	s.mux.HandleFunc("/v1/cartridges/{id}/leaderboard", s.cartridgeLeaderboard)
 	s.mux.HandleFunc("/v1/dev/grant", s.devGrant)
+	s.mux.HandleFunc("/v1/sync/export", s.syncExport)
+	s.mux.HandleFunc("/v1/sync", s.syncPost)
 	s.mux.HandleFunc("/v1/health", s.health)
 	s.mux.HandleFunc("/v1", s.missingV1)
 	s.mux.HandleFunc("/v1/", s.missingV1)
@@ -212,8 +217,16 @@ func (s *Server) listClaims(w http.ResponseWriter, r *http.Request) {
 	}
 	claims := make([]ClaimJSON, 0, len(list.Records))
 	cat := s.backend.Catalog()
+	meta, _ := ledger.ReadSyncMeta(s.backend.Home())
 	for _, rec := range list.Records {
-		claims = append(claims, claimFromRecord(rec, cat))
+		cj := claimFromRecord(rec, cat)
+		if entry, ok := meta.Entries[rec.ID]; ok && entry.Origin != "" {
+			cj.ReceiptOrigin = entry.Origin
+			cj.Aliases = entry.Aliases
+		} else {
+			cj.ReceiptOrigin = "local"
+		}
+		claims = append(claims, cj)
 	}
 	sort.Slice(claims, func(i, j int) bool {
 		return lessClaim(claims[i], claims[j], order)
@@ -354,6 +367,9 @@ func (s *Server) cakeByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	if handled, ok := s.applySyncCORS(w, r); handled || !ok {
+		return
+	}
 	if r.Method != http.MethodGet {
 		s.writeErr(w, http.StatusMethodNotAllowed, "method-not-allowed", "")
 		return

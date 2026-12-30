@@ -16,8 +16,7 @@ import (
 	"time"
 
 	"llmcake/internal/cartridge"
-	"llmcake/internal/cartridge/dungeon"
-	"llmcake/internal/cartridge/mud"
+	cartridgesvc "llmcake/internal/cartridge/service"
 	"llmcake/internal/catalog"
 	"llmcake/internal/engine"
 	"llmcake/internal/jsonx"
@@ -46,16 +45,17 @@ var _ Backend = (*engine.Engine)(nil)
 
 // Server is the HTTP API. POST /v1/claims is capped at 32 in flight.
 type Server struct {
-	backend    Backend
-	webDir     string
-	webOK      bool
-	sem        chan struct{}
-	logMu      sync.Mutex
-	log        io.Writer
-	mux        *http.ServeMux
-	broker     *eventBroker
-	cartridges *cartridge.Registry
-	ledger     ledgerWatch
+	backend      Backend
+	webDir       string
+	webOK        bool
+	sem          chan struct{}
+	logMu        sync.Mutex
+	log          io.Writer
+	mux          *http.ServeMux
+	broker       *eventBroker
+	cartridges   *cartridge.Registry
+	cartridgeSvc *cartridgesvc.Service
+	ledger       ledgerWatch
 }
 
 // New builds the routes. A missing web directory does not disable /v1.
@@ -71,8 +71,11 @@ func New(b Backend, webDir string, logw io.Writer) *Server {
 		log:        logw,
 		mux:        http.NewServeMux(),
 		broker:     newEventBroker(),
-		cartridges: newDefaultCartridgeRegistry(b.Home()),
+		cartridges: cartridgesvc.NewDefaultRegistry(b.Home()),
 	}
+	s.cartridgeSvc = cartridgesvc.New(s.cartridges, cartridgesvc.Options{
+		AwardPuzzleCake: s.awardPuzzleCake,
+	})
 	s.routes()
 	return s
 }
@@ -327,12 +330,4 @@ func underlyingWriter(w http.ResponseWriter) http.ResponseWriter {
 		w = next
 	}
 	return w
-}
-
-func newDefaultCartridgeRegistry(home string) *cartridge.Registry {
-	st := cartridge.NewStore(home)
-	reg := cartridge.NewRegistry(st, cartridge.NewBuiltinAvatarProvider())
-	reg.Register(dungeon.NewWithStore(st))
-	reg.Register(mud.New(st))
-	return reg
 }

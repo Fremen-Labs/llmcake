@@ -1,10 +1,10 @@
-import { bakeryPath } from "@/lib/utils";
+import { avatarLibraryPath, bakeryPath } from "@/lib/utils";
 
 const LINKS = [
   { label: "Bakery", href: bakeryPath },
   { label: "Docs", href: "#docs" },
   { label: "Shop", href: "#shop" },
-  { label: "Avatars", href: "/avatars" },
+  { label: "Avatars", href: avatarLibraryPath },
   { label: "API", href: "#api" },
 ];
 

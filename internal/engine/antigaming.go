@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"llmcake/internal/gear"
+	"llmcake/internal/botident"
 
 	"llmcake/internal/ledger"
 	"llmcake/internal/positive"
@@ -294,11 +294,19 @@ func checkAntiGaming(p AntiGamingPolicy, nowMs int64, norm string, records []led
 // recordsForAntiGamingBot keeps only the ledger records credited to botID.
 // Records without a bot id belong to the default baker, and ids are compared
 // after the same normalization the wallets use.
+func normalizeAntiGamingBotID(botID string) string {
+	id := botident.Normalize(botID, "").ID
+	if id == "" || id == "default" {
+		return "default"
+	}
+	return id
+}
+
 func recordsForAntiGamingBot(records []ledger.Record, botID string) []ledger.Record {
-	target := gear.NormalizeBotID(botID)
+	target := normalizeAntiGamingBotID(botID)
 	out := make([]ledger.Record, 0, len(records))
 	for _, rec := range records {
-		if gear.NormalizeBotID(rec.BotID) == target {
+		if normalizeAntiGamingBotID(rec.BotID) == target {
 			out = append(out, rec)
 		}
 	}

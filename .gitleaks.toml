@@ -1,0 +1,11 @@
+title = "llmcake gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Verified non-secret localStorage key name (myBots.js) and synthetic integration test fixtures (registry/test/integration.mjs)"
+regexes = [
+  '''llmcake\.myBots\.v1''',
+  '''owner_key_[a-z]+_[0-9a-f]{16}''',
+]

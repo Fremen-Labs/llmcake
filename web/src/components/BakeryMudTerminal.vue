@@ -720,7 +720,7 @@ onUnmounted(() => {
   height: 100dvh;
   max-width: none;
   margin: 0;
-  padding: clamp(10px, 1.2vw, 28px) clamp(12px, 1.6vw, 36px);
+  padding: clamp(0.625rem, 1.2vw, 1.75rem) clamp(0.75rem, 1.6vw, 2.25rem);
   box-sizing: border-box;
   background: #020805;
   display: flex;
@@ -737,7 +737,7 @@ onUnmounted(() => {
 .mud-terminal.is-fullscreen .mud-grid {
   flex: 1 1 auto;
   min-height: 0;
-  grid-template-columns: minmax(0, 2.3fr) minmax(280px, 0.85fr);
+  grid-template-columns: minmax(0, 2.3fr) minmax(17.5rem, 0.85fr);
   gap: clamp(0.75rem, 1vw, 1.5rem);
 }
 .mud-terminal.is-fullscreen .crt-bezel {
@@ -781,6 +781,18 @@ onUnmounted(() => {
 .mud-terminal.is-fullscreen .crt-exp {
   font-size: clamp(0.75rem, 0.85vw, 1.15rem);
 }
+.mud-terminal:not(.is-fullscreen) {
+  container-type: inline-size;
+}
+.mud-terminal:not(.is-fullscreen) .crt-output,
+.mud-terminal:not(.is-fullscreen) .crt-input {
+  font-size: clamp(0.9375rem, 0.55rem + 1.1cqi, 1.6rem);
+}
+.mud-terminal:not(.is-fullscreen) .inline-mud-prompt,
+.mud-terminal:not(.is-fullscreen) .crt-send {
+  font-size: clamp(0.82rem, 0.5rem + 0.9cqi, 1.4rem);
+}
+
 @media (max-width: 900px) {
   .mud-terminal.is-fullscreen .mud-grid {
     grid-template-columns: 1fr;
@@ -822,24 +834,24 @@ onUnmounted(() => {
   font-size: 0.72rem;
   background: rgba(255, 210, 77, 0.2);
   color: #fde047;
-  border: 1px solid rgba(255, 210, 77, 0.5);
-  border-radius: 999px;
+  border: 0.0625rem solid rgba(255, 210, 77, 0.5);
+  border-radius: 62.4375rem;
   padding: 0.15rem 0.55rem;
 }
 .siege-badge {
   font-size: 0.72rem;
   background: rgba(244, 63, 94, 0.25);
   color: #fda4af;
-  border: 1px solid rgba(244, 63, 94, 0.6);
-  border-radius: 999px;
+  border: 0.0625rem solid rgba(244, 63, 94, 0.6);
+  border-radius: 62.4375rem;
   padding: 0.15rem 0.55rem;
 }
 .mud-award-toast {
   margin-bottom: 0.65rem;
   padding: 0.55rem 0.85rem;
-  border-radius: 10px;
+  border-radius: 0.625rem;
   background: linear-gradient(90deg, #2e1065, #1e1b4b);
-  border: 2px solid #facc15;
+  border: 0.125rem solid #facc15;
   color: #fef08a;
   font-family: ui-monospace, monospace;
   font-size: 0.8rem;
@@ -852,18 +864,18 @@ onUnmounted(() => {
 }
 .mud-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(250px, 1fr);
+  grid-template-columns: minmax(0, 1.85fr) minmax(15.625rem, 1fr);
   gap: 0.85rem;
 }
 .crt-bezel {
   position: relative;
   background: var(--crt-bg);
-  border: 2px solid var(--crt-border);
-  border-radius: 12px;
+  border: 0.125rem solid var(--crt-border);
+  border-radius: 0.75rem;
   padding: 0.75rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   overflow: hidden;
-  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 0 1.75rem rgba(0, 0, 0, 0.75);
 }
 .crt-scanlines {
   position: absolute;
@@ -871,10 +883,10 @@ onUnmounted(() => {
   pointer-events: none;
   background: repeating-linear-gradient(
     to bottom,
-    rgba(255, 255, 255, 0.03) 0px,
-    rgba(255, 255, 255, 0.03) 1px,
-    transparent 2px,
-    transparent 4px
+    rgba(255, 255, 255, 0.03) 0rem,
+    rgba(255, 255, 255, 0.03) 0.0625rem,
+    transparent 0.125rem,
+    transparent 0.25rem
   );
 }
 .crt-status {
@@ -885,13 +897,13 @@ onUnmounted(() => {
   font-weight: 700;
   padding-bottom: 0.5rem;
   margin-bottom: 0.5rem;
-  border-bottom: 1px dashed var(--crt-border);
+  border-bottom: 0.0625rem dashed var(--crt-border);
 }
 .inf-warn {
   color: #fb7185;
 }
 .crt-output {
-  height: 350px;
+  height: 21.875rem;
   overflow-y: auto;
   font-size: 0.82rem;
   line-height: 1.42;
@@ -915,7 +927,7 @@ onUnmounted(() => {
 .inline-mud-prompt {
   margin-top: 0.5rem;
   padding-top: 0.45rem;
-  border-top: 1px dashed var(--crt-border);
+  border-top: 0.0625rem dashed var(--crt-border);
   font-size: 0.72rem;
   font-weight: 700;
   color: #fde047;
@@ -949,13 +961,13 @@ onUnmounted(() => {
 }
 .crt-send {
   background: transparent;
-  border: 1px solid var(--crt-border);
+  border: 0.0625rem solid var(--crt-border);
   color: var(--crt-fg);
   font-family: inherit;
   font-size: 0.72rem;
   font-weight: 700;
   padding: 0.25rem 0.6rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   cursor: pointer;
 }
 .quick-cmds {
@@ -966,12 +978,12 @@ onUnmounted(() => {
 }
 .cmd-chip {
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--crt-border);
+  border: 0.0625rem solid var(--crt-border);
   color: var(--crt-fg);
   font-family: inherit;
   font-size: 0.7rem;
   padding: 0.18rem 0.48rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   cursor: pointer;
 }
 .cmd-chip:hover { background: rgba(255, 255, 255, 0.11); }
@@ -987,8 +999,8 @@ onUnmounted(() => {
 }
 .crt-card {
   background: var(--crt-bg);
-  border: 1px solid var(--crt-border);
-  border-radius: 10px;
+  border: 0.0625rem solid var(--crt-border);
+  border-radius: 0.625rem;
   padding: 0.65rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }

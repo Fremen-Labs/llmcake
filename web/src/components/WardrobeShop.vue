@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { progressCombos, comboChipForItem } from '../domain/combos.js'
 import ThemedSelect from './ThemedSelect.vue'
 import WardrobeItemArt from './WardrobeItemArt.vue'
 
@@ -42,9 +43,29 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  sets: {
+    type: Array,
+    default: () => [],
+  },
+  ownedIds: {
+    type: Array,
+    default: () => [],
+  },
+  highlightSetId: {
+    type: String,
+    default: '',
+  },
+  equippedIds: {
+    type: Array,
+    default: () => [],
+  },
+  room: {
+    type: String,
+    default: '',
+  },
 })
 
-const emit = defineEmits(['action', 'pin', 'preview'])
+const emit = defineEmits(['action', 'pin', 'preview', 'hunt-set', 'select-set'])
 
 const categories = [
   { id: 'all', label: 'All' },
@@ -78,6 +99,7 @@ const statusFilter = ref('all')
 const searchQuery = ref('')
 const sortBy = ref('catalog')
 const view = ref('showcase')
+const setsOpen = ref(false)
 
 try {
   const saved = globalThis.localStorage?.getItem(VIEW_KEY)
@@ -340,6 +362,45 @@ onUnmounted(() => {
   clearConfirm()
 })
 
+const setRows = computed(() => progressCombos(props.sets, props.ownedIds, props.equippedIds, props.room, props.slotById))
+const completedSetCount = computed(() => setRows.value.filter((row) => row.complete).length)
+
+const openChipId = ref('')
+const pinnedChipId = ref('')
+
+function chipFor(item) {
+  return comboChipForItem(props.sets, props.ownedIds, item.id, props.equippedIds, props.room, props.slotById)
+}
+
+function toggleChip(item, event) {
+  event.stopPropagation()
+  if (pinnedChipId.value === item.id) {
+    pinnedChipId.value = ''
+    openChipId.value = ''
+    return
+  }
+  pinnedChipId.value = item.id
+  openChipId.value = item.id
+}
+
+function leaveChip(item) {
+  if (pinnedChipId.value !== item.id) openChipId.value = ''
+}
+
+function itemById(id) {
+  return props.items.find((row) => row.id === id) || null
+}
+
+function isSetMissing(item) {
+  if (!props.highlightSetId) return false
+  const row = setRows.value.find((set) => set.id === props.highlightSetId)
+  return Boolean(row && row.missing.includes(item.id))
+}
+
+function huntSet(row) {
+  emit('hunt-set', row)
+}
+
 function primaryButtonText(item) {
   if (props.busyId === item.id) return 'Working…'
   if (item.owned) return item.equipped ? 'Unequip' : 'Equip'
@@ -411,6 +472,69 @@ function primaryButtonText(item) {
         >
           Compact
         </button>
+      </div>
+    </div>
+
+    <div
+      v-if="setRows.length"
+      class="sets-strip"
+      data-testid="sets-strip"
+    >
+      <button
+        class="sets-strip-toggle"
+        data-testid="sets-strip-toggle"
+        type="button"
+        :aria-expanded="setsOpen ? 'true' : 'false'"
+        @click="setsOpen = !setsOpen"
+      >
+        Combos: {{ completedSetCount }} / {{ setRows.length }}
+      </button>
+      <div
+        v-if="setsOpen"
+        class="sets-strip-grid"
+        data-testid="sets-strip-grid"
+      >
+        <article
+          v-for="row in setRows"
+          :key="row.id"
+          class="set-card"
+          :data-testid="'set-card-' + row.id"
+        >
+          <h3>{{ row.name }} · {{ row.owned }}/{{ row.total }}</h3>
+          <div class="set-silhouettes">
+            <span
+              v-for="id in row.items"
+              :key="id"
+              class="set-silhouette"
+              :class="row.missing.includes(id) ? 'missing' : 'owned'"
+              :title="(itemById(id) && itemById(id).name) || id"
+            >
+              <img
+                v-if="itemById(id) && itemById(id).url"
+                alt=""
+                :src="itemById(id).url"
+              >
+            </span>
+          </div>
+          <button
+            v-if="row.complete"
+            class="sets-pin-btn"
+            type="button"
+            :data-testid="'set-wear-' + row.id"
+            @click="emit('select-set', row.id)"
+          >
+            Wear {{ row.reward.badge }}
+          </button>
+          <button
+            v-else
+            class="sets-pin-btn"
+            type="button"
+            :data-testid="'set-pin-' + row.id"
+            @click="huntSet(row)"
+          >
+            Pin Missing Pieces
+          </button>
+        </article>
       </div>
     </div>
 
@@ -522,8 +646,10 @@ function primaryButtonText(item) {
             locked: isRankLocked(item),
             starter: isStarter(item),
             'is-room-card': item.category === 'rooms',
+            'set-missing': isSetMissing(item),
           },
         ]"
+        :data-set-missing="isSetMissing(item) ? '1' : '0'"
         tabindex="0"
         @focusin="emit('preview', item)"
         @focusout="onCardFocusOut"
@@ -566,6 +692,35 @@ function primaryButtonText(item) {
               class="starter-pill"
             >
               Starter
+            </span>
+            <span
+              v-if="chipFor(item)"
+              class="set-chip-wrap"
+              @mouseenter="openChipId = item.id"
+              @mouseleave="leaveChip(item)"
+            >
+              <button
+                class="set-chip"
+                type="button"
+                :aria-expanded="openChipId === item.id ? 'true' : 'false'"
+                :data-testid="'set-chip-' + item.id"
+                @click="toggleChip(item, $event)"
+              >
+                {{ chipFor(item).label }}
+              </button>
+              <span
+                v-if="openChipId === item.id"
+                class="set-chip-list"
+                :data-testid="'set-chip-list-' + item.id"
+              >
+                <span
+                  v-for="row in chipFor(item).rows"
+                  :key="row.id"
+                  class="set-chip"
+                >
+                  {{ row.label }}
+                </span>
+              </span>
             </span>
           </div>
 
@@ -665,7 +820,7 @@ function primaryButtonText(item) {
   gap: 0.35rem;
   margin: 0;
   padding: 0.3rem 0.55rem;
-  border: 1.5px dashed var(--border);
+  border: 0.09375rem dashed var(--border);
   border-radius: 0.6rem;
   background: var(--surface-alt);
   color: var(--fg);
@@ -684,7 +839,7 @@ function primaryButtonText(item) {
 .slot-hint.is-confirming {
   border-style: solid;
   border-color: var(--accent-gold);
-  box-shadow: 2px 2px 0 var(--accent-gold);
+  box-shadow: 0.125rem 0.125rem 0 var(--accent-gold);
 }
 
 .slot-hint-icon {
@@ -749,8 +904,8 @@ function primaryButtonText(item) {
   display: inline-flex;
   align-items: center;
   padding: 0.12rem 0.6rem;
-  border: 2px solid var(--border);
-  border-radius: 999px;
+  border: 0.125rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--fg);
   font-family: var(--font-display);
@@ -770,14 +925,14 @@ function primaryButtonText(item) {
   display: inline-flex;
   gap: 0.4rem;
   padding: 0.3rem;
-  border: 3px solid var(--border);
-  border-radius: 999px;
+  border: 0.1875rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface);
-  box-shadow: 3px 3px 0 var(--shadow);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
 }
 
 .view-toggle .chip {
-  border-width: 2px;
+  border-width: 0.125rem;
   box-shadow: none;
 }
 
@@ -787,7 +942,7 @@ function primaryButtonText(item) {
   gap: 0.8rem 1rem;
   margin-top: 1rem;
   padding: 0.95rem 1rem;
-  border: 3px dashed var(--border);
+  border: 0.1875rem dashed var(--border);
   border-radius: 1.2rem;
   background: var(--surface-alt);
 }
@@ -830,7 +985,7 @@ function primaryButtonText(item) {
   display: inline-block;
   margin-left: 0.3rem;
   padding: 0 0.4rem;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.72rem;
@@ -860,7 +1015,7 @@ function primaryButtonText(item) {
   display: inline-block;
   margin-left: 0.2rem;
   padding: 0 0.4rem;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.75rem;
@@ -888,8 +1043,8 @@ function primaryButtonText(item) {
 
 .wardrobe-reset-btn {
   padding: 0.25rem 0.7rem;
-  border: 2px solid var(--border);
-  border-radius: 999px;
+  border: 0.125rem solid var(--border);
+  border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--pink-text);
   font-family: var(--font-display);
@@ -904,7 +1059,7 @@ function primaryButtonText(item) {
   align-items: center;
   gap: 0.75rem;
   padding: 1.25rem;
-  border: 3px dashed var(--border);
+  border: 0.1875rem dashed var(--border);
   border-radius: 1.2rem;
   background: var(--surface);
   color: var(--muted);
@@ -932,11 +1087,11 @@ function primaryButtonText(item) {
   gap: 0.75rem;
   height: 100%;
   padding: 1.15rem 1rem 1rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 1.35rem;
   background: var(--surface);
   color: var(--fg);
-  box-shadow: 4px 4px 0 var(--shadow);
+  box-shadow: 0.25rem 0.25rem 0 var(--shadow);
   overflow: hidden;
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
@@ -971,8 +1126,8 @@ function primaryButtonText(item) {
 
 .shop-card:hover,
 .shop-card:focus-within {
-  transform: translate(-1px, -2px);
-  box-shadow: 6px 6px 0 var(--shadow);
+  transform: translate(-0.0625rem, -0.125rem);
+  box-shadow: 0.375rem 0.375rem 0 var(--shadow);
 }
 
 .shop-card.equipped {
@@ -994,10 +1149,10 @@ function primaryButtonText(item) {
   height: 7.5rem;
   margin-top: 0.25rem;
   padding: 0.45rem;
-  border: 3px solid var(--border);
+  border: 0.1875rem solid var(--border);
   border-radius: 1.15rem;
   background: radial-gradient(circle at 50% 42%, #fffaf2 0 54%, #f1e1cc 100%);
-  box-shadow: 3px 3px 0 var(--shadow);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
   flex-shrink: 0;
 }
 
@@ -1014,8 +1169,8 @@ function primaryButtonText(item) {
   top: -0.5rem;
   right: -0.65rem;
   padding: 0.08rem 0.55rem;
-  border: 2px solid #2a1b2e;
-  border-radius: 999px;
+  border: 0.125rem solid #2a1b2e;
+  border-radius: 62.4375rem;
   font-family: var(--font-display);
   font-weight: 900;
   font-size: 0.7rem;
@@ -1084,7 +1239,7 @@ function primaryButtonText(item) {
 .wardrobe-lore {
   margin: 0.1rem 0 0;
   padding: 0.5rem 0.7rem;
-  border-left: 4px solid var(--primary);
+  border-left: 0.25rem solid var(--primary);
   border-radius: 0.35rem 0.75rem 0.75rem 0.35rem;
   background: var(--surface-alt);
   color: var(--fg);
@@ -1106,7 +1261,7 @@ function primaryButtonText(item) {
   gap: 0.55rem;
   margin-top: 0.35rem;
   padding-top: 0.55rem;
-  border-top: 1.5px dashed var(--border);
+  border-top: 0.09375rem dashed var(--border);
 }
 
 .shop-card-meta {

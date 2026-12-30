@@ -1,0 +1,18 @@
+{
+  "name": "llmcake-registry",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply llmcake-registry --local",
+    "db:migrate:remote": "wrangler d1 migrations apply llmcake-registry --remote",
+    "test:parity": "node test/parity.mjs",
+    "test:integration": "node test/integration.mjs",
+    "test": "npm run test:parity && node test/namefilter.mjs && npm run test:integration"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

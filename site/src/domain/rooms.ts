@@ -1,3 +1,4 @@
+import { bakeryStaticAsset, isStaticSite } from "@/lib/utils";
 import type { FurniturePiece, GearItem } from "@/adapters/api";
 
 export type StageLayout = {
@@ -11,6 +12,13 @@ export type StageLayout = {
     left?: number;
     bottom_y?: number;
   };
+  lights?: {
+    id?: string;
+    x: number;
+    y: number;
+    radius: number;
+    kind: string;
+  }[];
 };
 
 export function furnitureFitsRoom(row: FurniturePiece | undefined, room: string): boolean {
@@ -65,5 +73,6 @@ export function equippedFurniture(items: GearItem[], catalog: FurniturePiece[], 
 }
 
 export function stageSrc(stage: string): string {
-  return stage && stage !== "none" ? `/v1/stages/${stage}.png` : "";
+  if (!stage || stage === "none") return "";
+  return isStaticSite ? bakeryStaticAsset(`stages/${stage}.png`) : `/v1/stages/${stage}.png`;
 }

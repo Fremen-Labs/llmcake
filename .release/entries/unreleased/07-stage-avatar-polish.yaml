@@ -1,0 +1,7 @@
+type: feature
+component: web
+title: Stage Time-of-Day Lighting, Animated Walking Avatars, Gear Sets & Eyewear Fit
+customerImpact: Staged bot avatars now walk side to side across rooms with pixel time-of-day lighting, themed gear sets, and fitted eyewear.
+author: jonathan
+description: |
+  Integrated community stage and avatar polish: pixel time-of-day lighting layers, animated walking cycles with mirrored hand-anchor swing and unit tests, themed gear sets and SKU aliases, and improved eyewear positioning.
