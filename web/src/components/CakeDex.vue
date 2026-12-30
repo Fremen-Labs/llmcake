@@ -1554,6 +1554,7 @@ const portionBreakdown = computed(() => {
 
 .dex-lore.is-hint {
   font-style: italic;
+  -webkit-line-clamp: 3;
 }
 
 .dex-foot {
@@ -1714,6 +1715,18 @@ const portionBreakdown = computed(() => {
 @media (max-width: 26rem) {
   .dex-grid.is-showcase {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  .origin-select {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+
+  .origin-select .control-label {
+    white-space: nowrap;
   }
 }
 

@@ -1072,8 +1072,11 @@ img[src*="/static-assets/cakes/"] {
 }
 
 .link-btn {
+  min-height: 0;
   border: none;
+  border-radius: 0;
   background: none;
+  box-shadow: none;
   padding: 0;
   font-family: var(--font-display);
   font-weight: 800;
@@ -3292,7 +3295,7 @@ main.live-avatar-stage {
 
 .mirror-columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
   gap: var(--space-2);
 }
 
@@ -4853,4 +4856,53 @@ button.set-chip {
   color: #ff4d8d;
   font-weight: 700;
   font-size: 0.85rem;
+}
+
+.link-btn:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* 6. On phones the slice toast sits at the bottom so it never covers the top nav. */
+@media (max-width: 720px) {
+  .live-toast {
+    top: auto;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 3. Arcade header badges may wrap on very small screens. */
+@media (max-width: 22.5rem) {
+  .card-head > .badge-gold,
+  .card-head > .badge-cyan {
+    flex-shrink: 1;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* 12. Balance multi-line button labels on phones so single words are not orphaned. */
+@media (max-width: 480px) {
+  button,
+  .arcade-btn {
+    text-wrap: balance;
+  }
+}
+
+/* 9. 44px minimum tap targets on touch screens; desktop sizing is unchanged. */
+@media (pointer: coarse) {
+  .chip,
+  .gate-pill,
+  .tod-switcher-auto,
+  .tod-switcher-dot,
+  .stage-zoom-btn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .stage-zoom-btn {
+    width: auto;
+    height: auto;
+  }
 }

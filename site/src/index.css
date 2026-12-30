@@ -1727,3 +1727,30 @@ img, canvas { image-rendering: pixelated; }
 @media all {
   :where(small) { font-size: var(--text-floor, 0px); }
 }
+
+/* Live Avatar HUD chips wrap inside the card on phones instead of overflowing it. */
+@media (max-width: 480px) {
+  .avatar-stage-hud {
+    flex-wrap: wrap;
+  }
+
+  .avatar-stage-hud .voxel-chip,
+  .set-vibe-pill {
+    white-space: normal;
+  }
+}
+
+/* 44px minimum tap targets for the stage controls on touch screens. */
+@media (pointer: coarse) {
+  .tod-switcher-auto,
+  .tod-switcher-dot,
+  .stage-zoom-btn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .stage-zoom-btn {
+    width: auto;
+    height: auto;
+  }
+}

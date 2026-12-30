@@ -750,4 +750,10 @@ onBeforeUnmount(() => {
   padding: 0.5rem 0.6rem;
   color: var(--muted);
 }
+
+@media (pointer: coarse) {
+  .themed-select--compact .themed-select__trigger {
+    min-height: 2.75rem;
+  }
+}
 </style>

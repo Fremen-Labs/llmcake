@@ -148,7 +148,7 @@ export function ShopSection() {
                     <div className="mb-3 flex items-start gap-3">
                       <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[10px] border-[2.5px] border-cocoa bg-cream shadow-toy-sm">
                         {item.url ? (
-                          <img alt="" className="h-10 w-10 [image-rendering:pixelated]" src={item.url} />
+                          <img alt="" className="h-10 w-10 object-contain [image-rendering:pixelated]" src={item.url} />
                         ) : (
                           <VoxelGlyph id={item.id} className="h-10 w-10" title={item.name} />
                         )}
