@@ -1656,10 +1656,7 @@ onUnmounted(() => {
   font-weight: 700;
   white-space: nowrap;
 }
-.badge-cyan { padding: 0.1875rem 0.5rem; border-radius: 62.4375rem; background: rgba(56,189,248,0.16); color: #0c4a6e; font-size: 0.78rem; font-weight: 700; }
-@media (prefers-color-scheme: dark) {
-  .badge-cyan { color: #7dd3fc; }
-}
+.badge-cyan { padding: 0.1875rem 0.5rem; border-radius: 62.4375rem; background: rgba(56,189,248,0.16); color: #7dd3fc; font-size: 0.78rem; font-weight: 700; }
 .btn-crimson { background: linear-gradient(135deg, #9f1239, #e11d48); color: #fff1f2; border-color: #fb7185; box-shadow: 0 0 0.875rem rgba(244, 63, 94, 0.45); }
 .crypt-difficulty { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1875rem 0.375rem; border: 0.125rem solid #3b3352; border-radius: 0.375rem; background: #15111f; }
 .crypt-difficulty-label { font-family: monospace; font-size: 0.625rem; letter-spacing: 0.08em; color: #94a3b8; margin-right: 0.25rem; }

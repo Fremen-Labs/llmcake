@@ -86,7 +86,7 @@ export function ShopSection() {
           <ol className="mb-6 text-sm font-semibold text-lavender" data-testid="landing-purchase-ledger">
             {purchases.map((row) => (
               <li key={row.id} data-decided-by={row.decidedBy || row.decided_by || "human"}>
-                {(row.itemId || row.item_id)} · {row.cost} · {(row.decidedBy || row.decided_by) === "agent" ? "Agent chose" : "Human override"}
+                {(row.summary || row.itemId || row.item_id)} · {row.cost} · {(row.decidedBy || row.decided_by) === "agent" ? "Agent chose" : "Human override"}
               </li>
             ))}
           </ol>

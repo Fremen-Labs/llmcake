@@ -556,6 +556,19 @@ watch(() => props.paramD, runClaim)
   margin: 0.75rem 0 0;
   font-size: 1rem;
 }
+.cake-link-override,
+.cake-link-agent-buy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+.cake-link-override .eyebrow,
+.cake-link-agent-buy .card-sub {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--fg);
+}
 .cake-link-rename {
   min-height: 0;
   background: none;
@@ -572,7 +585,10 @@ watch(() => props.paramD, runClaim)
   .cake-link-awarded .cake-link-actions {
     flex-direction: column;
   }
-  .cake-link-awarded .cake-link-actions > button {
+  .cake-link-awarded .cake-link-actions > button,
+  .cake-link-override > button,
+  .cake-link-agent-buy > button {
+    flex: 1 1 100%;
     width: 100%;
   }
 }

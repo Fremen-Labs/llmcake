@@ -2112,6 +2112,15 @@ body.arcade-home .avatar-stage {
     drop-shadow(0 0 1.8rem rgba(60, 224, 255, 0.22));
 }
 
+/* Desktop only: keep the character banner near 800px so the headline and CTAs sit higher. */
+@media (min-width: 1024px) {
+  .arcade-banner {
+    width: min(70%, 800px);
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
 .arcade-stage {
   position: relative;
   display: grid;
