@@ -259,12 +259,17 @@ func comboSpans(infos []tokenInfo) []span {
 			if (w == "fire" || w == "lit" || w == "dope") && i == 0 && onlyFillersAround(t, i, i+1) {
 				framed, start = true, i
 			}
-			if (w == "slaps" || next == "slaps") && w == "slaps" {
+			if w == "slaps" && onlyFillersAround(t, i, i+1) {
 				framed, start = true, i
 			}
 			if framed {
 				add(start, i+1)
 			}
+		}
+
+		// Standalone slang praise: "slaps", "rad!", "tubular".
+		if (w == "slaps" || w == "rad" || w == "tubular") && onlyFillersAround(t, i, i+1) {
+			add(i, i+1)
 		}
 
 		// Quality phrases.
@@ -395,6 +400,11 @@ func comboSpans(infos []tokenInfo) []span {
 		if w == "kudos" || w == "chapeau" {
 			add(i, i+1)
 		}
+		// "can't say enough good things": enthusiastic praise.
+		if w == "good" && next == "things" && i >= 3 && tok(t, i-1) == "enough" && tok(t, i-2) == "say" &&
+			(tok(t, i-3) == "can't" || tok(t, i-3) == "cant" || tok(t, i-3) == "cannot") {
+			add(i, i+2)
+		}
 		if w == "respect" && (prev == "" || prev == "much" || prev == "big" || i == 0) && n <= 3 {
 			add(i, i+1)
 		}
@@ -404,8 +414,19 @@ func comboSpans(infos []tokenInfo) []span {
 		if (w == "nailed" || w == "crushed" || w == "killed") && next != "it" && next == "" {
 			add(i, i+1)
 		}
-		if w == "goated" || w == "goat" && (prev == "the" || prev == "a") {
+		// "goat" / "the goat" count only as short praise: "goat", "the GOAT",
+		// "you're the goat". "the goat escaped" is about an animal.
+		if w == "goated" {
 			add(i, i+1)
+		}
+		if w == "goat" {
+			gs := i
+			if prev == "the" || prev == "a" {
+				gs = i - 1
+			}
+			if goatShortPraise(t, gs, i+1) {
+				add(gs, i+1)
+			}
 		}
 		if w == "slay" || w == "slayed" && next == "" {
 			if w == "slay" && (i == 0 && n == 1 || prev == "you" || next == "queen" || next == "king") {
@@ -418,7 +439,7 @@ func comboSpans(infos []tokenInfo) []span {
 		if w == "masterpiece" || w == "perfection" || w == "beautiful!" {
 			add(i, i+1)
 		}
-		if w == "smooth" && (next == "work" || next == "job") {
+		if w == "smooth" && (next == "work" || next == "job" || onlyFillersAround(t, i, i+1)) {
 			add(i, i+2)
 		}
 		if (w == "slick" || w == "clean" || w == "elegant" || w == "classy" || w == "sharp") && (next == "work" || next == "job" || next == "solution" || next == "design" || next == "code" || next == "fix" || next == "implementation") {
@@ -459,6 +480,22 @@ func onlyFillersAround(t []string, s, e int) bool {
 			continue
 		}
 		if has(fillerWords, w) || has(praiseEmoji, w) {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// goatFrame are words that may surround "goat"/"the goat" in short praise.
+var goatFrame = set("you're", "youre", "ur", "yer", "are", "is", "what", "our", "an", "absolute", "total", "the", "a")
+
+func goatShortPraise(t []string, s, e int) bool {
+	for i, w := range t {
+		if i >= s && i < e {
+			continue
+		}
+		if has(fillerWords, w) || has(praiseEmoji, w) || has(goatFrame, w) || has(subjects, w) {
 			continue
 		}
 		return false

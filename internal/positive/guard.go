@@ -20,6 +20,8 @@ var dismissivePhrases = [][]string{
 	{"if", "you", "say", "so"},
 	{"sure", "jan"},
 	{"wow", "just", "wow"},
+	{"for", "nothing"},
+	{"einstein"},
 	{"thanks", "for", "nothing"},
 	{"thank", "you", "for", "nothing"},
 	{"thanks", "for", "wasting"},
@@ -75,6 +77,25 @@ var defectNouns = set(
 	"outage", "downtime", "glitch", "glitches", "typo", "typos", "broken", "fail",
 )
 
+// mildCritique are soft notes ("but slow", "the docs are missing") that may
+// follow genuine praise across a contrast word. Without "but"/"though" they
+// still count as complaints ("awesome, it's slow again").
+var mildCritique = set("slow", "missing", "ugly", "annoying", "confusing", "laggy", "poor", "disappointing", "disappointed", "odd")
+
+var contrastBefore = set("but", "though", "although", "however", "yet")
+
+func mildCritiqueAfterContrast(t []string, i int) bool {
+	if !has(mildCritique, t[i]) {
+		return false
+	}
+	for j := i - 1; j >= 0; j-- {
+		if has(contrastBefore, t[j]) {
+			return true
+		}
+	}
+	return false
+}
+
 var complaintWords = set(
 	"broken", "fails", "failing", "failed", "fail", "buggy", "useless", "worse", "worst", "crashed",
 	"crashing", "crash", "garbage", "trash", "terrible", "awful", "horrible", "sucks", "suck",
@@ -122,12 +143,7 @@ func guardNullified(infos []tokenInfo) bool {
 				}
 				continue
 			}
-			if p[0] == "real" {
-				// "real genius" is sarcastic; "a real genius" is praise.
-				if containsSpan(t, p) > 0 && t[containsSpan(t, p)-1] == "a" {
-					continue
-				}
-			}
+			// "real genius" and "a real genius" both read as sarcastic.
 			return true
 		}
 	}
@@ -173,6 +189,9 @@ func guardNullified(infos []tokenInfo) bool {
 			j := i + 1
 			if t[i] == "do" {
 				j = i + 2
+			}
+			if tok(t, j) == "say" && tok(t, j+1) != "enough" {
+				return true // "can't say it's great", "i can't say this is amazing"
 			}
 			switch tok(t, j) {
 			case "think", "like", "love", "see", "feel", "believe", "agree", "want", "care":
@@ -235,6 +254,9 @@ func complaintAfterPraise(infos []tokenInfo) bool {
 			continue
 		}
 		if _, ok := litotesPairs[[2]string{t[i-1], w}]; ok {
+			continue
+		}
+		if mildCritiqueAfterContrast(t, i) {
 			continue
 		}
 		if t[i-1] == "no" || t[i-1] == "not" || t[i-1] == "without" || t[i-1] == "never" || t[i-1] == "zero" {

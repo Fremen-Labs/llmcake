@@ -68,7 +68,7 @@ var identityNouns = set(
 )
 
 var identityStandalone = set(
-	"rockstar", "legend", "genius", "superstar", "mvp", "goat", "goated", "champ", "lifesaver",
+	"rockstar", "legend", "genius", "superstar", "mvp", "goat", "goated", "champ", "champion", "lifesaver",
 )
 
 var praiseEmoji = set(

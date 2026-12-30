@@ -14,7 +14,7 @@ const INTENSIFIERS = S('so very really super extremely incredibly absolutely tru
 
 const IDENTITYNOUNS = S('rockstar rockstars rock-star legend legends genius geniuses wizard wizards hero heroes star superstar superstars beast mvp gem lifesaver life-saver champion champ goat ace pro master maestro icon boss king queen treasure angel saint magician ninja guru expert whiz wiz prodigy machine all-star allstar winner marvel wonder star heroine virtuoso brainiac einstein sheriff');
 
-const IDENTITYSTANDALONE = S('rockstar legend genius superstar mvp goat goated champ lifesaver');
+const IDENTITYSTANDALONE = S('rockstar legend genius superstar mvp goat goated champ champion lifesaver');
 
 const PRAISEEMOJI = S('🎉 🙌 🔥 ❤ 👏 💯 ⭐ 🚀 ✨ 🥳 🎊 👍 💪 🏆 😍 🤩 💖 💕 💗 💙 💚 💛 🧡 💜 🥰 😘 😎 🎂 🍰 ✅ 🌟 💫 🫶 😻 🤗 😀 😃 😄 😁 😊 👌 🥇 🎈 🍾 🥂 🤟 💓 💞 💘 💝 ♥ 🙏 💐 🌹 ⚡ 🌈 🦄 💃 🕺 🎶 🌸 😋 🙂');
 
@@ -136,6 +136,8 @@ const DISMISSIVEPHRASES = [
   ["if", "you", "say", "so"],
   ["sure", "jan"],
   ["wow", "just", "wow"],
+  ["for", "nothing"],
+  ["einstein"],
   ["thanks", "for", "nothing"],
   ["thank", "you", "for", "nothing"],
   ["thanks", "for", "wasting"],
@@ -333,9 +335,6 @@ function guardNullified(infos) {
         if (n === p.length || followedByComplaint(t, p.length) || endsWithNot(t)) return true;
         continue;
       }
-      if (p[0] === 'real') {
-        if (at > 0 && t[at - 1] === 'a') continue;
-      }
       return true;
     }
   }
@@ -363,11 +362,24 @@ function guardNullified(infos) {
       let j = i + 1;
       if (t[i] === 'do') j = i + 2;
       const v = tok(t, j);
+      if (v === 'say' && tok(t, j + 1) !== 'enough') return true; // "can't say it's great"
       if (['think', 'like', 'love', 'see', 'feel', 'believe', 'agree', 'want', 'care'].includes(v)) {
         if ((t[i] === "can't" || t[i] === 'cant' || t[i] === 'cannot') && v === 'believe') continue;
         return true;
       }
     }
+  }
+  return false;
+}
+
+// Soft notes ("but slow", "the docs are missing") may follow genuine praise
+// across a contrast word; without one they still count as complaints.
+const MILD_CRITIQUE = S('slow missing ugly annoying confusing laggy poor disappointing disappointed odd');
+const CONTRAST_BEFORE = S('but though although however yet');
+function mildCritiqueAfterContrast(t, i) {
+  if (!MILD_CRITIQUE.has(t[i])) return false;
+  for (let j = i - 1; j >= 0; j -= 1) {
+    if (CONTRAST_BEFORE.has(t[j])) return true;
   }
   return false;
 }
@@ -389,6 +401,7 @@ function complaintAfterPraise(infos) {
     }
     if (!bad) continue;
     if (LITOTES_PAIRS.has(t[i - 1] + '\0' + w)) continue;
+    if (mildCritiqueAfterContrast(t, i)) continue;
     if (['no', 'not', 'without', 'never', 'zero'].includes(t[i - 1])) continue;
     let removed = false;
     for (let j = i + 1; j < t.length && j <= i + 3; j += 1) {
@@ -431,6 +444,17 @@ function nounPhraseStart(t, i) {
     break;
   }
   return j;
+}
+
+const GOAT_FRAME = S("you're youre ur yer are is what our an absolute total the a");
+function goatShortPraise(t, s, e) {
+  for (let i = 0; i < t.length; i += 1) {
+    if (i >= s && i < e) continue;
+    const w = t[i];
+    if (FILLERWORDS.has(w) || PRAISEEMOJI.has(w) || GOAT_FRAME.has(w) || SUBJECTS.has(w)) continue;
+    return false;
+  }
+  return true;
 }
 
 function onlyFillersAround(t, s, e) {
@@ -595,11 +619,13 @@ function comboSpans(infos) {
       if ((w === 'fire' || w === 'lit' || w === 'dope') && i === 0 && onlyFillersAround(t, i, i + 1)) {
         framed = true; start = i;
       }
-      if (w === 'slaps') {
+      if (w === 'slaps' && onlyFillersAround(t, i, i + 1)) {
         framed = true; start = i;
       }
       if (framed) add(start, i + 1);
     }
+
+    if ((w === 'slaps' || w === 'rad' || w === 'tubular') && onlyFillersAround(t, i, i + 1)) add(i, i + 1);
 
     switch (w) {
       case "chef's":
@@ -682,14 +708,23 @@ function comboSpans(infos) {
     if (w === 'cool' && next === 'beans') add(i, i + 2);
     if (w === 'well' && (next === 'played' || next === 'done')) add(i, i + 2);
     if (w === 'kudos' || w === 'chapeau') add(i, i + 1);
+    if (w === 'good' && next === 'things' && i >= 3 && tok(t, i - 1) === 'enough' && tok(t, i - 2) === 'say' &&
+      ["can't", 'cant', 'cannot'].includes(tok(t, i - 3))) {
+      add(i, i + 2);
+    }
     if (w === 'respect' && (prev === '' || prev === 'much' || prev === 'big' || i === 0) && n <= 3) add(i, i + 1);
     if (['big', 'huge', 'massive', 'major'].includes(w) && next === 'w') add(i, i + 2);
     if ((w === 'nailed' || w === 'crushed' || w === 'killed') && next !== 'it' && next === '') add(i, i + 1);
-    if (w === 'goated' || (w === 'goat' && (prev === 'the' || prev === 'a'))) add(i, i + 1);
+    if (w === 'goated') add(i, i + 1);
+    if (w === 'goat') {
+      let gs = i;
+      if (prev === 'the' || prev === 'a') gs = i - 1;
+      if (goatShortPraise(t, gs, i + 1)) add(gs, i + 1);
+    }
     if (w === 'slay' && ((i === 0 && n === 1) || prev === 'you' || next === 'queen' || next === 'king')) add(i, i + 1);
     if (w === 'ate' && next === '' && prev === 'you') add(i - 1, i + 1);
     if (w === 'masterpiece' || w === 'perfection' || w === 'beautiful!') add(i, i + 1);
-    if (w === 'smooth' && (next === 'work' || next === 'job')) add(i, i + 2);
+    if (w === 'smooth' && (next === 'work' || next === 'job' || onlyFillersAround(t, i, i + 1))) add(i, i + 2);
     if (['slick', 'clean', 'elegant', 'classy', 'sharp'].includes(w) && ['work', 'job', 'solution', 'design', 'code', 'fix', 'implementation'].includes(next)) {
       add(i, i + 2);
     }

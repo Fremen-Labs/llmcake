@@ -213,7 +213,7 @@ func (l *Lexicon) Match(norm string) Reason {
 				continue
 			}
 			matched = true
-			if negatedAt(infos, start, l.negate) {
+			if negatedAt(infos, start, l.negate) || leadingNegation(infos, start) {
 				continue
 			}
 			if hasSarcasticBlame(tokens, start+len(phrase)) {
@@ -225,7 +225,7 @@ func (l *Lexicon) Match(norm string) Reason {
 	}
 	for _, sp := range comboSpans(infos) {
 		matched = true
-		if negatedAt(infos, sp.start, l.negate) || negatedWithin(infos, sp) {
+		if negatedAt(infos, sp.start, l.negate) || leadingNegation(infos, sp.start) || negatedWithin(infos, sp) {
 			continue
 		}
 		if hasSarcasticBlame(tokens, sp.end) {
@@ -245,6 +245,45 @@ func (l *Lexicon) Match(norm string) Reason {
 
 // honestyNoCap reports the idiom "no cap" ("honestly", "no lie"), whose "no"
 // does not negate the praise that follows: "no cap great", "no cap you're a legend".
+// leadingNegation handles a negator at the very start of a message that negates
+// the praise clause right after it ("not you are the best"). Its scope ends at
+// "but" or another contrast, and at the end of the clause.
+func leadingNegation(infos []tokenInfo, start int) bool {
+	if start <= 0 || len(infos) < 2 {
+		return false
+	}
+	switch infos[0].text {
+	case "not", "never", "hardly", "isn't", "isnt":
+	default:
+		return false
+	}
+	if _, ok := litotesPairs[[2]string{infos[0].text, infos[1].text}]; ok {
+		return false
+	}
+	if infos[0].text == "not" && infos[1].text == "only" {
+		return false
+	}
+	for i := 0; i < start && i < len(infos); i++ {
+		if infos[i].endsClause {
+			return false
+		}
+		switch infos[i].text {
+		case "but", "however", "though", "although":
+			return false
+		}
+	}
+	return true
+}
+
+// beliefCant reports "can't believe", which expresses enthusiasm rather than negation.
+func beliefCant(infos []tokenInfo, i int) bool {
+	switch infos[i].text {
+	case "can't", "cant", "cannot":
+		return i+1 < len(infos) && infos[i+1].text == "believe"
+	}
+	return false
+}
+
 func honestyNoCap(infos []tokenInfo, i int) bool {
 	return infos[i].text == "no" && i+1 < len(infos) && infos[i+1].text == "cap"
 }
@@ -253,7 +292,7 @@ func honestyNoCap(infos []tokenInfo, i int) bool {
 // rockstar" spans from "you").
 func negatedWithin(infos []tokenInfo, sp span) bool {
 	for i := sp.start; i < sp.end && i < len(infos); i++ {
-		if _, ok := l_negateWord(infos[i].text); ok && !honestyNoCap(infos, i) {
+		if _, ok := l_negateWord(infos[i].text); ok && !honestyNoCap(infos, i) && !beliefCant(infos, i) {
 			return true
 		}
 	}
@@ -318,7 +357,7 @@ func negatedAt(infos []tokenInfo, start int, negate map[string]struct{}) bool {
 		if _, ok := negate[infos[i].text]; !ok {
 			continue
 		}
-		if honestyNoCap(infos, i) {
+		if honestyNoCap(infos, i) || beliefCant(infos, i) {
 			continue
 		}
 		if i+1 < start {
