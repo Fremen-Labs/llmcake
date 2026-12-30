@@ -474,5 +474,6 @@ export function handArtCounterFlip(face: number) {
 }
 
 export function visualHandSide(anchorLeftPct: number, face: number) {
-  return face < 0 ? 100 - anchorLeftPct : anchorLeftPct;
+  void face;
+  return anchorLeftPct;
 }

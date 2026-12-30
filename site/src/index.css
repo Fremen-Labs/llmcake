@@ -529,6 +529,14 @@
   z-index: 4;
 }
 
+/* The ground flips with facing. Counter-flip the hands so each item stays
+   on the same screen-side hand, including the static portrait walk.
+   Vue roots use .agent-avatar; React roots use .agent-avatar-sprite. */
+.agent-avatar[data-walk-face="left"] .gear-layer-hands,
+.agent-avatar-sprite[data-walk-face="left"] .gear-layer-hands {
+  transform: scaleX(-1);
+}
+
 .gear-layer-hands .gear-item[data-hand="left"],
 .gear-layer-hands .agent-avatar-gear[data-hand="left"] {
   translate: var(--walk-hand-l-x, 0px) var(--walk-hand-l-y, 0px);

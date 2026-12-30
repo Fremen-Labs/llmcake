@@ -1453,17 +1453,6 @@ export function handSideForSku(sku: string) {
   return LEFT_HAND_SKUS[sku] ? "left" : "right";
 }
 
-function withHandFacing(
-  style: Record<string, string | undefined>,
-  slot: string,
-  face: number,
-) {
-  if (!(face < 0)) return style;
-  if (slot !== "hand" && slot !== "hand_left") return style;
-  const transform = style.transform ? `${style.transform} scaleX(-1)` : "scaleX(-1)";
-  return { ...style, transform };
-}
-
 export function overlayStyle(
   sku: string,
   offsets?: Record<string, AnchorNudge> | null,
@@ -1483,8 +1472,8 @@ export function overlayStyle(
   };
   const stuck = stickFit(fit, baseline);
   const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(row.slot, item, offsets, fit, baseline || fit);
-  const slot = LEFT_HAND_SKUS[sku] ? "hand_left" : row.slot;
-  return style ? withHandFacing(style, slot, face) : style;
+  void face;
+  return style;
 }
 
 export type GearOverlayItem = {
@@ -1524,7 +1513,8 @@ export function pngOverlayStyle(
   const slot = item.anchor || item.slot || "";
   const stuck = stickFit(fit, baseline);
   const style = fittedOverlayStyle(item, offsets, stuck) || fittedOverlayStyle(item, offsets, baseline) || overlayBox(slot, item, offsets, fit, baseline || fit) || {};
-  return withHandFacing(style, slot, face);
+  void face;
+  return style;
 }
 
 for (const [oldId, newId] of Object.entries(GEAR_ALIASES)) {

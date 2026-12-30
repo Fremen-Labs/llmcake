@@ -443,5 +443,6 @@ export function handArtCounterFlip(face) {
 }
 
 export function visualHandSide(anchorLeftPct, face) {
-  return face < 0 ? 100 - anchorLeftPct : anchorLeftPct
+  void face
+  return anchorLeftPct
 }

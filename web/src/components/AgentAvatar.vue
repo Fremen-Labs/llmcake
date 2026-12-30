@@ -115,12 +115,17 @@ function hideGear(url) {
 }
 
 const spec = computed(() => {
-  if (isStaticMode) return null
   const anims = props.animations
-  if (!anims || typeof anims !== 'object') return null
-  const row = anims[spriteClip.value]
-  if (!row || !row.frames || !row.duration_ms) return null
-  return row
+  if (anims && typeof anims === 'object') {
+    const row = anims[spriteClip.value]
+    if (row && row.frames && row.duration_ms) return row
+  }
+  // Static Pages ships portrait stills, not sprite strips. One frame is enough
+  // for the walk canvas to replace the still while the avatar is moving.
+  if (isStaticMode && props.character) {
+    return { frames: 1, frame_width: 256, frame_height: 256, duration_ms: 1, loop: false }
+  }
+  return null
 })
 
 const portraitBox = ref(null)
@@ -214,9 +219,11 @@ const stripStyle = computed(() => {
   if (!spec.value || !props.character) return {}
   const frames = spec.value.frames
   const action = spriteClip.value
-  const src = props.currentSprite
-    ? `url(${currentSpriteUrl(action)})`
-    : `url(/v1/avatar/sprites/${props.character}/${action}.png?v=${props.cacheKey})`
+  const src = isStaticMode
+    ? `url(${portraitSrc(props.character, props.cacheKey)})`
+    : props.currentSprite
+      ? `url(${currentSpriteUrl(action)})`
+      : `url(/v1/avatar/sprites/${props.character}/${action}.png?v=${props.cacheKey})`
   if (idleHolding.value || reducedMotion() || frames < 2) {
     return {
       width: `${frames * 100}%`,
@@ -317,14 +324,16 @@ function paintWalk() {
 }
 
 async function loadWalkPack() {
-  if (isStaticMode || !props.walkEnabled || !props.character) {
+  if (!props.walkEnabled || !props.character) {
     walkPack = null
     walkCycleOn.value = false
     return
   }
-  const src = props.currentSprite
-    ? currentSpriteUrl('idle')
-    : `/v1/avatar/sprites/${props.character}/idle.png?v=${props.cacheKey}`
+  const src = isStaticMode
+    ? portraitSrc(props.character, props.cacheKey)
+    : props.currentSprite
+      ? currentSpriteUrl('idle')
+      : `/v1/avatar/sprites/${props.character}/idle.png?v=${props.cacheKey}`
   const key = `${src}|${props.cacheKey}`
   if (key === walkPackKey && walkPack) return
   walkPackKey = key
