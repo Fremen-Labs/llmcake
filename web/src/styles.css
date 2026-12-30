@@ -1268,6 +1268,13 @@ html.avatar-fullscreen-open body {
 }
 
 .rarity-common { background: #f3e6d3; color: #2a1b2e; }
+
+@media (prefers-color-scheme: dark) {
+  .rarity-common {
+    background: var(--surface-alt);
+    color: var(--fg);
+  }
+}
 .rarity-uncommon { background: var(--accent-cyan); color: #2a1b2e; }
 .rarity-epic { background: var(--primary); color: var(--primary-fg); }
 .rarity-legendary { background: var(--accent-gold); color: #2a1b2e; }
@@ -1285,6 +1292,13 @@ html.avatar-fullscreen-open body {
 .rank-chip.unlocked {
   background: #e7f8ef;
   color: #1d7a4c;
+}
+
+@media (prefers-color-scheme: dark) {
+  .rank-chip.unlocked {
+    background: var(--good-bg);
+    color: var(--good-border);
+  }
 }
 
 .shop-card-title {
@@ -3897,6 +3911,20 @@ main.live-avatar-stage {
   background: #ffc82c;
 }
 
+@media (prefers-color-scheme: dark) {
+  .preset-bot-chip {
+    background: var(--surface);
+    color: var(--fg);
+    border-color: var(--border);
+  }
+
+  .preset-bot-chip.active {
+    background: var(--accent-gold);
+    color: #1d1520;
+    border-color: var(--border);
+  }
+}
+
 .bookmarklet-drag-row {
   display: flex;
   flex-wrap: wrap;
@@ -3926,8 +3954,8 @@ main.live-avatar-stage {
 
 .bot-profile-avatar {
   border-radius: 0.75rem;
-  border: 0.125rem solid #2a1b2e;
-  background: #fffaf3;
+  border: 0.125rem solid var(--border);
+  background: var(--surface-alt);
   image-rendering: pixelated;
 }
 
@@ -3944,31 +3972,49 @@ main.live-avatar-stage {
 }
 
 .bot-stat {
-  padding: 0.65rem 0.75rem;
+  --stat-accent: var(--primary);
+  padding: 0.7rem 0.75rem 0.65rem;
   border-radius: 0.75rem;
-  background: rgba(255, 250, 243, 0.75);
-  border: 0.125rem solid #2a1b2e;
+  background: var(--surface-alt);
+  border: 0.125rem solid var(--border);
+  box-shadow: inset 0 0.22rem 0 var(--stat-accent);
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  min-width: 0;
 }
 
+.bot-stat-slices { --stat-accent: var(--primary); }
+.bot-stat-cakes { --stat-accent: var(--accent-gold); }
+.bot-stat-streak { --stat-accent: var(--accent-cyan); }
+.bot-stat-fav { --stat-accent: var(--primary); }
+.bot-stat-next { --stat-accent: var(--accent-gold); }
+
 .bot-stat-val {
+  font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 900;
-  color: #2a1b2e;
+  color: var(--fg);
+  line-height: 1.15;
 }
 
 .bot-stat-cake {
   font-size: 0.98rem;
+  overflow-wrap: anywhere;
 }
 
-.bot-stat-label {
+.bot-stat-label,
+.bot-stat-note {
   font-size: 0.75rem;
   font-weight: 700;
-  color: #6c5275;
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  overflow-wrap: normal;
+}
+
+.bot-stat-note {
+  letter-spacing: 0.02em;
 }
 
 .rank-bar-wrap {
@@ -3988,8 +4034,8 @@ main.live-avatar-stage {
 .rank-bar-track {
   height: 0.75rem;
   border-radius: 62.4375rem;
-  background: rgba(42, 27, 46, 0.14);
-  border: 0.125rem solid #2a1b2e;
+  background: var(--surface-alt);
+  border: 0.125rem solid var(--border);
   overflow: hidden;
 }
 
@@ -4384,6 +4430,30 @@ button.set-chip {
 .set-card {
   padding: 0.55rem 0.6rem 0.65rem;
   background: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .sets-strip-toggle,
+  .set-chip,
+  .set-chip-list,
+  .set-badge-pill,
+  .set-vibe-pill,
+  .set-card,
+  .sets-pin-btn {
+    background: var(--surface);
+    color: var(--fg);
+    border-color: var(--border);
+    box-shadow: 0.125rem 0.125rem 0 var(--shadow);
+  }
+
+  .set-silhouette {
+    border-color: var(--border);
+    background: var(--surface-alt);
+  }
+
+  .set-silhouette.owned {
+    background: var(--surface);
+  }
 }
 
 .set-card h3 {
