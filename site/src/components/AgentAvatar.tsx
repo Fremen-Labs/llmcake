@@ -39,8 +39,10 @@ function isCssMove(animations: AvatarAnimations | undefined, clip: ClipName): cl
 function clipSpec(animations: AvatarAnimations | undefined, clip: ClipName): AvatarClip | null {
   const sprite = hasSprite(animations, clip) ? clip : "idle";
   const row = animations?.[sprite as keyof AvatarAnimations];
-  if (!row || !row.frames || !row.duration_ms) return null;
-  return row;
+  if (row && row.frames && row.duration_ms) return row;
+  // Static Pages ships portrait stills, not sprite strips.
+  if (isStaticSite) return { frames: 1, frame_width: 256, frame_height: 256, duration_ms: 1, loop: false };
+  return null;
 }
 
 function clipDuration(animations: AvatarAnimations | undefined, clip: ClipName) {
@@ -476,12 +478,14 @@ export function AgentAvatar({
 
   useEffect(() => {
     let alive = true;
-    if (isStaticSite || !walkEnabled || !character) {
+    if (!walkEnabled || !character) {
       walkPack.current = null;
       setWalkCycleOn(false);
       return;
     }
-    const src = `/v1/avatar/sprites/${character}/idle.png?v=${cacheKey}`;
+    const src = isStaticSite
+      ? portraitSrc(character, cacheKey)
+      : `/v1/avatar/sprites/${character}/idle.png?v=${cacheKey}`;
     void buildWalkSprites(src).then((pack) => {
       if (!alive) return;
       walkPack.current = pack;
@@ -515,7 +519,8 @@ export function AgentAvatar({
   const stripStyle = useMemo<CSSProperties>(() => {
     if (!spec || !character) return {};
     const frames = spec.frames;
-    const src = `url(${spriteSrc(character, spriteClip, cacheKey)})`;
+    const sheet = isStaticSite ? portraitSrc(character, cacheKey) : spriteSrc(character, spriteClip, cacheKey);
+    const src = `url(${sheet})`;
     if (idleHolding || reducedMotion() || frames < 2) {
       return {
         width: `${frames * 100}%`,

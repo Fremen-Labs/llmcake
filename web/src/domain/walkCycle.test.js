@@ -247,4 +247,32 @@ describe('automatic walk cycle coverage', () => {
     assert.equal(stick.hasArms, true)
     assert.equal(stick.hasLegs, true)
   })
+
+  it('segments the static portrait stills used by the Pages build', () => {
+    const ids = readdirSync(avatarRoot).filter((id) => id.endsWith('.png')).map((id) => id.slice(0, -4)).sort()
+    assert.equal(ids.length, 185)
+    const counts = { limbs: 0, partial: 0, fallback: 0 }
+    const fallback = []
+    const dest = new Uint8ClampedArray(WALK_FRAME * WALK_FRAME * 4)
+    for (const id of ids) {
+      const png = decodePng(readFileSync(join(avatarRoot, `${id}.png`)))
+      assert.equal(png.width, WALK_FRAME, `${id} portrait width`)
+      assert.equal(png.height, WALK_FRAME, `${id} portrait height`)
+      const frame = idleFrame0(png)
+      const analysis = analyzeWalkLimbs(frame)
+      counts[analysis.mode] += 1
+      if (analysis.mode === 'fallback') fallback.push(id)
+      const srcN = countOpaque(frame)
+      for (const stride of [0, 2]) {
+        paintWalkFrame(frame, analysis, stride, dest)
+        const painted = countOpaque(dest)
+        assert.ok(painted >= srcN * 0.92, `${id} portrait stride ${stride} lost pixels ${srcN}->${painted}`)
+        assert.ok(diffPixels(frame, dest) >= 8, `${id} portrait stride ${stride} has no motion`)
+      }
+    }
+    assert.equal(counts.limbs + counts.partial + counts.fallback, 185)
+    assert.equal(counts.limbs, 184)
+    assert.equal(counts.partial, 1)
+    assert.deepEqual(fallback, [])
+  })
 })
