@@ -1,4 +1,5 @@
 // llmcake free public bot registry — Cloudflare Workers + D1
+import { checkPublicName, nameNotAllowedBody } from '../../shared/namefilter.js';
 import { evaluatePraiseText } from './positive.js';
 import {
   clampLimit,
@@ -21,6 +22,7 @@ import {
 const COOLDOWN_MS = 45 * 1000;
 const WINDOW_30M_MS = 30 * 60 * 1000;
 const MAX_SLICES_PER_30M = 4;
+const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]/;
 const DEDUPE_WINDOW_MS = 15 * 60 * 1000;
 const IP_WINDOW_MS = 60 * 60 * 1000;
 const MAX_WRITES_PER_IP_HOUR = 60;
@@ -66,6 +68,24 @@ async function handleUpsertBot(request, env, origin) {
       400,
       origin,
     );
+  }
+
+  // Public name filter: bot_id and display_name (server-side, authoritative).
+  const idCheck = checkPublicName(botId, { kind: 'bot_id' });
+  if (!idCheck.ok) {
+    return jsonResponse(nameNotAllowedBody(), 400, origin);
+  }
+  if (body.display_name !== undefined && body.display_name !== null) {
+    if (typeof body.display_name !== 'string' || CONTROL_CHARS_RE.test(body.display_name)) {
+      return jsonResponse(nameNotAllowedBody(), 400, origin);
+    }
+    const trimmedName = body.display_name.trim();
+    if (trimmedName) {
+      const nameCheck = checkPublicName(trimmedName, { kind: 'display_name' });
+      if (!nameCheck.ok) {
+        return jsonResponse(nameNotAllowedBody(), 400, origin);
+      }
+    }
   }
 
   const ownerKey = extractOwnerKey(request, body);
@@ -131,6 +151,9 @@ async function handleUpsertBot(request, env, origin) {
   }
 
   const displayName = sanitizeDisplayName(body.display_name, botId);
+  if (!checkPublicName(displayName, { kind: 'display_name' }).ok) {
+    return jsonResponse(nameNotAllowedBody(), 400, origin);
+  }
   const assistantKind = sanitizeAssistantKind(body.assistant_kind);
   const avatarConfig = sanitizeAvatarConfig(body.avatar_config);
   const isPublic = body.public === undefined ? 1 : (body.public ? 1 : 0);
@@ -206,6 +229,9 @@ async function handleCreateSlice(request, env, origin) {
     return jsonResponse({ ok: false, error: 'Missing cake_id.' }, 400, origin);
   }
   const cakeName = typeof body.cake_name === 'string' ? body.cake_name.trim().slice(0, MAX_CAKE_NAME_LEN) : cakeId;
+  if (typeof body.cake_name === 'string' && body.cake_name.trim() && !checkPublicName(body.cake_name, { kind: 'text' }).ok) {
+    return jsonResponse(nameNotAllowedBody(), 400, origin);
+  }
   const size = sanitizeSize(body.size);
 
   let ts = Number.isFinite(Number(body.ts)) ? Math.floor(Number(body.ts)) : now;

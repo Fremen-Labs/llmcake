@@ -4016,3 +4016,63 @@ textarea:focus-visible {
   white-space: normal;
   height: auto;
 }
+
+/* Setup page: keep long snippets, links, and code inside their cards */
+.onboarding-page,
+.onboarding-page .cake-link-shell,
+.onboarding-page .arcade-card,
+.onboarding-page .builder-grid,
+.onboarding-page .builder-grid label,
+.onboarding-page .builder-full,
+.onboarding-page .card-head,
+.onboarding-page .my-bots,
+.onboarding-page .my-bot-row {
+  min-width: 0;
+  max-width: 100%;
+}
+.onboarding-page .cake-link-shell > * { min-width: 0; max-width: 100%; }
+.onboarding-page .snippet-box,
+.onboarding-page pre,
+.onboarding-page code {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.onboarding-page .snippet-box {
+  margin: 0.5rem 0 0;
+  padding: 0.85rem;
+  background: var(--surface-alt);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  max-height: 22rem;
+  overflow: auto;
+}
+.onboarding-page code { display: inline; }
+.onboarding-page .backup-input,
+.onboarding-page .builder-input,
+.onboarding-page input,
+.onboarding-page textarea {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.onboarding-page .bookmarklet-pill,
+.onboarding-page .bookmarklet-hint {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.name-filter-error {
+  display: block;
+  margin-top: 0.3rem;
+  color: #ff4d8d;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
