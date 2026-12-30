@@ -68,6 +68,24 @@
   box-sizing: border-box;
 }
 
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+#app > main {
+  flex: 1 0 auto;
+  width: 100%;
+}
+
 body {
   margin: 0;
   background-color: var(--bg);
@@ -2663,25 +2681,48 @@ textarea::placeholder {
 
 .stage-zoom {
   position: absolute;
-  right: 0.45rem;
-  bottom: 0.45rem;
+  right: 0.4rem;
+  bottom: 0.4rem;
   z-index: 6;
   display: flex;
-  gap: 0.3rem;
+  gap: 0.375rem;
 }
 
+/* Small stage controls (28px, 30px on touch screens) so they don't cover the
+   avatar. The ::before hit area adds 3px on each side, which meets the
+   neighbour's hit area in the 6px gap without overlapping it. */
 .stage-zoom-btn {
-  width: 1.85rem;
-  height: 1.85rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
   border: 0.125rem solid #1f1b18;
-  border-radius: 0.5rem;
+  border-radius: 0.4rem;
   background: #fff8ee;
   color: #1f1b18;
   font: inherit;
+  font-size: 0.95rem;
   font-weight: 700;
   line-height: 1;
-  box-shadow: 0.125rem 0.125rem 0 #1f1b18;
+  box-shadow: 0.1rem 0.1rem 0 #1f1b18;
   cursor: pointer;
+}
+
+.stage-zoom-btn::before {
+  content: "";
+  position: absolute;
+  inset: -0.1875rem;
+}
+
+@media (pointer: coarse) {
+  .stage-zoom-btn {
+    width: 1.875rem;
+    height: 1.875rem;
+  }
 }
 
 .stage-zoom-btn:disabled {
@@ -4830,7 +4871,7 @@ button.set-chip {
   isolation: isolate;
   overflow: hidden;
   min-height: 16rem;
-  margin-top: 2.5rem;
+  margin-top: auto;
   padding: 2.5rem 1.25rem 3rem;
   background: #08040f;
   color: #f6ebd4;
@@ -5304,11 +5345,39 @@ button.set-chip {
   box-shadow: none;
 }
 
-/* 6. On phones the slice toast sits at the bottom so it never covers the top nav. */
+/* 6. On phones the claim page shows the slice toast in its own slot above the nav,
+   so it never covers the nav or the claim actions. Desktop keeps the fixed toast. */
+.live-toast-host {
+  display: contents;
+}
+
 @media (max-width: 720px) {
-  .live-toast {
-    top: auto;
-    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  .live-toast-slot {
+    display: flex;
+    justify-content: center;
+    box-sizing: border-box;
+    max-width: 48.75rem;
+    min-height: 4rem;
+    margin: 0 auto -1rem;
+    padding: 1rem 1.25rem 0;
+  }
+
+  .live-toast-slot .live-toast {
+    position: static;
+    transform: none;
+    max-width: 100%;
+    animation-name: toastPopInline;
+  }
+}
+
+@keyframes toastPopInline {
+  from {
+    opacity: 0;
+    transform: translateY(-0.625rem) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -5336,14 +5405,8 @@ button.set-chip {
   .chip,
   .gate-pill,
   .tod-switcher-auto,
-  .tod-switcher-dot,
-  .stage-zoom-btn {
+  .tod-switcher-dot {
     min-width: 2.75rem;
     min-height: 2.75rem;
-  }
-
-  .stage-zoom-btn {
-    width: auto;
-    height: auto;
   }
 }
