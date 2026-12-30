@@ -497,3 +497,10 @@ main > .avatar-library {
 @media (min-width: 3200px) {
   :root { --text-floor: 20px; }
 }
+
+/* <small> defaults to "smaller", which bypasses declared font sizes. */
+@media (max-width: 480px), (min-width: 3200px) {
+  :where(small) {
+    font-size: var(--text-floor, 0px);
+  }
+}
