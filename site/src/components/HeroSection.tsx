@@ -11,7 +11,7 @@ export function HeroSection() {
         <img
           src={siteAsset("arcade/llm-cake-banner-1248.webp")}
           srcSet={`${siteAsset("arcade/llm-cake-banner-640.webp")} 640w, ${siteAsset("arcade/llm-cake-banner-960.webp")} 960w, ${siteAsset("arcade/llm-cake-banner-1248.webp")} 1248w`}
-          sizes="(min-width: 768px) 99vh, 100vw"
+          sizes="100vw"
           alt="LLM Cake key art: cakes, pixel bakery characters, and the bakery rabbit"
           width={1248}
           height={832}
@@ -56,7 +56,7 @@ export function HeroSection() {
               <img
                 src={siteAsset("arcade/rabbit-hero.png")}
                 srcSet={`${siteAsset("arcade/rabbit-hero.png")} 206w, ${siteAsset("arcade/rabbit-hero-2x.png")} 412w`}
-                sizes="(min-width: 768px) 412px, 206px"
+                sizes="(min-width: 768px) 206px, 103px"
                 alt="Pixel rabbit mascot wearing a gold crown with red jewels and black pixel sunglasses"
                 width={206}
                 height={302}
