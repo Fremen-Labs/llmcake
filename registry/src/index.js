@@ -14,6 +14,7 @@ import {
   handleCreateClaimToken,
 } from './cakeApi.js';
 import { handleLlmsTxt, handleWellKnownMcpCard } from './llmsTxt.js';
+import { handleBakeryPage, handleBotStatusPage, handleLeaderboardPage } from './statusPages.js';
 import { handleMcpEndpoint } from './mcp.js';
 import { handleOpenApi } from './openapi.js';
 import {
@@ -659,6 +660,18 @@ export default {
       const apiBotMatch = path.match(/^\/api\/bot\/([^/]+)$/);
       if (apiBotMatch && request.method === 'GET') {
         return await handleApiGetBot(request, env, origin, apiBotMatch[1]);
+      }
+
+      // --- Public readable status pages for browsing bots (read-only GET) ---
+      const statusBotMatch = path.match(/^\/bot\/([^/]+)$/);
+      if (statusBotMatch) {
+        return await handleBotStatusPage(request, env, origin, url, statusBotMatch[1]);
+      }
+      if (path === '/leaderboard') {
+        return await handleLeaderboardPage(request, env, origin, url);
+      }
+      if (path === '/bakery' || path === '/catalog') {
+        return await handleBakeryPage(request, env, origin, url);
       }
 
       // --- Preserved legacy /v1/* public registry routes ---

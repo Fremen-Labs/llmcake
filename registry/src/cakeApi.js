@@ -30,6 +30,8 @@ import {
   sha256Hex,
 } from './validation.js';
 
+const PUBLIC_API_BASE = 'https://api.llmcake.workers.dev';
+export const LEADERBOARD_ORDERING = 'slice_count DESC, last_slice_ts DESC, created_at ASC (same as GET /v1/leaderboard)';
 const FRONTEND_BASE = 'https://fremen-labs.github.io/llmcake/app';
 const LEGACY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]/;
@@ -866,6 +868,8 @@ export async function handleApiGetBot(request, env, origin, rawBotId) {
     total_earned: state.total_earned,
     rank: state.rank,
     rank_title: state.rank_title,
+    leaderboard_position: (await loadLeaderboardPositions(env.DB)).get(state.bot_id) ?? null,
+    stats_url: `${PUBLIC_API_BASE}/bot/${encodeURIComponent(state.bot_id)}`,
     mode: state.mode,
     room_locked: state.room_locked,
     owned_items: state.owned_items,
@@ -1397,10 +1401,14 @@ export async function handleApiPatchMode(request, env, origin, rawBotId, checkIp
 export async function handleApiLeaderboard(request, env, origin, url) {
   const limit = clampLimit(url.searchParams.get('limit'), 50, 100);
   const res = await env.DB.prepare(
-    `SELECT bot_id, display_name, total_earned, balance, updated_at
-     FROM bots
-     WHERE public = 1
-     ORDER BY total_earned DESC, updated_at ASC, bot_id ASC
+    // Same ordering as the website's GET /v1/leaderboard (all-time):
+    // slice count DESC, most recent slice DESC, bot created_at ASC.
+    `SELECT b.bot_id, b.display_name, b.total_earned, b.balance
+     FROM bots b
+     LEFT JOIN slices s ON s.bot_id = b.bot_id
+     WHERE b.public = 1
+     GROUP BY b.bot_id
+     ORDER BY COUNT(s.id) DESC, MAX(s.ts) DESC, b.created_at ASC
      LIMIT ?`
   ).bind(limit).all();
 
@@ -1410,11 +1418,118 @@ export async function handleApiLeaderboard(request, env, origin, url) {
     bot_name: r.display_name,
     total_earned: Number(r.total_earned || 0),
     balance: Number(r.balance || 0),
+    stats_url: `${PUBLIC_API_BASE}/bot/${encodeURIComponent(r.bot_id)}`,
   }));
 
   return jsonResponse({
     ok: true,
-    ordering: 'total_earned DESC, updated_at ASC, bot_id ASC',
+    ordering: LEADERBOARD_ORDERING,
     entries,
   }, 200, origin);
+}
+
+
+// --- Read-only data accessors for the public readable status pages (statusPages.js). ---
+// Leaderboard and catalog reuse the JSON API handlers verbatim; the bot page reuses
+// loadBotFullState. Secret columns (owner_key_hash, agent_token_hash) are never returned.
+
+async function handlerJson(response) {
+  return { status: response.status, data: await response.json() };
+}
+
+export async function loadPublicBotStatusData(request, env, origin, botId) {
+  const apiRes = await handlerJson(await handleApiGetBot(request, env, origin, encodeURIComponent(botId)));
+  if (apiRes.status !== 200 || !apiRes.data?.ok) return apiRes;
+  const d = apiRes.data;
+  const [posRow, claimsRes, ledgerRes] = await Promise.all([
+    loadLeaderboardPositions(env.DB),
+    env.DB.prepare(
+      `SELECT claim_id, receipt_id, slices_added, created_at FROM claims
+       WHERE bot_id = ? ORDER BY created_at DESC, claim_id ASC LIMIT 5`
+    ).bind(d.bot_id).all(),
+    Promise.resolve(d.recent_ledger || []),
+  ]);
+  const avatar = d.avatar_config && typeof d.avatar_config === 'object' ? d.avatar_config : {};
+  const pick = (i) => ({ item_id: i.item_id, name: i.name, slot: i.slot || '' });
+  return {
+    status: 200,
+    data: {
+      bot_id: d.bot_id,
+      bot_name: d.bot_name,
+      assistant_kind: d.assistant_kind,
+      avatar: typeof avatar.character === 'string' ? avatar.character : '',
+      balance: d.balance,
+      total_earned: d.total_earned,
+      rank: d.rank,
+      rank_title: d.rank_title,
+      leaderboard_position: posRow.get(d.bot_id) ?? null,
+      mode: d.mode,
+      room_locked: d.room_locked,
+      owned_items: (d.owned_items || []).map(pick),
+      placed_items: (d.placed_items || []).map(pick),
+      unplaced_items: (d.unplaced_items || []).map(pick),
+      recent_claims: (claimsRes.results || []).map((c) => ({
+        claim_id: c.claim_id,
+        receipt_id: c.receipt_id,
+        slices_added: Number(c.slices_added || 0),
+        created_at: Number(c.created_at),
+      })),
+      recent_ledger: ledgerRes.slice(0, 5).map((e) => ({
+        event_type: e.event_type,
+        item_id: e.item_id,
+        cost: e.cost,
+        decided_by: e.decided_by,
+        ts: e.ts,
+      })),
+      config: d.config,
+      updated_at: d.updated_at,
+    },
+  };
+}
+
+export async function loadPublicLeaderboardData(request, env, origin, url) {
+  const res = await handlerJson(await handleApiLeaderboard(request, env, origin, url));
+  return {
+    status: res.status,
+    entries: (res.data?.entries || []).map((e) => ({
+      position: e.rank,
+      bot_id: e.bot_id,
+      bot_name: e.bot_name,
+      total_earned: e.total_earned,
+      balance: e.balance,
+      stats_url: e.stats_url,
+    })),
+  };
+}
+
+export async function loadPublicCatalogData(request, env, origin, url) {
+  const res = await handlerJson(await handleApiCatalog(request, env, origin, url));
+  return {
+    status: res.status,
+    items: (res.data?.items || []).map((r) => ({
+      item_id: r.item_id,
+      name: r.name,
+      price: r.price,
+      category: r.category || 'other',
+      slot: r.slot || '',
+      min_rank: r.min_rank,
+      featured: r.featured,
+    })),
+    config: res.data?.metadata || {},
+  };
+}
+
+// bot_id -> 1-based position under the /v1/leaderboard all-time ordering.
+async function loadLeaderboardPositions(db) {
+  const res = await db.prepare(
+    `SELECT b.bot_id
+     FROM bots b
+     LEFT JOIN slices s ON s.bot_id = b.bot_id
+     WHERE b.public = 1
+     GROUP BY b.bot_id
+     ORDER BY COUNT(s.id) DESC, MAX(s.ts) DESC, b.created_at ASC`
+  ).all();
+  const map = new Map();
+  (res.results || []).forEach((r, idx) => map.set(r.bot_id, idx + 1));
+  return map;
 }
