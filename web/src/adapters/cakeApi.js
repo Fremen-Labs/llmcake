@@ -42,6 +42,14 @@ export function makeRequestId(prefix = 'req') {
 
 async function apiRequest(path, { method = 'GET', body, ownerKey, timeoutMs = DEFAULT_TIMEOUT_MS, base, fetchImpl } = {}) {
   const root = (base || cakeApiBase()).replace(/\/+$/, '')
+  if (method !== 'GET' && body && typeof body === 'object') {
+    const isDefault = (v) => typeof v === 'string' && v.trim().toLowerCase() === 'default'
+    if (isDefault(body.bot_id) || isDefault(body.display_name) || isDefault(body.bot_name) ||
+        path === '/api/bot/default/mode') {
+      const error = '"default" is reserved. No bot yet. Set up Cake Links to create your own bot.'
+      return { ok: false, offline: false, status: 400, reason: 'reserved-bot', error, data: null }
+    }
+  }
   const doFetch = fetchImpl || globalThis.fetch
   if (typeof doFetch !== 'function') {
     return { ok: false, offline: true, status: 0, error: OFFLINE_ERROR_MESSAGE, data: null }

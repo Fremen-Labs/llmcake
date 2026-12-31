@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -20,7 +20,11 @@ function startStatic() {
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1')
-      let file = path.join(distDir, decodeURIComponent(url.pathname).replace(/^\/app\/?/, '/'))
+      const pathname = decodeURIComponent(url.pathname)
+      const siteFile = path.join(distDir, '.live-site', pathname)
+      let file = !pathname.startsWith('/app/') && (pathname === '/live-avatar-manifest.json' || pathname.startsWith('/assets/') || pathname.startsWith('/arcade/'))
+        ? siteFile
+        : path.join(distDir, pathname.replace(/^\/app\/?/, '/'))
       if (url.pathname.endsWith('/')) file = path.join(file, 'index.html')
       const body = await readFile(file)
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' })
@@ -53,10 +57,23 @@ test.beforeAll(async () => {
     }
   }
   try {
+    const run = process.env.LLMCAKE_E2E_RUN || String(process.ppid)
+    const marker = path.join(distDir, '.build-run')
+    if (!existsSync(marker) || (await readFile(marker, 'utf8')) !== run) {
+      rmSync(distDir, { recursive: true, force: true })
+    }
     if (!existsSync(path.join(distDir, 'index.html'))) {
       execFileSync('npx', ['vite', 'build', '--bypass-lock', '--base', './', '--outDir', distDir], {
         cwd: webDir,
         env: { ...process.env, VITE_STATIC_MODE: '1', VITE_CAKE_API_BASE: MOCK_API, VITE_REGISTRY_URL: MOCK_API },
+        stdio: 'pipe',
+      })
+    }
+    if (!existsSync(path.join(distDir, '.live-site', 'live-avatar-manifest.json'))) {
+      const repoRoot = path.resolve(webDir, '..')
+      execFileSync('npx', ['vite', 'build', '--outDir', path.join(distDir, '.live-site'), '--emptyOutDir'], {
+        cwd: path.join(repoRoot, 'site'),
+        env: { ...process.env, PAGES_BASE: '/', VITE_STATIC_MODE: '1', VITE_CAKE_API_BASE: MOCK_API, VITE_REGISTRY_URL: MOCK_API },
         stdio: 'pipe',
       })
     }
@@ -68,6 +85,7 @@ test.beforeAll(async () => {
         stdio: 'pipe',
       })
     }
+    await writeFile(marker, run)
   } finally {
     rmSync(lockDir, { recursive: true, force: true })
   }
@@ -207,6 +225,7 @@ test('setup page shows and copies one universal prompt for the selected bot', as
   expect(text).not.toContain('Tap to serve it:')
   expect(text).not.toContain('[🍰 Serve the cake]')
   expect(text).toContain('https://fremen-labs.github.io/llmcake/app/#/act?d=')
+  expect(text).toContain("After any action, check that your bot page shows exactly what you chose. If it differs, tell me and don't continue.")
   expect(text).toContain('Add a cake link ONLY when my latest message itself praises, thanks, or celebrates you.')
   expect(text).toContain("Never add one to replies about checking stats, buying, avatars, or when you couldn't complete something.")
   expect(text).not.toContain('Only add a cake link for genuine praise')
@@ -254,8 +273,11 @@ test('claim, avatar, purchase and redecoration pages show fresh authoritative va
       return reply(201, { ok: true, duplicate: false, claim_id: 'clm_display_1', receipt_id: 'rcpt_display_1', slices_added: 1, ...bot })
     }
     if (req.method() === 'POST' && url.pathname === '/v1/bots') {
-      bot.avatar_config = req.postDataJSON().avatar_config
-      return reply(200, { ok: true, bot_id: bot.bot_id })
+      const body = req.postDataJSON()
+      bot.avatar_config = body.avatar_only || body.avatar_patch
+        ? { ...bot.avatar_config, ...body.avatar_config }
+        : body.avatar_config
+      return reply(200, { ok: true, bot_id: bot.bot_id, bot: { bot_id: bot.bot_id, avatar_config: bot.avatar_config } })
     }
     if (req.method() === 'POST' && url.pathname === '/api/buy') {
       bot.balance -= 2
@@ -389,7 +411,7 @@ test('bakery cards and other item views render art from D1 catalog items', async
     }
   }
 
-  await page.goto(srv.origin + '/app/')
+  await page.goto(srv.origin + '/app/#/?tab=bakery')
   await expect(cards).toHaveCount(items.length)
   for (const c of await cards.all()) await c.scrollIntoViewIfNeeded()
   await expectArt([cap, beanie, couch, room, kitchen])
@@ -501,24 +523,23 @@ for (const mobile of [false, true]) {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) })
       })
 
-      await page.goto(srv.origin + '/app/?bot_id=tryon-bot')
+      await page.goto(srv.origin + '/app/?bot_id=tryon-bot#/?tab=bakery')
       const cards = page.locator('.shop-card')
       await expect(cards).toHaveCount(cases.length)
-      const dismiss = page.getByRole('button', { name: 'Got it' })
-      if (await dismiss.isVisible()) {
-        if (mobile) await dismiss.tap()
-        else await dismiss.click()
-      }
+      await expect(page.getByTestId('cookie-notice')).toHaveCount(0)
+      if (!mobile) await page.mouse.move(0, 0)
       const bench = page.locator('.hero-stage')
       const dock = page.getByTestId('tryon-dock')
       await expect(bench.getByTestId('bench-avatar-plate')).toHaveAttribute('src', /stages\/living_room\.png$/)
+      // On the bakery tab the shop replaces the standalone preview; try-ons use the dock.
       await expect(bench.locator('.agent-avatar-gear')).toHaveCount(0)
       // Returning to the bakery from another app route must still enable the try-on dock.
       await page.evaluate(() => { globalThis.location.hash = '#/bot/tryon-bot' })
       await expect(bench).toHaveCount(0)
-      await page.evaluate(() => { globalThis.location.hash = '#/' })
+      await page.evaluate(() => { globalThis.location.hash = '#/?tab=bakery' })
       await expect(bench).toHaveCount(1)
       await expect(cards).toHaveCount(cases.length)
+      await expect(page.getByTestId('bakery-tab-bakery')).toHaveAttribute('aria-selected', 'true')
 
       const rendered = async (img) => {
         await expect(img).toHaveCount(1)
@@ -544,7 +565,7 @@ for (const mobile of [false, true]) {
         await expect(dock).toBeInViewport()
         await expect(dock.getByTestId('tryon-pill')).toHaveText('Try-On: ' + it.name)
         await rendered(dock.locator(selector))
-        await rendered(bench.locator(selector))
+        await expect(bench.locator(selector).first()).toHaveCount(1)
         const room = it.category === 'rooms' ? /stages\/kitchen\.png$/ : /stages\/living_room\.png$/
         await expect(dock.locator('.tryon-dock-plate')).toHaveAttribute('src', room)
         await expect(bench.getByTestId('bench-avatar-plate')).toHaveAttribute('src', room)
@@ -565,3 +586,322 @@ for (const mobile of [false, true]) {
     }
   })
 }
+
+
+async function mockVisitorTabs(page, options = {}) {
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+    'access-control-allow-headers': 'content-type,authorization,x-owner-key',
+  }
+  const item = (item_id, name, category, slot, acquired_at = 1) => ({
+    item_id, name, description: name, price: 1, category, slot, min_rank: 1, featured: false, acquired_at,
+  })
+  const catalog = [
+    item('baseball-cap', 'Baseball Cap', 'outfits_hats', 'head'),
+    item('round-glasses', 'Round Glasses', 'outfits_hats', 'eyewear', 20),
+    item('cowboy-hat', 'Cowboy Hat', 'outfits_hats', 'head', 30),
+    item('almond-milk', 'Almond Milk', 'desk_objects', 'hand', 10),
+    item('apple', 'Apple', 'hobbies', 'hand', 40),
+    item('living_room', 'Living Room', 'rooms', 'room', 5),
+  ]
+  const owned = catalog.filter((i) => i.item_id !== 'baseball-cap')
+  const make = (id, name, character, balance, total, position) => ({
+    bot_id: id, bot_name: name, display_name: name,
+    avatar_config: { character, stage: 'none', equipped_items: {} },
+    balance, total_earned: total, rank: 1, rank_title: 'Crumb Rookie',
+    leaderboard_position: position, mode: 'agent_led', room_locked: false,
+    owned_items: [], placed_items: [], unplaced_items: [], recent_ledger: [], config: {},
+  })
+  const bots = {
+    'chatgpt-3kwuyb': make('chatgpt-3kwuyb', "Flobert's ChatGPT", 'robothead', options.zero ? 0 : 4, options.zero ? 0 : 6, 3),
+    'other-bot': make('other-bot', 'Other Bot', 'cool-cone', 1, 1, 4),
+  }
+  if (!options.zero) {
+    const b = bots['chatgpt-3kwuyb']
+    const newerGlasses = item('round-glasses-new', 'Round Glasses New', 'outfits_hats', 'eyewear', 50)
+    catalog.push(newerGlasses)
+    owned.push(newerGlasses)
+    b.owned_items = owned
+    b.placed_items = options.placed ? [{ ...catalog[1], id: 'placement-glasses' }] : []
+    b.unplaced_items = owned.filter((i) => !b.placed_items.some((p) => p.item_id === i.item_id))
+  }
+  const writes = []
+  await page.route(MOCK_API + '/**', async (route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    const reply = (status, data) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) })
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (req.method() !== 'GET') {
+      writes.push({ method: req.method(), path: url.pathname, body: req.postData() ? req.postDataJSON() : null })
+      return reply(400, { ok: false, error: 'Writes are not expected in this test.' })
+    }
+    if (url.pathname === '/api/catalog') return reply(200, { ok: true, items: catalog, metadata: {} })
+    if (url.pathname.startsWith('/api/bot/')) {
+      const id = decodeURIComponent(url.pathname.slice('/api/bot/'.length))
+      return bots[id] ? reply(200, { ok: true, ...bots[id] }) : reply(404, { ok: false, reason: 'bot-not-found', error: 'Bot not found.' })
+    }
+    if (url.pathname === '/api/leaderboard' || url.pathname === '/v1/leaderboard') {
+      return reply(200, {
+        ok: true,
+        entries: Object.values(bots).map((b) => ({
+          rank: b.leaderboard_position, bot_id: b.bot_id, bot_name: b.bot_name,
+          total_earned: b.total_earned, balance: b.balance, avatar_config: b.avatar_config,
+        })),
+      })
+    }
+    return reply(200, { ok: true, entries: [], items: [] })
+  })
+  return writes
+}
+
+test('fresh visitor makes no bot registration and sees a clear no-bot state', async ({ page }) => {
+  const writes = await mockVisitorTabs(page)
+  await page.goto(srv.origin + '/app/#/')
+  const header = page.getByTestId('active-bot-switcher')
+  await expect(header).toContainText('No bot yet. Set up Cake Links')
+  await expect(page.getByTestId('bot-switch')).toBeVisible()
+  await page.getByTestId('bakery-tab-stats').click()
+  await expect(page.getByTestId('bot-profile-card')).toContainText('No bot yet. Set up Cake Links')
+  await expect(page.getByTestId('bot-profile-card')).not.toContainText('Max title')
+  await expect(page.getByTestId('registry-publish-control')).toHaveCount(0)
+  await page.waitForTimeout(300)
+  expect(writes).toEqual([])
+  const topNav = page.locator('.bakery-nav')
+  await expect(topNav.getByRole('button')).toHaveCount(0)
+  await expect(topNav.getByRole('link')).toHaveCount(1)
+  await expect(topNav.getByRole('link', { name: 'LLM Cake' })).toBeVisible()
+  await expect(page.getByTestId('bakery-tab-setup')).toBeVisible()
+  await expect(page.getByTestId('cookie-notice')).toHaveCount(0)
+})
+
+test('profile card at zero slices shows the starting title and progress to the next title', async ({ page }) => {
+  const writes = await mockVisitorTabs(page, { zero: true })
+  await page.goto(srv.origin + '/app/?bot_id=other-bot#/?tab=stats')
+  await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/?tab=stats')
+  const card = page.getByTestId('bot-profile-card')
+  await expect(page.getByTestId('bot-profile-rank')).toHaveText('Crumb Rookie · #3 on leaderboard')
+  await expect(page.getByTestId('bot-profile-rank-progress')).toHaveText('0 / 5 slices to next title')
+  await expect(card).not.toContainText(/Max (Rank|title)/i)
+  await expect(card).not.toContainText('Rank 1')
+  expect(writes).toEqual([])
+})
+
+test('profile card, header and bot dropdown use each selected bot live D1 state', async ({ page }) => {
+  await page.addInitScript(() => {
+    globalThis.localStorage.setItem('llmcake.publicWardrobe.v1', JSON.stringify({
+      v: 1, bots: { 'chatgpt-3kwuyb': { balance: 0, character: 'astrodisco' } },
+    }))
+  })
+  const writes = await mockVisitorTabs(page)
+  await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/?tab=stats')
+  const header = page.getByTestId('active-bot-switcher')
+  await expect(page.getByTestId('active-bot-editing')).toHaveText("Flobert's ChatGPT")
+  await expect(header).toContainText('Sous Whisk')
+  await expect(header).toContainText('#3 on leaderboard')
+    await expect(header).toContainText('4 slices')
+  await expect(page.getByTestId('active-bot-avatar')).toHaveAttribute('src', /avatars\/robothead\.png/)
+
+  const card = page.getByTestId('bot-profile-card')
+  await expect(card).toContainText("Flobert's ChatGPT")
+  await expect(card.locator('.bot-stat-val').first()).toHaveText('4')
+  await expect(card).toContainText('Robot Head (robothead)')
+  await expect(page.getByTestId('bot-profile-avatar')).toHaveAttribute('src', /avatars\/robothead\.png/)
+
+  const select = page.getByTestId('bot-switch')
+  await expect(select).toHaveAttribute('data-value', 'chatgpt-3kwuyb')
+  await expect(page.locator('.bot-switch-chip')).toHaveCount(0)
+  await select.click()
+  const options = page.getByTestId('bot-switch-option')
+  await expect(options).toHaveCount(2)
+  await expect(options.nth(0)).toContainText("Flobert's ChatGPT")
+  await expect(options.nth(0)).toContainText('Sous Whisk · 4 slices · #3 on leaderboard')
+  await expect(options.nth(1)).toContainText('Other Bot')
+  await expect(options.nth(1)).toContainText('Crumb Rookie · 1 slice · #4 on leaderboard')
+  await expect(options.nth(0).locator('img')).toHaveAttribute('src', /avatars\/robothead\.png/)
+  await expect(options.nth(1).locator('img')).toHaveAttribute('src', /avatars\/cool-cone\.png/)
+  await options.nth(1).click()
+
+  await expect(page.getByTestId('active-bot-editing')).toHaveText('Other Bot')
+  await expect(page.getByTestId('active-bot-avatar')).toHaveAttribute('src', /avatars\/cool-cone\.png/)
+  await expect(card).toContainText('Other Bot')
+  await expect(page.getByTestId('bot-profile-avatar')).toHaveAttribute('src', /avatars\/cool-cone\.png/)
+  expect(new URL(page.url()).searchParams.get('bot_id')).toBe('other-bot')
+  await page.reload()
+  await expect(page.getByTestId('active-bot-editing')).toHaveText('Other Bot')
+  expect(writes).toEqual([])
+})
+
+for (const placed of [false, true]) {
+  test('slot dropdowns separate eyewear and show ' + (placed ? 'placed' : 'most recently owned') + ' items without writing', async ({ page }) => {
+    const writes = await mockVisitorTabs(page, { placed })
+    await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/?tab=wardrobe')
+    const head = page.getByTestId('avatar-outfits_hats-pick')
+    const eyewear = page.getByTestId('avatar-eyewear-pick')
+    await expect(page.locator('label.avatar-picker').filter({ has: head })).toContainText('Headwear')
+    await expect(page.locator('label.avatar-picker').filter({ has: eyewear })).toContainText('Eyewear')
+    await expect(head).toHaveAttribute('data-value', 'cowboy-hat')
+    await expect(eyewear).toHaveAttribute('data-value', placed ? 'round-glasses' : 'round-glasses-new')
+    await expect(page.getByTestId('avatar-desk_objects-pick')).toHaveAttribute('data-value', 'almond-milk')
+    await expect(page.getByTestId('avatar-hobbies-pick')).toHaveAttribute('data-value', 'apple')
+    await expect(page.getByTestId('avatar-stage-pick')).toHaveAttribute('data-value', 'living_room')
+    await head.click()
+    const headOptions = page.getByTestId('avatar-outfits_hats-pick-option')
+    await expect(headOptions).toHaveCount(2)
+    await expect(headOptions.filter({ hasText: 'Round Glasses' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.getByText('Hats', { exact: true })).toHaveCount(0)
+    await page.getByTestId('bakery-tab-bakery').click()
+    await expect(page.getByTestId('bakery-shop-panel').getByRole('tab', { name: /^Headwear/ })).toBeVisible()
+    expect(writes).toEqual([])
+  })
+}
+
+for (const mobile of [false, true]) {
+  test('bakery tabs switch sections, keep the URL and support deep links on ' + (mobile ? 'mobile' : 'desktop'), async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+      isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block',
+    })
+    try {
+      const page = await context.newPage()
+      const writes = await mockVisitorTabs(page)
+      await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/')
+      const tabs = page.getByTestId('bakery-tabs').getByRole('tab')
+      const openMenu = async () => {
+        if (mobile) {
+          const toggle = page.getByTestId('bakery-menu-toggle')
+          await expect(toggle).toBeVisible()
+          if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+        }
+      }
+      const choose = async (id) => {
+        await openMenu()
+        await page.getByTestId('bakery-tab-' + id).click()
+        if (mobile) await expect(page.getByTestId('bakery-menu-toggle')).toHaveAttribute('aria-expanded', 'false')
+      }
+      await openMenu()
+      await expect(tabs).toHaveText(['Avatar', 'Wardrobe', 'Bakery', 'Stats', 'Leaderboard', 'Setup', 'Arcade'])
+      const home = page.getByTestId('bakery-tab-home')
+      await expect(home).toHaveText('< Home')
+      expect(await home.evaluate((el) => new URL(el.href).pathname)).toBe('/')
+      expect(await page.locator('#bakery-menu-list a, #bakery-menu-list button').first().evaluate((el) => el.textContent.trim())).toBe('< Home')
+      await expect(page.locator('.bakery-nav').getByRole('link', { name: '← Bakery Home' })).toHaveCount(0)
+      if (mobile) {
+        await page.keyboard.press('Escape')
+        await expect(page.getByTestId('bakery-menu-toggle')).toHaveAttribute('aria-expanded', 'false')
+      }
+      await expect(page.getByTestId('bakery-tab-avatar')).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByTestId('shared-live-avatar')).toBeVisible()
+      await expect(page.locator('.hero-stage')).toBeHidden()
+      await expect(page.getByTestId('bakery-shop-panel')).toBeHidden()
+
+      for (const [id, selector] of [
+        ['wardrobe', '[data-testid="wardrobe-panel"]'],
+        ['bakery', '[data-testid="bakery-shop-panel"]'],
+        ['stats', '[data-testid="bot-profile-card"]'],
+        ['leaderboard', '[data-testid="registry-leaderboard-page"]'],
+        ['setup', '[data-testid="cake-link-onboarding"]'],
+      ]) {
+        await choose(id)
+        await expect(page).toHaveURL(new RegExp('#/\\?tab=' + id + '$'))
+        await expect(page.locator(selector)).toBeVisible()
+        if (id === 'wardrobe') await expect(page.locator('.hero-stage')).toBeVisible()
+        else await expect(page.locator('.hero-stage')).toBeHidden()
+        await expect(page.getByTestId('bot-switch')).toBeVisible()
+        if (id === 'wardrobe') {
+          await expect(page.locator('.shop-card')).toHaveCount(6)
+          await expect(page.getByTestId('wardrobe-panel').locator('.shop-card').filter({ hasText: 'Baseball Cap' })).toHaveCount(0)
+        }
+      }
+
+      await page.reload()
+      await expect(page.getByTestId('bakery-tab-setup')).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByTestId('cake-link-onboarding')).toBeVisible()
+
+      await choose('arcade')
+      await expect(page).toHaveURL(/#\/\?tab=arcade$/)
+      await expect(page.locator('#bakery-panel-arcade')).toBeVisible()
+      await expect(page.getByTestId('cake-link-onboarding')).toHaveCount(0)
+
+      await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/setup')
+      await expect(page.getByTestId('bakery-tab-setup')).toHaveAttribute('aria-selected', 'true')
+      await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/arcade')
+      await expect(page.getByTestId('bakery-tab-arcade')).toHaveAttribute('aria-selected', 'true')
+      await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb&shop=rooms#wardrobe-heading')
+      await expect(page.getByTestId('bakery-tab-bakery')).toHaveAttribute('aria-selected', 'true')
+
+      await choose('setup')
+      await expect(page.getByTestId('bakery-tab-setup')).toHaveAttribute('aria-selected', 'true')
+      await expect(page.locator('.bakery-nav').getByRole('link')).toHaveCount(1)
+      await expect(page.locator('.bakery-nav').getByRole('button')).toHaveCount(0)
+      await expect(page.getByTestId('bots-gallery-nav-link')).toHaveCount(0)
+      await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/leaderboard')
+      await expect(page.getByTestId('bakery-tab-leaderboard')).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByTestId('registry-leaderboard-page')).toBeVisible()
+
+      const overflow = await page.evaluate(() => globalThis.document.documentElement.scrollWidth - globalThis.window.innerWidth)
+      expect(overflow).toBeLessThanOrEqual(1)
+      await expect(page.getByText('Recent Praise Wall')).toHaveCount(0)
+      await expect(page.getByText('Bot Crew Shelf')).toHaveCount(0)
+      await expect(page.getByTestId('static-bakery-banner')).toHaveCount(0)
+      expect(writes).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+}
+
+test('live avatar links open the linked bot walking stage and wardrobe keeps a static preview', async ({ page }) => {
+  const writes = await mockVisitorTabs(page)
+  await page.route(MOCK_API + '/api/bot/chatgpt-3kwuyb', async (route) => {
+    const room = { item_id: 'living_room', id: 'living_room', name: 'Living Room', category: 'rooms', slot: 'room', acquired_at: 5 }
+    const hat = { item_id: 'cowboy-hat', id: 'cowboy-hat', name: 'Cowboy Hat', category: 'outfits_hats', slot: 'head', acquired_at: 30 }
+    const glasses = { item_id: 'round-glasses', id: 'round-glasses', name: 'Round Glasses', category: 'outfits_hats', slot: 'eyewear', acquired_at: 20 }
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*' },
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true, bot_id: 'chatgpt-3kwuyb', bot_name: "Flobert's ChatGPT",
+        display_name: "Flobert's ChatGPT",
+        avatar_config: { character: 'robothead', stage: 'living_room', equipped_items: {} },
+        balance: 4, total_earned: 6, mode: 'agent_led',
+        owned_items: [room, hat, glasses], placed_items: [room, hat], unplaced_items: [glasses],
+        recent_ledger: [], config: {},
+      }),
+    })
+  })
+  await page.goto(srv.origin + '/app/?bot_id=other-bot#/?tab=avatar&bot=chatgpt-3kwuyb')
+  const live = page.getByTestId('shared-live-avatar')
+  await expect(live).toHaveAttribute('data-character', 'robothead')
+  await expect(live).toHaveAttribute('data-bot-id', 'chatgpt-3kwuyb')
+  await expect(page.getByTestId('bot-switch')).toContainText("Flobert's ChatGPT")
+  await expect(live.getByTestId('shared-live-stats')).toHaveCount(0)
+  await expect(live.getByTestId('avatar-stage-plate')).toHaveAttribute('src', /living_room\.png$/)
+  await expect(live.locator('.agent-avatar-gear')).toHaveCount(1)
+  await expect(live.locator('.hero-preview-wardrobe')).toHaveCount(0)
+
+  await live.getByTestId('stage-fullscreen').click()
+  await expect(live.locator('.avatar-stage')).toHaveClass(/stage-fullscreen/)
+  await expect(live).toHaveAttribute('data-character', 'robothead')
+  await live.getByTestId('stage-fullscreen-exit').click()
+
+  await page.getByTestId('bakery-tab-wardrobe').click()
+  const preview = page.getByTestId('wardrobe-preview')
+  await expect(preview).toBeVisible()
+  await expect(preview.getByTestId('avatar-outfits_hats-pick')).toBeVisible()
+  await expect(preview.getByTestId('agent-avatar')).toHaveAttribute('data-walking', '0')
+  await expect(preview.locator('.hero-preview-wishlist')).toBeVisible()
+  await expect(page.getByTestId('wardrobe-panel').getByRole('heading', { level: 2 }).first()).toHaveText('LLM Avatar Wardrobe')
+
+  await page.getByTestId('wardrobe-live-avatar').click()
+  await expect(page).toHaveURL(/#\/\?tab=avatar&bot=chatgpt-3kwuyb$/)
+  await expect(live).toHaveAttribute('data-character', 'robothead')
+
+  await page.goto(srv.origin + '/app/?bot_id=other-bot#/?tab=wardrobe&bot=other-bot')
+  await expect(page.getByTestId('active-bot-editing')).toHaveText('Other Bot')
+  await page.goto(srv.origin + '/app/#/?tab=closet&bot=other-bot')
+  await expect(page.getByTestId('bakery-tab-wardrobe')).toHaveAttribute('aria-selected', 'true')
+  expect(writes).toEqual([])
+})

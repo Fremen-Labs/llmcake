@@ -39,6 +39,11 @@ describe('D1-authoritative staticStore adapter (zero localStorage authoritative 
       writable: true,
     })
     resetApiStoreCache()
+    globalThis.localStorage.setItem('llmcake.registryState.v1', JSON.stringify({
+      v: 1,
+      owner_keys: { 'grok-bot': 'owner_key_unit_test_1234567890' },
+      published: {},
+    }))
     offlineMode = false
     serverState = {
       bot_id: 'grok-bot',
@@ -194,8 +199,10 @@ describe('D1-authoritative staticStore adapter (zero localStorage authoritative 
       const u = new URL(url)
       if ((init.method || 'GET').toUpperCase() === 'POST' && u.pathname === '/v1/bots') {
         const body = JSON.parse(init.body)
-        serverState.avatar_config = body.avatar_config
-        return { ok: true, status: 200, json: async () => ({ ok: true, bot_id: 'grok-bot' }) }
+        serverState.avatar_config = body.avatar_patch || body.avatar_only
+          ? { ...serverState.avatar_config, ...body.avatar_config }
+          : body.avatar_config
+        return { ok: true, status: 200, json: async () => ({ ok: true, bot: { ...serverState } }) }
       }
       const res = await originalFetch(url, init)
       return res
@@ -275,6 +282,94 @@ describe('D1-authoritative staticStore adapter (zero localStorage authoritative 
 
     assert.equal(globalThis.localStorage.getItem('llmcake.publicLedger.v1'), null)
     assert.equal(globalThis.localStorage.getItem('llmcake.publicWardrobe.v1'), null)
+    globalThis.fetch = originalFetch
+  })
+
+  it('read-only balance contains every value shown on the bot cards', async () => {
+    serverState.balance = 4
+    serverState.total_earned = 6
+    serverState.leaderboard_position = 3
+    serverState.avatar_config = { character: 'robothead' }
+    const b = await staticGetBalance('grok-bot')
+    assert.equal(b.exists, true)
+    assert.equal(b.slices, 4)
+    assert.equal(b.full_cakes, 0)
+    assert.equal(b.cake_progress, 6)
+    assert.equal(b.slices_per_cake, 7)
+    assert.equal(b.leaderboard_position, 3)
+    assert.equal(b.character, 'robothead')
+  })
+
+  it('loading a fresh visitor makes no registration requests', async () => {
+    globalThis.localStorage.clear()
+    const requests = []
+    globalThis.fetch = async (url, init = {}) => {
+      requests.push({ method: (init.method || 'GET').toUpperCase(), path: new URL(url, 'http://localhost').pathname })
+      const path = new URL(url, 'http://localhost').pathname
+      if (path === '/api/leaderboard') return { ok: true, status: 200, json: async () => ({ ok: true, entries: [] }) }
+      return { ok: false, status: 404, json: async () => ({ ok: false, error: 'Not found' }) }
+    }
+    const { staticGetBots, staticGetAvatarOptions } = await import('./staticStore.js')
+    const b = await staticGetBalance('default')
+    await staticGetBots()
+    await staticGetAvatarOptions('default')
+    assert.equal(b.exists, false)
+    assert.deepEqual(requests.filter((r) => r.method !== 'GET'), [])
+  })
+
+  it('a choose_avatar link with robothead saves exactly robothead', async () => {
+    const originalFetch = globalThis.fetch
+    globalThis.localStorage.setItem('llmcake.wardrobe.stale', JSON.stringify({ character: 'astrodisco' }))
+    serverState.avatar_config = { character: 'astrodisco', stage: 'none', equipped_items: { eyewear: 'round-glasses' } }
+    const writes = []
+    globalThis.fetch = async (url, init = {}) => {
+      const u = new URL(url)
+      if ((init.method || 'GET').toUpperCase() === 'POST' && u.pathname === '/v1/bots') {
+        const body = JSON.parse(init.body)
+        writes.push(body)
+        serverState.avatar_config = { ...serverState.avatar_config, ...body.avatar_config }
+        return { ok: true, status: 200, json: async () => ({ ok: true, bot: { ...serverState } }) }
+      }
+      return originalFetch(url, init)
+    }
+    const link = encodeBotActionLink({ v: 1, bot_id: 'grok-bot', action: 'choose_avatar', avatar: 'robothead', action_id: 'robot-1' })
+    const res = await staticExecuteBotAction(link)
+    assert.equal(res.ok, true)
+    assert.equal(res.avatar, 'robothead')
+    assert.equal(serverState.avatar_config.character, 'robothead')
+    assert.equal(serverState.avatar_config.equipped_items.eyewear, 'round-glasses')
+    assert.equal(writes.length, 1)
+    assert.equal(writes[0].avatar_only, true)
+    assert.deepEqual(writes[0].avatar_config, { character: 'robothead' })
+
+    const unknown = encodeBotActionLink({ v: 1, bot_id: 'grok-bot', action: 'choose_avatar', avatar: 'not-a-real-avatar', action_id: 'robot-2' })
+    const refused = await staticExecuteBotAction(unknown)
+    assert.equal(refused.ok, false)
+    assert.match(refused.error, /Unknown avatar/)
+    assert.equal(writes.length, 1)
+
+    const missing = encodeBotActionLink({ v: 1, bot_id: 'not-registered', action: 'choose_avatar', avatar: 'robothead', action_id: 'robot-3' })
+    const missingRes = await staticExecuteBotAction(missing)
+    assert.equal(missingRes.ok, false)
+    assert.match(missingRes.error, /not found/)
+    const placeholder = encodeBotActionLink({ v: 1, bot_id: 'default', action: 'choose_avatar', avatar: 'robothead', action_id: 'robot-4' })
+    assert.equal((await staticExecuteBotAction(placeholder)).ok, false)
+    assert.equal(writes.length, 1)
+
+    serverState.avatar_config = { ...serverState.avatar_config, character: 'astrodisco' }
+    const saveFetch = globalThis.fetch
+    globalThis.fetch = async (url, init = {}) => {
+      const out = await saveFetch(url, init)
+      if ((init.method || 'GET').toUpperCase() === 'POST') {
+        const snapshot = JSON.parse(JSON.stringify(await out.json()))
+        serverState.avatar_config = { ...serverState.avatar_config, character: 'astrodisco' }
+        return { ...out, json: async () => snapshot }
+      }
+      return out
+    }
+    const mismatch = await staticExecuteBotAction(link)
+    assert.equal(mismatch.ok, false)
+    assert.match(mismatch.error || mismatch.reason, /mismatch/i)
     globalThis.fetch = originalFetch
   })
 
@@ -403,5 +498,31 @@ describe('static art merged into the D1 catalog', () => {
       store.resetApiStoreCache()
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('rank titles and wardrobe slot display', () => {
+  it('shows the correct title progress at zero slices and only marks the highest title as maximum', async () => {
+    const { rankProgress } = await import('../domain/ranks.js')
+    const zero = rankProgress({ total_earned: 0, slices: 0 })
+    assert.equal(zero.title, 'Crumb Rookie')
+    assert.equal(zero.max, false)
+    assert.equal(zero.next, 5)
+    assert.equal(zero.progress, 0)
+    assert.equal(zero.label, 'Crumb Rookie · Not on leaderboard')
+    assert.equal(rankProgress({ total_earned: 56, leaderboard_position: 2 }).max, true)
+    assert.equal(rankProgress({ total_earned: 56, leaderboard_position: 2 }).label, 'Grand Patissier · #2 on leaderboard')
+  })
+
+  it('separates eyewear from headwear and prefers placed items, then the most recent purchase', async () => {
+    const { wardrobeSlotOf, displaySlotItem } = await import('../domain/wardrobeSlots.js')
+    const glasses = { id: 'round-glasses', category: 'outfits_hats', slot: 'eyewear', owned: true, equipped: false, acquired_at: 10 }
+    const hat = { id: 'cap', category: 'outfits_hats', slot: 'head', owned: true, equipped: false, acquired_at: 5 }
+    const recent = { id: 'monocle', category: 'outfits_hats', slot: 'eyewear', owned: true, equipped: false, acquired_at: 20 }
+    assert.equal(wardrobeSlotOf(glasses), 'eyewear')
+    assert.equal(wardrobeSlotOf(hat), 'outfits_hats')
+    assert.equal(displaySlotItem([glasses, recent]).id, 'monocle')
+    assert.equal(displaySlotItem([{ ...glasses, equipped: true }, recent]).id, 'round-glasses')
+    assert.equal(displaySlotItem([]), null)
   })
 })

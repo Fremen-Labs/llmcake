@@ -17,7 +17,7 @@ test.afterEach(async () => {
 })
 
 test('wardrobe defaults to Agent-Led and Human Override unlocks buying', async ({ page }) => {
-  await page.goto(ctx.origin + '/app/')
+  await page.goto(ctx.origin + '/app/#/?tab=bakery')
   const toggle = page.getByTestId('control-mode-toggle')
   await expect(toggle).toBeVisible()
   await expect(page.getByTestId('mode-agent-led')).toHaveAttribute('aria-pressed', 'true')
@@ -52,7 +52,7 @@ test('purchase ledger shows decidedBy tags', async ({ page }) => {
       },
     }) + '\n',
   )
-  await page.goto(ctx.origin + '/app/')
+  await page.goto(ctx.origin + '/app/#/?tab=bakery')
   const ledger = page.getByTestId('purchase-ledger')
   await expect(ledger).toBeVisible()
   await expect(ledger).toContainText('Human override')

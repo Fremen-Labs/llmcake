@@ -1,4 +1,5 @@
 <script setup>
+import { bakeryTabHash } from '../domain/bakeryTabs.js'
 import { isStaticMode } from '../adapters/mode.js'
 import { cakeSvgUrl, decodeCakeLinkPayload } from '../adapters/cakeLinks.js'
 import { shareSliceCard } from '../utils/shareCard.js'
@@ -662,6 +663,7 @@ watch(() => props.paramD, runClaim)
           >
             View in Bakery Bench
           </button>
+          <a class="arcade-btn btn-muted btn-sm" :href="bakeryTabHash('avatar', claim.bot_id)" data-testid="cake-link-live-avatar">Open live avatar</a>
           <button
             class="arcade-btn"
             data-testid="cake-link-share-btn"

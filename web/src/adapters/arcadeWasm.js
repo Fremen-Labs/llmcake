@@ -30,7 +30,7 @@ function activeBotId(override) {
   if (typeof override === 'string' && override.trim()) return override.trim()
   try {
     const saved = globalThis.localStorage.getItem(ACTIVE_BOT_KEY)
-    if (saved && saved.trim()) return saved.trim()
+    if (saved && saved.trim() && saved !== ':showcase:') return saved.trim()
   } catch {
     // ignore storage read errors
   }

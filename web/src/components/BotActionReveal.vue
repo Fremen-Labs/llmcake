@@ -1,4 +1,5 @@
 <script setup>
+import { bakeryTabHash } from '../domain/bakeryTabs.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BrandLogo from './BrandLogo.vue'
 import WardrobeItemArt from './WardrobeItemArt.vue'
@@ -74,7 +75,7 @@ const title = computed(() => {
 
 const summary = computed(() => {
   const r = result.value || {}
-  if (state.value === 'blocked') return r.reason || ''
+  if (state.value === 'blocked') return r.reason || r.error || ''
   const parts = []
   if (state.value === 'already') parts.push('This surprise was already claimed, so nothing was charged again.')
   if (r.action === 'buy') {
@@ -210,6 +211,7 @@ watch(() => props.paramD, run)
         >
           See it in the Bakery
         </button>
+        <a class="arcade-btn btn-muted btn-sm" :href="bakeryTabHash('avatar', result.bot_id)" data-testid="bot-action-live-avatar">Open live avatar</a>
       </section>
 
       <section
@@ -228,7 +230,7 @@ watch(() => props.paramD, run)
           class="card-sub"
           data-testid="bot-action-reason"
         >
-          {{ result && result.reason }}
+          {{ result && (result.reason || result.error) }}
         </p>
         <button
           class="arcade-btn btn-primary"

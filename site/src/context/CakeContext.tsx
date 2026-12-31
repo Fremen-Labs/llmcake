@@ -60,7 +60,7 @@ const DEFAULT_BALANCE: Balance = {
   next_rank_slices: 5,
 };
 
-type CakeContextValue = {
+export type CakeContextValue = {
   balance: number | null;
   balanceInfo: Balance;
   online: boolean;
@@ -402,9 +402,14 @@ export function CakeProvider({ children }: { children: ReactNode }) {
 }
 
 export function useCake() {
+  const override = useContext(LiveOverride);
   const context = useContext(CakeContext);
+  if (override) return override;
   if (!context) {
     throw new Error("useCake must be used within CakeProvider");
   }
   return context;
 }
+
+const LiveOverride = createContext<CakeContextValue | null>(null);
+export const LiveCakeOverride = LiveOverride.Provider;

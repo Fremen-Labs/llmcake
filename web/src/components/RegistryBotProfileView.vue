@@ -1,4 +1,5 @@
 <script setup>
+import { bakeryTabHash } from '../domain/bakeryTabs.js'
 import { computed, onMounted, ref, watch } from 'vue'
 import BrandLogo from './BrandLogo.vue'
 import RegistryAvatarThumb from './RegistryAvatarThumb.vue'
@@ -226,6 +227,7 @@ useRegistryRefresh(() => loadProfile(true))
           </div>
 
           <div class="reg-profile-actions">
+            <a class="arcade-btn btn-muted btn-sm" :href="bakeryTabHash('avatar', bot.bot_id)" data-testid="public-profile-live-avatar">Open live avatar</a>
             <button
               class="arcade-btn btn-primary btn-sm"
               type="button"

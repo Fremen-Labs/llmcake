@@ -75,6 +75,7 @@ test('universal setup prompt names the selected bot and covers direct and browsi
   assert.match(prompt, /claim item/)
   assert.match(prompt, /never guessed ones/)
   assert.match(prompt, /until your bot page shows it/)
+  assert.ok(prompt.includes("After any action, check that your bot page shows exactly what you chose. If it differs, tell me and don't continue."))
   assert.equal(prompt.split("Add a cake link ONLY when my latest message itself praises, thanks, or celebrates you.").length, 2)
   assert.ok(prompt.includes("Never add one to replies about checking stats, buying, avatars, or when you couldn't complete something."))
   assert.ok(!prompt.includes('Only add a cake link for genuine praise'))

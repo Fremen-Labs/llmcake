@@ -10,7 +10,6 @@ Authoritative Cloudflare Worker + D1 REST API for **LLM Cake** (The Cake Protoco
 - **Deprecated `localStorage` state removed**: `llmcake.publicLedger.v1` and `llmcake.publicWardrobe.v1` are no longer used.
 
 ### Remaining `localStorage` keys (UI preferences & local handles only)
-- `llmcake.cookieNoticeDismissed.v1` — cookie/site-data banner dismissal
 - `llmcake.activeBot.v1` — currently selected bot ID in the UI
 - `llmcake.registryState.v1` — per-bot `X-Owner-Key` handle for bots this browser owns (never server secrets)
 - `llmcake.cakeApiBaseOverride` / `llmcake.registryUrlOverride` — optional dev API base override
@@ -24,6 +23,7 @@ Migrations live in `registry/migrations/` and are tracked by Wrangler's `d1_migr
 2. `0002_cake_api_schema.sql` — additively extends `bots` (`balance`, `total_earned`, `mode`, `room_locked` + validation triggers + one-time backfill from existing `slices`), creates `catalog`, `inventory`, `placements`, `ledger`, `claims`, and `config`.
 3. `0003_seed_catalog_and_config.sql` — idempotently seeds default `config` (`theme`, `season`, `cadence`, `decision_prompt_template`) and 205 active bakery `catalog` items.
 4. `0004_bot_agent_tokens.sql` — additively adds `bots.agent_token_hash` for per-bot self-registration tokens and `bot_rate_limits` for per-bot action rate limiting.
+5. `0005_avatar_ledger.sql` — preserves the existing ledger and adds `avatar` events.
 
 Apply locally:
 ```bash

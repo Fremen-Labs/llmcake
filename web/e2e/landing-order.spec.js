@@ -23,6 +23,7 @@ for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mob
     await page.setViewportSize(viewport)
     await page.goto(ctx.origin + '/')
     await expect(page.locator('#rewards')).toBeAttached()
+    await expect(page.getByTestId('cookie-notice')).toHaveCount(0)
 
     const ids = await page.locator('main#main > section[id]').evaluateAll((els) => els.map((el) => el.id))
     expect(ids).toEqual(SECTIONS)
@@ -36,9 +37,10 @@ for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mob
     if (name === 'mobile') await page.getByRole('button', { name: 'Open menu' }).click()
     const nav = page.getByRole('navigation', { name: name === 'mobile' ? 'Mobile' : 'Primary' })
     const hrefs = await nav.locator('a[href^="#"]').evaluateAll((els) => els.map((el) => el.getAttribute('href')))
-    const order = ['#how', '#shop', '#rewards', '#leaderboard']
+    const order = ['#how', '#rewards', '#leaderboard']
     expect(hrefs.filter((href) => order.includes(href))).toEqual(order)
 
+    await expect(nav.getByRole('link', { name: 'Wardrobe', exact: true })).toHaveAttribute('href', '/app/#/?tab=wardrobe')
     await nav.getByRole('link', { name: 'Rewards' }).click()
     await expect(page).toHaveURL(/#rewards$/)
     await expect(page.locator('#rewards')).toBeInViewport()

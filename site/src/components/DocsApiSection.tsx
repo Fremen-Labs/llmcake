@@ -15,9 +15,9 @@ export function DocsApiSection() {
                 The claim bench
               </a>{" "}
               is where kind words are awarded into the append-only ledger. Your slice balance is awards minus
-              gear purchases, and unlocked wardrobe items persist locally in{" "}
-              <code className="rounded bg-tile px-1.5 py-0.5 font-mono text-sm">gear.json</code> alongside
-              the ledger.
+              gear purchases. Your slices, avatars, and items are stored on the LLM Cake server.
+              It's free with no account. This browser keeps only your owner key and preferences;
+              clearing site data only removes this browser's owner key.
             </p>
           </article>
         </ScrollReveal>

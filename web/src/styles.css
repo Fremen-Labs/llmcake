@@ -7,6 +7,12 @@
 }
 
 /* Bakery pages stay on the homepage arcade palette in both OS color schemes. */
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("../../site/src/assets/fonts/PixelifySans.ttf") format("truetype");
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --space-1: 0.5rem;
@@ -3314,8 +3320,7 @@ main.live-avatar-stage {
   padding: 0.65rem;
 }
 
-.dedication-form-row,
-.shoutout-inputs {
+.dedication-form-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   gap: 0.5rem;
@@ -3353,114 +3358,33 @@ main.live-avatar-stage {
   font-weight: 600;
 }
 
-.mirror-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
-  gap: var(--space-2);
-}
 
-.mirror-panel {
-  background: var(--surface);
-  border: 0.15625rem solid var(--border);
-  border-radius: 1rem;
-  box-shadow: 0.25rem 0.25rem 0 var(--shadow);
-  padding: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
 
-.praise-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
 
-.praise-row {
-  padding: 0.55rem 0.7rem;
-  border-radius: 0.65rem;
-  border: 0.09375rem solid var(--border);
-  background: var(--surface-alt);
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
 
-.praise-row-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem;
-}
 
-.praise-quote {
-  font-size: 0.9rem;
-}
 
-.praise-row-meta {
-  font-size: 0.78rem;
-  color: var(--muted);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
 
-.crew-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
 
-.baker-card {
-  padding: 0.65rem 0.75rem;
-  border-radius: 0.7rem;
-  border: 0.09375rem solid var(--border);
-  background: var(--surface-alt);
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
 
-.baker-card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-}
 
-.baker-card-fav,
-.baker-card-praise {
-  font-size: 0.82rem;
-  color: var(--muted);
-}
 
-.shoutouts-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding-top: 0.6rem;
-  border-top: 0.09375rem dashed var(--grid);
-}
 
-.shoutouts-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
 
-.shoutout-item {
-  font-size: 0.84rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.5rem;
-  background: var(--surface-alt);
-  border: 0.0625rem solid var(--border);
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Per-bot switcher, starter shelf, refund notice, camaraderie avatars */
 .bot-switcher {
@@ -3596,14 +3520,9 @@ main.live-avatar-stage {
   font-weight: 700;
 }
 
-.baker-card.is-active-bot {
-  outline: 0.1875rem solid var(--accent-cyan);
-  outline-offset: 0.125rem;
-}
 
-.baker-customize {
-  margin-top: 0.5rem;
-}
+
+
 
 .shop-card-actions {
   flex-wrap: wrap;
@@ -4978,13 +4897,6 @@ button.set-chip {
   gap: 0.75rem;
 }
 
-.bakery-back {
-  color: var(--fg);
-  font-family: var(--font-display);
-  font-weight: 700;
-  text-decoration: none;
-}
-
 .bakery-nav-primary,
 .bakery-nav-links > button,
 .bakery-nav-links > a {
@@ -5023,7 +4935,6 @@ button.set-chip {
   gap: 0.5rem;
 }
 
-.bakery-back,
 .baker-status-name,
 .baker-status-wallet,
 .hero-status-wallet {
@@ -5147,7 +5058,6 @@ button.set-chip {
 }
 
 @media (max-width: 760px) {
-  .bakery-back,
   .bakery-nav-primary,
   .bakery-nav-links > button,
   .bakery-nav-links > a {
@@ -5314,4 +5224,212 @@ button.set-chip {
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
+}
+
+.bot-switch-dropdown {
+  width: 100%;
+  max-width: 28rem;
+  min-width: 0;
+}
+.bot-switch-dropdown .themed-select {
+  width: 100%;
+}
+.bot-switch-dropdown .themed-select__trigger {
+  width: 100%;
+  min-height: 2.75rem;
+  font-size: 1rem;
+}
+.bot-switch-dropdown .themed-select__value {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.bot-switch-dropdown .themed-select__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.themed-select__option .themed-select__image {
+  flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  .baker-status-card {
+    flex-wrap: wrap;
+  }
+  .baker-status-copy {
+    flex: 1 1 10rem;
+  }
+  .baker-status-rank {
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+.bakery-pinned {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 0.4rem 0 0.4rem;
+  margin-bottom: 1rem;
+  background: var(--bg, var(--surface, #fff));
+  border-bottom: 0.125rem solid var(--border);
+}
+.bakery-pinned .baker-status {
+  margin-bottom: 0.4rem;
+}
+.bakery-tabs {
+  position: relative;
+  display: block;
+  padding: 0.25rem;
+  border: 0.125rem solid var(--border);
+  border-radius: 0.5rem;
+  background: #0b0614;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.bakery-menu-tabs,
+.bakery-menu-home {
+  display: contents;
+}
+.bakery-menu-list {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+.bakery-tabs .bakery-tab {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  box-shadow: none;
+  font-family: "Pixelify Sans", sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #f6ebd4;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transform: none;
+}
+.bakery-tabs .bakery-tab:hover:not(:disabled) {
+  color: #3ce0ff;
+  text-shadow: 0 0 0.6rem rgba(60, 224, 255, 0.8);
+  transform: none;
+  box-shadow: none;
+}
+.bakery-tabs .bakery-tab[aria-selected="true"] {
+  background: var(--accent-gold, #ffd35c);
+  color: #2a1b2e;
+  text-shadow: none;
+}
+.bakery-tabs .bakery-tab:focus-visible,
+.bakery-tabs .bakery-menu-toggle:focus-visible {
+  outline: 0.1875rem solid var(--focus);
+  outline-offset: 2px;
+}
+.bakery-menu-toggle {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .bakery-menu-toggle.arcade-menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0 0.75rem;
+    box-shadow: none;
+    transform: none;
+  }
+  .bakery-menu-list {
+    display: none;
+    position: absolute;
+    z-index: 50;
+    top: calc(100% + 0.2rem);
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.6rem;
+    background: #0b0614;
+    border: 0.125rem solid #3ce0ff;
+    border-radius: 0.35rem;
+    box-shadow: 0 0 1.2rem rgba(255, 61, 181, 0.25);
+    max-height: 65vh;
+    overflow-y: auto;
+  }
+  .bakery-menu-list.is-open {
+    display: flex;
+  }
+  .bakery-tabs .bakery-tab {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    text-align: left;
+    padding-inline: 0.75rem;
+  }
+  .bakery-tabs .bakery-tab-home {
+    border-bottom: 1px solid rgba(60, 224, 255, 0.35);
+    border-radius: 0;
+  }
+}
+
+.bakery-panel-extra {
+  margin-top: 1.25rem;
+}
+@media (max-width: 760px) {
+  .bakery-pinned {
+    padding-top: 0.25rem;
+  }
+  .bakery-pinned .baker-status-card {
+    flex-wrap: nowrap;
+    padding: 0.35rem 0.5rem;
+    gap: 0.45rem;
+  }
+  .bakery-pinned .baker-status-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .bakery-pinned .baker-status-avatar {
+    width: 1.9rem;
+    height: 1.9rem;
+    flex: 0 0 auto;
+  }
+  .bakery-pinned .baker-status-name {
+    font-size: 0.95rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .bakery-pinned .baker-status-rank {
+    font-size: 0.75rem;
+  }
+  .bakery-pinned .baker-status-wallet {
+    font-size: 0.72rem;
+  }
+  .bot-switch-dropdown {
+    max-width: none;
+  }
+}
+
+.bakery-setup-panel .onboarding-page {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.bakery-wardrobe-preview .hero-stage .agent-avatar,
+.bakery-wardrobe-preview .hero-stage .agent-avatar *,
+.bakery-wardrobe-preview .hero-stage .stage-tod-layer * {
+  animation: none !important;
+  transition: none !important;
 }

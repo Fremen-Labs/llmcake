@@ -107,14 +107,14 @@ export function parseHashRoute(hashStr = '') {
   if (pathPart === 'act') {
     return { route: 'act', paramD: params.get('d') || '' }
   }
-  if (pathPart === 'setup' || pathPart === 'onboarding') {
-    return { route: 'setup', paramD: '' }
+  if (pathPart === 'setup' || pathPart === 'onboarding' || pathPart === 'arcade') {
+    return { route: 'bench', paramD: '' }
   }
   if (pathPart === 'sync') {
     return { route: 'sync', paramD: params.get('d') || '' }
   }
   if (pathPart === 'leaderboard') {
-    return { route: 'leaderboard', paramD: '' }
+    return { route: 'bench', paramD: '' }
   }
   if (pathPart === 'bots' || pathPart === 'gallery') {
     return { route: 'bots', paramD: '' }

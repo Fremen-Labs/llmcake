@@ -14,6 +14,10 @@ import {
   handleCreateClaimToken,
 } from './cakeApi.js';
 import { handleLlmsTxt, handleWellKnownMcpCard } from './llmsTxt.js';
+import {
+  RESERVED_BOT_ERROR, hasReservedIdentity, validateAvatarWrite, avatarSql,
+  avatarActor, avatarUpdateEvent, avatarCreateEvent, parseConfig,
+} from './botWrites.js';
 import { handleAvatarsPage, handleBakeryPage, handleBotStatusPage, handleLeaderboardPage } from './statusPages.js';
 import { handleMcpEndpoint } from './mcp.js';
 import { handleOpenApi } from './openapi.js';
@@ -106,6 +110,10 @@ async function handleUpsertBot(request, env, origin) {
     );
   }
 
+  if (hasReservedIdentity(botId, body.display_name, body.bot_name)) {
+    return jsonResponse(RESERVED_BOT_ERROR, 400, origin);
+  }
+
   // Public name filter: bot_id and display_name (server-side, authoritative).
   const idCheck = checkPublicName(botId, { kind: 'bot_id' });
   if (!idCheck.ok) {
@@ -162,14 +170,41 @@ async function handleUpsertBot(request, env, origin) {
     const assistantKind = body.assistant_kind !== undefined
       ? sanitizeAssistantKind(body.assistant_kind)
       : existing.assistant_kind;
-    const avatarConfig = body.avatar_config !== undefined
-      ? sanitizeAvatarConfig(body.avatar_config)
-      : existing.avatar_config;
+    const avatarError = validateAvatarWrite(body, existing.avatar_config);
+    if (avatarError) return jsonResponse(avatarError, 400, origin);
+    const requestedConfig = body.avatar_config !== undefined
+      ? body.avatar_config
+      : (body.avatar !== undefined ? { character: body.avatar } : undefined);
+    let target;
+    if (body.preserve_avatar === true || requestedConfig === undefined) {
+      target = avatarSql('{}', 'preserve');
+    } else {
+      const merge = body.avatar_only === true || body.avatar_patch === true ||
+        (body.avatar_config === undefined && body.avatar !== undefined);
+      target = avatarSql(sanitizeAvatarConfig(requestedConfig), merge ? 'merge' : 'replace');
+    }
     const isPublic = body.public !== undefined ? (body.public ? 1 : 0) : existing.public;
 
-    await env.DB.prepare(
-      'UPDATE bots SET display_name = ?, assistant_kind = ?, avatar_config = ?, public = ?, updated_at = ? WHERE bot_id = ?'
-    ).bind(displayName, assistantKind, avatarConfig, isPublic, now, botId).run();
+    await env.DB.batch([
+      avatarUpdateEvent(env.DB, botId, target, {
+        decidedBy: avatarActor(body), now, requestId: body.request_id || null,
+      }),
+      env.DB.prepare(
+        'UPDATE bots SET display_name = ?, assistant_kind = ?, avatar_config = ' + target.sql +
+        ', public = ?, updated_at = ? WHERE bot_id = ?'
+      ).bind(displayName, assistantKind, ...target.args, isPublic, now, botId),
+    ]);
+    const saved = await env.DB.prepare('SELECT avatar_config FROM bots WHERE bot_id = ?').bind(botId).first();
+    const avatarConfig = saved ? saved.avatar_config : existing.avatar_config;
+    if (body.avatar_only === true) {
+      const requested = requestedConfig.character;
+      if (parseConfig(avatarConfig).character !== requested) {
+        return jsonResponse({
+          ok: false, reason: 'avatar-mismatch',
+          error: 'The saved avatar does not match the requested avatar. Check the bot page before trying again.',
+        }, 409, origin);
+      }
+    }
 
     return jsonResponse({
       ok: true,
@@ -186,17 +221,32 @@ async function handleUpsertBot(request, env, origin) {
     }, 200, origin);
   }
 
+  if (body.update_only === true || body.avatar_only === true || body.avatar_patch === true) {
+    return jsonResponse({
+      ok: false, reason: 'bot-not-found',
+      error: 'No bot yet. Set up Cake Links or publish this bot before changing its avatar.',
+    }, 404, origin);
+  }
+
   const displayName = sanitizeDisplayName(body.display_name, botId);
   if (!checkPublicName(displayName, { kind: 'display_name' }).ok) {
     return jsonResponse(nameNotAllowedBody(), 400, origin);
   }
   const assistantKind = sanitizeAssistantKind(body.assistant_kind);
-  const avatarConfig = sanitizeAvatarConfig(body.avatar_config);
+  const avatarError = validateAvatarWrite(body);
+  if (avatarError) return jsonResponse(avatarError, 400, origin);
+  const avatarConfig = sanitizeAvatarConfig(
+    body.avatar_config !== undefined ? body.avatar_config :
+      (body.avatar !== undefined ? { character: body.avatar } : undefined)
+  );
   const isPublic = body.public === undefined ? 1 : (body.public ? 1 : 0);
 
-  await env.DB.prepare(
+  const create = env.DB.prepare(
     'INSERT INTO bots (bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at, public, owner_key_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(botId, displayName, assistantKind, avatarConfig, now, now, isPublic, ownerKeyHash).run();
+  ).bind(botId, displayName, assistantKind, avatarConfig, now, now, isPublic, ownerKeyHash);
+  const event = avatarCreateEvent(env.DB, botId, avatarConfig, { decidedBy: avatarActor(body), now });
+  if (event) await env.DB.batch([create, event]);
+  else await create.run();
 
   return jsonResponse({
     ok: true,

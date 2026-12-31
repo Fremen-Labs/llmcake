@@ -1,4 +1,4 @@
-import { bakeryStaticAsset, isStaticSite } from "@/lib/utils";
+import { bakeryStaticAsset, isStaticLive as isStaticSite } from "@/lib/utils";
 import { GEAR_ALIASES, canonicalGearId } from "../../domain/gearAliases";
 import { canonicalAvatarId } from "../../domain/avatarAliases";
 
