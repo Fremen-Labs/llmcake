@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,7 +27,7 @@ const ORIGIN_OK = 'https://fremen-labs.github.io';
 const ORIGIN_BAD = 'https://evil.example.com';
 
 const TEST_API_KEY = 'test-agent-api-key-9f8e7d6c5b4a3210';
-const TEST_CLAIM_SECRET = 'test-claim-signing-secret-1234567890abcdef';
+const TEST_CLAIM_SECRET = randomBytes(32).toString('hex');
 const OWNER_KEY = 'owner-secret-key-for-testing-12345678';
 const WRONG_OWNER_KEY = 'wrong-owner-secret-key-testing-87654321';
 
