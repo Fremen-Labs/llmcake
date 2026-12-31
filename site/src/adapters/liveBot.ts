@@ -248,7 +248,8 @@ export async function loadShowcase(): Promise<LiveData> {
     furniture,
     pieces,
     layouts: cat.layouts || {},
-    balance: balanceOf(0, 0),
+    // Display-only demo balance for the no-bot showcase.
+    balance: balanceOf(12, 12),
     combos: [],
     placed: [],
     wishlistId: "",

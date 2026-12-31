@@ -191,6 +191,23 @@ async function expectPlain(live, glasses = false) {
   expect(sceneImages.filter((src) => /\/(stages|furniture|rooms)\//.test(src))).toEqual([])
 }
 
+async function expectDemoEconomy(live) {
+  const hud = live.locator('.avatar-stage-hud')
+  await expect(live.getByTestId('live-avatar-slices')).toHaveText('12 slices')
+  await expect(hud.locator('.voxel-chip').filter({ hasText: /cakes?$/ })).toHaveText('1 cake')
+  await expect(live.getByTestId('front-set-badge')).toHaveText('Rank 2 · Sous Whisk')
+  const bowl = live.locator('div.mb-4').filter({ hasText: 'Mixing Bowl · Next Full Cake' }).last()
+  await expect(bowl).toContainText('5/7 slices')
+  const pips = bowl.locator('.grid > span')
+  await expect(pips).toHaveCount(7)
+  await expect(bowl.locator('.grid > span.bg-frosting')).toHaveCount(5)
+  await expect(bowl.locator('.grid > span.bg-cream')).toHaveText(['6', '7'])
+  const wish = live.locator('div.mb-4').filter({ has: live.page().getByText('Pinned Wishlist', { exact: true }) }).last()
+  await expect(wish).toContainText('Snowflake Beanie')
+  await expect(wish).toContainText('3/3 slices — Ready!')
+  await expect(wish.locator('.bg-candle')).toHaveAttribute('style', /width: 100%/)
+}
+
 test('first visit shows the Bakery Rabbit walking in the kitchen live view with every kitchen object', async ({ page }, testInfo) => {
   const calls = await mock(page)
   await page.setViewportSize({ width: 1440, height: 1000 })
@@ -200,6 +217,8 @@ test('first visit shows the Bakery Rabbit walking in the kitchen live view with 
   await expect(live).toHaveAttribute('data-character', 'cool-bunny')
   await expect(live.getByText('Live avatar', { exact: true })).toBeVisible()
   await expect(live.locator('h3')).toHaveText('Bakery Rabbit')
+  await expectDemoEconomy(live)
+  expect(calls.requests).toEqual([])
   await expect(live.getByTestId('avatar-stage-plate')).toHaveAttribute('src', /stages\/kitchen\.png$/)
   const avatar = live.locator('.avatar-stage').getByTestId('agent-avatar')
   await expect(avatar).toHaveCount(1)
@@ -251,6 +270,8 @@ test('first visit shows the Bakery Rabbit walking in the kitchen live view with 
   // The section's own dropdown switches between the showcase and real bots.
   await chooseBot(page, live, 'chatgpt-3kwuyb')
   await expect(live).toHaveAttribute('data-character', 'robothead')
+  await expect(live.getByTestId('live-avatar-slices')).toHaveText('4 slices')
+  await expect(live.getByText('6/7 slices', { exact: true })).toBeVisible()
   await expect(live.locator('h3')).toHaveText("Flobert's ChatGPT")
   await expectPlain(live, true)
   expect(await page.evaluate(() => localStorage.getItem('llmcake.activeBotId'))).toBe('chatgpt-3kwuyb')
@@ -266,6 +287,7 @@ test('first visit shows the Bakery Rabbit walking in the kitchen live view with 
 
   await chooseBot(page, live, '')
   await expect(live).toHaveAttribute('data-character', 'cool-bunny')
+  await expectDemoEconomy(live)
   await expectOriginalHero(page)
   expect(calls.writes).toEqual([])
 })
