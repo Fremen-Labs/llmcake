@@ -560,6 +560,8 @@ img[src*="/static-assets/cakes/"] {
 .hero-stage {
   display: flex;
   flex-direction: column;
+  min-height: 66vh;
+  min-height: 66svh;
   gap: 1rem;
   box-sizing: border-box;
   width: 100%;

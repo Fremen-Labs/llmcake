@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -40,12 +40,36 @@ function startStatic() {
 let srv
 
 test.beforeAll(async () => {
-  if (!existsSync(path.join(distDir, 'index.html'))) {
-    execFileSync('npx', ['vite', 'build', '--bypass-lock', '--base', './', '--outDir', distDir], {
-      cwd: webDir,
-      env: { ...process.env, VITE_STATIC_MODE: '1', VITE_CAKE_API_BASE: MOCK_API, VITE_REGISTRY_URL: MOCK_API },
-      stdio: 'pipe',
-    })
+  test.setTimeout(120000)
+  const lockDir = distDir + '.lock'
+  // Parallel workers share this bundle; only one may build it, and none may serve a partial build.
+  while (true) {
+    try {
+      mkdirSync(lockDir)
+      break
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 200))
+    }
+  }
+  try {
+    if (!existsSync(path.join(distDir, 'index.html'))) {
+      execFileSync('npx', ['vite', 'build', '--bypass-lock', '--base', './', '--outDir', distDir], {
+        cwd: webDir,
+        env: { ...process.env, VITE_STATIC_MODE: '1', VITE_CAKE_API_BASE: MOCK_API, VITE_REGISTRY_URL: MOCK_API },
+        stdio: 'pipe',
+      })
+    }
+    if (!existsSync(path.join(distDir, 'static-assets', 'wardrobe-catalog.json'))) {
+      const repoRoot = path.resolve(webDir, '..')
+      execFileSync(process.execPath, [path.join(repoRoot, 'scripts/generate-static-catalog.mjs')], {
+        cwd: repoRoot,
+        env: { ...process.env, STATIC_ASSETS_OUT: path.join(distDir, 'static-assets') },
+        stdio: 'pipe',
+      })
+    }
+  } finally {
+    rmSync(lockDir, { recursive: true, force: true })
   }
   srv = await startStatic()
 })
@@ -179,7 +203,9 @@ test('setup page shows and copies one universal prompt for the selected bot', as
   expect(text).toContain('Register yourself once')
   expect(text).toContain("open https://api.llmcake.workers.dev/leaderboard and follow your own bot's link")
   expect(text).toContain('pick an avatar id from https://api.llmcake.workers.dev/avatars')
-  expect(text).toContain('https://fremen-labs.github.io/llmcake/app/#/claim?d=')
+  expect(text).toContain('🍰 <a cake line> [🍰 Claim the cake slice](https://fremen-labs.github.io/llmcake/app/#/claim?d=<payload>)')
+  expect(text).not.toContain('Tap to serve it:')
+  expect(text).not.toContain('[🍰 Serve the cake]')
   expect(text).toContain('https://fremen-labs.github.io/llmcake/app/#/act?d=')
   expect(text).toContain('Add a cake link ONLY when my latest message itself praises, thanks, or celebrates you.')
   expect(text).toContain("Never add one to replies about checking stats, buying, avatars, or when you couldn't complete something.")
@@ -402,3 +428,140 @@ test('bakery cards and other item views render art from D1 catalog items', async
   await expect(page.getByTestId('bot-action-art').locator('[data-item-id="baseball-cap"] img')).toBeVisible()
   await expect(page.getByTestId('bot-action-art').locator('[data-item-id="couch-front"] img')).toBeVisible()
 })
+
+
+/* global getComputedStyle */
+for (const mobile of [false, true]) {
+  test('D1 bakery try-on renders hats, eyewear, clothing, props, furniture and rooms on ' + (mobile ? 'touch mobile' : 'desktop'), async ({ browser }) => {
+    const repoRoot = path.resolve(webDir, '..')
+    if (!existsSync(path.join(distDir, 'static-assets', 'wardrobe-catalog.json'))) {
+      execFileSync(process.execPath, [path.join(repoRoot, 'scripts/generate-static-catalog.mjs')], {
+        cwd: repoRoot,
+        env: { ...process.env, STATIC_ASSETS_OUT: path.join(distDir, 'static-assets') },
+        stdio: 'pipe',
+      })
+    }
+    const context = await browser.newContext({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+      isMobile: mobile,
+      hasTouch: mobile,
+      reducedMotion: 'reduce',
+      serviceWorkers: 'block',
+    })
+    try {
+      const page = await context.newPage()
+      const cors = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+        'access-control-allow-headers': 'content-type,authorization,x-owner-key',
+      }
+      const item = (item_id, name, category, slot) => ({
+        item_id, name, description: name, price: 3, category, slot, min_rank: 1, featured: false,
+      })
+      const living = item('living_room', 'Living Room', 'rooms', 'room')
+      // The live catalog has no separate clothing items; this fixture covers the supported neck slot.
+      const clothing = item('test-neck-scarf', 'Test Neck Scarf', 'clothing', 'neck')
+      const cases = [
+        [item('cowboy-hat', 'Cowboy Hat', 'outfits_hats', 'head'), '.agent-avatar-gear-head[src$="static-assets/gear/head/bucket-hat.png"]'],
+        [item('round-glasses', 'Round Glasses', 'outfits_hats', 'eyewear'), '.agent-avatar-gear-eyewear[src$="static-assets/gear/eyewear/round-glasses.png"]'],
+        [clothing, '.agent-avatar-gear-neck[src$="static-assets/gear/hand/fruit_apple.png"]'],
+        [item('almond-milk', 'Almond Milk', 'desk_objects', 'hand'), '.agent-avatar-gear-hand[src$="static-assets/gear/hand/soymilk_almond.png"]'],
+        [item('apple', 'Apple', 'hobbies', 'hand'), '.agent-avatar-gear-hand_left[src$="static-assets/gear/hand/fruit_apple.png"]'],
+        [item('chair-bottom', 'Bottom Dining Chair', 'furniture', 'furniture:chair-bottom'), '[data-testid="room-furniture-chair-bottom"]'],
+        [item('sofa', 'Sofa', 'furniture', 'furniture:sofa'), '[data-testid="room-furniture-sofa"]'],
+        [item('kitchen', 'Kitchen', 'rooms', 'room'), 'img[src$="static-assets/stages/kitchen.png"]'],
+      ]
+      const bot = {
+        bot_id: 'tryon-bot', bot_name: 'Tryon Bot', display_name: 'Tryon Bot',
+        avatar_config: { character: 'bacondude', stage: 'living_room' },
+        balance: 20, total_earned: 20, rank: 3, rank_title: 'Pastry Pro',
+        mode: 'agent_led', room_locked: false,
+        owned_items: [living], placed_items: [{ ...living, id: 'placement-room' }],
+        unplaced_items: [], recent_ledger: [], config: {},
+      }
+      const writes = []
+      await page.route(MOCK_API + '/**', async (route) => {
+        const req = route.request()
+        const url = new URL(req.url())
+        const reply = (data) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) })
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+        if (req.method() !== 'GET') writes.push(req.method() + ' ' + url.pathname)
+        if (url.pathname === '/api/catalog') return reply({ ok: true, items: cases.map(([it]) => it), metadata: {} })
+        if (url.pathname.startsWith('/api/bot/')) return reply({ ok: true, ...bot })
+        if (url.pathname === '/api/leaderboard' || url.pathname === '/v1/leaderboard') return reply({ ok: true, entries: [] })
+        return reply({ ok: true })
+      })
+      await page.route('**/static-assets/wardrobe-catalog.json*', async (route) => {
+        const data = JSON.parse(await readFile(path.join(distDir, 'static-assets', 'wardrobe-catalog.json'), 'utf8'))
+        data.manifest.push({
+          sku: clothing.item_id, label: clothing.name, slot: 'neck',
+          url: './static-assets/gear/hand/fruit_apple.png', scale: 1, offset_x: 0, offset_y: 0,
+          rotation_deg: 0, price: 3, rarity: 'common', category: 'clothing', min_rank: 1, wardrobe_slot: 'clothing',
+        })
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) })
+      })
+
+      await page.goto(srv.origin + '/app/?bot_id=tryon-bot')
+      const cards = page.locator('.shop-card')
+      await expect(cards).toHaveCount(cases.length)
+      const dismiss = page.getByRole('button', { name: 'Got it' })
+      if (await dismiss.isVisible()) {
+        if (mobile) await dismiss.tap()
+        else await dismiss.click()
+      }
+      const bench = page.locator('.hero-stage')
+      const dock = page.getByTestId('tryon-dock')
+      await expect(bench.getByTestId('bench-avatar-plate')).toHaveAttribute('src', /stages\/living_room\.png$/)
+      await expect(bench.locator('.agent-avatar-gear')).toHaveCount(0)
+      // Returning to the bakery from another app route must still enable the try-on dock.
+      await page.evaluate(() => { globalThis.location.hash = '#/bot/tryon-bot' })
+      await expect(bench).toHaveCount(0)
+      await page.evaluate(() => { globalThis.location.hash = '#/' })
+      await expect(bench).toHaveCount(1)
+      await expect(cards).toHaveCount(cases.length)
+
+      const rendered = async (img) => {
+        await expect(img).toHaveCount(1)
+        await expect(img).toBeVisible()
+        await expect.poll(() => img.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return el.complete && el.naturalWidth > 0 && r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+        })).toBe(true)
+      }
+
+      for (const [it, selector] of cases) {
+        if (!mobile) {
+          await page.mouse.move(0, 0)
+          await expect(dock).toHaveCount(0)
+        }
+        const card = cards.filter({ has: page.getByRole('heading', { name: it.name, exact: true }) })
+        const art = card.locator('.wardrobe-art-frame')
+        await art.scrollIntoViewIfNeeded()
+        if (mobile) await art.tap()
+        else await art.hover()
+
+        await expect(dock, it.name).toBeVisible()
+        await expect(dock).toBeInViewport()
+        await expect(dock.getByTestId('tryon-pill')).toHaveText('Try-On: ' + it.name)
+        await rendered(dock.locator(selector))
+        await rendered(bench.locator(selector))
+        const room = it.category === 'rooms' ? /stages\/kitchen\.png$/ : /stages\/living_room\.png$/
+        await expect(dock.locator('.tryon-dock-plate')).toHaveAttribute('src', room)
+        await expect(bench.getByTestId('bench-avatar-plate')).toHaveAttribute('src', room)
+        if (selector.startsWith('.agent-avatar-gear')) {
+          const inside = await dock.locator(selector).evaluate((el) => {
+            const a = el.closest('[data-testid="agent-avatar"]').getBoundingClientRect()
+            const b = el.getBoundingClientRect()
+            const x = b.left + b.width / 2
+            const y = b.top + b.height / 2
+            return x >= a.left && x <= a.right && y >= a.top && y <= a.bottom
+          })
+          expect(inside, it.name + ' overlay is anchored on the avatar').toBe(true)
+        }
+      }
+      expect(writes).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+}

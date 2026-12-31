@@ -2498,6 +2498,124 @@ body.arcade-home .avatar-stage {
   }
 }
 
+/* Scale the landing hero, its logo banner, and the hero stage with the viewport. */
+.arcade-hero {
+  min-height: 66vh;
+  min-height: 66svh;
+}
+
+.arcade-banner {
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.arcade-banner img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 66vh;
+  max-height: 66svh;
+  object-fit: contain;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (min-width: 768px) {
+  .arcade-banner img {
+    height: 66vh;
+    height: 66svh;
+  }
+}
+
+.arcade-stage {
+  --hero-rabbit-width: 206px;
+  --hero-rabbit-height: 302px;
+  width: 100%;
+  min-height: 66vh;
+  min-height: 66svh;
+  align-content: center;
+  padding: 1.1rem 0.75rem 1.2rem;
+}
+
+.arcade-stage-player {
+  font-size: 0.85rem;
+}
+
+.arcade-stage-badge {
+  font-size: 0.58rem;
+}
+
+.arcade-stage-cast {
+  min-height: calc(var(--hero-rabbit-height) + 1rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.arcade-hero-rabbit {
+  width: var(--hero-rabbit-width);
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 206 / 302;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.arcade-unlock {
+  height: 42px;
+}
+
+.arcade-stage-floor {
+  width: min(calc(var(--hero-rabbit-width) * 1.5), 88%);
+  height: 1.65rem;
+}
+
+.arcade-stage-caption {
+  max-width: 100%;
+  font-size: 0.9rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .arcade-stage {
+    --hero-rabbit-width: 412px;
+    --hero-rabbit-height: 604px;
+    padding: 1.5rem 1rem 1.6rem;
+  }
+
+  .arcade-stage-player {
+    font-size: 1rem;
+  }
+
+  .arcade-stage-badge {
+    font-size: 0.68rem;
+  }
+
+  .arcade-unlock {
+    height: 56px;
+  }
+
+  .arcade-stage-floor {
+    height: 2rem;
+  }
+
+  .arcade-stage-caption {
+    font-size: 1.1rem;
+  }
+}
+
+/* Narrow tablet columns: keep the larger rabbit inside the stage. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .arcade-stage {
+    --hero-rabbit-width: min(412px, 38vw);
+    --hero-rabbit-height: calc(min(412px, 38vw) * 302 / 206);
+  }
+
+  .arcade-unlock {
+    height: 38px;
+  }
+}
+
 /* Collapsible shop panels (combos and shop items) on the landing page. */
 .shop-panel {
   margin-top: 0;

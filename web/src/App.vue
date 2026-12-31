@@ -1173,11 +1173,23 @@ onMounted(() => {
   } catch {
     // Ignore query parsing failures.
   }
-  if (heroStage.value && typeof globalThis.IntersectionObserver === 'function') {
-    heroObserver = new globalThis.IntersectionObserver((entries) => {
-      heroVisible.value = entries.some((entry) => entry.isIntersecting)
-    }, { threshold: 0.35 })
-    heroObserver.observe(heroStage.value)
+  if (typeof globalThis.IntersectionObserver === 'function') {
+    // The bakery bench unmounts on other routes and remounts when the visitor returns.
+    watch(heroStage, (stage) => {
+      if (heroObserver) {
+        heroObserver.disconnect()
+        heroObserver = null
+      }
+      heroVisible.value = true
+      if (!stage) return
+      let observer = null
+      observer = new globalThis.IntersectionObserver((entries) => {
+        if (heroObserver !== observer) return
+        heroVisible.value = entries.some((entry) => entry.isIntersecting)
+      }, { threshold: 0.35 })
+      heroObserver = observer
+      observer.observe(stage)
+    }, { immediate: true, flush: 'post' })
   }
 
   globalThis.addEventListener('popstate', onPopState)
