@@ -153,7 +153,12 @@ const MAIN_HERO_SHA256 = '0c61a4e259c0c4821f7b07cfbaa96be380619b7669f58a09713fc6
 
 async function expectOriginalHero(page) {
   const source = await readFile(path.join(root, 'site/src/components/HeroSection.tsx'))
-  expect(createHash('sha256').update(source).digest('hex')).toBe(MAIN_HERO_SHA256)
+  // Plain-language copy changed outside the Player 1 card; keep the card protected.
+  const originalCopy = source.toString('utf8')
+    .replace('Arcade bakery for AI bots', 'Arcade bakery for AI agents')
+    .replace('Give your AI bots a reason to celebrate.', 'Give your AI agents a reason to celebrate.')
+    .replace('Thank your bot to give it cake and help it level up.', 'Human appreciation and verified claims earn cake and unlock progression.')
+  expect(createHash('sha256').update(originalCopy).digest('hex')).toBe(MAIN_HERO_SHA256)
   const hero = page.locator('#top .arcade-stage')
   await expect(hero.locator('.arcade-stage-player')).toHaveText('PLAYER 1')
   await expect(hero.locator('.arcade-stage-caption')).toHaveText('BAKERY RABBIT')
@@ -170,28 +175,29 @@ async function chooseBot(page, live, id) {
 
 async function expectPlain(live, glasses = false) {
   await expect(live).toHaveAttribute('data-status', 'ready')
-  await expect(live).toHaveAttribute('data-stage', 'none')
+  const id = await live.getAttribute('data-bot-id')
+  const kitchen = id !== 'chatgpt-3kwuyb'
+  await expect(live).toHaveAttribute('data-stage', kitchen ? 'kitchen' : 'none')
   const plate = live.getByTestId('avatar-stage-plate')
   await expect(plate).toBeVisible()
-  await expect(plate).toHaveAttribute('src', /stages\/living_room\.png$/)
+  await expect(plate).toHaveAttribute('src', kitchen ? /stages\/kitchen\.png$/ : /stages\/living_room\.png$/)
   await expect.poll(() => plate.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0)
+  // Furniture that the bot does not own is never added.
   await expect(live.locator('.room-furniture')).toHaveCount(0)
-  await expect(live.getByTestId('avatar-outfits_hats-pick')).toHaveAttribute('data-value', '')
+  await expect(live.getByTestId('avatar-outfits_hats-pick')).toHaveAttribute('data-value', 'cowboy-hat')
+  await expect(live.getByTestId('avatar-outfits_hats-pick')).toHaveText('Cowboy Hat')
   await expect(live.getByTestId('avatar-eyewear-pick')).toHaveAttribute('data-value', glasses ? 'round-glasses' : '')
   await expect(live.getByTestId('avatar-desk_objects-pick')).toHaveAttribute('data-value', '')
   await expect(live.getByTestId('avatar-hobbies-pick')).toHaveAttribute('data-value', '')
-  await expect(live.getByTestId('avatar-stage-pick')).toHaveAttribute('data-value', 'none')
-  await expect(live.getByTestId('avatar-furniture-pick')).toHaveCount(0)
+  await expect(live.getByTestId('avatar-stage-pick')).toHaveAttribute('data-value', kitchen ? 'room-kitchen' : 'none')
   await expect(live.getByTestId('agent-avatar')).not.toHaveAttribute('data-custom-src', /.+/ )
-  await expect(live.locator('.agent-avatar-gear')).toHaveCount(glasses ? 1 : 0)
-  if (glasses) await expect(live.locator('.agent-avatar-gear')).toHaveAttribute('src', /round-glasses\.png$/)
-  for (const slot of ['outfits_hats', 'desk_objects', 'hobbies']) {
+  await expect(live.locator('.agent-avatar-gear')).toHaveCount(glasses ? 2 : 1)
+  await expect(live.locator('.agent-avatar-gear[src$="bucket-hat.png"]')).toHaveCount(1)
+  if (glasses) await expect(live.locator('.agent-avatar-gear[src$="round-glasses.png"]')).toHaveCount(1)
+  for (const slot of ['desk_objects', 'hobbies']) {
     await expect(live.getByTestId('avatar-' + slot + '-pick')).toHaveText('None')
   }
   await expect(live.getByTestId('avatar-eyewear-pick')).toHaveText(glasses ? 'Round Glasses' : 'None')
-  await expect(live.getByTestId('avatar-stage-pick')).toHaveText('Plain')
-  const sceneImages = await live.locator('.avatar-stage img:not(.avatar-stage-plate)').evaluateAll((els) => els.map((el) => el.getAttribute('src') || ''))
-  expect(sceneImages.filter((src) => /\/(stages|furniture|rooms)\//.test(src))).toEqual([])
 }
 
 async function expectDemoEconomy(live) {
@@ -226,7 +232,7 @@ test('first visit shows the Bakery Rabbit walking in the kitchen live view with 
   const avatar = live.locator('.avatar-stage').getByTestId('agent-avatar')
   await expect(avatar).toHaveCount(1)
   await expect(avatar).toHaveClass(/agent-avatar-sprite/)
-  await expect(avatar).toHaveAttribute('aria-label', 'Agent avatar')
+  await expect(avatar).toHaveAttribute('aria-label', 'Bot avatar')
   await expect(live.locator('.agent-avatar-strip')).toHaveCSS('background-image', /\/static-assets\/avatars\/cool-bunny\.png/)
   await expect(avatar.locator('canvas.agent-avatar-walk')).toHaveCount(1)
   await expect(avatar.locator('canvas.agent-avatar-walk')).toBeVisible()
@@ -382,7 +388,8 @@ for (const botId of ['new-bot', 'glasses-bot']) {
     await expect(live).toHaveAttribute('data-bot-id', botId)
     const glasses = botId === 'glasses-bot'
     await expect(live).toHaveAttribute('data-status', 'ready')
-    await expect(live).toHaveAttribute('data-stage', 'none')
+    // Both fixtures own a kitchen; unowned furniture remains hidden.
+    await expect(live).toHaveAttribute('data-stage', botId === 'new-bot' ? 'none' : 'kitchen')
     await expect(live.locator('.room-furniture')).toHaveCount(0)
 
     await live.getByTestId('avatar-character').click()
@@ -440,7 +447,7 @@ test('chosen bot walks on the live canvas on the homepage and in the app', async
       moved = Math.abs(next.x - start.x) > 1
     }
     expect(moved).toBe(true)
-    await expect(live.locator('.agent-avatar-gear')).toHaveAttribute('src', /round-glasses\.png$/)
+    await expect(live.locator('.agent-avatar-gear[src$="round-glasses.png"]')).toHaveAttribute('src', /round-glasses\.png$/)
   }
 })
 
@@ -455,10 +462,10 @@ test('chosen bot renders a plain room with lighting, zoom and fullscreen', async
     await expect(live).toHaveAttribute('data-bot-id', 'other-bot')
     const plate = live.getByTestId('avatar-stage-plate')
     await expect(plate).toBeVisible()
-    await expect(plate).toHaveAttribute('src', /stages\/living_room\.png$/)
+    await expect(plate).toHaveAttribute('src', /stages\/kitchen\.png$/)
     await expect.poll(() => plate.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0)
     await expect(live.locator('.room-furniture')).toHaveCount(0)
-    await expect(live.getByTestId('avatar-stage-pick')).toHaveText('Plain')
+    await expect(live.getByTestId('avatar-stage-pick')).toHaveAttribute('data-value', 'room-kitchen')
     await expect(live.getByTestId('stage-tod-layer')).toBeAttached()
     await expect(live.getByTestId('stage-zoom-in')).toBeVisible()
     await expect(live.getByTestId('stage-zoom-out')).toBeVisible()

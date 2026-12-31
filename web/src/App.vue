@@ -417,19 +417,28 @@ const equippedItems = computed(() =>
   gearItems.value.filter((item) => item.equipped),
 )
 
+const wardrobeDisplayIds = computed(() => {
+  const ids = []
+  for (const slot of previewWardrobeCategories.value) {
+    const id = previewWardrobeValue(slot.id)
+    if (id) ids.push(id)
+  }
+  for (const item of equippedItems.value) {
+    if (item.category === 'furniture' || item.category === 'rooms') ids.push(item.id)
+  }
+  return ids
+})
+
 const displayEquippedIds = computed(() => {
   const preview = previewItem.value
-  if (!preview) {
-    return equippedItems.value.map((item) => item.id)
-  }
+  if (!preview) return wardrobeDisplayIds.value
   if (preview.category === 'furniture' || preview.category === 'rooms') {
-    return equippedItems.value.map((item) => item.id)
+    return wardrobeDisplayIds.value
   }
-  const merged = equippedItems.value
-    .filter((item) => {
-      return item.category !== preview.category
-    })
-    .map((item) => item.id)
+  const merged = wardrobeDisplayIds.value.filter((id) => {
+    const item = gearItems.value.find((row) => row.id === id)
+    return !item || wardrobeSlotOf(item) !== wardrobeSlotOf(preview)
+  })
   merged.push(preview.id)
   return merged
 })
@@ -793,11 +802,20 @@ async function onGearAction(item, options) {
     highlightPurchaseId.value = item.id
   }
   const replacedSuffix = replaced ? ` (replaced ${replaced.name})` : ''
-  shopNotice.value = item.owned
-    ? (nextEquip ? `Equipped ${item.name}${replacedSuffix}.` : `Unequipped ${item.name}.`)
-    : (buyOnly
-      ? `Bought ${item.name} for ${activeBotName.value} and kept the current look.`
-      : `Unlocked and equipped ${item.name}${replacedSuffix}!`)
+  if (isStaticMode && !item.owned) {
+    const locked = Boolean(lookLocked.value)
+    shopNotice.value = locked
+      ? 'Bought ' + item.name + '. Saved in the collection because "Keep my look as is" is on.'
+      : ['rooms', 'furniture'].includes(item.category)
+        ? activeBotName.value + ' added ' + item.name + ' to the room.'
+        : activeBotName.value + ' is now wearing ' + item.name + '.'
+  } else {
+    shopNotice.value = item.owned
+      ? (nextEquip ? 'Equipped ' + item.name + replacedSuffix + '.' : 'Unequipped ' + item.name + '.')
+      : (buyOnly
+        ? 'Bought ' + item.name + ' for ' + activeBotName.value + ' and kept the current look.'
+        : 'Unlocked and equipped ' + item.name + replacedSuffix + '!')
+  }
   if (bot !== activeBotId.value) {
     avatarTick.value += 1
     return
@@ -856,7 +874,7 @@ const previewPlacedRoom = computed(() =>
 
 const previewCurrentRoom = computed(() => {
   if (previewPlacedRoom.value) return previewPlacedRoom.value
-  if (wardrobeCleared.value.rooms) return null
+  if (wardrobeCleared.value.rooms || lookLocked.value) return null
   return displaySlotItem(previewOwnedRooms.value)
 })
 
@@ -900,7 +918,7 @@ function previewWardrobeChoices(category) {
 
 function previewWardrobeValue(category) {
   const choices = previewWardrobeChoices(category)
-  if (wardrobeCleared.value[category]) {
+  if (wardrobeCleared.value[category] || lookLocked.value) {
     const placed = choices.find((item) => item.equipped)
     return placed ? placed.id : ''
   }
@@ -909,7 +927,6 @@ function previewWardrobeValue(category) {
 }
 
 function previewWardrobeOptions(category) {
-  const value = previewWardrobeValue(category)
   return [
     { value: '', label: 'None' },
     ...previewWardrobeChoices(category).map((item) => ({

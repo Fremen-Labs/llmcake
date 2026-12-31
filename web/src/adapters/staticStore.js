@@ -9,6 +9,7 @@ import { decodeCakeLinkPayload, hashLinkPayload } from './cakeLinks.js'
 import { evaluatePraise, getWasmCatalog } from './wasm.js'
 import { publishPublicLedger } from './sliceEvents.js'
 import { canonicalGearId } from '../domain/gearAliases.js'
+import { displayItemStatus } from '../../../shared/displayItems.js'
 import {
   DECIDED_BY_AGENT,
   DECIDED_BY_HUMAN,
@@ -886,6 +887,9 @@ export async function staticPostGear(itemId, equip = true, botId = 'default', de
     const buyRes = await staticPurchaseItem(canonicalId, botId, decidedBy, opts)
     if (!buyRes.ok) return buyRes
   }
+  // Purchases are equipped by the server in the same transaction.
+  // Do not follow up with another write that could override the look lock.
+  if (!alreadyOwned) return { ok: true }
   if (equip) {
     return staticAssignItem(botId, canonicalId, true, decidedBy, opts)
   }
@@ -1163,7 +1167,15 @@ export async function staticExecuteBotAction(input) {
     display.item_id = item.item_id || result.item_id
     display.item_name = item.name || display.item_id
     display.price = Number(item.price ?? 0)
-    display.placed = placed.some((p) => p.item_id === display.item_id)
+    const itemKey = canonicalGearId(String(display.item_id || ''))
+    const normalized = fresh ? {
+      ...fresh,
+      owned_items: (fresh.owned_items || []).map((row) => ({ ...row, item_id: canonicalGearId(String(row.item_id || row.id || '')) })),
+      placed_items: placed.map((row) => ({ ...row, item_id: canonicalGearId(String(row.item_id || row.id || '')) })),
+    } : null
+    display.display_status = displayItemStatus(normalized, itemKey)
+    display.placed = display.display_status === 'placed'
+    display.room_locked = Boolean(fresh ? fresh.room_locked : result.room_locked)
     const visual = findArt(index, display.item_id)
     display.item = {
       ...item,

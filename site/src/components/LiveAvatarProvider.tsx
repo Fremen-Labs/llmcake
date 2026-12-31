@@ -148,7 +148,7 @@ export function LiveAvatarProvider(props: LiveAvatarProps) {
     const current = dataRef.current;
     if (!current) return Promise.resolve();
     if (current.showcase) {
-      setMessage("Choose a bot, or set up Cake Links, to save an avatar and items.");
+      setMessage("Choose a bot, or connect your bot, to save an avatar and items.");
       return Promise.resolve();
     }
     if (busy.current) return Promise.resolve();

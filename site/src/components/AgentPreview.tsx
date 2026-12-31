@@ -9,7 +9,7 @@ import { TodSwitcher } from "@/components/TodSwitcher";
 import { ThemedSelect } from "@/components/ThemedSelect";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
-import { avatarLibraryPath, bakeryPath } from "@/lib/utils";
+import { avatarLibraryPath, bakeryPath, isStaticLive as isStaticSite } from "@/lib/utils";
 
 import { furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
 import { LiveAvatarProvider, type LiveAvatarProps } from "@/components/LiveAvatarProvider";
@@ -17,6 +17,7 @@ import { LiveAvatarInfoContext } from "@/context/liveAvatar";
 import { stageFocus } from "@/domain/stageView";
 import { lightsFromLayout, todLabel, visibleStageLights } from "@/domain/timeOfDay";
 import { useTimeOfDay } from "@/domain/useTimeOfDay";
+import { displaySlotOf, resolveDisplayItems } from "../../../shared/displayItems.js";
 
 const SELECT_CLASS =
   "voxel-press w-full rounded-[14px] border-[2.5px] border-cocoa bg-white px-2 py-1 shadow-toy-sm";
@@ -30,9 +31,7 @@ const WARDROBE_CATEGORIES: { id: string; label: string }[] = [
 
 type SlottedItem = GearItem & { slot?: string; acquired_at?: number };
 function slotCategory(item: SlottedItem): string {
-  if (item.slot === "eyewear") return "eyewear";
-  if (item.slot === "head") return "outfits_hats";
-  return item.category;
+  return displaySlotOf(item);
 }
 function pickExclusive(
   catalog: GearItem[],
@@ -162,43 +161,96 @@ function AgentPreviewView() {
   const pct = target && target.price > 0 ? Math.min(100, Math.round((balanceInfo.balance / target.price) * 100)) : 100;
   const remaining = target ? Math.max(0, target.price - balanceInfo.balance) : 0;
   const slots = Array.from({ length: balanceInfo.slices_per_cake || 7 }, (_, i) => i < balanceInfo.cake_progress);
-  const equippedIds = [...equipped];
+  const liveBot = live.data?.botId ?? "";
+  const [pendingPicks, setPendingPicks] = useState<Record<string, string>>({});
+  const [clearedState, setClearedState] = useState<{ bot: string; slots: Record<string, string> }>({ bot: "", slots: {} });
+  const isShowcase = Boolean(live.data?.showcase);
+  const automatic = Boolean(live.data && !isShowcase);
+  const cleared: Record<string, boolean> = {};
+  // A newer purchase restores the automatic display for a previously cleared slot.
+  const slotSignature = (slot: string) => items
+    .filter((item) => item.owned && slotCategory(item) === slot)
+    .map((item) => item.id + ":" + (item.acquired_at || 0)).join("|");
+  if (clearedState.bot === liveBot) {
+    for (const [slot, signature] of Object.entries(clearedState.slots)) {
+      if (signature === slotSignature(slot)) cleared[slot] = true;
+    }
+  }
+  // Both the renderer and the dropdowns use this one selection.
+  // A locked look only shows items that are actually placed.
+  const displayItems = live.data?.locked ? items.filter((item) => item.equipped) : items;
+  const selectedSlots = automatic ? resolveDisplayItems<GearItem>(displayItems, cleared) : {};
+  const equippedIds = automatic
+    ? items.filter((item) => item.category === "furniture"
+        ? item.owned && item.equipped
+        : item.category !== "rooms" && selectedSlots[slotCategory(item)]?.id === item.id).map((item) => item.id)
+    : [...equipped];
   const gearItems = overlaysFromManifest(equippedIds, gearManifest);
+  const ownedRooms = useMemo(
+    () => catalog.filter((item) => item.category === "rooms" && item.owned),
+    [catalog],
+  );
+  const currentRoom = (automatic ? selectedSlots.rooms : ownedRooms.find((item) => item.equipped)) as
+    | (GearItem & { stage_id?: string | null })
+    | undefined;
+  const roomStages: Record<string, string> = {
+    "room-kitchen": "kitchen", "room-living": "living_room",
+    "room-bedroom": "bedroom", "room-bathroom": "bathroom",
+  };
+  const displayStage = automatic
+    ? currentRoom
+      ? currentRoom.equipped && avatarStage && avatarStage !== "none"
+        ? avatarStage
+        : String(currentRoom.stage_id || roomStages[currentRoom.id] || currentRoom.id)
+      : (!isStaticSite && !cleared.rooms ? avatarStage : "none")
+    : avatarStage;
   // Plain is a display room with walls and a floor, not an owned room or furniture.
-  const isPlainRoom = Boolean(live.data && !live.data.showcase && (!avatarStage || avatarStage === "none"));
-  const sceneRoom = isPlainRoom ? "living_room" : avatarStage;
+  const isPlainRoom = Boolean(live.data && !live.data.showcase && (!displayStage || displayStage === "none"));
+  const sceneRoom = isPlainRoom ? "living_room" : displayStage;
   const plainLayout = useMemo(
     () => avatarLayouts.living_room ? { ...avatarLayouts.living_room, lights: [] } : undefined,
     [avatarLayouts.living_room],
   );
   const sceneLayout = isPlainRoom ? plainLayout : avatarLayouts[avatarStage];
   const plateSrc = stageSrc(sceneRoom);
-  const roomPieces = live.data?.pieces ?? [];
-  const ownedRooms = useMemo(
-    () => catalog.filter((item) => item.category === "rooms" && item.owned),
-    [catalog],
-  );
-  const currentRoom = ownedRooms.find((item) => item.equipped);
+  const originalRoom = avatarStage && avatarStage !== "none" ? avatarStage : "living_room";
+  const roomPieces = automatic && displayStage !== avatarStage
+    ? (live.data?.pieces ?? [])
+        .filter((piece) => sceneRoom === "living_room" || piece.rooms.includes(sceneRoom))
+        .map((piece) => {
+          const oldSlot = piece.slots?.[originalRoom];
+          return oldSlot && !piece.slots?.[sceneRoom]
+            ? { ...piece, slots: { ...piece.slots, [sceneRoom]: oldSlot } }
+            : piece;
+        })
+    : (live.data?.pieces ?? []);
   const roomName = currentRoom?.name ?? "Room";
-  const isShowcase = Boolean(live.data?.showcase);
   const furnitureChoices = useMemo(
-    () => roomObjects(catalog, avatarFurniture, avatarStage),
-    [avatarFurniture, avatarStage, catalog],
+    () => roomObjects(catalog, avatarFurniture, displayStage),
+    [avatarFurniture, displayStage, catalog],
   );
   const { band: todBand, override: todOverride, instant: todInstant, pick: pickTod } = useTimeOfDay();
   const stageLights = visibleStageLights(lightsFromLayout(sceneLayout), roomPieces);
   const todCaption = todLabel(todBand, sceneRoom, stageLights);
-  const [pendingPicks, setPendingPicks] = useState<Record<string, string>>({});
-  const [, setClearedPicks] = useState<Record<string, boolean>>({});
   const [fullscreen, setFullscreen] = useState(false);
   const exitRef = useRef<HTMLButtonElement>(null);
   const previewRef = useRef<HTMLElement>(null);
   const shownPick = (key: string, actual: string) =>
     Object.prototype.hasOwnProperty.call(pendingPicks, key) ? pendingPicks[key] : actual;
   const choose = (key: string, nextId: string, current: GearItem | undefined, empty = "") => {
+    const bot = liveBot;
+    const signature = slotSignature(key);
     setPendingPicks((picks) => ({ ...picks, [key]: nextId || empty }));
-    setClearedPicks((picks) => ({ ...picks, [key]: !nextId }));
-    void pickExclusive(catalog, nextId, current, toggleItem).finally(() => {
+    setClearedState((previous) => {
+      const slots = previous.bot === bot ? { ...previous.slots } : {};
+      if (!nextId && automatic) slots[key] = signature;
+      else delete slots[key];
+      return { bot, slots };
+    });
+    const action = !nextId && current && !current.equipped
+      ? Promise.resolve()
+      : pickExclusive(catalog, nextId, current, toggleItem);
+    void action.finally(() => {
       setPendingPicks((picks) => {
         const next = { ...picks };
         delete next[key];
@@ -208,10 +260,9 @@ function AgentPreviewView() {
   };
 
   useStageFullscreen(fullscreen, () => setFullscreen(false), exitRef, previewRef);
-  const liveBot = live.data?.botId ?? "";
   useEffect(() => {
     setPendingPicks({});
-    setClearedPicks({});
+    setClearedState({ bot: "", slots: {} });
   }, [liveBot]);
 
   useEffect(() => {
@@ -234,7 +285,7 @@ function AgentPreviewView() {
       data-testid="shared-live-avatar"
       data-bot-id={live.data?.botId ?? ""}
       data-character={avatarCharacter}
-      data-stage={avatarStage}
+      data-stage={displayStage}
       data-status={live.status}
     >
       <div className="mb-3">
@@ -433,7 +484,7 @@ function AgentPreviewView() {
       <div className="grid gap-2 sm:grid-cols-2">
         {WARDROBE_CATEGORIES.map((category) => {
           const choices = catalog.filter((item) => slotCategory(item) === category.id && item.owned);
-          const current = choices.find((item) => item.equipped);
+          const current = automatic ? selectedSlots[category.id] : choices.find((item) => item.equipped);
           const displayed = current;
           return (
             <label key={category.id} className="flex flex-col gap-1 text-sm font-bold">
@@ -456,7 +507,7 @@ function AgentPreviewView() {
             onChange={(next) => choose("rooms", next === "none" ? "" : next, currentRoom, "none")}
           />
         </label>
-        {avatarStage && avatarStage !== "none" ? (
+        {displayStage && displayStage !== "none" ? (
           <FurnitureMenu
             items={isShowcase ? roomPieces.map((piece) => ({
               id: piece.id, name: piece.label || piece.id, price: 0, rarity: "common",

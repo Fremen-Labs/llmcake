@@ -283,3 +283,43 @@
     align-items: flex-start;
   }
 }
+
+/* Accessible option states, including the homepage shadow-root picker. */
+.themed-select__menu {
+  --option-selected-bg: #ffd24a;
+  --option-selected-fg: #101a33;
+  --option-hover-bg: #3b3054;
+  --option-hover-fg: #fff7ea;
+}
+.themed-select__menu .themed-select__option:not(.is-disabled):is(:hover, :focus-visible, .is-active) {
+  background: var(--option-hover-bg);
+  color: var(--option-hover-fg);
+  border-color: transparent;
+}
+.themed-select__menu .themed-select__option:not(.is-disabled):is(:hover, :focus-visible, .is-active) * {
+  color: var(--option-hover-fg);
+}
+.themed-select__menu .themed-select__option.is-selected,
+.themed-select__menu .themed-select__option.is-selected:hover,
+.themed-select__menu .themed-select__option.is-selected:focus-visible,
+.themed-select__menu .themed-select__option.is-selected.is-active {
+  background: var(--option-selected-bg);
+  color: var(--option-selected-fg);
+  border-color: transparent;
+  box-shadow: none;
+}
+.themed-select__menu .themed-select__option.is-selected * {
+  color: var(--option-selected-fg);
+}
+.themed-select__menu .themed-select__option.is-selected .themed-select__badge {
+  background: transparent;
+  border-color: var(--ui-border);
+}
+.themed-select__menu .themed-select__option.is-selected:is(:focus-visible, .is-active) {
+  box-shadow: inset 0 0 0 0.125rem var(--option-selected-fg);
+}
+/* Selected options keep dark text on yellow even while hovered or active. */
+.themed-select__menu .themed-select__option.is-selected[aria-selected="true"],
+.themed-select__menu .themed-select__option.is-selected[aria-selected="true"] * {
+  color: var(--option-selected-fg);
+}

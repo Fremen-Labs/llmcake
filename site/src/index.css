@@ -2554,3 +2554,61 @@ body.arcade-home .shop-panel .set-card {
   line-height: 1.6;
   overflow: visible;
 }
+
+/* Custom dropdown options: explicit foregrounds prevent theme text from
+   overriding the dark text on highlighted options. */
+:root {
+  --option-selected-bg: #ffd24a;
+  --option-selected-fg: #101a33;
+  --option-hover-bg: #3b3054;
+  --option-hover-fg: #fff7ea;
+}
+li[role="option"],
+li[role="option"] * {
+  transition: none;
+}
+:is(li[role="option"]):is([aria-selected="true"], [aria-selected="true"]:hover, [aria-selected="true"]:focus, [aria-selected="true"]:focus-visible),
+body.arcade-home li[role="option"][aria-selected="true"],
+li[role="option"][aria-selected="true"] * {
+  background-color: var(--option-selected-bg);
+  color: var(--option-selected-fg);
+  border-color: transparent;
+}
+li[role="option"][aria-selected="true"] *,
+li[role="option"][aria-selected="true"] *:is(span, svg) {
+  background-color: transparent;
+  color: var(--option-selected-fg);
+}
+li[role="option"]:not([aria-selected="true"]):not([aria-disabled="true"]):is(:hover, :focus-visible, .bg-cream),
+body.arcade-home li[role="option"]:not([aria-selected="true"]):not([aria-disabled="true"]):is(:hover, :focus-visible, .bg-cream) {
+  background-color: var(--option-hover-bg);
+  color: var(--option-hover-fg);
+  border-color: transparent;
+}
+li[role="option"]:not([aria-selected="true"]):not([aria-disabled="true"]):is(:hover, :focus-visible, .bg-cream) * {
+  color: var(--option-hover-fg);
+}
+li[role="listbox"] label,
+li[role="listbox"] label *,
+ul[role="listbox"] label:hover,
+ul[role="listbox"] label:focus-within {
+  color: var(--option-hover-fg);
+}
+ul[role="listbox"] label:hover,
+ul[role="listbox"] label:focus-within {
+  background-color: var(--option-hover-bg);
+  color: var(--option-hover-fg);
+}
+ul[role="listbox"] label:hover *,
+ul[role="listbox"] label:focus-within * {
+  color: var(--option-hover-fg);
+}
+ul[role="listbox"] label:has(input:checked),
+ul[role="listbox"] label:has(input:checked):hover,
+ul[role="listbox"] label:has(input:checked):focus-within {
+  background-color: var(--option-selected-bg);
+  color: var(--option-selected-fg);
+}
+ul[role="listbox"] label:has(input:checked) * {
+  color: var(--option-selected-fg);
+}

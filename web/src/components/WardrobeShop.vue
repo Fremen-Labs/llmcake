@@ -5,6 +5,7 @@ import ThemedSelect from './ThemedSelect.vue'
 import WardrobeItemArt from './WardrobeItemArt.vue'
 import ControlModePanel from './ControlModePanel.vue'
 import { canHumanPurchase } from '../domain/controlMode.js'
+import { isStaticMode } from '../adapters/mode.js'
 
 const VIEW_KEY = 'llmcake.wardrobe.view'
 
@@ -93,6 +94,7 @@ const props = defineProps({
 
 const emit = defineEmits(['action', 'pin', 'preview', 'hunt-set', 'select-set', 'set-mode', 'copy-prompt', 'hold', 'set-lock'])
 const humanCanBuy = computed(() => canHumanPurchase(props.controlMode))
+const autoEquips = isStaticMode
 
 const categories = [
   { id: 'all', label: 'All' },
@@ -451,10 +453,10 @@ function primaryButtonText(item) {
   if (props.busyId === item.id) return 'Working…'
   if (item.owned) return item.equipped ? 'Unequip' : 'Equip'
   if (isRankLocked(item)) return `Rank ${item.min_rank} Locked`
-  if (!humanCanBuy.value) return 'Agent decides'
+  if (!humanCanBuy.value) return 'Bot decides'
   if (!canAfford(item)) return `Need ${item.price - props.balance} more`
   if (confirmId.value === item.id && confirmMode.value === 'equip') return `Confirm · ${item.price} ${item.price === 1 ? 'slice' : 'slices'}`
-  return `Buy & Equip · ${item.price} ${item.price === 1 ? 'slice' : 'slices'}`
+  return `${autoEquips && props.lookLocked ? 'Buy' : 'Buy & Equip'} · ${item.price} ${item.price === 1 ? 'slice' : 'slices'}`
 }
 </script>
 
@@ -507,7 +509,7 @@ function primaryButtonText(item) {
           {{ refundedRetiredSlices }} {{ refundedRetiredSlices === 1 ? 'slice' : 'slices' }} from retired catalog items {{ refundedRetiredSlices === 1 ? 'was' : 'were' }} refunded back to {{ botName || 'this bot' }}'s wallet.
         </p>
         <p class="case-lede">
-          Hover or focus any display card to try it on live. One item per slot: a new hat replaces the current hat, while hats, held props, rooms, and furniture stack together.
+          Hover or focus any display card to try it on live. A new hat replaces the current hat. You can combine a hat, held items, a room, and furniture.
         </p>
       </div>
 
@@ -845,7 +847,7 @@ function primaryButtonText(item) {
                 class="wardrobe-secondary-actions"
               >
                 <button
-                  v-if="humanCanBuy && !isRankLocked(item) && canAfford(item)"
+                  v-if="!autoEquips && humanCanBuy && !isRankLocked(item) && canAfford(item)"
                   :class="['arcade-btn', 'btn-secondary', 'wardrobe-sub-btn', { 'is-confirm': confirmId === item.id && confirmMode === 'buy' }]"
                   :disabled="busyId === item.id"
                   :title="'Buy into inventory without changing what is worn'"
@@ -880,7 +882,7 @@ function primaryButtonText(item) {
   gap: 0.35rem;
   margin: 0;
   padding: 0.3rem 0.55rem;
-  border: 0.09375rem dashed var(--border);
+  border: 0.09375rem dashed var(--ui-border);
   border-radius: 0.6rem;
   background: var(--surface-alt);
   color: var(--fg);
@@ -898,8 +900,8 @@ function primaryButtonText(item) {
 
 .slot-hint.is-confirming {
   border-style: solid;
-  border-color: var(--accent-gold);
-  box-shadow: 0.125rem 0.125rem 0 var(--accent-gold);
+  border-color: var(--ui-border);
+  box-shadow: var(--ui-card-shadow);
 }
 
 .slot-hint-icon {
@@ -964,7 +966,7 @@ function primaryButtonText(item) {
   display: inline-flex;
   align-items: center;
   padding: 0.12rem 0.6rem;
-  border: 0.125rem solid var(--border);
+  border: 0.125rem solid var(--ui-border);
   border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--fg);
@@ -985,10 +987,10 @@ function primaryButtonText(item) {
   display: inline-flex;
   gap: 0.4rem;
   padding: 0.3rem;
-  border: 0.1875rem solid var(--border);
+  border: 0.1875rem solid var(--ui-border);
   border-radius: 62.4375rem;
   background: var(--surface);
-  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
+  box-shadow: var(--ui-card-shadow);
 }
 
 .view-toggle .chip {
@@ -1002,7 +1004,7 @@ function primaryButtonText(item) {
   gap: 0.8rem 1rem;
   margin-top: 1rem;
   padding: 0.95rem 1rem;
-  border: 0.1875rem dashed var(--border);
+  border: 0.1875rem dashed var(--ui-border);
   border-radius: 1.2rem;
   background: var(--surface-alt);
 }
@@ -1103,7 +1105,7 @@ function primaryButtonText(item) {
 
 .wardrobe-reset-btn {
   padding: 0.25rem 0.7rem;
-  border: 0.125rem solid var(--border);
+  border: 0.125rem solid var(--ui-border);
   border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--pink-text);
@@ -1119,7 +1121,7 @@ function primaryButtonText(item) {
   align-items: center;
   gap: 0.75rem;
   padding: 1.25rem;
-  border: 0.1875rem dashed var(--border);
+  border: 0.1875rem dashed var(--ui-border);
   border-radius: 1.2rem;
   background: var(--surface);
   color: var(--muted);
@@ -1147,11 +1149,11 @@ function primaryButtonText(item) {
   gap: 0.75rem;
   height: 100%;
   padding: 1.15rem 1rem 1rem;
-  border: 0.1875rem solid var(--border);
+  border: 0.1875rem solid var(--ui-border);
   border-radius: 1.35rem;
   background: var(--surface);
   color: var(--fg);
-  box-shadow: 0.25rem 0.25rem 0 var(--shadow);
+  box-shadow: var(--ui-card-shadow);
   overflow: hidden;
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
@@ -1184,16 +1186,20 @@ function primaryButtonText(item) {
   background: linear-gradient(90deg, var(--accent-gold), var(--primary));
 }
 
-.shop-card:hover,
 .shop-card:focus-within {
   transform: translate(-0.0625rem, -0.125rem);
   box-shadow: 0.375rem 0.375rem 0 var(--shadow);
 }
 
+.shop-card:hover {
+  transform: translate(-0.0625rem, -0.125rem);
+  box-shadow: var(--ui-card-shadow);
+}
+
 .shop-card.equipped {
   background: linear-gradient(180deg, rgba(255, 210, 74, 0.16) 0%, var(--surface-alt) 100%);
   color: var(--fg);
-  border-color: var(--accent-gold);
+  border-color: var(--ui-border);
 }
 
 .shop-card.locked {
@@ -1210,10 +1216,10 @@ function primaryButtonText(item) {
   height: 7.5rem;
   margin-top: 0.25rem;
   padding: 0.45rem;
-  border: 0.1875rem solid var(--border);
+  border: 0.1875rem solid var(--ui-border);
   border-radius: 1.15rem;
   background: radial-gradient(circle at 50% 42%, #2a1c38 0 54%, #161022 100%);
-  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
+  box-shadow: var(--ui-card-shadow);
   flex-shrink: 0;
 }
 
@@ -1230,7 +1236,7 @@ function primaryButtonText(item) {
   top: -0.5rem;
   right: -0.65rem;
   padding: 0.08rem 0.55rem;
-  border: 0.125rem solid #2a1b2e;
+  border: 0.125rem solid var(--ui-border);
   border-radius: 62.4375rem;
   font-family: var(--font-sans);
   font-weight: 900;
@@ -1263,7 +1269,7 @@ function primaryButtonText(item) {
 .wardrobe-frame-badge.is-locked {
   background: var(--surface-alt);
   color: var(--fg);
-  border-color: var(--border);
+  border-color: var(--ui-border);
 }
 
 /* Card Body & Meta */
@@ -1300,7 +1306,7 @@ function primaryButtonText(item) {
 .wardrobe-lore {
   margin: 0.1rem 0 0;
   padding: 0.5rem 0.7rem;
-  border-left: 0.25rem solid var(--primary);
+  border-left: 0.25rem solid var(--ui-border);
   border-radius: 0.35rem 0.75rem 0.75rem 0.35rem;
   background: var(--surface-alt);
   color: var(--fg);
@@ -1312,7 +1318,7 @@ function primaryButtonText(item) {
 .shop-card.equipped .wardrobe-lore {
   background: rgba(29, 18, 48, 0.85);
   color: var(--fg);
-  border-left-color: var(--accent-gold);
+  border-left-color: var(--ui-border);
 }
 
 /* Card Footer & Actions */
@@ -1322,7 +1328,7 @@ function primaryButtonText(item) {
   gap: 0.55rem;
   margin-top: 0.35rem;
   padding-top: 0.55rem;
-  border-top: 0.09375rem dashed var(--border);
+  border-top: 0.09375rem dashed var(--ui-border);
 }
 
 .shop-card-meta {
@@ -1437,7 +1443,7 @@ function primaryButtonText(item) {
 .shop-card.equipped .wardrobe-lore {
   background: rgba(29, 18, 48, 0.85);
   color: var(--fg);
-  border-left-color: var(--accent-gold);
+  border-left-color: var(--ui-border);
 }
 
 .shop-card.equipped .rank-chip,
