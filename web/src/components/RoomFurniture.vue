@@ -53,7 +53,15 @@ onUnmounted(() => {
 
 const placed = computed(() => {
   const scale = (box.value.h / PLATE) * 0.82
-  return (props.pieces || []).filter((row) => row && row.url).map((row) => {
+  const seen = new Set()
+  return (props.pieces || []).filter((row, index, all) => {
+    if (!row || !row.url) return false
+    if (props.room !== 'kitchen') return true
+    if (seen.has(row.id)) return false
+    seen.add(row.id)
+    return !all.slice(0, index).some((prev) => prev && prev.url === row.url &&
+      JSON.stringify(prev.slots?.[props.room]) === JSON.stringify(row.slots?.[props.room]))
+  }).map((row) => {
     const slot = slotFor(row)
     if (slot) {
       const top = slot.anchor === 'bottom' && Number.isFinite(Number(slot.bottom_y))

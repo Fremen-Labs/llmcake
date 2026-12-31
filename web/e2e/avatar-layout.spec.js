@@ -1,6 +1,6 @@
 /* global document, getComputedStyle */
 import { test, expect } from '@playwright/test'
-import { startStaticSite, mockBakery } from './ui-static-server.js'
+import { startStaticSite, mockBakery, BOT } from './ui-static-server.js'
 
 let srv
 test.beforeAll(async () => {
@@ -29,7 +29,7 @@ for (const width of [360, 390, 430, 1280]) {
         await live.locator('[data-testid="live-bot-switch-option"][data-value=""]').click()
       }
       const switcher = live.getByTestId('tod-switcher')
-      await switcher.scrollIntoViewIfNeeded()
+      await expect(async () => { await switcher.scrollIntoViewIfNeeded() }).toPass()
       await expect(switcher).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
 
@@ -85,6 +85,122 @@ for (const width of [360, 390, 430, 1280]) {
       const automatic = await measure()
       expect(automatic.row).toEqual(baseline.row)
       expect(automatic.height).toBe(baseline.height)
+    }
+  })
+}
+
+const fs = await import('node:fs')
+const kitchen = JSON.parse(fs.readFileSync(new URL('../../data/stages/kitchen/manifest.json', import.meta.url), 'utf8'))
+const kitchenCatalog = JSON.parse(fs.readFileSync(new URL('../../data/stages/manifest.json', import.meta.url), 'utf8')).furniture.filter((f) => f.rooms.includes('kitchen'))
+
+async function snapshot(live) {
+  await expect(live.locator('.room-furniture')).toHaveCount(kitchenCatalog.length)
+  await live.locator('.room-furniture').evaluateAll((els) => Promise.all(els.map((el) => el.decode().catch(() => {}))))
+  return live.locator('.avatar-stage').evaluate((stage) => {
+    const base = stage.querySelector('.room-furniture-layer').getBoundingClientRect()
+    const rel = (el) => {
+      const b = el.getBoundingClientRect()
+      return {
+        left: (b.left - base.left) / base.width * 100,
+        top: (b.top - base.top) / base.height * 100,
+        right: (b.right - base.left) / base.width * 100,
+        bottom: (b.bottom - base.top) / base.height * 100,
+      }
+    }
+    return {
+      pieces: [...stage.querySelectorAll('.room-furniture')].map((el) => ({
+        id: el.getAttribute('data-testid').replace('room-furniture-', ''),
+        z: Number(getComputedStyle(el).zIndex),
+        ...rel(el),
+      })),
+      controls: [...stage.querySelectorAll('.stage-zoom-btn')].map(rel),
+    }
+  })
+}
+
+function intersects(a, b) {
+  const tolerance = 0.15
+  return Math.min(a.right, b.right) - Math.max(a.left, b.left) > tolerance &&
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > tolerance
+}
+
+function assertKitchen(data, label) {
+  expect(data.pieces.map((p) => p.id).sort(), label).toEqual(kitchenCatalog.map((f) => f.id).sort())
+  expect(data.controls.length, label).toBeGreaterThanOrEqual(2)
+  for (let i = 0; i < data.pieces.length; i += 1) {
+    const a = data.pieces[i]
+    expect(a.left, label + ' ' + a.id).toBeGreaterThanOrEqual(-0.2)
+    expect(a.top, label + ' ' + a.id).toBeGreaterThanOrEqual(-0.2)
+    expect(a.right, label + ' ' + a.id).toBeLessThanOrEqual(100.2)
+    expect(a.bottom, label + ' ' + a.id).toBeLessThanOrEqual(100.2)
+    for (const control of data.controls) {
+      expect(intersects(a, control), label + ': ' + a.id + ' is under a zoom control').toBe(false)
+    }
+    for (let j = i + 1; j < data.pieces.length; j += 1) {
+      const b = data.pieces[j]
+      // Only the flat walking rug may sit beneath objects on a higher layer.
+      const rug = [a, b].find((p) => p.id === 'rug-kitchen' && p.z < 0)
+      const other = rug === a ? b : a
+      if (rug && other.z > rug.z) continue
+      expect(intersects(a, b), label + ': ' + a.id + ' overlaps ' + b.id).toBe(false)
+    }
+  }
+  const rug = data.pieces.find((p) => p.id === 'rug-kitchen')
+  expect(Math.abs((rug.left + rug.right) / 2 - 50)).toBeLessThan(0.5)
+  // The central walking area remains clear, including the rug itself.
+  for (const p of data.pieces) {
+    if (p.id !== 'rug-kitchen') expect(intersects(p, rug), label + ': ' + p.id + ' covers the rug').toBe(false)
+  }
+}
+
+for (const width of [360, 390, 1280]) {
+  test('kitchen furniture does not overlap on mobile or desktop at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const kitchenRoom = { item_id: 'room-kitchen', id: 'room-kitchen', name: 'Bakery Kitchen', category: 'rooms', slot: 'room' }
+    const furniture = kitchenCatalog.map((f) => ({ item_id: f.id, id: f.id, name: f.label, category: 'furniture', slot: 'furniture:' + f.id }))
+    const calls = await mockBakery(page, { placed: [kitchenRoom, ...furniture] })
+    calls.bot.owned_items = [kitchenRoom, ...furniture]
+    calls.bot.unplaced_items = []
+
+    await page.goto(srv.origin + '/?fresh=1')
+    const home = page.locator('#shop').getByTestId('shared-live-avatar')
+    await home.getByTestId('live-bot-switch').click()
+    await home.locator('[data-testid="live-bot-switch-option"][data-value=""]').click()
+    await expect(home).toHaveAttribute('data-stage', 'kitchen')
+
+    const showcase = await snapshot(home)
+    assertKitchen(showcase, 'showcase')
+    await home.getByTestId('stage-fullscreen').click()
+    await expect(home.locator('.avatar-stage')).toHaveClass(/stage-fullscreen/)
+    assertKitchen(await snapshot(home), 'showcase full screen')
+    await home.getByTestId('stage-fullscreen-exit').click()
+
+    await home.getByTestId('live-bot-switch').click()
+    await home.locator('[data-testid="live-bot-switch-option"][data-value="' + BOT + '"]').click()
+    await expect(home).toHaveAttribute('data-bot-id', BOT)
+    const owned = await snapshot(home)
+    assertKitchen(owned, 'owned')
+
+    await page.goto('about:blank')
+    await page.goto(srv.origin + '/app/#/?tab=avatar&bot=' + BOT)
+    const app = page.locator('#bakery-panel-avatar').getByTestId('shared-live-avatar')
+    await expect(app).toHaveAttribute('data-stage', 'kitchen')
+    const appOwned = await snapshot(app)
+    assertKitchen(appOwned, 'app owned')
+
+    for (const actual of [owned, appOwned]) {
+      for (const expected of showcase.pieces) {
+        const found = actual.pieces.find((p) => p.id === expected.id)
+        for (const key of ['left', 'top', 'right', 'bottom']) {
+          expect(Math.abs(found[key] - expected[key]), expected.id + ' ' + key).toBeLessThan(0.6)
+        }
+      }
+    }
+    for (const p of showcase.pieces) {
+      const slot = kitchen.objects.find((o) => o.id === p.id)
+      expect(slot, p.id).toBeTruthy()
+      expect(Math.abs((p.left + p.right) / 2 - (slot.left + slot.width / 2)), p.id).toBeLessThan(0.6)
+      expect(Math.abs(p.top - slot.top), p.id).toBeLessThan(0.6)
     }
   })
 }

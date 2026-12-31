@@ -37,7 +37,16 @@ export function RoomFurniture({ pieces, room }: { pieces: FurniturePiece[]; room
 
   const placed = useMemo(() => {
     const scale = (box.h / PLATE) * 0.82;
-    return pieces.filter((row) => row && row.url).map((row) => {
+    const seen = new Set<string>();
+    return pieces.filter((row, index, all) => {
+      if (!row || !row.url) return false;
+      if (room !== "kitchen") return true;
+      if (seen.has(row.id)) return false;
+      seen.add(row.id);
+      // Do not draw an identical sprite twice when two entries occupy the same slot.
+      return !all.slice(0, index).some((prev) => prev && prev.url === row.url &&
+        JSON.stringify(prev.slots?.[room]) === JSON.stringify(row.slots?.[room]));
+    }).map((row) => {
       const slot = slotFor(row, room);
       if (slot) {
         const top = slot.anchor === "bottom" && Number.isFinite(Number(slot.bottom_y))
