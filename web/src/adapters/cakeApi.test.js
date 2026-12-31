@@ -54,13 +54,13 @@ describe('cakeApi client and legacy localStorage migration', () => {
     const res = await apiPatchMode(
       'grok-bot',
       { mode: 'human_override', room_locked: true },
-      { ownerKey: 'owner_key_1234567890abcdef', base: 'https://api.llmcake.workers.dev', fetchImpl },
+      { ownerKey: 'owner_key_web_0123456789abcdef', base: 'https://api.llmcake.workers.dev', fetchImpl },
     )
     assert.equal(res.ok, true)
     assert.equal(calls.length, 1)
     assert.equal(calls[0].url, 'https://api.llmcake.workers.dev/api/bot/grok-bot/mode')
     assert.equal(calls[0].init.method, 'PATCH')
-    assert.equal(calls[0].init.headers['X-Owner-Key'], 'owner_key_1234567890abcdef')
+    assert.equal(calls[0].init.headers['X-Owner-Key'], 'owner_key_web_0123456789abcdef')
     assert.equal(calls[0].init.headers.Authorization, undefined)
   })
 
@@ -96,7 +96,7 @@ describe('cakeApi client and legacy localStorage migration', () => {
   it('migrateAndClearLegacyLocalStorage verifies only owner-key claims and deletes legacy keys without pushing client balances', async () => {
     globalThis.localStorage.setItem('llmcake.registryState.v1', JSON.stringify({
       v: 1,
-      owner_keys: { 'grok-bot': 'owner_key_grok_1234567890' },
+      owner_keys: { 'grok-bot': 'owner_key_migration_fedcba9876543210' },
       published: {},
     }))
     globalThis.localStorage.setItem('llmcake.publicLedger.v1', JSON.stringify({
@@ -128,7 +128,7 @@ describe('cakeApi client and legacy localStorage migration', () => {
     assert.equal(posted[0].url, 'https://api.llmcake.workers.dev/api/claim')
     assert.equal(posted[0].body.bot_id, 'grok-bot')
     assert.equal(posted[0].body.balance, undefined)
-    assert.equal(posted[0].ownerKey, 'owner_key_grok_1234567890')
+    assert.equal(posted[0].ownerKey, 'owner_key_migration_fedcba9876543210')
 
     // Legacy authoritative keys are deleted; owner key handle remains intact
     assert.equal(globalThis.localStorage.getItem('llmcake.publicLedger.v1'), null)
