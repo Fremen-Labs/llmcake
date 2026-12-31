@@ -29,3 +29,5 @@ cp -R web/dist-app/. "$stage/app/"
 rm -rf web/dist
 mkdir -p web/dist
 cp -R "$stage"/. web/dist/
+
+node scripts/generate-404.mjs web/dist

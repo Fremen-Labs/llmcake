@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import BrandLogo from './BrandLogo.vue'
+import AppHeader from './AppHeader.vue'
 import { buildSetupPrompt } from '../adapters/setupPrompt.js'
 import {
   buildCakeLinkUrl,
@@ -22,7 +22,7 @@ import { checkPublicName, NAME_NOT_ALLOWED_MESSAGE } from '../../../shared/namef
 defineProps({
   embedded: { type: Boolean, default: false },
 })
-const emit = defineEmits(['open-bench'])
+defineEmits(['open-bench'])
 
 const appUrl = computed(() => canonicalAppOriginUrl())
 
@@ -208,20 +208,13 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
     data-testid="cake-link-onboarding"
   >
     <div class="cake-link-shell setup-shell">
-      <div v-if="!embedded" class="cake-link-nav">
-        <BrandLogo />
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-bench')"
-        >
-          ← Bakery Bench
-        </button>
-      </div>
+      <AppHeader
+        v-if="!embedded"
+      />
 
       <section class="arcade-card setup-step">
         <p class="eyebrow">
-          Cake Links
+          Connect your bot
         </p>
         <h1>Set up in three steps</h1>
         <p class="card-sub" data-testid="setup-storage-note">
@@ -287,7 +280,7 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
           :disabled="!!nicknameProblem"
           @click="addMyBot"
         >
-          Create {{ kindLabel(pickedKind) }} ID
+          Create {{ kindLabel(pickedKind) }} bot
         </button>
 
         <div
@@ -398,7 +391,7 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
           </button>
         </div>
         <details class="setup-optional">
-          <summary>Preview snippet</summary>
+          <summary>See instructions</summary>
           <pre
             class="snippet-box mono"
             data-testid="instructions-snippet"
@@ -416,7 +409,7 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
           class="setup-optional bookmarklet-card"
           data-testid="bookmarklet-section"
         >
-          <summary>Optional: Give-Cake bookmarklet</summary>
+          <summary>Optional: browser button for giving cake</summary>
           <div class="card-head">
             <button
               class="arcade-btn btn-sm btn-muted"
@@ -424,7 +417,7 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
               type="button"
               @click="copyText(bookmarkletHref, copiedBookmarklet)"
             >
-              {{ copiedBookmarklet ? 'Copied JS!' : 'Copy Bookmarklet URL' }}
+              {{ copiedBookmarklet ? 'Copied!' : 'Copy bookmark button code' }}
             </button>
           </div>
           <div class="preset-bot-row">
@@ -440,7 +433,7 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
           </div>
           <div class="builder-grid">
             <label>
-              <span>Bot ID</span>
+              <span>Bot identifier</span>
               <input
                 v-model="bookmarkletBotId"
                 class="builder-input mono"
@@ -490,13 +483,13 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
                 class="arcade-btn btn-sm btn-muted"
                 data-testid="open-sample-link"
               >
-                Test Claim →
+                Try a sample link →
               </a>
             </div>
           </div>
           <div class="builder-grid">
             <label>
-              <span>Bot ID</span>
+              <span>Bot identifier</span>
               <input
                 v-model="sampleBotId"
                 class="builder-input mono"

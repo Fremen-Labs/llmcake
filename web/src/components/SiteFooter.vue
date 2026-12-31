@@ -23,7 +23,7 @@ const gridSrcSet = `${base}neon-grid-768.webp 768w, ${base}neon-grid-1344.webp 1
       <p class="site-footer-brand">
         LLM Cake
       </p>
-      <p>Kind words in. Cake, rank, and cabinets out.</p>
+      <p>Kind words give your bot cake, higher ranks, and games.</p>
       <nav v-if="!embedded" aria-label="Footer">
         <a :href="homeHref">Bakery Home</a>
         <a :href="`${base}#/leaderboard`">Leaderboard</a>

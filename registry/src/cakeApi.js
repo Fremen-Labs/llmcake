@@ -1,4 +1,5 @@
 // LLM Cake REST API (/api/*, /health) backed authoritatively by Cloudflare D1.
+import { purchasePlacementSlot, purchasePlacementStatements } from './purchasePlacement.js';
 import { checkPublicName, nameNotAllowedBody } from '../../shared/namefilter.js';
 import {
   authenticateActor,
@@ -951,6 +952,19 @@ export async function handleApiCatalog(request, env, origin, url) {
   }, 200, origin);
 }
 
+async function purchaseReplayPlacement(db, botId, itemId) {
+  const row = await db.prepare(
+    'SELECT p.id, p.item_id, p.slot FROM placements p WHERE p.bot_id = ? AND p.item_id = ?'
+  ).bind(botId, itemId).first();
+  const bot = await db.prepare('SELECT room_locked FROM bots WHERE bot_id = ?').bind(botId).first();
+  return {
+    placed: Boolean(row),
+    auto_equipped: false,
+    room_locked: Boolean(bot?.room_locked),
+    placement: row ? { id: row.id, item_id: row.item_id, slot: row.slot } : null,
+  };
+}
+
 export async function handleApiBuy(request, env, origin, checkIpLimit) {
   const parsed = await readJsonBody(request);
   if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, origin);
@@ -1003,6 +1017,7 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
       ok: true,
       status: 'already_processed',
       idempotent_replay: true,
+      ...(await purchaseReplayPlacement(env.DB, botId, itemId)),
       request_id: requestId,
       decided_by: existingLedger.decided_by,
       item: {
@@ -1028,13 +1043,7 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
         error: 'Agent purchases are blocked while this bot is in human_override mode.',
       }, 403, origin);
     }
-    if (Boolean(bot.room_locked)) {
-      return jsonResponse({
-        ok: false,
-        reason: 'room_locked',
-        error: 'Agent purchases are blocked while room_locked is enabled.',
-      }, 403, origin);
-    }
+    // A locked look does not prevent buying; the purchase stays in the collection.
   }
 
   // Check ownership (no duplicate purchases).
@@ -1063,6 +1072,7 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
 
   const invId = randomId('inv');
   const ledgerId = randomId('ldg');
+  const purchaseSlot = purchasePlacementSlot(item, body.slot);
   const metadataJson = JSON.stringify({
     item_name: item.name,
     category: item.category || '',
@@ -1083,6 +1093,9 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
         `INSERT INTO ledger (id, bot_id, event_type, item_id, cost, decided_by, request_id, claim_id, metadata_json, ts)
          VALUES (?, ?, 'buy', ?, ?, ?, ?, NULL, ?, ?)`
       ).bind(ledgerId, botId, itemId, price, actor, requestId, metadataJson, now),
+      ...purchasePlacementStatements(env.DB, {
+        botId, item, slot: purchaseSlot, actor, requestId, now,
+      }),
     ]);
   } catch (err) {
     const msg = String(err?.message || err);
@@ -1096,6 +1109,7 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
         ok: true,
         status: 'already_processed',
         idempotent_replay: true,
+      ...(await purchaseReplayPlacement(env.DB, botId, itemId)),
         request_id: requestId,
         decided_by: raced.decided_by,
         item: { item_id: item.item_id, name: item.name, price, category: item.category || '', slot: item.slot || '' },
@@ -1114,10 +1128,19 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
     throw err;
   }
 
-  const updated = await env.DB.prepare('SELECT balance, total_earned FROM bots WHERE bot_id = ?').bind(botId).first();
+  const updated = await env.DB.prepare('SELECT balance, total_earned, room_locked FROM bots WHERE bot_id = ?').bind(botId).first();
+  const placement = await env.DB.prepare(
+    'SELECT p.id, p.item_id, p.slot FROM placements p WHERE p.bot_id = ? AND p.item_id = ?'
+  ).bind(botId, itemId).first();
+  const placed = Boolean(placement);
+  const roomLocked = Boolean(updated?.room_locked ?? bot.room_locked);
   return jsonResponse({
     ok: true,
     status: 'purchased',
+    placed,
+    auto_equipped: placed,
+    room_locked: roomLocked,
+    placement: placement ? { id: placement.id, item_id: placement.item_id, slot: placement.slot } : null,
     idempotent_replay: false,
     request_id: requestId,
     decided_by: actor,
@@ -1131,7 +1154,11 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
     },
     balance: Number(updated?.balance ?? (Number(bot.balance) - price)),
     total_earned: Number(updated?.total_earned ?? bot.total_earned),
-    notification: `${bot.display_name} bought ${item.name} for ${price} slices!`,
+    notification: `${bot.display_name} bought ${item.name} for ${price} slices!` + (placed
+      ? (['rooms', 'furniture'].includes(item.category)
+        ? ' ' + bot.display_name + ' added ' + item.name + ' to the room.'
+        : ' ' + bot.display_name + ' is now wearing ' + item.name + '.')
+      : (roomLocked ? ' ' + item.name + ' is in the collection because the current look is locked.' : '')),
     item_link: `${FRONTEND_BASE}/#/?bot=${encodeURIComponent(botId)}&item=${encodeURIComponent(item.item_id)}`,
   }, 201, origin);
 }

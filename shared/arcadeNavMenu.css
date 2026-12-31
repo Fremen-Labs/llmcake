@@ -1,8 +1,8 @@
 .arcade-nav.is-scrolled,
 .arcade-mobile-nav {
   background: #0b0614;
-  border-bottom: 0.125rem solid #3ce0ff;
-  box-shadow: 0 0 1.2rem rgba(255, 61, 181, 0.25);
+  border-bottom: 0.125rem solid var(--ui-border);
+  box-shadow: var(--ui-card-shadow);
 }
 
 .arcade-nav-items {
@@ -24,8 +24,12 @@
 }
 
 .arcade-menu-btn {
-  border: 0.125rem solid #3ce0ff;
+  border: 0.125rem solid var(--ui-border);
   background: #161022;
   color: #f6ebd4;
   border-radius: 0.35rem;
 }
+
+.stage-fullscreen-bar:has(.fullscreen-site-menu) { padding-right: calc(4.25rem + env(safe-area-inset-right, 0px)); }
+.fullscreen-site-menu summary::-webkit-details-marker { display: none; }
+.fullscreen-site-menu summary:focus-visible { outline: 3px solid #3ce0ff; outline-offset: 2px; }

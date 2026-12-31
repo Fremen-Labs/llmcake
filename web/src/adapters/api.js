@@ -288,7 +288,7 @@ export async function postGear(id, equip, botId = '', decidedBy = '') {
     return {
       ok: false,
       error: 'agent-led',
-      reason: typeof body.reason === 'string' ? body.reason : 'This LLM Avatar is Agent-Led. Prompt the agent to decide, or switch to Human Override to buy.',
+      reason: typeof body.reason === 'string' ? body.reason : 'Your bot chooses its own items. Ask your bot, or choose to pick items yourself.',
     }
   }
   return {

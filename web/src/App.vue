@@ -1,6 +1,7 @@
 <script setup>
 import { readHomeBotCandidates } from '../../shared/homeBot.js'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import AppHeader from './components/AppHeader.vue'
 import AgentAvatar from './components/AgentAvatar.vue'
 import RoomFurniture from './components/RoomFurniture.vue'
 import StageLighting from './components/StageLighting.vue'
@@ -25,7 +26,6 @@ import RegistryLeaderboardView from './components/RegistryLeaderboardView.vue'
 import RegistryGalleryView from './components/RegistryGalleryView.vue'
 import RegistryBotProfileView from './components/RegistryBotProfileView.vue'
 import RegistryPublishControl from './components/RegistryPublishControl.vue'
-import BrandLogo from './components/BrandLogo.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import PurchaseReceipt from './components/PurchaseReceipt.vue'
 import BotActionReveal from './components/BotActionReveal.vue'
@@ -38,7 +38,6 @@ import { WARDROBE_SLOTS, displaySlotItem, extraWardrobeSlots, wardrobeSlotOf } f
 import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
 import { parseHashRoute } from './adapters/cakeLinks.js'
 import { BAKERY_TABS, readBakeryTab, readHashBot, bakeryTabHash } from './domain/bakeryTabs.js'
-import ArcadeNavMenu from './components/ArcadeNavMenu.vue'
 import {
   getBalance,
   getBots,
@@ -228,13 +227,22 @@ let lastCelebratedSeq = 0
 let lastLocalAwardAt = 0
 
 const currentAvatar = computed(() => avatarCharacters.value.find((row) => row.id === avatarCharacter.value) || null)
-const avatarStageSrc = computed(() => {
-  const row = avatarStages.value.find((item) => item.id === avatarStage.value)
-  const saved = row && typeof row.url === 'string' ? row.url : ''
-  return previewStageSrc(saved, previewItem.value, avatarFurniture.value, avatarStage.value)
+const wardrobeStage = computed(() => {
+  if (avatarStage.value && avatarStage.value !== 'none') return avatarStage.value
+  const room = previewCurrentRoom.value
+  if (!room) return 'none'
+  return room.stage_id || ({
+    'room-kitchen': 'kitchen', 'room-living': 'living_room',
+    'room-bedroom': 'bedroom', 'room-bathroom': 'bathroom',
+  }[room.id]) || room.id
 })
-const benchFurniture = computed(() => previewFurniture(gearItems.value, previewItem.value, avatarFurniture.value, avatarStage.value))
-const benchRoom = computed(() => previewRoom(avatarStage.value, previewItem.value, avatarFurniture.value))
+const avatarStageSrc = computed(() => {
+  const row = avatarStages.value.find((item) => item.id === wardrobeStage.value)
+  const saved = row && typeof row.url === 'string' ? row.url : ''
+  return previewStageSrc(saved, previewItem.value, avatarFurniture.value, wardrobeStage.value)
+})
+const benchFurniture = computed(() => previewFurniture(gearItems.value, previewItem.value, avatarFurniture.value, wardrobeStage.value))
+const benchRoom = computed(() => previewRoom(wardrobeStage.value, previewItem.value, avatarFurniture.value))
 const benchStageStyle = computed(() => stageAvatarStyle(avatarLayouts.value[benchRoom.value], benchRoom.value, avatarStages.value))
 const benchFocus = computed(() => stageFocus(avatarLayouts.value[benchRoom.value]))
 const { instant: todInstant } = useTimeOfDay()
@@ -417,19 +425,28 @@ const equippedItems = computed(() =>
   gearItems.value.filter((item) => item.equipped),
 )
 
+const wardrobeDisplayIds = computed(() => {
+  const ids = []
+  for (const slot of previewWardrobeCategories.value) {
+    const id = previewWardrobeValue(slot.id)
+    if (id) ids.push(id)
+  }
+  for (const item of equippedItems.value) {
+    if (item.category === 'furniture' || item.category === 'rooms') ids.push(item.id)
+  }
+  return ids
+})
+
 const displayEquippedIds = computed(() => {
   const preview = previewItem.value
-  if (!preview) {
-    return equippedItems.value.map((item) => item.id)
-  }
+  if (!preview) return wardrobeDisplayIds.value
   if (preview.category === 'furniture' || preview.category === 'rooms') {
-    return equippedItems.value.map((item) => item.id)
+    return wardrobeDisplayIds.value
   }
-  const merged = equippedItems.value
-    .filter((item) => {
-      return item.category !== preview.category
-    })
-    .map((item) => item.id)
+  const merged = wardrobeDisplayIds.value.filter((id) => {
+    const item = gearItems.value.find((row) => row.id === id)
+    return !item || wardrobeSlotOf(item) !== wardrobeSlotOf(preview)
+  })
   merged.push(preview.id)
   return merged
 })
@@ -483,7 +500,7 @@ const decisionPrompt = computed(() => buildDecisionPrompt({
 async function onSetControlMode(mode) {
   const outcome = await postControlMode(mode, activeBotId.value)
   if (!outcome.ok) {
-    shopNotice.value = 'Could not switch control mode right now.'
+    shopNotice.value = "Couldn't change who chooses items right now."
     return
   }
   controlMode.value = normalizeMode(outcome.controlMode || mode)
@@ -496,7 +513,7 @@ async function onCopyDecisionPrompt() {
     if (globalThis.navigator && globalThis.navigator.clipboard) {
       await globalThis.navigator.clipboard.writeText(text)
     }
-    promptCopied.value = 'Decision prompt copied. Paste it to the agent.'
+    promptCopied.value = "Message copied. Paste it into your bot's chat."
     shopNotice.value = promptCopied.value
   } catch {
     shopNotice.value = text
@@ -778,7 +795,7 @@ async function onGearAction(item, options) {
       // The wallet may have changed elsewhere (arcade plays, another tab).
       loadEconomy()
     } else if (outcome.error === 'agent-led') {
-      shopNotice.value = outcome.reason || 'This LLM Avatar is Agent-Led. Prompt the agent to decide, or switch to Human Override to buy.'
+      shopNotice.value = outcome.reason || 'Your bot chooses its own items. Ask your bot, or choose to pick items yourself.'
     } else {
       shopNotice.value = outcome.reason || 'Could not update gear right now. Try again.'
     }
@@ -793,11 +810,20 @@ async function onGearAction(item, options) {
     highlightPurchaseId.value = item.id
   }
   const replacedSuffix = replaced ? ` (replaced ${replaced.name})` : ''
-  shopNotice.value = item.owned
-    ? (nextEquip ? `Equipped ${item.name}${replacedSuffix}.` : `Unequipped ${item.name}.`)
-    : (buyOnly
-      ? `Bought ${item.name} for ${activeBotName.value} and kept the current look.`
-      : `Unlocked and equipped ${item.name}${replacedSuffix}!`)
+  if (isStaticMode && !item.owned) {
+    const locked = Boolean(lookLocked.value)
+    shopNotice.value = locked
+      ? 'Bought ' + item.name + '. Saved in the collection because "Keep my look as is" is on.'
+      : ['rooms', 'furniture'].includes(item.category)
+        ? activeBotName.value + ' added ' + item.name + ' to the room.'
+        : activeBotName.value + ' is now wearing ' + item.name + '.'
+  } else {
+    shopNotice.value = item.owned
+      ? (nextEquip ? 'Equipped ' + item.name + replacedSuffix + '.' : 'Unequipped ' + item.name + '.')
+      : (buyOnly
+        ? 'Bought ' + item.name + ' for ' + activeBotName.value + ' and kept the current look.'
+        : 'Unlocked and equipped ' + item.name + replacedSuffix + '!')
+  }
   if (bot !== activeBotId.value) {
     avatarTick.value += 1
     return
@@ -856,7 +882,7 @@ const previewPlacedRoom = computed(() =>
 
 const previewCurrentRoom = computed(() => {
   if (previewPlacedRoom.value) return previewPlacedRoom.value
-  if (wardrobeCleared.value.rooms) return null
+  if (wardrobeCleared.value.rooms || lookLocked.value) return null
   return displaySlotItem(previewOwnedRooms.value)
 })
 
@@ -868,7 +894,7 @@ const previewRoomOptions = computed(() => [
   { value: 'none', label: 'Plain' },
   ...previewOwnedRooms.value.map((item) => ({
     value: item.id,
-    label: item.name + (!item.equipped && previewCurrentRoom.value?.id === item.id ? ' (not placed)' : ''),
+    label: item.name,
   })),
 ])
 
@@ -900,7 +926,7 @@ function previewWardrobeChoices(category) {
 
 function previewWardrobeValue(category) {
   const choices = previewWardrobeChoices(category)
-  if (wardrobeCleared.value[category]) {
+  if (wardrobeCleared.value[category] || lookLocked.value) {
     const placed = choices.find((item) => item.equipped)
     return placed ? placed.id : ''
   }
@@ -909,12 +935,11 @@ function previewWardrobeValue(category) {
 }
 
 function previewWardrobeOptions(category) {
-  const value = previewWardrobeValue(category)
   return [
     { value: '', label: 'None' },
     ...previewWardrobeChoices(category).map((item) => ({
       value: item.id,
-      label: item.name + (!item.equipped && item.id === value ? ' (not placed)' : ''),
+      label: item.name,
     })),
   ]
 }
@@ -1326,7 +1351,7 @@ async function onShuffleLook() {
     await loadEconomy()
     await syncAvatarFromGear(bot)
     celebrateToken.value += 1
-    showLiveToast('Shuffled agent look!')
+    showLiveToast('Gave your bot a new random look!')
   } finally {
     if (alive) shuffleBusy.value = false
   }
@@ -1416,6 +1441,60 @@ onUnmounted(() => {
     globalThis.document.documentElement.classList.remove('avatar-fullscreen-open')
   }
 })
+
+function navigateFromHeader(id) {
+  if (!BAKERY_TABS.some((tab) => tab.id === id)) return
+  const route = hashRoute.value
+  if (route.route === 'bench' && !libraryPage.value) {
+    selectTab(id)
+    return
+  }
+  let bot = ''
+  if (route.route === 'bot') bot = route.paramD
+  else if (['claim', 'purchase', 'act'].includes(route.route)) {
+    try {
+      const b64 = route.paramD.replace(/-/g, '+').replace(/_/g, '/')
+      const bytes = Uint8Array.from(globalThis.atob(b64), (c) => c.charCodeAt(0))
+      const data = JSON.parse(new globalThis.TextDecoder().decode(bytes))
+      if (data && typeof data.bot_id === 'string' && data.bot_id !== 'default') bot = data.bot_id.trim()
+    } catch {
+      // An unreadable link still lets the visitor navigate with the menu.
+    }
+  }
+  if (bot && bot !== activeBotId.value) selectActiveBot(bot)
+  if (libraryPage.value) {
+    return globalThis.location.assign('/app/' + bakeryTabHash(id, activeBotId.value))
+  }
+  selectTab(id)
+  if (bot) {
+    const url = new globalThis.URL(globalThis.location.href)
+    url.hash = bakeryTabHash(id, bot)
+    globalThis.history.replaceState(globalThis.history.state, '', url.pathname + url.search + url.hash)
+  }
+  loadClaims()
+  loadEconomy()
+}
+
+provide('app-header-navigation', {
+  active: computed(() => hashRoute.value.route === 'bench' && !libraryPage.value ? activeTab.value : ''),
+  homeHref,
+  select: navigateFromHeader,
+  keydown: (event, id) => {
+    const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End']
+    if (hashRoute.value.route === 'bench' && !libraryPage.value) {
+      onTabKeydown(event, id)
+      return
+    }
+    if (!keys.includes(event.key)) return
+    event.preventDefault()
+    const index = BAKERY_TABS.findIndex((tab) => tab.id === id)
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? BAKERY_TABS.length - 1
+      : (index + (event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1) + BAKERY_TABS.length) % BAKERY_TABS.length
+    globalThis.document.getElementById('bakery-tab-' + BAKERY_TABS[next].id)?.focus()
+  },
+})
+
 </script>
 
 <template>
@@ -1475,6 +1554,7 @@ onUnmounted(() => {
     class="onboarding-page"
   >
     <div class="cake-link-shell">
+      <AppHeader />
       <SyncHandoffView
         :raw-bundle="hashRoute.paramD"
         @back="openBench"
@@ -1483,21 +1563,7 @@ onUnmounted(() => {
     </div>
   </main>
   <main v-else-if="libraryPage && !isStaticMode">
-    <div class="intro-top">
-      <BrandLogo />
-      <a
-        class="top-nav"
-        href="/app/"
-      >← Claim bench</a>
-      <a
-        class="top-nav"
-        href="/"
-      >Bakery Home</a>
-      <a
-        class="top-nav"
-        :href="liveAvatarHref"
-      >Live avatar</a>
-    </div>
+    <AppHeader />
     <AvatarLibrary
       :characters="avatarCharacters"
       :current="avatarCharacter"
@@ -1508,24 +1574,7 @@ onUnmounted(() => {
     v-else
     class="bench-main"
   >
-    <header class="intro">
-      <nav
-        aria-label="Bakery"
-        class="bakery-nav"
-      >
-        <div class="bakery-nav-top">
-          <BrandLogo />
-          <ArcadeNavMenu
-            :tabs="BAKERY_TABS"
-            :active="activeTab"
-            :home-href="homeHref"
-            @select="selectTab"
-            @keydown="onTabKeydown"
-          />
-        </div>
-      </nav>
-
-    </header>
+    <AppHeader />
     <div class="bakery-pinned" data-testid="bakery-pinned">
       <section
         aria-label="Active bot"
@@ -1557,7 +1606,7 @@ onUnmounted(() => {
             aria-label="Choose which bot's avatar and wallet to view"
             :model-value="hasLinkedBot || !isStaticMode ? activeBotId : ''"
             :options="botSwitchOptions"
-            :placeholder="showNoBot ? 'No bot yet. Set up Cake Links' : botUnavailableLabel"
+            :placeholder="showNoBot ? 'No bot yet. Connect your bot' : botUnavailableLabel"
             @change="selectActiveBot"
           />
         </div>
@@ -1566,7 +1615,7 @@ onUnmounted(() => {
           class="baker-status-rank"
           type="button"
           @click="openSetup"
-        >No bot yet. Set up Cake Links</button>
+        >No bot yet. Connect your bot</button>
         <span v-else class="baker-status-rank">{{ botUnavailableLabel }}</span>
       </section>
     </div>
@@ -1693,7 +1742,7 @@ onUnmounted(() => {
         <div class="hero-preview-bowl">
           <div class="hero-preview-bowl-head">
             <span>Mixing Bowl · Next Full Cake</span>
-            <button v-if="showNoBot" class="quiet-link" type="button" @click="openSetup">No bot yet. Set up Cake Links</button>
+            <button v-if="showNoBot" class="quiet-link" type="button" @click="openSetup">No bot yet. Connect your bot</button>
             <span v-else-if="hasLinkedBot">{{ activeCakeProgress }}/{{ activeSlicesPerCake }} slices</span>
             <span v-else>{{ botUnavailableLabel }}</span>
           </div>
@@ -2011,8 +2060,7 @@ onUnmounted(() => {
             class="card-sub bowl-monitor-note"
             data-testid="bowl-monitor-note"
           >
-            Status monitor only. Ingredients are dropped by verified-work hooks and automation
-            (tests green, PR merged, schema checks, thumbs-up), never by clicking in the browser.
+            This shows progress only. Ingredients are added automatically when work is completed.
           </p>
           <details
             class="bowl-snippet"
@@ -2118,7 +2166,7 @@ onUnmounted(() => {
           <template v-else>
             <h2>All Gear Owned!</h2>
             <p class="card-sub">
-              Your agent has collected the entire bakery wardrobe.
+              Your bot has collected every item in the bakery.
             </p>
           </template>
         </article>

@@ -183,7 +183,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
       setError("");
     } catch {
       setOnline(false);
-      setError("The bakery API is not reachable. Cake is not invented.");
+      setError("Can't reach the bakery right now. No cake was given.");
       setBalance(null);
     }
   }, []);
@@ -234,7 +234,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
       const alreadyOwned = owned.has(item.id);
       const isEquipped = equipped.has(item.id);
       if (!alreadyOwned && controlMode !== "human_override") {
-        showToast("AGENT-LED: PROMPT THE AGENT OR SWITCH TO HUMAN OVERRIDE");
+        showToast("Ask your bot to choose an item, or choose items yourself.");
         return Promise.resolve();
       }
       const nextEquip = alreadyOwned ? !isEquipped : true;
@@ -289,7 +289,7 @@ export function CakeProvider({ children }: { children: ReactNode }) {
     async (mode: string) => {
       const result = await postControlMode(mode);
       if (!result.ok) {
-        showToast("COULD NOT SWITCH CONTROL MODE");
+        showToast("Couldn't change who chooses items. Try again.");
         return;
       }
       setControlModeState(result.control_mode === "human_override" ? "human_override" : "agent_led");

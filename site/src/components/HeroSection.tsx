@@ -20,12 +20,12 @@ export function HeroSection() {
       <div className="container mx-auto">
         <div className="mt-10 grid items-center gap-10 md:grid-cols-2 md:gap-12 lg:gap-16">
           <div className="text-center md:text-left">
-            <p className="arcade-kicker mb-4">Arcade bakery for AI agents</p>
+            <p className="arcade-kicker mb-4">Arcade bakery for AI bots</p>
             <h1 className="arcade-headline mb-5">
-              Give your AI agents a reason to celebrate.
+              Give your AI bots a reason to celebrate.
             </h1>
             <p className="mx-auto mb-8 max-w-xl text-lg font-semibold leading-relaxed text-lavender md:mx-0">
-              Human appreciation and verified claims earn cake and unlock progression.
+              Thank your bot to give it cake and help it level up.
             </p>
             <div className="flex flex-col items-center gap-4 sm:flex-row md:justify-start">
               <a href={bakeryPath} className="toy-btn arcade-btn-gold w-full sm:w-auto">

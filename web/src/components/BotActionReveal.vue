@@ -1,7 +1,8 @@
 <script setup>
+import { displayItemCopy } from '../../../shared/displayItems.js'
 import { bakeryTabHash } from '../domain/bakeryTabs.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import BrandLogo from './BrandLogo.vue'
+import AppHeader from './AppHeader.vue'
 import WardrobeItemArt from './WardrobeItemArt.vue'
 import { staticExecuteBotAction } from '../adapters/staticStore.js'
 
@@ -49,8 +50,28 @@ const displayItems = computed(() => {
   return []
 })
 
+const errorMessages = {
+  'human-override': 'You chose to pick items yourself, so your bot did not buy this item.',
+  human_override: 'You chose to pick items yourself, so your bot did not buy this item.',
+  insufficient: 'Your bot needs more slices to buy this item.',
+  'look-locked': 'Your look is locked, so nothing was changed.',
+  room_locked: 'Your look is locked, so nothing was changed.',
+  'already-owned': 'Your bot already owns this item.',
+  'rank-locked': 'Your bot needs a higher rank to get this item.',
+  'item-not-found': 'This item is not in the Bakery.',
+}
+const friendlyError = computed(() => {
+  const r = result.value || {}
+  if (state.value === 'invalid') return 'Check that you opened the whole link, or ask your bot for a new one.'
+  return errorMessages[r.reason] || errorMessages[r.error] || r.error || sentenceForReasonFallback(r.reason) || 'This surprise could not be opened. Try again.'
+})
+function sentenceForReasonFallback(reason) {
+  if (!reason) return ''
+  return String(reason).includes(' ') ? String(reason) : ''
+}
+
 const eyebrow = computed(() => {
-  if (state.value === 'already') return '🎁 Already claimed'
+  if (state.value === 'already') return '🎁 Already received'
   if (state.value === 'revealed') return '🎁 Surprise from your bot'
   if (state.value === 'blocked') return '🎁 Not this time'
   return '🎁 Bakery surprise'
@@ -60,7 +81,7 @@ const title = computed(() => {
   const r = result.value || {}
   const name = r.bot_name || r.bot_id || 'Your bot'
   if (state.value === 'blocked') {
-    if (r.error === 'human-override') return 'Human Override is on'
+    if (r.error === 'human-override') return "You're picking items yourself"
     if (r.error === 'insufficient') return 'Not enough slices yet'
     if (r.error === 'look-locked') return 'The room is locked'
     if (r.error === 'already-owned') return 'Already in the collection'
@@ -75,20 +96,20 @@ const title = computed(() => {
 
 const summary = computed(() => {
   const r = result.value || {}
-  if (state.value === 'blocked') return r.reason || r.error || ''
+  if (state.value === 'blocked') return friendlyError.value
   const parts = []
-  if (state.value === 'already') parts.push('This surprise was already claimed, so nothing was charged again.')
+  if (state.value === 'already') parts.push('This surprise was already received, so nothing was charged again.')
   if (r.action === 'buy') {
     parts.push((r.item_name || r.item_id) + ' · ' + slices(r.price) + ' · ' + slices(r.balance) + ' left.')
-    parts.push(r.placed ? 'Placed in the room.' : 'Saved in the collection, ready to place.')
+    parts.push(displayItemCopy(r.display_status || (r.placed ? 'placed' : 'collection'), r.item, r.bot_name || r.bot_id || 'Your bot', Boolean(r.room_locked)))
   } else if (r.action === 'choose_avatar') {
-    parts.push('Avatar set by the agent. ' + slices(r.balance) + ' in the wallet.')
+    parts.push('Your bot chose this avatar. ' + slices(r.balance) + ' in the wallet.')
   } else if (r.action === 'redecorate') {
     const names = Array.isArray(r.item_names) ? r.item_names : []
     if (names.length) parts.push('Placed: ' + names.join(', ') + '.')
     if (r.theme) parts.push('Theme: ' + r.theme + '.')
   }
-  parts.push('Agent chose.')
+  parts.push('Your bot chose.')
   return parts.join(' ')
 })
 
@@ -114,23 +135,7 @@ watch(() => props.paramD, run)
     :data-state="state"
   >
     <div class="cake-link-shell">
-      <div class="cake-link-nav">
-        <BrandLogo />
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-bench', result && result.bot_id)"
-        >
-          ← Bakery Bench
-        </button>
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-setup')"
-        >
-          Cake Link Setup
-        </button>
-      </div>
+      <AppHeader />
 
       <section
         v-if="state === 'loading'"
@@ -197,7 +202,7 @@ watch(() => props.paramD, run)
             </dd>
           </div>
           <div>
-            <dt>Wallet</dt>
+            <dt>Slices left</dt>
             <dd data-testid="bot-action-balance">
               {{ slices(result.balance) }}
             </dd>
@@ -230,14 +235,14 @@ watch(() => props.paramD, run)
           class="card-sub"
           data-testid="bot-action-reason"
         >
-          {{ result && (result.reason || result.error) }}
+          {{ result && friendlyError }}
         </p>
         <button
           class="arcade-btn btn-primary"
           type="button"
           @click="emit('open-bench', result && result.bot_id)"
         >
-          Open Bakery Bench
+          Open Avatar
         </button>
       </section>
     </div>

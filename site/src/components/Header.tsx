@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
-import { useCake } from "@/context/CakeContext";
-import { avatarLibraryPath, bakeryPath, siteAsset } from "@/lib/utils";
+import { bakeryPath, homePath, siteAsset } from "@/lib/utils";
 import { ArcadeNavItems } from "@/components/ArcadeNavItems";
 import { watchNavEscape } from "../../../shared/arcadeNavMenu.js";
 
@@ -14,16 +13,12 @@ function currentBotParam(): string {
   return bot && bot !== "default" && bot !== ":showcase:" ? bot : "";
 }
 
-const NAV_LINKS = [
-  { href: "#how", label: "How It Works" },
-  { href: bakeryPath + "#/?tab=bakery", label: "Bakery" },
-  { href: "#rewards", label: "Rewards" },
-  { href: "#leaderboard", label: "Leaderboard" },
-  { href: avatarLibraryPath, label: "Avatars" },
+const SECTIONS = [
+  ["avatar", "Avatar"], ["wardrobe", "Wardrobe"], ["bakery", "Bakery"],
+  ["stats", "Stats"], ["leaderboard", "Leaderboard"], ["setup", "Setup"], ["arcade", "Arcade"],
 ];
 
-export function Header() {
-  const { balanceLabel } = useCake();
+export function Header({ library = false }: { library?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [bot, setBot] = useState(currentBotParam);
@@ -38,9 +33,13 @@ export function Header() {
     };
   }, []);
 
-  const links = NAV_LINKS.map((link) => link.label === "Bakery" && bot
-    ? { ...link, href: bakeryPath + "#/?tab=bakery&bot=" + encodeURIComponent(bot) }
-    : link);
+  const links = [
+    { href: homePath, label: "< Home" },
+    ...SECTIONS.map(([id, label]) => ({
+      href: bakeryPath + "#/?tab=" + id + (bot ? "&bot=" + encodeURIComponent(bot) : ""),
+      label,
+    })),
+  ];
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -54,9 +53,9 @@ export function Header() {
   }, [open]);
 
   return (
-    <header className={`arcade-nav fixed inset-x-0 top-0 z-50 ${scrolled || open ? "is-scrolled" : ""}`}>
+    <header className={"arcade-nav z-50 " + (library ? "relative is-scrolled " : "fixed inset-x-0 top-0 ") + (scrolled || open ? "is-scrolled" : "")}>
       <div className="container mx-auto flex h-16 items-center justify-between gap-4 lg:h-[4.5rem]">
-        <a href="#top" className="arcade-logo">
+        <a href={library ? homePath : "#top"} className="arcade-logo">
           <img
             src={siteAsset("arcade/llm-cake-logo.webp")}
             alt="LLM Cake"
@@ -65,16 +64,10 @@ export function Header() {
           />
         </a>
 
-        <div className="hidden items-center gap-5 ms-auto lg:flex">
-          <span className="voxel-chip whitespace-nowrap">{balanceLabel}</span>
-          <a href={bakeryPath} className="toy-btn arcade-btn-gold py-2 text-sm">
-            Get Started
-          </a>
-        </div>
-
         <button
           type="button"
-          className="voxel-press arcade-menu-btn grid h-11 w-11 shrink-0 place-items-center"
+          className="voxel-press arcade-menu-btn ms-auto grid h-11 w-11 shrink-0 place-items-center"
+          data-testid="home-menu-toggle"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? "Close menu" : "Open menu"}
@@ -91,12 +84,9 @@ export function Header() {
         <div id="mobile-nav" className="arcade-mobile-nav">
           <nav className="container mx-auto flex flex-col gap-3 py-4" aria-label="Menu">
             <ArcadeNavItems
-              items={[...links, { href: "#docs", label: "Docs" }].map((link) => ({ key: link.href, ...link }))}
+              items={links.map((link) => ({ key: link.href, ...link }))}
               onSelect={() => setOpen(false)}
             />
-            <a href={bakeryPath} className="toy-btn arcade-btn-gold" onClick={() => setOpen(false)}>
-              Get Started
-            </a>
           </nav>
         </div>
       )}

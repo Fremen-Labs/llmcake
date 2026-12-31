@@ -9,6 +9,7 @@ import { decodeCakeLinkPayload, hashLinkPayload } from './cakeLinks.js'
 import { evaluatePraise, getWasmCatalog } from './wasm.js'
 import { publishPublicLedger } from './sliceEvents.js'
 import { canonicalGearId } from '../domain/gearAliases.js'
+import { displayItemStatus } from '../../../shared/displayItems.js'
 import {
   DECIDED_BY_AGENT,
   DECIDED_BY_HUMAN,
@@ -216,7 +217,7 @@ export function exportLedgerCode() {
 }
 
 export function importLedgerCode() {
-  return { ok: false, error: 'Local ledger import has been replaced by server-side D1 persistence.' }
+  return { ok: false, error: "Your slices are now saved online, so this old backup can't be imported." }
 }
 
 export function exportPublicReceipts() {
@@ -768,7 +769,7 @@ function avatarRefusal(error, extra = {}) {
 async function writableAvatarBot(botId) {
   const raw = typeof botId === 'string' ? botId.trim().toLowerCase() : ''
   if (!raw || raw === 'default') {
-    return { failure: avatarRefusal('No bot yet. Set up Cake Links before changing an avatar.') }
+    return { failure: avatarRefusal('No bot yet. Connect your bot before changing an avatar.') }
   }
   const id = normBotId(raw)
   const current = await fetchAuthoritativeBot(id)
@@ -776,7 +777,7 @@ async function writableAvatarBot(botId) {
     return { failure: avatarRefusal(OFFLINE_ERROR_MESSAGE, { offline: Boolean(current.offline) }) }
   }
   if (current.notFound || !current.bot || current.bot.bot_id !== id) {
-    return { failure: avatarRefusal('Bot "' + id + '" was not found. Set up Cake Links before changing its avatar.') }
+    return { failure: avatarRefusal('Bot "' + id + '" was not found. Connect your bot before changing its avatar.') }
   }
   const ownerKey = getOwnerKey(id)
   if (!ownerKey) {
@@ -886,6 +887,9 @@ export async function staticPostGear(itemId, equip = true, botId = 'default', de
     const buyRes = await staticPurchaseItem(canonicalId, botId, decidedBy, opts)
     if (!buyRes.ok) return buyRes
   }
+  // Purchases are equipped by the server in the same transaction.
+  // Do not follow up with another write that could override the look lock.
+  if (!alreadyOwned) return { ok: true }
   if (equip) {
     return staticAssignItem(botId, canonicalId, true, decidedBy, opts)
   }
@@ -1018,7 +1022,7 @@ async function applyBotAction(input) {
     return { ok: false, offline: true, status: 'offline', error: OFFLINE_ERROR_MESSAGE }
   }
   if (bot.mode === MODE_HUMAN_OVERRIDE) {
-    return { ok: false, status: 'blocked', reason: 'human_override', error: 'Bot is in Human Override mode.' }
+    return { ok: false, status: 'blocked', reason: 'human_override', error: "You're picking items yourself, so your bot can't buy this item." }
   }
 
   if (payload.action === 'choose_avatar') {
@@ -1163,10 +1167,19 @@ export async function staticExecuteBotAction(input) {
     display.item_id = item.item_id || result.item_id
     display.item_name = item.name || display.item_id
     display.price = Number(item.price ?? 0)
-    display.placed = placed.some((p) => p.item_id === display.item_id)
+    const itemKey = canonicalGearId(String(display.item_id || ''))
+    const normalized = fresh ? {
+      ...fresh,
+      owned_items: (fresh.owned_items || []).map((row) => ({ ...row, item_id: canonicalGearId(String(row.item_id || row.id || '')) })),
+      placed_items: placed.map((row) => ({ ...row, item_id: canonicalGearId(String(row.item_id || row.id || '')) })),
+    } : null
+    display.display_status = displayItemStatus(normalized, itemKey)
+    display.placed = display.display_status === 'placed'
+    display.room_locked = Boolean(fresh ? fresh.room_locked : result.room_locked)
     const visual = findArt(index, display.item_id)
     display.item = {
       ...item,
+      category: item.category || (fresh?.owned_items || []).find((row) => canonicalGearId(String(row.item_id || row.id || '')) === itemKey)?.category,
       id: display.item_id,
       url: item.url || visual.url || '',
       ...(item.category === 'rooms' && visual.stage_id ? { stage_id: visual.stage_id } : {}),

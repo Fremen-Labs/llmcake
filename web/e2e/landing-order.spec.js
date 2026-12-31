@@ -36,15 +36,14 @@ for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mob
 
     await page.getByRole('button', { name: 'Open menu' }).click()
     const nav = page.getByRole('navigation', { name: 'Menu' })
-    const hrefs = await nav.locator('a[href^="#"]').evaluateAll((els) => els.map((el) => el.getAttribute('href')))
-    const order = ['#how', '#rewards', '#leaderboard']
-    expect(hrefs.filter((href) => order.includes(href))).toEqual(order)
+    const sections = ['avatar', 'wardrobe', 'bakery', 'stats', 'leaderboard', 'setup', 'arcade']
+    const hrefs = await nav.locator('a').evaluateAll((els) => els.map((el) => el.getAttribute('href')))
+    expect(hrefs).toEqual(['/', ...sections.map((tab) => '/app/#/?tab=' + tab)])
 
     await expect(nav.getByRole('link', { name: 'Bakery', exact: true })).toHaveAttribute('href', '/app/#/?tab=bakery')
-    await expect(nav.getByRole('link', { name: 'Wardrobe', exact: true })).toHaveCount(0)
-    await nav.getByRole('link', { name: 'Rewards' }).click()
-    await expect(page).toHaveURL(/#rewards$/)
-    await expect(page.locator('#rewards')).toBeInViewport()
+    await nav.getByRole('link', { name: 'Wardrobe', exact: true }).click()
+    await expect(page).toHaveURL(ctx.origin + '/app/#/?tab=wardrobe')
+    await expect(page.getByTestId('wardrobe-preview')).toBeVisible()
   })
 }
 

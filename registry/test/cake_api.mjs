@@ -1415,6 +1415,114 @@ try {
     ok('Avatar writes save the exact id or refuse, and avatar changes appear in the ledger and on /bot');
   }
 
+  // Automatic equipment on purchase.
+  {
+    const id = 'auto-equip-bot';
+    const ip = '198.51.100.211';
+    const reg = await api('POST', '/api/bots/register', {
+      ip, ownerKey: OWNER_KEY,
+      body: { bot_id: id, display_name: 'Auto Equip Bot', avatar_config: { character: 'robothead', stage: 'none' } },
+    });
+    assert.equal(reg.status, 201, JSON.stringify(reg.json));
+    const token = reg.json.bot_token;
+    // Give this local test bot enough slices without going through public services.
+    d1Exec("UPDATE bots SET balance = 100, total_earned = 100 WHERE bot_id = 'auto-equip-bot'");
+    const get = async () => (await api('GET', '/api/bot/' + id, { ip, ownerKey: OWNER_KEY })).json;
+    const buy = (item_id, request_id, extra = {}) => api('POST', '/api/buy', {
+      ip, ownerKey: OWNER_KEY, body: { bot_id: id, item_id, request_id, ...extra },
+    });
+
+    const first = await buy('baseball-cap', 'auto-cap');
+    assert.equal(first.status, 201, JSON.stringify(first.json));
+    assert.equal(first.json.status, 'purchased');
+    assert.equal(first.json.placed, true);
+    assert.equal(first.json.auto_equipped, true);
+    assert.equal(first.json.placement.slot, 'head');
+    let state = await get();
+    assert.deepEqual(state.placed_items.map((p) => [p.item_id, p.slot]), [['baseball-cap', 'head']]);
+    assert.equal(state.avatar_config.equipped_items.hair, 'baseball-cap');
+    assert.equal(state.avatar_config.character, 'robothead');
+    const equipEvents = state.recent_ledger.filter((e) => e.event_type === 'redecorate' && e.item_id === 'baseball-cap');
+    assert.equal(equipEvents.length, 1);
+    assert.equal(equipEvents[0].cost, 0);
+    assert.equal(equipEvents[0].metadata.auto_equipped, true);
+    assert.equal(state.recent_ledger.filter((e) => e.event_type === 'buy').length, 1);
+    ok('Buying a wearable automatically equips it and records an equipment event');
+
+    const glasses = await buy('round-glasses', 'auto-glasses');
+    assert.equal(glasses.status, 201, JSON.stringify(glasses.json));
+    const replacement = await buy('cowboy-hat', 'auto-cowboy');
+    assert.equal(replacement.status, 201, JSON.stringify(replacement.json));
+    state = await get();
+    assert.deepEqual(
+      state.placed_items.filter((p) => p.slot === 'head').map((p) => p.item_id),
+      ['cowboy-hat'],
+    );
+    assert.equal(state.avatar_config.equipped_items.hair, 'cowboy-hat');
+    assert.equal(state.avatar_config.equipped_items.eyewear, 'round-glasses');
+    assert.ok(state.unplaced_items.some((p) => p.item_id === 'baseball-cap'));
+    assert.deepEqual(
+      state.recent_ledger.find((e) => e.event_type === 'redecorate' && e.item_id === 'cowboy-hat').metadata.replaced_items,
+      ['baseball-cap'],
+    );
+
+    const replay = await buy('baseball-cap', 'auto-cap');
+    assert.equal(replay.status, 200);
+    assert.equal(replay.json.idempotent_replay, true);
+    assert.equal(replay.json.placed, false);
+    state = await get();
+    assert.equal(state.avatar_config.equipped_items.hair, 'cowboy-hat');
+
+    const right = await buy('coffee-boba', 'auto-right');
+    assert.equal(right.status, 201, JSON.stringify(right.json));
+    const mcp = await api('POST', '/mcp', {
+      ip,
+      body: { jsonrpc: '2.0', id: 900, method: 'tools/call', params: {
+        name: 'llmcake_buy_item',
+        arguments: { bot_id: id, bot_token: token, item_id: 'cheesecake', request_id: 'auto-mcp' },
+      } },
+    });
+    assert.equal(mcp.json.result.isError, false, JSON.stringify(mcp.json));
+    const mcpData = JSON.parse(mcp.json.result.content[0].text);
+    assert.equal(mcpData.placed, true);
+    const room = await buy('kitchen', 'auto-room');
+    assert.equal(room.status, 201, JSON.stringify(room.json));
+    const room2 = await buy('bedroom', 'auto-room-2');
+    assert.equal(room2.status, 201, JSON.stringify(room2.json));
+    state = await get();
+    assert.equal(state.avatar_config.stage, 'bedroom');
+    assert.equal(state.avatar_config.equipped_items.held_prop, 'coffee-boba');
+    assert.equal(state.avatar_config.equipped_items.held_prop_left, 'cheesecake');
+    assert.deepEqual(state.placed_items.filter((p) => p.slot === 'room').map((p) => p.item_id), ['bedroom']);
+    ok('A new purchase replaces only its own slot; MCP purchases and rooms are equipped automatically');
+
+    d1Exec("UPDATE bots SET room_locked = 1 WHERE bot_id = 'auto-equip-bot'");
+    const before = await get();
+    const locked = await buy('top-hat', 'auto-locked');
+    assert.equal(locked.status, 201, JSON.stringify(locked.json));
+    assert.equal(locked.json.placed, false);
+    assert.equal(locked.json.auto_equipped, false);
+    assert.equal(locked.json.room_locked, true);
+    assert.equal(locked.json.placement, null);
+    const lockedRoom = await buy('bathroom', 'auto-locked-room');
+    assert.equal(lockedRoom.status, 201, JSON.stringify(lockedRoom.json));
+    assert.equal(lockedRoom.json.placed, false);
+    state = await get();
+    assert.deepEqual(state.placed_items, before.placed_items);
+    assert.deepEqual(state.avatar_config, before.avatar_config);
+    assert.ok(state.unplaced_items.some((p) => p.item_id === 'top-hat'));
+    assert.equal(state.recent_ledger.filter((e) => e.event_type === 'redecorate' && e.item_id === 'top-hat').length, 0);
+    const lockedAgent = await api('POST', '/api/buy', {
+      ip, botToken: token,
+      body: { bot_id: id, item_id: 'crown', request_id: 'auto-locked-agent' },
+    });
+    assert.equal(lockedAgent.status, 201, JSON.stringify(lockedAgent.json));
+    assert.equal(lockedAgent.json.placed, false);
+    state = await get();
+    assert.deepEqual(state.placed_items, before.placed_items);
+    ok('Buying while the look is locked keeps the purchase in the collection');
+  }
+
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);
 } finally {
   try { process.kill(-worker.pid, 'SIGTERM'); } catch { worker.kill('SIGTERM'); }

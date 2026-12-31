@@ -45,7 +45,7 @@ function tabOptions() {
         'data-testid': 'bakery-tab-' + tab.id,
         'aria-selected': props.active === tab.id ? 'true' : 'false',
         'aria-controls': 'bakery-panel-' + tab.id,
-        tabindex: props.active === tab.id ? 0 : -1,
+        tabindex: props.active === tab.id || (!props.active && tab.id === props.tabs[0]?.id) ? 0 : -1,
       },
     })),
     onSelect(item) {
@@ -110,7 +110,7 @@ onBeforeUnmount(() => {
       data-testid="bakery-menu-toggle"
       :aria-expanded="open ? 'true' : 'false'"
       aria-controls="bakery-menu-list"
-      :aria-label="open ? 'Close section menu' : 'Open section menu, current section ' + current.label"
+      :aria-label="open ? 'Close section menu' : active ? 'Open section menu, current section ' + current.label : 'Open section menu'"
       @click="open = !open"
     >
       <svg

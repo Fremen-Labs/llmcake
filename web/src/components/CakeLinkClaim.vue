@@ -1,4 +1,5 @@
 <script setup>
+import { portraitSrc } from '../assets/gear/catalog.js'
 import { bakeryTabHash } from '../domain/bakeryTabs.js'
 import { isStaticMode } from '../adapters/mode.js'
 import { cakeSvgUrl, decodeCakeLinkPayload } from '../adapters/cakeLinks.js'
@@ -9,7 +10,7 @@ import ControlModePanel from './ControlModePanel.vue'
 import { buildDecisionPrompt, canHumanPurchase, normalizeMode } from '../domain/controlMode.js'
 import { maybeRedecorateHint } from '../domain/redecorate.js'
 import { autoPublishClaimIfEnabled, REGISTRY_CHANGED_EVENT } from '../adapters/registry.js'
-import BrandLogo from './BrandLogo.vue'
+import AppHeader from './AppHeader.vue'
 import RegistryPublishControl from './RegistryPublishControl.vue'
 import { sentenceForReason } from '../domain/reasons.js'
 import { buildClaimReceipt } from '../domain/claimReceipt.js'
@@ -51,9 +52,10 @@ async function refreshReceipt(c) {
   }
   try {
     const display = await staticGetClaimDisplay(c.bot_id)
-    if (!display) throw new Error('Current bot state unavailable')
+    if (!display) throw new Error("Can't load this bot's information right now.")
     const { balance, gear, leaderboardPosition } = display
     botBalance.value = balance
+    awardAssistantKind.value = display.bot?.assistant_kind || ''
     avatarChosen.value = Boolean(gear.avatarChosen)
     avatarChoices.value = []
     if (!gear.avatarChosen) {
@@ -77,7 +79,7 @@ async function refreshReceipt(c) {
     displayUnavailable.value = false
     const health = getStorageHealth()
     storageWarning.value = health.fallbackActive
-      ? 'Browser storage is unavailable (private mode or quota limit). State is temporary for this session.'
+      ? "Your browser couldn't save your preferences. Your cake is still saved."
       : ''
     return display
   } catch {
@@ -97,8 +99,8 @@ async function onCopyReceipt() {
     await globalThis.navigator.clipboard.writeText(receipt.value.text)
     clipboardFallback.value = false
     receiptCopied.value = receipt.value.agentLocked
-      ? 'Claim Receipt copied.'
-      : 'Claim Receipt copied. Paste it back to your agent.'
+      ? 'Receipt copied.'
+      : 'Receipt copied.'
   } catch {
     clipboardFallback.value = true
     await nextTick()
@@ -114,8 +116,8 @@ async function onCopyReceipt() {
       }
     }
     receiptCopied.value = copied
-      ? 'Claim Receipt copied via fallback.'
-      : 'Clipboard unavailable. Press Ctrl+C / Cmd+C to copy the selected receipt below.'
+      ? 'Receipt copied.'
+      : "Couldn't copy automatically. Select the text below and copy it."
   }
 }
 
@@ -222,7 +224,7 @@ async function onCopyPrompt() {
     if (globalThis.navigator && globalThis.navigator.clipboard) {
       await globalThis.navigator.clipboard.writeText(decisionPrompt.value)
     }
-    promptCopied.value = 'Decision prompt copied. Paste it to the agent.'
+    promptCopied.value = 'Message copied. Paste it into your AI chat.'
   } catch {
     promptCopied.value = decisionPrompt.value
   }
@@ -334,6 +336,24 @@ async function runClaim() {
   }
 }
 
+const detailsOpen = ref(false)
+const awardAvatarFailed = ref(false)
+const awardAvatar = computed(() => {
+  const character = botAvatarConfig.value && botAvatarConfig.value.character
+  return character && typeof character === 'string' ? portraitSrc(character, 0) : ''
+})
+const awardAssistantKind = ref('')
+const isChatGpt = computed(() => {
+  const c = claim.value
+  if (!c) return false
+  const kind = String(awardAssistantKind.value || '').toLowerCase()
+  if (kind === 'chatgpt' || kind === 'openai' || kind === 'gpt') return true
+  if (kind && kind !== 'custom' && kind !== 'other') return false
+  const id = String(c.bot_id || '').toLowerCase()
+  const name = String(c.bot_name || '')
+  return /^chatgpt($|[-_])/.test(id) || /\bchatgpt\b/i.test(name)
+})
+
 const sharing = ref(false)
 const shareMsg = ref('')
 
@@ -385,27 +405,11 @@ watch(() => props.paramD, runClaim)
 
 <template>
   <main
-    class="cake-link-page"
+    class="cake-link-page claim-flow-page"
     data-testid="cake-link-claim"
   >
-    <div class="cake-link-shell">
-      <div class="cake-link-nav">
-        <BrandLogo />
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-bench')"
-        >
-          ← Bakery Bench
-        </button>
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-setup')"
-        >
-          Cake Link Setup
-        </button>
-      </div>
+    <div class="cake-link-shell setup-shell claim-flow">
+      <AppHeader />
 
       <section
         v-if="state === 'loading'"
@@ -418,118 +422,84 @@ watch(() => props.paramD, runClaim)
         </p>
         <h1>Warming the oven…</h1>
         <p class="card-sub">
-          Checking your compliment locally in your browser.
+          Checking your compliment…
         </p>
       </section>
 
-      <section
-        v-else-if="state === 'awarded' && claim"
-        aria-live="polite"
-        class="arcade-card cake-link-card cake-link-awarded"
-        data-testid="cake-link-awarded"
-      >
-        <p class="eyebrow cake-link-eyebrow-good">
-          🍰 Slice Awarded · Saved to LLM Cake
-        </p>
-        <h1 data-testid="cake-link-cake-name">
-          {{ claim.cake_name }}
-        </h1>
-        <p class="cake-link-size">
-          {{ claim.size_label || claim.size }}
-          <span v-if="claim.origin"> · {{ claim.origin }}</span>
-        </p>
-        <p
-          v-if="claim.description"
-          class="card-sub"
+      <template v-else-if="state === 'awarded' && claim">
+        <section
+          aria-live="polite"
+          class="arcade-card cake-link-card setup-step claim-award"
+          data-testid="cake-link-awarded"
         >
-          {{ claim.description }}
-        </p>
-
-        <dl class="cake-link-meta">
-          <div>
-            <dt>Credited to</dt>
-            <dd data-testid="cake-link-bot">
-              <strong>{{ claim.bot_name }}</strong>
-              <span class="mono"> ({{ claim.bot_id }})</span>
-            </dd>
-          </div>
-          <div>
-            <dt>Praise</dt>
-            <dd data-testid="cake-link-praise">
-              “{{ payload ? payload.praise : claim.feedback }}”
-            </dd>
-          </div>
-          <div v-if="botBalance">
-            <dt>{{ claim.bot_name }}’s wallet</dt>
-            <dd data-testid="cake-link-wallet">
-              {{ botBalance.balance }} {{ botBalance.balance === 1 ? 'slice' : 'slices' }}
-              · {{ botBalance.full_cakes }} {{ botBalance.full_cakes === 1 ? 'Full Cake' : 'Full Cakes' }}
-              · Rank {{ botBalance.baker_rank }} ({{ botBalance.baker_rank_title }})
-            </dd>
-          </div>
-          <div
-            v-if="displayUnavailable"
-            data-testid="cake-link-display-unavailable"
-          >
-            <dt>Wallet</dt>
-            <dd>Your slice is saved, but the current wallet couldn't be loaded. Reload this page to try again.</dd>
-          </div>
-          <div>
-            <dt>Receipt</dt>
-            <dd
-              class="mono"
-              data-testid="cake-link-receipt"
-            >
-              {{ receiptLabel }}
-            </dd>
-          </div>
-          <div v-if="botBalance && botBalance.leaderboard_position">
-            <dt>Leaderboard</dt>
-            <dd data-testid="cake-link-leaderboard">
-              #{{ botBalance.leaderboard_position }}
-            </dd>
-          </div>
-        </dl>
-
-        <p
-          v-if="assignedBot"
-          class="cake-link-assigned"
-          data-testid="cake-link-assigned-name"
-        >
-          Your {{ assignedBot.family }} is now <strong>{{ assignedBot.name }}</strong> 🍰
-          <button
-            class="cake-link-rename"
-            data-testid="cake-link-rename"
-            type="button"
-            @click="emit('open-setup')"
-          >
-            (rename)
-          </button>
-        </p>
-
-        <div
-          v-if="receipt"
-          class="claim-receipt"
-          data-testid="claim-receipt"
-        >
-          <p
-            class="claim-receipt-line"
-            data-testid="claim-receipt-line"
-          >
-            {{ receipt.line }}
+          <p class="eyebrow">
+            {{ revisited ? 'Already received' : 'Cake served' }}
           </p>
-          <pre
-            class="claim-receipt-json"
-            data-testid="claim-receipt-json"
-          >{{ receipt.json }}</pre>
+          <div class="claim-award-main">
+            <img
+              v-if="awardAvatar && !awardAvatarFailed"
+              class="claim-award-avatar"
+              :src="awardAvatar"
+              alt=""
+              @error="awardAvatarFailed = true"
+            >
+            <span
+              v-else
+              class="claim-award-avatar"
+              aria-hidden="true"
+            >🍰</span>
+            <div>
+              <h1 data-testid="cake-link-bot">
+                <template v-if="revisited">{{ claim.bot_name }} already received this cake</template>
+                <template v-else>+{{ slicesAdded }} {{ slicesAdded === 1 ? 'slice' : 'slices' }} for {{ claim.bot_name }}</template>
+              </h1>
+              <p
+                v-if="botBalance"
+                class="claim-award-total"
+              >
+                <strong data-testid="cake-link-wallet">{{ botBalance.balance }} {{ botBalance.balance === 1 ? 'slice' : 'slices' }}</strong>
+                <span
+                  v-if="botBalance.leaderboard_position"
+                  data-testid="cake-link-leaderboard"
+                > · Number {{ botBalance.leaderboard_position }} on the leaderboard</span>
+              </p>
+              <p
+                v-if="displayUnavailable"
+                class="card-sub"
+                data-testid="cake-link-display-unavailable"
+              >
+                Your slice is saved, but we couldn't load the current total. Reload this page to try again.
+              </p>
+            </div>
+          </div>
+          <p
+            v-if="(payload ? payload.praise : claim.feedback)"
+            class="claim-award-praise"
+          >
+            <span data-testid="cake-link-cake-name">{{ claim.cake_name }}</span>
+            · <span data-testid="cake-link-praise">“{{ payload ? payload.praise : claim.feedback }}”</span>
+          </p>
+          <p
+            v-if="assignedBot"
+            class="cake-link-assigned"
+            data-testid="cake-link-assigned-name"
+          >
+            Your {{ assignedBot.family }} is now <strong>{{ assignedBot.name }}</strong>
+            <button
+              class="cake-link-rename"
+              data-testid="cake-link-rename"
+              type="button"
+              @click="emit('open-setup')"
+            >
+              (rename)
+            </button>
+          </p>
           <div
             v-if="showAvatarPicker"
             class="claim-avatar-picker"
             data-testid="claim-avatar-picker"
           >
-            <p class="eyebrow">
-              Pick this bot's avatar
-            </p>
+            <p class="eyebrow">Pick this bot's avatar</p>
             <button
               v-for="c in avatarChoices"
               :key="c.id"
@@ -548,79 +518,149 @@ watch(() => props.paramD, runClaim)
           >
             {{ avatarPickMsg }}
           </p>
-          <button
-            class="arcade-btn btn-primary"
-            data-testid="copy-claim-receipt"
-            type="button"
-            @click="onCopyReceipt"
+        </section>
+
+        <section
+          class="arcade-card setup-step"
+          data-testid="claim-step-copy"
+        >
+          <p class="eyebrow">Step 1</p>
+          <h2>Copy your receipt</h2>
+          <div
+            v-if="receipt"
+            class="claim-receipt"
+            data-testid="claim-receipt"
           >
-            Copy Claim Receipt
-          </button>
+            <button
+              class="arcade-btn btn-primary"
+              data-testid="copy-claim-receipt"
+              type="button"
+              @click="onCopyReceipt"
+            >
+              Copy receipt
+            </button>
+            <p
+              v-if="receiptCopied"
+              class="card-sub"
+              role="status"
+              data-testid="claim-receipt-copy-status"
+            >
+              {{ receiptCopied }}
+            </p>
+            <textarea
+              v-if="clipboardFallback"
+              ref="fallbackTextarea"
+              aria-label="Receipt to copy manually"
+              class="claim-receipt-fallback"
+              data-testid="claim-receipt-fallback"
+              readonly
+              rows="4"
+              :value="receipt.text"
+              @focus="$event.target.select()"
+            />
+            <details
+              class="claim-details"
+              data-testid="claim-receipt-details"
+              @toggle="detailsOpen = $event.target.open"
+            >
+              <summary>
+                <span>{{ detailsOpen ? 'Hide details' : 'Show details' }}</span>
+              </summary>
+              <pre
+                v-show="detailsOpen"
+                class="claim-receipt-json"
+                data-testid="claim-receipt-json"
+              >{{ receipt.json }}</pre>
+              <p
+                class="claim-receipt-line"
+                data-testid="cake-link-receipt"
+              >Receipt: {{ receiptLabel }} · Bot: {{ claim.bot_id }}</p>
+            </details>
+            <p
+              v-if="storageWarning"
+              class="card-sub"
+              data-testid="claim-storage-warning"
+            >
+              {{ storageWarning }}
+            </p>
+          </div>
           <p
-            v-if="receiptCopied"
+            v-else
             class="card-sub"
-            data-testid="claim-receipt-copy-status"
           >
-            {{ receiptCopied }}
+            Your receipt isn't available yet. Reload this page to try again.
           </p>
-          <textarea
-            v-if="clipboardFallback"
-            ref="fallbackTextarea"
-            aria-label="Copyable Claim Receipt fallback"
-            class="claim-receipt-fallback"
-            data-testid="claim-receipt-fallback"
-            readonly
-            rows="4"
-            :value="receipt.text"
-            @focus="$event.target.select()"
+        </section>
+
+        <section
+          class="arcade-card setup-step"
+          data-testid="claim-step-paste"
+        >
+          <p class="eyebrow">Step 2</p>
+          <h2>Paste it into your AI chat</h2>
+          <p class="card-sub">
+            Paste it into the chat with your bot so it knows about the new slice and can pick something for you.
+          </p>
+          <a
+            v-if="isChatGpt"
+            class="claim-chat-link"
+            href="https://chatgpt.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="claim-open-chatgpt"
+          >Open ChatGPT</a>
+        </section>
+
+        <section
+          class="arcade-card setup-step"
+          data-testid="claim-step-decide"
+        >
+          <p class="eyebrow">Step 3</p>
+          <h2>Choose who decides</h2>
+          <ControlModePanel
+            simple
+            :decision-prompt="decisionPrompt"
+            :look-locked="lookLocked"
+            :mode="controlMode"
+            :purchases="purchases"
+            :redecorate-hint="redecorateHint ? redecorateHint.prompt : ''"
+            :show-prompt="true"
+            @copy-prompt="onCopyPrompt"
+            @hold="onHold"
+            @redecorate="onRedecorate"
+            @set-lock="onSetLock"
+            @set-mode="onSetMode"
           />
           <p
-            v-if="storageWarning"
+            v-if="promptCopied"
             class="card-sub"
-            data-testid="claim-storage-warning"
+            data-testid="claim-decision-status"
           >
-            {{ storageWarning }}
+            {{ promptCopied }}
           </p>
-        </div>
-
-        <ControlModePanel
-          :decision-prompt="decisionPrompt"
-          :look-locked="lookLocked"
-          :mode="controlMode"
-          :purchases="purchases"
-          :redecorate-hint="redecorateHint ? redecorateHint.prompt : ''"
-          :show-prompt="true"
-          @copy-prompt="onCopyPrompt"
-          @hold="onHold"
-          @redecorate="onRedecorate"
-          @set-lock="onSetLock"
-          @set-mode="onSetMode"
-        />
-        <p
-          v-if="promptCopied"
-          class="card-sub"
-          data-testid="claim-decision-status"
-        >
-          {{ promptCopied }}
-        </p>
+          <details
+            class="setup-optional"
+            :open="humanCanBuy || lookLocked"
+          >
+            <summary>{{ humanCanBuy || lookLocked ? 'Buy or use items' : 'Save an item your bot picked' }}</summary>
         <div
           v-if="humanCanBuy || lookLocked"
           class="cake-link-override"
           data-testid="human-override-actions"
         >
           <p class="eyebrow">
-            {{ humanCanBuy ? 'Human Override' : 'Room locked' }} · Buy Now / Assign Item
+            {{ humanCanBuy ? 'Choose an item' : 'Your look is locked' }}
           </p>
           <button
             v-for="item in affordableItems"
             :key="'buy-' + item.id"
-            class="arcade-btn btn-primary"
+            class="arcade-btn btn-secondary"
             :data-testid="'buy-now-' + item.id"
             :disabled="buyBusy === item.id"
             type="button"
             @click="onBuyNow(item, 'human')"
           >
-            Buy Now · {{ item.name }} · {{ item.price }}
+            Buy · {{ item.name }} · {{ item.price }}
           </button>
           <button
             v-for="item in ownedItems"
@@ -631,7 +671,7 @@ watch(() => props.paramD, runClaim)
             type="button"
             @click="onAssignItem(item)"
           >
-            Assign Item · {{ item.name }}
+            Use · {{ item.name }}
           </button>
         </div>
         <div
@@ -640,7 +680,7 @@ watch(() => props.paramD, runClaim)
           data-testid="agent-record-buy"
         >
           <p class="card-sub">
-            The public bakery cannot call the agent. After the agent chooses, record that buy here.
+            If your bot picked an item in chat, choose it here to record the purchase.
           </p>
           <button
             v-for="item in affordableItems"
@@ -651,36 +691,45 @@ watch(() => props.paramD, runClaim)
             type="button"
             @click="onBuyNow(item, 'agent')"
           >
-            Record agent buy · {{ item.name }}
+            Save pick · {{ item.name }}
           </button>
         </div>
-        <div class="cake-link-actions">
-          <button
-            class="arcade-btn btn-primary"
-            data-testid="cake-link-open-bench"
-            type="button"
-            @click="emit('open-bench', claim.bot_id)"
-          >
-            View in Bakery Bench
-          </button>
-          <a class="arcade-btn btn-muted btn-sm" :href="bakeryTabHash('avatar', claim.bot_id)" data-testid="cake-link-live-avatar">Open live avatar</a>
-          <button
-            class="arcade-btn"
-            data-testid="cake-link-share-btn"
-            type="button"
-            :disabled="sharing"
-            @click="onShare"
-          >
-            {{ shareMsg || (sharing ? 'Rendering PNG…' : 'Share Slice Card (PNG)') }}
-          </button>
-          <button
-            class="arcade-btn btn-muted"
-            type="button"
-            @click="emit('open-setup')"
-          >
-            Add Cake Links to another AI
-          </button>
-        </div>
+
+          </details>
+        </section>
+
+        <section class="arcade-card setup-step claim-more">
+          <div class="cake-link-actions">
+            <button
+              class="arcade-btn btn-secondary"
+              data-testid="cake-link-open-bench"
+              type="button"
+              @click="emit('open-bench', claim.bot_id)"
+            >
+              Open Avatar
+            </button>
+            <a
+              class="arcade-btn btn-secondary"
+              :href="bakeryTabHash('avatar', claim.bot_id)"
+              data-testid="cake-link-live-avatar"
+            >See live avatar</a>
+            <button
+              class="arcade-btn btn-secondary"
+              data-testid="cake-link-share-btn"
+              type="button"
+              :disabled="sharing"
+              @click="onShare"
+            >
+              {{ shareMsg || (sharing ? 'Creating image…' : 'Share this cake') }}
+            </button>
+            <button
+              class="arcade-btn btn-secondary"
+              type="button"
+              @click="emit('open-setup')"
+            >
+              Connect another AI
+            </button>
+          </div>
         <RegistryPublishControl
           v-if="claim"
           :avatar-config="botAvatarConfig"
@@ -694,7 +743,9 @@ watch(() => props.paramD, runClaim)
           @open-profile="(id) => emit('open-bot', id)"
           @published="onRegistryChanged"
         />
-      </section>
+
+        </section>
+      </template>
 
       <section
         v-else
@@ -703,10 +754,10 @@ watch(() => props.paramD, runClaim)
         data-testid="cake-link-refused"
       >
         <p class="eyebrow cake-link-eyebrow-bad">
-          No Slice Awarded
+          No slice given
         </p>
         <h1 v-if="reason === 'already-claimed'">
-          Already Claimed
+          Already received
         </h1>
         <h1 v-else>
           The oven stayed closed
@@ -732,7 +783,7 @@ watch(() => props.paramD, runClaim)
           <span
             class="mono"
             data-testid="cake-link-refused-reason"
-          >{{ reason }}</span>
+          >{{ sentenceForReason(reason) || 'This link could not be used.' }}</span>
         </p>
         <div class="cake-link-actions">
           <button
@@ -740,14 +791,14 @@ watch(() => props.paramD, runClaim)
             type="button"
             @click="emit('open-bench')"
           >
-            Open Bakery Bench
+            Open Avatar
           </button>
           <button
             class="arcade-btn btn-muted"
             type="button"
             @click="emit('open-setup')"
           >
-            Cake Link Setup
+            Connect your bot
           </button>
         </div>
       </section>
@@ -766,15 +817,71 @@ watch(() => props.paramD, runClaim)
   flex: 1 0 100%;
   margin: 0;
 }
-.claim-receipt {
-  margin: 0.75rem 0;
-  padding: 0.75rem;
-  border: 2px solid var(--accent, #f5b942);
-  border-radius: 10px;
+.claim-award-main {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 0.5rem;
 }
-.claim-receipt-line {
-  margin: 0 0 0.5rem;
-  font-weight: 700;
+.claim-award-main > div {
+  min-width: 0;
+}
+.claim-award h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.claim-award-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 4rem;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.75rem;
+  background: var(--ui-surface-inset, #2a223b);
+  object-fit: contain;
+  font-size: 2rem;
+}
+.claim-award-total {
+  margin: 0.4rem 0 0;
+}
+.claim-award-praise {
+  margin: 0.85rem 0 0;
+  color: var(--ui-muted, #c9c1d6);
+  overflow-wrap: anywhere;
+}
+.claim-receipt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.claim-receipt .card-sub,
+.claim-details p {
+  margin: 0;
+}
+.claim-details {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  color: var(--ui-muted, #c9c1d6);
+}
+.claim-details > summary {
+  display: list-item;
+  width: fit-content;
+  cursor: pointer;
+}
+.claim-chat-link {
+  display: inline-block;
+  margin-top: 0.6rem;
+  color: var(--ui-accent, #ff70b5);
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .claim-receipt-fallback {
   width: 100%;
@@ -785,11 +892,13 @@ watch(() => props.paramD, runClaim)
   border-radius: 6px;
 }
 .claim-receipt-json {
-  margin: 0 0 0.5rem;
-  padding: 0.5rem;
+  margin: 0.5rem 0;
+  padding: 0.6rem;
+  background: var(--ui-surface-inset, #2a223b);
+  border-radius: 0.4rem;
   white-space: pre-wrap;
   word-break: break-all;
-  font-size: 0.8rem;
+  font: inherit;
   user-select: all;
 }
 .cake-link-assigned {

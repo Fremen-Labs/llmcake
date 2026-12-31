@@ -2,7 +2,7 @@
 import { isStaticMode } from '../adapters/mode.js'
 import { staticGetBots } from '../adapters/staticStore.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import BrandLogo from './BrandLogo.vue'
+import AppHeader from './AppHeader.vue'
 import AgentAvatar from './AgentAvatar.vue'
 import RoomFurniture from './RoomFurniture.vue'
 import StageLighting from './StageLighting.vue'
@@ -428,24 +428,7 @@ onUnmounted(() => {
     :class="{ minimal, aura }"
     data-testid="live-avatar-stage"
   >
-    <div
-      v-if="!minimal"
-      class="intro-top live-avatar-nav"
-    >
-      <BrandLogo />
-      <a
-        class="top-nav"
-        href="/app/"
-      >← Claim bench</a>
-      <a
-        class="top-nav"
-        href="/"
-      >Bakery Home</a>
-      <a
-        class="top-nav"
-        href="/app/avatars"
-      >Avatar library</a>
-    </div>
+    <AppHeader />
     <div
       v-if="!minimal"
       class="bot-switcher live-bot-switcher"
@@ -671,12 +654,12 @@ onUnmounted(() => {
           data-testid="live-avatar-minimal"
           type="checkbox"
         >
-        Minimal mode
+        Simple view
       </label>
       <a
         class="top-nav"
         href="/app/"
-      >Claim bench</a>
+      >Avatar page</a>
     </details>
   </main>
 </template>

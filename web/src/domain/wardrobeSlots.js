@@ -1,3 +1,5 @@
+import { chooseDisplayItem } from '../../../shared/displayItems.js'
+
 export const WARDROBE_SLOTS = [
   { id: 'outfits_hats', label: 'Headwear', slots: ['head'], category: 'outfits_hats' },
   { id: 'eyewear', label: 'Eyewear', slots: ['eyewear'], category: '' },
@@ -8,6 +10,9 @@ export const WARDROBE_SLOTS = [
 export function wardrobeSlotOf(item) {
   if (!item || item.category === 'rooms' || item.category === 'furniture') return ''
   // The catalog slot is authoritative. Older local items may only have a category.
+  if (['hair', 'headwear'].includes(item.slot)) return 'outfits_hats'
+  if (item.slot === 'eyes') return 'eyewear'
+  if (item.category === 'hats' && (!item.slot || item.slot === 'accessory')) return 'outfits_hats'
   if (item.slot === 'head') return 'outfits_hats'
   if (item.slot === 'eyewear') return 'eyewear'
   if (item.category === 'outfits_hats') {
@@ -22,14 +27,7 @@ export function wardrobeSlotOf(item) {
 
 // Display only: never writes a placement.
 export function displaySlotItem(items) {
-  const owned = (items || []).filter((item) => item && item.owned)
-  const placed = owned.find((item) => item.equipped)
-  if (placed) return placed
-  let latest = null
-  for (const item of owned) {
-    if (!latest || (Number(item.acquired_at) || 0) > (Number(latest.acquired_at) || 0)) latest = item
-  }
-  return latest
+  return chooseDisplayItem(items)
 }
 
 export function extraWardrobeSlots(items) {

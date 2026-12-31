@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AgentPreview } from "@/components/AgentPreview";
 import type { LiveAvatarProps } from "@/components/LiveAvatarProvider";
-import css from "./index.css?inline";
+import baseCss from "./index.css?inline";
+import quietCss from "../../shared/quietTheme.css?inline";
+const css = baseCss + quietCss;
 
 export type EmbeddedOptions = Omit<LiveAvatarProps, "children" | "controlled" | "embedded">;
 
@@ -29,6 +31,7 @@ export function mountLiveAvatar(host: HTMLElement, initial: EmbeddedOptions) {
   const mount = document.createElement("div");
   mount.className = "live-avatar-embed";
   shadow.append(style, mount);
+  host.dispatchEvent(new Event("llmcake:shadow-root", { bubbles: true, composed: true }));
   loadFonts(css);
 
   let options = initial;

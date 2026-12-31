@@ -47,7 +47,7 @@ export function normalizeTxStatus(value) {
 }
 
 export function decidedByLabel(value) {
-  return normalizeDecidedBy(value) === DECIDED_BY_AGENT ? 'Agent chose' : 'Human override'
+  return normalizeDecidedBy(value) === DECIDED_BY_AGENT ? 'Bot chose' : 'You chose'
 }
 
 // Legacy wardrobe rows had owned ids and a spent total, but no purchase log.

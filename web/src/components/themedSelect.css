@@ -16,7 +16,7 @@
   width: 100%;
   min-height: 2.6rem;
   padding: 0.3rem 0.7rem 0.3rem 0.85rem;
-  border: 0.1875rem solid var(--border);
+  border: 0.1875rem solid var(--ui-border);
   border-radius: 0.9rem;
   background: var(--surface);
   color: var(--fg);
@@ -24,7 +24,7 @@
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
+  box-shadow: var(--ui-card-shadow);
   transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
 }
 
@@ -34,12 +34,12 @@
 
 .themed-select__trigger:active:not(:disabled) {
   transform: translate(0.125rem, 0.125rem);
-  box-shadow: 0.0625rem 0.0625rem 0 var(--shadow);
+  box-shadow: var(--ui-card-shadow);
 }
 
 .themed-select.is-open .themed-select__trigger {
   background: var(--surface-alt);
-  border-color: var(--primary);
+  border-color: var(--ui-border);
 }
 
 .themed-select__trigger:focus-visible {
@@ -88,7 +88,7 @@
   border-width: 0.125rem;
   border-radius: 62.4375rem;
   font-size: 0.85rem;
-  box-shadow: 0.125rem 0.125rem 0 var(--shadow);
+  box-shadow: var(--ui-card-shadow);
 }
 
 .themed-select--stage .themed-select__trigger {
@@ -105,13 +105,13 @@
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 0.1875rem solid var(--border);
+  border: 0.1875rem solid var(--ui-border);
   border-radius: 0.9rem;
   background: var(--surface);
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: 0.95rem;
-  box-shadow: 0.3125rem 0.3125rem 0 var(--shadow);
+  box-shadow: var(--ui-floating-shadow);
   scrollbar-width: thin;
   scrollbar-color: var(--primary) var(--surface-alt);
   animation: themed-select-pop 0.12s ease-out;
@@ -120,7 +120,7 @@
 
 .themed-select__menu.is-above {
   transform-origin: bottom center;
-  box-shadow: 0.3125rem -0.3125rem 0 var(--shadow);
+  box-shadow: var(--ui-floating-shadow);
 }
 
 .themed-select__menu::-webkit-scrollbar {
@@ -134,7 +134,7 @@
 
 .themed-select__menu::-webkit-scrollbar-thumb {
   background: var(--primary);
-  border: 0.125rem solid var(--surface-alt);
+  border: 0.125rem solid var(--ui-border);
   border-radius: 62.4375rem;
 }
 
@@ -178,7 +178,7 @@
 
 .themed-select__option.is-active {
   background: var(--surface-alt);
-  border-color: var(--border);
+  border-color: var(--ui-border);
 }
 
 .themed-select__option.is-selected {
@@ -187,8 +187,8 @@
 }
 
 .themed-select__option.is-selected.is-active {
-  border-color: var(--border);
-  box-shadow: 0.125rem 0.125rem 0 var(--shadow);
+  border-color: var(--ui-border);
+  box-shadow: var(--ui-card-shadow);
 }
 
 .themed-select__option.is-disabled {
@@ -212,7 +212,7 @@
   margin-left: auto;
   flex: 0 0 auto;
   padding: 0 0.5rem;
-  border: 0.125rem solid var(--border);
+  border: 0.125rem solid var(--ui-border);
   border-radius: 62.4375rem;
   background: var(--surface-alt);
   color: var(--fg);
@@ -222,7 +222,7 @@
 
 .themed-select__option.is-selected .themed-select__badge {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: var(--ui-border);
   color: var(--fg);
 }
 
@@ -282,4 +282,44 @@
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* Accessible option states, including the homepage shadow-root picker. */
+.themed-select__menu {
+  --option-selected-bg: #ffd24a;
+  --option-selected-fg: #101a33;
+  --option-hover-bg: #3b3054;
+  --option-hover-fg: #fff7ea;
+}
+.themed-select__menu .themed-select__option:not(.is-disabled):is(:hover, :focus-visible, .is-active) {
+  background: var(--option-hover-bg);
+  color: var(--option-hover-fg);
+  border-color: transparent;
+}
+.themed-select__menu .themed-select__option:not(.is-disabled):is(:hover, :focus-visible, .is-active) * {
+  color: var(--option-hover-fg);
+}
+.themed-select__menu .themed-select__option.is-selected,
+.themed-select__menu .themed-select__option.is-selected:hover,
+.themed-select__menu .themed-select__option.is-selected:focus-visible,
+.themed-select__menu .themed-select__option.is-selected.is-active {
+  background: var(--option-selected-bg);
+  color: var(--option-selected-fg);
+  border-color: transparent;
+  box-shadow: none;
+}
+.themed-select__menu .themed-select__option.is-selected * {
+  color: var(--option-selected-fg);
+}
+.themed-select__menu .themed-select__option.is-selected .themed-select__badge {
+  background: transparent;
+  border-color: var(--ui-border);
+}
+.themed-select__menu .themed-select__option.is-selected:is(:focus-visible, .is-active) {
+  box-shadow: inset 0 0 0 0.125rem var(--option-selected-fg);
+}
+/* Selected options keep dark text on yellow even while hovered or active. */
+.themed-select__menu .themed-select__option.is-selected[aria-selected="true"],
+.themed-select__menu .themed-select__option.is-selected[aria-selected="true"] * {
+  color: var(--option-selected-fg);
 }

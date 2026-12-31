@@ -124,10 +124,10 @@ const sampleCakeLink = computed(() => buildCakeLinkUrl({
     :data-state="status"
   >
     <div v-if="status === 'missing'" data-testid="bot-profile-empty">
-      <h2 id="bot-profile-heading">No bot yet. Set up Cake Links</h2>
+      <h2 id="bot-profile-heading">No bot yet. Connect your bot</h2>
       <p class="card-sub">Create your bot to start collecting cake slices.</p>
       <button class="arcade-btn btn-primary" type="button" data-testid="no-bot-setup" @click="emit('open-setup')">
-        Set up Cake Links
+        Connect your bot
       </button>
     </div>
     <h2 v-else-if="status === 'loading'" id="bot-profile-heading">Loading bot profile…</h2>
@@ -165,7 +165,7 @@ const sampleCakeLink = computed(() => buildCakeLinkUrl({
           type="button"
           @click="emit('open-setup')"
         >
-          Set up Cake Links
+          Connect your bot
         </button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { PAGE_HEADER_CSS, pageHeader } from './pageHeader.js';
 // Plain-text machine- and human-readable agent integration guide served at GET /llms.txt and GET /.
 import { corsHeaders } from './validation.js';
 import { buildSetupPrompt } from '../../web/src/adapters/setupPrompt.js';
@@ -128,10 +129,10 @@ export function handleLlmsTxt(request, origin, { forcePlain = false } = {}) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LLM Cake API — Agent Guide</title>
-  <style>body{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;max-width:860px;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#1f2328;background:#fff}pre{white-space:pre-wrap;word-break:break-word}</style>
+  <title>LLM Cake — Connect your bot</title>
+  <style>${PAGE_HEADER_CSS}</style>
 </head>
-<body><pre>${linkifyGuide(LLMS_TXT)}</pre></body>
+<body>${pageHeader(new URL(request.url))}<main><h1>Connect your bot</h1><p>Share these instructions with your AI bot so it can receive cake and choose items.</p></main><pre>${linkifyGuide(LLMS_TXT)}</pre></body>
 </html>`;
     return new Response(isHead ? null : html, {
       status: 200,
