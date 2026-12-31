@@ -97,7 +97,7 @@ test('/ renders the landing pixel mascot with no runtime errors', async ({ page 
   const siteOptions = await page.request.get(`${ctx.origin}/v1/avatar/options`)
   const siteCatalog = await siteOptions.json()
   await page.getByTestId('avatar-character').click()
-  await expect(page.getByTestId('avatar-character-option')).toHaveCount(siteCatalog.characters.length + 1) // Bakery Rabbit showcase option
+  await expect(page.getByTestId('avatar-character-option')).toHaveCount(siteCatalog.characters.length)
   await page.keyboard.press('Escape')
   await page.waitForLoadState('networkidle')
   expect(errors).toEqual([])

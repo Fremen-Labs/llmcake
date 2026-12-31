@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { LiveCakeOverride, type CakeContextValue } from "@/context/CakeContext";
 import { LiveAvatarInfoContext, type LiveAvatarInfo } from "@/context/liveAvatar";
 import {
-  loadBot, loadBotOptions, loadShowcase, MissingBot, ownerKey, rabbitImage,
+  loadBot, loadBotOptions, loadShowcase, MissingBot, ownerKey,
   saveCharacter, saveItem, saveWishlist, rankTitle,
   type BotOption, type LiveData,
 } from "@/adapters/liveBot";
@@ -199,7 +199,7 @@ export function LiveAvatarProvider(props: LiveAvatarProps) {
         ...rows,
         {
           value: "", label: "Bakery Rabbit · Default kitchen showcase",
-          title: "Bakery Rabbit", details: "Default kitchen showcase", image: rabbitImage(),
+          title: "Bakery Rabbit", details: "Default kitchen showcase", image: portraitSrc("rabbit", 0),
         },
       ];
     }

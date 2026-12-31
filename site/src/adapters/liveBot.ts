@@ -2,7 +2,7 @@ import {
   type AvatarCharacter, type Balance, type FurniturePiece, type FurnitureSlot,
   type GearCombo, type GearItem, type GearManifestItem,
 } from "@/adapters/api";
-import { bakeryPath, isStaticLive as isStaticSite, siteBase } from "@/lib/utils";
+import { bakeryPath, isStaticLive as isStaticSite } from "@/lib/utils";
 import { canonicalGearId } from "@/domain/gearAliases";
 import { canonicalAvatarId } from "@/domain/avatarAliases";
 import { readHomeBotCandidates } from "../../../shared/homeBot.js";
@@ -139,10 +139,6 @@ export function asset(url: string | undefined): string {
   return url;
 }
 
-export function rabbitImage(): string {
-  return (siteBase.endsWith("/") ? siteBase : siteBase + "/") + "arcade/rabbit-hero-2x.png";
-}
-
 let catalogPromise: Promise<Row> | null = null;
 function catalog(): Promise<Row> {
   if (!catalogPromise) {
@@ -244,7 +240,7 @@ export async function loadShowcase(): Promise<LiveData> {
     botId: "",
     name: "Bakery Rabbit",
     showcase: true,
-    character: "bakery-rabbit",
+    character: "rabbit",
     characters: (cat.characters || []).map((c: Row) => ({ ...c, display_name: c.display_name || c.name || c.id })),
     stage: "kitchen",
     items: [...items.filter((it) => it.id !== kitchen.id), kitchen],

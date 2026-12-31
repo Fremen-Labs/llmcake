@@ -14,7 +14,6 @@ import { avatarLibraryPath, bakeryPath } from "@/lib/utils";
 import { furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
 import { LiveAvatarProvider, type LiveAvatarProps } from "@/components/LiveAvatarProvider";
 import { LiveAvatarInfoContext } from "@/context/liveAvatar";
-import { rabbitImage } from "@/adapters/liveBot";
 import { stageFocus } from "@/domain/stageView";
 import { lightsFromLayout, todLabel, visibleStageLights } from "@/domain/timeOfDay";
 import { useTimeOfDay } from "@/domain/useTimeOfDay";
@@ -291,7 +290,6 @@ function AgentPreviewView() {
           {online && avatarCharacter ? (
             <AgentAvatar
               key={liveBot + "-" + avatarCharacter}
-              customSrc={isShowcase ? rabbitImage() : undefined}
               botId={liveBot}
               anchorOffsets={currentAvatar?.anchor_offsets}
               animations={currentAvatar?.animations}
@@ -332,10 +330,7 @@ function AgentPreviewView() {
               <ThemedSelect
                 testId="avatar-character"
                 value={avatarCharacter}
-                options={[
-                  ...(isShowcase ? [{ value: "bakery-rabbit", label: "Bakery Rabbit" }] : []),
-                  ...avatarCharacters.map((row) => ({ value: row.id, label: row.display_name })),
-                ]}
+                options={avatarCharacters.map((row) => ({ value: row.id, label: row.display_name }))}
                 onChange={(next) => pickCharacter(next)}
               />
             </label>

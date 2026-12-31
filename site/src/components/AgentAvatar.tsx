@@ -54,30 +54,6 @@ function reducedMotion() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function squareImage(src: string): Promise<string> {
-  return new Promise((resolve) => {
-    const img = new window.Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 256;
-      canvas.height = 256;
-      const ctx = canvas.getContext("2d");
-      if (!ctx || !img.naturalWidth || !img.naturalHeight) {
-        resolve(src);
-        return;
-      }
-      const scale = Math.min(224 / img.naturalWidth, 224 / img.naturalHeight);
-      const w = img.naturalWidth * scale;
-      const h = img.naturalHeight * scale;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, (256 - w) / 2, 240 - h, w, h);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    img.onerror = () => resolve(src);
-    img.src = src;
-  });
-}
-
 export function AgentAvatar({
   character,
   animations,
@@ -99,7 +75,6 @@ export function AgentAvatar({
   walkLayout = null,
   walkFurniture = [],
   botId = "",
-  customSrc = "",
 }: {
   character: string;
   animations?: AvatarAnimations;
@@ -121,17 +96,8 @@ export function AgentAvatar({
   walkLayout?: WalkLayout | null;
   walkFurniture?: WalkFurniture[];
   botId?: string;
-  customSrc?: string;
 }) {
   const [clip, setClip] = useState<ClipName>("idle");
-  const [normalizedCustomSrc, setNormalizedCustomSrc] = useState("");
-  useEffect(() => {
-    let alive = true;
-    setNormalizedCustomSrc("");
-    if (customSrc) void squareImage(customSrc).then((src) => { if (alive) setNormalizedCustomSrc(src); });
-    return () => { alive = false; };
-  }, [customSrc]);
-  const displayCustomSrc = customSrc ? normalizedCustomSrc || customSrc : "";
   const [playKey, setPlayKey] = useState(0);
   const [idleRest, setIdleRest] = useState(true);
   const [fit, setFit] = useState<AvatarFit | null>(null);
@@ -180,7 +146,7 @@ export function AgentAvatar({
   const frameFits = useRef<(AvatarFit | null)[] | null>(null);
   const fitRaf = useRef<number | null>(null);
   const fitStarted = useRef(0);
-  const spec = useMemo<AvatarClip | null>(() => customSrc ? { frames: 1, frame_width: 256, frame_height: 256, duration_ms: 1, loop: false } : clipSpec(animations, clip), [customSrc, animations, clip]);
+  const spec = clipSpec(animations, clip);
   const spriteClip: SpriteClip = hasSprite(animations, clip) ? (clip as SpriteClip) : "idle";
   const planted = clip === "idle" ? (fit || baseline || bounds) : (baseline || bounds);
   const sil = boundsOK(planted) ? Number(planted.height_ratio) : 0.7;
@@ -281,7 +247,7 @@ export function AgentAvatar({
 
   useEffect(() => {
     let alive = true;
-    void measureAvatarFit(displayCustomSrc || portraitSrc(character, cacheKey)).then((next) => {
+    void measureAvatarFit(portraitSrc(character, cacheKey)).then((next) => {
       if (!alive) return;
       if (next) {
         const fallback = { ...next, bounds_source: "runtime-frame0" };
@@ -298,12 +264,12 @@ export function AgentAvatar({
     return () => {
       alive = false;
     };
-  }, [character, cacheKey, bounds, boundsSource, customSrc, displayCustomSrc]);
+  }, [character, cacheKey, bounds, boundsSource]);
 
   useEffect(() => {
     let alive = true;
     const frames = spec?.frames || 0;
-    const src = displayCustomSrc || spriteSrc(character, spriteClip, cacheKey);
+    const src = spriteSrc(character, spriteClip, cacheKey);
     if (!src || !frames) {
       frameFits.current = null;
       return;
@@ -320,7 +286,7 @@ export function AgentAvatar({
     return () => {
       alive = false;
     };
-  }, [character, cacheKey, spriteClip, spec?.frames, customSrc, displayCustomSrc]);
+  }, [character, cacheKey, spriteClip, spec?.frames]);
 
   useEffect(() => {
     fitStarted.current = performance.now();
@@ -517,7 +483,7 @@ export function AgentAvatar({
       setWalkCycleOn(false);
       return;
     }
-    const src = customSrc ? displayCustomSrc : isStaticSite
+    const src = isStaticSite
       ? portraitSrc(character, cacheKey)
       : `/v1/avatar/sprites/${character}/idle.png?v=${cacheKey}`;
     void buildWalkSprites(src).then((pack) => {
@@ -527,7 +493,7 @@ export function AgentAvatar({
     return () => {
       alive = false;
     };
-  }, [walkEnabled, character, cacheKey, customSrc, displayCustomSrc]);
+  }, [walkEnabled, character, cacheKey]);
 
   useEffect(() => {
     if (!walkEnabled || !walkState.current) return;
@@ -553,7 +519,7 @@ export function AgentAvatar({
   const stripStyle = useMemo<CSSProperties>(() => {
     if (!spec || !character) return {};
     const frames = spec.frames;
-    const sheet = displayCustomSrc || (isStaticSite ? portraitSrc(character, cacheKey) : spriteSrc(character, spriteClip, cacheKey));
+    const sheet = isStaticSite ? portraitSrc(character, cacheKey) : spriteSrc(character, spriteClip, cacheKey);
     const src = `url(${sheet})`;
     if (idleHolding || reducedMotion() || frames < 2) {
       return {
@@ -572,7 +538,7 @@ export function AgentAvatar({
       animation: `agent-avatar-play ${spec.duration_ms}ms steps(${frames}, jump-none) ${loop} both`,
       ["--sprite-frames" as string]: String(frames),
     };
-  }, [spec, character, spriteClip, cacheKey, animations, clip, idleHolding, customSrc, displayCustomSrc]);
+  }, [spec, character, spriteClip, cacheKey, animations, clip, idleHolding]);
 
   if (!spec) {
     return (
@@ -615,7 +581,7 @@ export function AgentAvatar({
           <img
             alt="Agent avatar"
             className="agent-avatar-fallback [image-rendering:pixelated]"
-            src={displayCustomSrc || portraitSrc(character, cacheKey)}
+            src={portraitSrc(character, cacheKey)}
           />
         </div>
       </div>
@@ -625,8 +591,7 @@ export function AgentAvatar({
   return (
     <div
       ref={rootEl}
-      aria-label={customSrc ? "Bakery Rabbit" : "Agent avatar"}
-      data-custom-src={customSrc || undefined}
+      aria-label="Agent avatar"
       className={`agent-avatar ${className}`}
       data-clip={clip}
       data-idle-rest={idleHolding ? "1" : "0"}

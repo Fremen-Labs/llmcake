@@ -179,7 +179,7 @@ async function expectPlain(live, glasses = false) {
   await expect(live.getByTestId('avatar-hobbies-pick')).toHaveAttribute('data-value', '')
   await expect(live.getByTestId('avatar-stage-pick')).toHaveAttribute('data-value', 'none')
   await expect(live.getByTestId('avatar-furniture-pick')).toHaveCount(0)
-  await expect(live.getByTestId('agent-avatar')).not.toHaveAttribute('data-custom-src', /.+/)
+  await expect(live.getByTestId('agent-avatar')).not.toHaveAttribute('data-custom-src', /.+/ )
   await expect(live.locator('.agent-avatar-gear')).toHaveCount(glasses ? 1 : 0)
   if (glasses) await expect(live.locator('.agent-avatar-gear')).toHaveAttribute('src', /round-glasses\.png$/)
   for (const slot of ['outfits_hats', 'desk_objects', 'hobbies']) {
@@ -197,16 +197,44 @@ test('first visit shows the Bakery Rabbit walking in the kitchen live view with 
   await page.goto(origin + '/')
   const live = page.locator('#shop').getByTestId('shared-live-avatar')
   await expect(live).toHaveAttribute('data-status', 'ready')
-  await expect(live).toHaveAttribute('data-character', 'bakery-rabbit')
+  await expect(live).toHaveAttribute('data-character', 'rabbit')
   await expect(live.getByText('Live avatar', { exact: true })).toBeVisible()
   await expect(live.locator('h3')).toHaveText('Bakery Rabbit')
   await expect(live.getByTestId('avatar-stage-plate')).toHaveAttribute('src', /stages\/kitchen\.png$/)
-  await expect(live.getByTestId('agent-avatar')).toHaveAttribute('aria-label', 'Bakery Rabbit')
-  await expect(live.getByTestId('agent-avatar')).toHaveAttribute('data-custom-src', '/arcade/rabbit-hero-2x.png')
-  await expect(live.locator('.agent-avatar-strip')).toHaveCSS('background-image', /data:image\/png;base64,/)
+  const avatar = live.locator('.avatar-stage').getByTestId('agent-avatar')
+  await expect(avatar).toHaveCount(1)
+  await expect(avatar).toHaveClass(/agent-avatar-sprite/)
+  await expect(avatar).toHaveAttribute('aria-label', 'Agent avatar')
+  await expect(live.locator('.agent-avatar-strip')).toHaveCSS('background-image', /\/static-assets\/avatars\/rabbit\.png/)
+  await expect(avatar.locator('canvas.agent-avatar-walk')).toHaveCount(1)
+  await expect(avatar.locator('canvas.agent-avatar-walk')).toBeVisible()
+  await expect(live.locator('.avatar-stage [data-custom-src], .avatar-stage .arcade-hero-rabbit, .avatar-stage .agent-avatar-fallback')).toHaveCount(0)
+  await expect(avatar.locator('img')).toHaveCount(0)
+  const heroImages = await live.locator('.avatar-stage').evaluate((stage) => [stage, ...stage.querySelectorAll('*')].filter((el) => {
+    const attrs = [el.getAttribute('src'), el.getAttribute('srcset'), el.getAttribute('style')].join(' ')
+    const bg = globalThis.getComputedStyle(el).backgroundImage
+    return /rabbit-hero|\/arcade\/|data:image/.test(attrs + ' ' + bg)
+  }).length)
+  expect(heroImages).toBe(0)
+  const frameState = () => avatar.evaluate((el) => ({
+    position: el.style.getPropertyValue('--walk-shift'),
+    canvas: el.querySelector('canvas.agent-avatar-walk').toDataURL(),
+  }))
+  await expect(avatar).toHaveAttribute('data-walk-cycle', '1')
+  const initialFrame = await frameState()
+  await expect.poll(async () => {
+    const next = await frameState()
+    return next.position !== initialFrame.position
+  }).toBe(true)
+  await expect.poll(async () => {
+    const next = await frameState()
+    return next.canvas !== initialFrame.canvas
+  }).toBe(true)
   await expect(live.getByTestId('stage-zoom-in')).toBeVisible()
   await expect(live.getByTestId('stage-fullscreen')).toBeVisible()
-  await expect(live.getByTestId('avatar-character')).toHaveAttribute('data-value', 'bakery-rabbit')
+  await expect(live.getByTestId('stage-zoom-out')).toBeVisible()
+  await expect(live.locator('.avatar-stage')).toHaveAttribute('data-tod', /.+/)
+  await expect(live.getByTestId('avatar-character')).toHaveAttribute('data-value', 'rabbit')
   await expect(live.getByTestId('avatar-library-link')).toBeVisible()
 
   const manifest = JSON.parse(await readFile(path.join(root, 'data/stages/manifest.json'), 'utf8'))
@@ -235,7 +263,7 @@ test('first visit shows the Bakery Rabbit walking in the kitchen live view with 
   await expect(live.getByTestId('room-furniture-fridge')).toHaveCount(1)
 
   await chooseBot(page, live, '')
-  await expect(live).toHaveAttribute('data-character', 'bakery-rabbit')
+  await expect(live).toHaveAttribute('data-character', 'rabbit')
   await expectOriginalHero(page)
   expect(calls.writes).toEqual([])
 })
@@ -351,7 +379,7 @@ for (const botId of ['new-bot', 'glasses-bot']) {
 
     await page.goto(origin + '/?fresh=1')
     await chooseBot(page, live, '')
-    await expect(live).toHaveAttribute('data-character', 'bakery-rabbit')
+    await expect(live).toHaveAttribute('data-character', 'rabbit')
     await expect(live).toHaveAttribute('data-stage', 'kitchen')
     await expect(live.locator('.room-furniture')).toHaveCount(23)
     expect(calls.writes).toEqual([])
