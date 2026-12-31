@@ -1251,7 +1251,9 @@ try {
       assert.ok(guide.includes("Never add one to replies about checking stats, buying, avatars, or when you couldn't complete something."));
       assert.ok(!guide.includes('Only add a cake link for genuine praise'));
       assert.ok(guide.includes("follow your own bot's link"));
-      assert.ok(guide.includes('https://fremen-labs.github.io/llmcake/app/#/claim?d='));
+      assert.ok(guide.includes('🍰 <a cake line> [🍰 Claim the cake slice](https://fremen-labs.github.io/llmcake/app/#/claim?d=<payload>)'));
+      assert.ok(!guide.includes('Tap to serve it:'));
+      assert.ok(!guide.includes('[🍰 Serve the cake]'));
       assert.ok(guide.includes('https://fremen-labs.github.io/llmcake/app/#/act?d='));
       assert.ok(!guide.includes('PLACEHOLDER_UNIVERSAL_PROMPT'));
     }
