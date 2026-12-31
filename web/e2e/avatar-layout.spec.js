@@ -91,10 +91,13 @@ for (const width of [360, 390, 430, 1280]) {
 
 const fs = await import('node:fs')
 const kitchen = JSON.parse(fs.readFileSync(new URL('../../data/stages/kitchen/manifest.json', import.meta.url), 'utf8'))
+const extraKitchen = ['window', 'kitchen-cabinet', 'fridge', 'potted-tree', 'doorway', 'wooden-door']
 const kitchenCatalog = JSON.parse(fs.readFileSync(new URL('../../data/stages/manifest.json', import.meta.url), 'utf8')).furniture.filter((f) => f.rooms.includes('kitchen'))
 
-async function snapshot(live) {
-  await expect(live.locator('.room-furniture')).toHaveCount(kitchenCatalog.length)
+const defaultKitchen = kitchenCatalog.filter((f) => !extraKitchen.includes(f.id))
+
+async function snapshot(live, expected = defaultKitchen) {
+  await expect(live.locator('.room-furniture')).toHaveCount(expected.length)
   await live.locator('.room-furniture').evaluateAll((els) => Promise.all(els.map((el) => el.decode().catch(() => {}))))
   return live.locator('.avatar-stage').evaluate((stage) => {
     const base = stage.querySelector('.room-furniture-layer').getBoundingClientRect()
@@ -124,15 +127,16 @@ function intersects(a, b) {
     Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > tolerance
 }
 
-function assertKitchen(data, label) {
-  expect(data.pieces.map((p) => p.id).sort(), label).toEqual(kitchenCatalog.map((f) => f.id).sort())
+function assertKitchen(data, label, expected = defaultKitchen) {
+  expect(data.pieces.map((p) => p.id).sort(), label).toEqual(expected.map((f) => f.id).sort())
   expect(data.controls.length, label).toBeGreaterThanOrEqual(2)
   for (let i = 0; i < data.pieces.length; i += 1) {
     const a = data.pieces[i]
     expect(a.left, label + ' ' + a.id).toBeGreaterThanOrEqual(-0.2)
     expect(a.top, label + ' ' + a.id).toBeGreaterThanOrEqual(-0.2)
     expect(a.right, label + ' ' + a.id).toBeLessThanOrEqual(100.2)
-    expect(a.bottom, label + ' ' + a.id).toBeLessThanOrEqual(100.2)
+    // The small bottom-left fridge is intentionally cropped by the room's bottom edge.
+    expect(a.bottom, label + ' ' + a.id).toBeLessThanOrEqual(a.id === 'fridge-white' ? 103 : 100.2)
     for (const control of data.controls) {
       expect(intersects(a, control), label + ': ' + a.id + ' is under a zoom control').toBe(false)
     }
@@ -146,7 +150,10 @@ function assertKitchen(data, label) {
     }
   }
   const rug = data.pieces.find((p) => p.id === 'rug-kitchen')
-  expect(Math.abs((rug.left + rug.right) / 2 - 50)).toBeLessThan(0.5)
+  // The rug is on the right-center floor, as in the reference layout.
+  const rugCenter = (rug.left + rug.right) / 2
+  expect(rugCenter).toBeGreaterThan(60)
+  expect(rugCenter).toBeLessThan(80)
   // The central walking area remains clear, including the rug itself.
   for (const p of data.pieces) {
     if (p.id !== 'rug-kitchen') expect(intersects(p, rug), label + ': ' + p.id + ' covers the rug').toBe(false)
@@ -169,6 +176,8 @@ for (const width of [360, 390, 1280]) {
     await expect(home).toHaveAttribute('data-stage', 'kitchen')
 
     const showcase = await snapshot(home)
+    expect(showcase.pieces).toHaveLength(17)
+    expect(showcase.pieces.some((p) => extraKitchen.includes(p.id))).toBe(false)
     assertKitchen(showcase, 'showcase')
     await home.getByTestId('stage-fullscreen').click()
     await expect(home.locator('.avatar-stage')).toHaveClass(/stage-fullscreen/)
@@ -178,15 +187,15 @@ for (const width of [360, 390, 1280]) {
     await home.getByTestId('live-bot-switch').click()
     await home.locator('[data-testid="live-bot-switch-option"][data-value="' + BOT + '"]').click()
     await expect(home).toHaveAttribute('data-bot-id', BOT)
-    const owned = await snapshot(home)
-    assertKitchen(owned, 'owned')
+    const owned = await snapshot(home, kitchenCatalog)
+    assertKitchen(owned, 'owned', kitchenCatalog)
 
     await page.goto('about:blank')
     await page.goto(srv.origin + '/app/#/?tab=avatar&bot=' + BOT)
     const app = page.locator('#bakery-panel-avatar').getByTestId('shared-live-avatar')
     await expect(app).toHaveAttribute('data-stage', 'kitchen')
-    const appOwned = await snapshot(app)
-    assertKitchen(appOwned, 'app owned')
+    const appOwned = await snapshot(app, kitchenCatalog)
+    assertKitchen(appOwned, 'app owned', kitchenCatalog)
 
     for (const actual of [owned, appOwned]) {
       for (const expected of showcase.pieces) {

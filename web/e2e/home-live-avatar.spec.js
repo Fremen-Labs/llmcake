@@ -268,7 +268,9 @@ test('first visit shows the Bakery Rabbit walking in the kitchen live view with 
   await expect(live.getByTestId('avatar-library-link')).toBeVisible()
 
   const manifest = JSON.parse(await readFile(path.join(root, 'data/stages/manifest.json'), 'utf8'))
-  const expected = manifest.furniture.filter((f) => f.rooms.includes('kitchen')).map((f) => f.id).sort()
+  const extras = ['window', 'kitchen-cabinet', 'fridge', 'potted-tree', 'doorway', 'wooden-door']
+  const expected = manifest.furniture.filter((f) => f.rooms.includes('kitchen') && !extras.includes(f.id)).map((f) => f.id).sort()
+  expect(expected).toHaveLength(17)
   const actual = await live.locator('.room-furniture').evaluateAll((els) => els.map((el) => el.getAttribute('data-testid').slice('room-furniture-'.length)).sort())
   expect(actual).toEqual(expected)
   await expect.poll(() => live.locator('img').evaluateAll((els) => els.every((el) => el.complete && el.naturalWidth > 0))).toBe(true)
@@ -416,7 +418,7 @@ for (const botId of ['new-bot', 'glasses-bot']) {
     await chooseBot(page, live, '')
     await expect(live).toHaveAttribute('data-character', 'cool-bunny')
     await expect(live).toHaveAttribute('data-stage', 'kitchen')
-    await expect(live.locator('.room-furniture')).toHaveCount(23)
+    await expect(live.locator('.room-furniture')).toHaveCount(17)
     expect(calls.writes).toEqual([])
   })
 }

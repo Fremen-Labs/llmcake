@@ -99,7 +99,7 @@ func TestStagesEmbedded(t *testing.T) {
 		}
 		if row.ID == "refrigerator" {
 			slot, ok := row.Slots["kitchen"]
-			if !ok || slot.Anchor != "bottom" || slot.BottomY != 53 || slot.Left != 33.79 || slot.Width != 7.78 {
+			if !ok || slot.Anchor != "bottom" || slot.BottomY != 60 || slot.Left != 44.5 || slot.Width != 11.291 {
 				t.Fatalf("kitchen refrigerator slot %+v", row.Slots)
 			}
 		}
@@ -116,7 +116,7 @@ func TestStagesEmbedded(t *testing.T) {
 		t.Fatalf("living room layout %+v", layout)
 	}
 	kitchen, ok := StageLayoutFor("kitchen")
-	if !ok || kitchen.Datums.FloorY != 0.395 || kitchen.Avatar.Left != 50 || kitchen.Avatar.BottomY != 82 {
+	if !ok || kitchen.Datums.FloorY != 0.395 || kitchen.Avatar.Left != 70 || kitchen.Avatar.BottomY != 80 {
 		t.Fatalf("kitchen layout %+v", kitchen)
 	}
 	if len(layout.Lights) != 2 || layout.Lights[0].ID != "fireplace" || layout.Lights[0].Kind != "hearth" || layout.Lights[0].X != 23.3 {

@@ -186,7 +186,7 @@ export async function loadShowcase(): Promise<LiveData> {
   }
   // Showcase and owned furniture share the kitchen slots in the stage manifest.
   const pieces = furniture
-    .filter((f) => Array.isArray(f.rooms) && f.rooms.includes("kitchen"))
+    .filter((f) => Array.isArray(f.rooms) && f.rooms.includes("kitchen") && !["window", "kitchen-cabinet", "fridge", "potted-tree", "doorway", "wooden-door"].includes(f.id))
     .map((f) => withRoom(f, "kitchen"));
   const kitchen: GearItem = {
     ...(items.find((it) => it.category === "rooms" && ((it as Row).stage_id === "kitchen" || ["kitchen", "room-kitchen"].includes(it.id))) || {
