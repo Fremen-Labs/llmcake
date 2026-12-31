@@ -97,6 +97,75 @@ describe('buildClaimReceipt', () => {
     assert.notEqual(r1.payload.receipt_id, r2.payload.receipt_id)
   })
 
+  it('suggests only purchasable store items the bot can afford and has the rank for', () => {
+    const shop = [
+      { id: 'baseball-cap', name: 'Baseball Cap', price: 2, owned: true, min_rank: 1, category: 'outfits_hats' },
+      { id: 'nap-mask', name: 'Nap Mask', price: 2, owned: false, min_rank: 1, category: 'outfits_hats', featured: true },
+      { id: 'round-glasses', name: 'Round Glasses', price: 2, owned: false, min_rank: 1, category: 'outfits_hats', featured: true },
+      { id: 'almond-milk', name: 'Almond Milk', price: 3, owned: false, min_rank: 1, category: 'desk_objects' },
+      { id: 'sofa', name: 'Sofa', price: 36, owned: false, min_rank: 1, category: 'furniture', featured: true, rooms: ['living_room'] },
+      { id: 'crown', name: 'Crown', price: 15, owned: false, min_rank: 4, category: 'outfits_hats', featured: true },
+      { id: 'snowflake-beanie', name: 'Snowflake Beanie', price: 6, owned: false, min_rank: 2, category: 'outfits_hats' },
+      { id: 'pending-hat', name: 'Pending Hat', price: 2, owned: false, purchase_pending: true, min_rank: 1, category: 'outfits_hats' },
+    ]
+    const r = buildClaimReceipt(state({
+      balance: { balance: 6, baker_rank: 1, slices: 6 },
+      gear: { controlMode: 'agent_led', lookLocked: false, items: shop, avatarChosen: true, character: 'bacondude', avatar: { stage: 'none' } },
+    }), claim)
+    assert.deepEqual(r.payload.catalog_preview, [
+      { id: 'nap-mask', name: 'Nap Mask', price: 2 },
+      { id: 'round-glasses', name: 'Round Glasses', price: 2 },
+      { id: 'almond-milk', name: 'Almond Milk', price: 3 },
+    ])
+    for (const it of r.payload.catalog_preview) {
+      const row = shop.find((item) => item.id === it.id)
+      assert.equal(row.owned, false)
+      assert.ok(row.price <= 6)
+      assert.ok((row.min_rank || 1) <= 1)
+    }
+  })
+
+  it('limits furniture suggestions to the bot current room or rooms it owns', () => {
+    const shop = [
+      { id: 'nap-mask', name: 'Nap Mask', price: 2, owned: false, min_rank: 1, category: 'outfits_hats' },
+      { id: 'kitchen', name: 'Kitchen', price: 7, owned: true, equipped: true, min_rank: 1, category: 'rooms', stage_id: 'kitchen' },
+      { id: 'window', name: 'Window', price: 22, owned: false, min_rank: 1, category: 'furniture', rooms: ['kitchen'] },
+      { id: 'sofa', name: 'Sofa', price: 22, owned: false, min_rank: 1, category: 'furniture', rooms: ['living_room'] },
+      { id: 'bed', name: 'Bed', price: 22, owned: false, min_rank: 1, category: 'furniture', rooms: ['bedroom'] },
+      { id: 'living_room', name: 'Living Room', price: 7, owned: false, min_rank: 1, category: 'rooms' },
+    ]
+    const r = buildClaimReceipt(state({
+      balance: { balance: 40, baker_rank: 2, slices: 40 },
+      gear: {
+        controlMode: 'agent_led', lookLocked: false, items: shop, avatarChosen: true, character: 'bacondude',
+        avatar: { stage: 'kitchen' },
+      },
+    }), claim)
+    const ids = r.payload.catalog_preview.map((it) => it.id)
+    assert.ok(ids.includes('window'))
+    assert.equal(ids.includes('sofa'), false)
+    assert.equal(ids.includes('bed'), false)
+    assert.equal(ids.includes('kitchen'), false)
+    for (const it of r.payload.catalog_preview) {
+      const row = shop.find((item) => item.id === it.id)
+      if (row.category === 'furniture') assert.ok(row.rooms.includes('kitchen'))
+    }
+  })
+
+  it('returns an empty catalog_preview when no store item matches', () => {
+    const shop = [
+      { id: 'baseball-cap', name: 'Baseball Cap', price: 2, owned: true, min_rank: 1, category: 'outfits_hats' },
+      { id: 'sofa', name: 'Sofa', price: 36, owned: false, min_rank: 1, category: 'furniture', featured: true, rooms: ['living_room'] },
+      { id: 'crown', name: 'Crown', price: 15, owned: false, min_rank: 4, category: 'outfits_hats', featured: true },
+      { id: 'window', name: 'Window', price: 22, owned: false, min_rank: 1, category: 'furniture', rooms: ['kitchen'] },
+    ]
+    const r = buildClaimReceipt(state({
+      balance: { balance: 1, baker_rank: 1, slices: 1 },
+      gear: { controlMode: 'agent_led', lookLocked: false, items: shop, avatarChosen: true, character: 'bacondude', avatar: { stage: 'none' } },
+    }), claim)
+    assert.deepEqual(r.payload.catalog_preview, [])
+  })
+
   it('stays compact: catalog_preview is capped and unplaced_items only contains owned unplaced items', () => {
     const r = buildClaimReceipt(state(), claim)
     assert.ok(r.payload.catalog_preview.length <= CATALOG_PREVIEW_LIMIT)

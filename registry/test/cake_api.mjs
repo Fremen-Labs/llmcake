@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signClaimToken } from '../src/auth.js';
+import { furnitureRoomsFor } from '../src/catalogPreview.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const registryDir = path.resolve(__dirname, '..');
@@ -265,6 +266,8 @@ try {
     assert.equal(validClaim.json.total_earned, 1);
     assert.ok(validClaim.json.receipt_id);
     assert.ok(validClaim.json.decision_prompt.includes('classic-bakery'));
+    assert.ok(Array.isArray(validClaim.json.catalog_preview));
+    assert.equal(validClaim.json.catalog_preview.length, 0, 'balance 1 cannot buy any catalog item');
     ok('Valid signed claim succeeds; tampered, expired, and mismatched tokens rejected');
 
     // T6: Duplicate claim prevention
@@ -1521,6 +1524,50 @@ try {
     state = await get();
     assert.deepEqual(state.placed_items, before.placed_items);
     ok('Buying while the look is locked keeps the purchase in the collection');
+  }
+
+  // Claim catalog_preview lists only purchasable items for this bot and room.
+  {
+    const id = 'preview-room-bot';
+    const ip = '198.51.100.221';
+    const reg = await api('POST', '/api/bots/register', {
+      ip, ownerKey: OWNER_KEY,
+      body: { bot_id: id, display_name: 'Preview Room Bot', avatar_config: { character: 'robothead', stage: 'none' } },
+    });
+    assert.equal(reg.status, 201, JSON.stringify(reg.json));
+    d1Exec("UPDATE bots SET balance = 6, total_earned = 6 WHERE bot_id = 'preview-room-bot'");
+    const tok = await api('POST', '/api/claim-token', { ownerKey: OWNER_KEY, body: { bot_id: id, claim_id: 'clm_preview_001' } });
+    const claim = await api('POST', '/api/claim', {
+      ip, body: { bot_id: id, claim_id: 'clm_preview_001', claim_token: tok.json.claim_token },
+    });
+    assert.equal(claim.status, 201, JSON.stringify(claim.json));
+    assert.ok(claim.json.catalog_preview.length > 0);
+    for (const it of claim.json.catalog_preview) {
+      assert.ok(it.price <= claim.json.balance, it.item_id + ' costs more than the bot can spend');
+      assert.ok((it.min_rank || 1) <= claim.json.rank, it.item_id + ' needs a higher rank');
+      assert.equal(claim.json.owned_items.some((owned) => owned.item_id === it.item_id), false);
+      assert.notEqual(it.category, 'furniture', 'a bot with no room should not be offered furniture');
+    }
+
+    d1Exec("UPDATE bots SET balance = 40, total_earned = 40 WHERE bot_id = 'preview-room-bot'");
+    const buyKitchen = await api('POST', '/api/buy', {
+      ip, ownerKey: OWNER_KEY, body: { bot_id: id, item_id: 'kitchen', request_id: 'preview-buy-kitchen' },
+    });
+    assert.equal(buyKitchen.status, 201, JSON.stringify(buyKitchen.json));
+    const tok2 = await api('POST', '/api/claim-token', { ownerKey: OWNER_KEY, body: { bot_id: id, claim_id: 'clm_preview_002' } });
+    const claim2 = await api('POST', '/api/claim', {
+      ip, body: { bot_id: id, claim_id: 'clm_preview_002', claim_token: tok2.json.claim_token },
+    });
+    assert.equal(claim2.status, 201, JSON.stringify(claim2.json));
+    for (const it of claim2.json.catalog_preview) {
+      assert.ok(it.price <= claim2.json.balance, it.item_id + ' costs more than the bot can spend');
+      assert.ok((it.min_rank || 1) <= claim2.json.rank, it.item_id + ' needs a higher rank');
+      if (it.category === 'furniture') {
+        assert.ok(furnitureRoomsFor(it.item_id).includes('kitchen'), it.item_id + ' is not available in the kitchen');
+      }
+    }
+    assert.equal(claim2.json.catalog_preview.some((it) => it.item_id === 'sofa' || it.item_id === 'bed'), false);
+    ok('Claim catalog_preview lists purchasable items and limits furniture to the bot room');
   }
 
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);
