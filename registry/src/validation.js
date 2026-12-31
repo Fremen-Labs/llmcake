@@ -15,6 +15,8 @@ export const MAX_CAKE_ID_LEN = 80;
 export const MAX_CAKE_NAME_LEN = 120;
 export const MAX_OWNER_KEY_LEN = 128;
 export const MIN_OWNER_KEY_LEN = 16;
+export const MIN_BOT_TOKEN_LEN = 16;
+export const MAX_BOT_TOKEN_LEN = 256;
 export const MAX_ID_LEN = 128;
 
 const VALID_SIZES = new Set(['sliver', 'slice', 'slab']);
@@ -31,14 +33,16 @@ export function isOriginAllowed(origin) {
   return false;
 }
 
-export function corsHeaders(origin) {
+export function corsHeaders(origin, extraVary = '') {
+  const vary = extraVary ? `${extraVary}, Origin` : 'Origin';
   const headers = {
-    'Vary': 'Origin',
+    'Vary': vary,
+    'Access-Control-Allow-Methods': 'GET, HEAD, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Owner-Key, X-Bot-Token, Mcp-Session-Id, MCP-Protocol-Version',
+    'Access-Control-Expose-Headers': 'Mcp-Session-Id',
   };
   if (isOriginAllowed(origin)) {
     headers['Access-Control-Allow-Origin'] = origin;
-    headers['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, DELETE, OPTIONS';
-    headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Owner-Key';
     headers['Access-Control-Max-Age'] = '86400';
   }
   return headers;
@@ -184,6 +188,19 @@ export function extractOwnerKey(request, body = null) {
     return '';
   }
   return key;
+}
+
+export function extractBotToken(request, body = null) {
+  const fromHeader = request.headers.get('X-Bot-Token');
+  if (fromHeader !== null && fromHeader.trim() !== '') {
+    const token = fromHeader.trim();
+    return (token.length >= MIN_BOT_TOKEN_LEN && token.length <= MAX_BOT_TOKEN_LEN) ? token : '';
+  }
+  const fromBody = body && typeof body.bot_token === 'string' ? body.bot_token.trim() : '';
+  if (fromBody.length < MIN_BOT_TOKEN_LEN || fromBody.length > MAX_BOT_TOKEN_LEN) {
+    return '';
+  }
+  return fromBody;
 }
 
 export function extractBearerToken(request) {

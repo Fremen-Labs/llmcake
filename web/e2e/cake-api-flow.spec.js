@@ -110,16 +110,16 @@ test('D1-backed API flow clears legacy localStorage keys and never writes public
 
   // Seed legacy localStorage keys BEFORE opening the app
   await page.addInitScript(() => {
-    window.localStorage.setItem('llmcake.publicLedger.v1', JSON.stringify({ v: 1, claims: [] }))
-    window.localStorage.setItem('llmcake.publicWardrobe.v1', JSON.stringify({ v: 1, bots: { default: { balance: 999 } } }))
+    globalThis.localStorage.setItem('llmcake.publicLedger.v1', JSON.stringify({ v: 1, claims: [] }))
+    globalThis.localStorage.setItem('llmcake.publicWardrobe.v1', JSON.stringify({ v: 1, bots: { default: { balance: 999 } } }))
   })
 
   await page.goto(srv.origin + '/app/')
   await page.waitForTimeout(800)
 
   const remaining = await page.evaluate(() => ({
-    ledger: window.localStorage.getItem('llmcake.publicLedger.v1'),
-    wardrobe: window.localStorage.getItem('llmcake.publicWardrobe.v1'),
+    ledger: globalThis.localStorage.getItem('llmcake.publicLedger.v1'),
+    wardrobe: globalThis.localStorage.getItem('llmcake.publicWardrobe.v1'),
   }))
   expect(remaining.ledger).toBeNull()
   expect(remaining.wardrobe).toBeNull()

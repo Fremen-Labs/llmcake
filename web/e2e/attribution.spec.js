@@ -161,7 +161,7 @@ test('two browsers opening grok-bot cake links each get their own cake-named Gro
     const m = botText.match(/\((grok-[a-z0-9-]+-[0-9a-z]{3})\)/)
     ids.push(m[1])
 
-    const legacy = await page.evaluate(() => window.localStorage.getItem('llmcake.publicLedger.v1'))
+    const legacy = await page.evaluate(() => globalThis.localStorage.getItem('llmcake.publicLedger.v1'))
     expect(legacy).toBeNull()
     await context.close()
   }

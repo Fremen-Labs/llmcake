@@ -8,7 +8,19 @@ import { signClaimToken } from '../src/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const registryDir = path.resolve(__dirname, '..');
-const PORT = 8798;
+import net from 'node:net';
+async function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+}
+const PORT = await getFreePort();
 const BASE = `http://127.0.0.1:${PORT}`;
 const ORIGIN_OK = 'https://fremen-labs.github.io';
 const ORIGIN_BAD = 'https://evil.example.com';
@@ -46,10 +58,11 @@ async function waitForHealth(timeoutMs = 20000) {
   throw new Error('wrangler dev did not become healthy in time');
 }
 
-async function api(method, urlPath, { body, origin = ORIGIN_OK, ownerKey, bearer, ip = '198.51.100.10' } = {}) {
+async function api(method, urlPath, { body, origin = ORIGIN_OK, ownerKey, bearer, botToken, ip = '198.51.100.10' } = {}) {
   const headers = {};
   if (origin !== null) headers['Origin'] = origin;
   if (ownerKey) headers['X-Owner-Key'] = ownerKey;
+  if (botToken) headers['X-Bot-Token'] = botToken;
   if (bearer) headers['Authorization'] = `Bearer ${bearer}`;
   if (ip) headers['CF-Connecting-IP'] = ip;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -93,7 +106,7 @@ d1Exec(`
     ('slc_prod_3', 'chatgpt-3kgc1j', 'matcha-cake', 'Matcha Cake', 'slice', 1767000000300, null, 'ph3', 0, 1767000000300);
 `);
 
-console.log('2. Applying new versioned migrations (0002 + 0003) via wrangler d1 migrations apply...');
+console.log('2. Applying new versioned migrations (0002 + 0003 + 0004) via wrangler d1 migrations apply...');
 runWrangler(['d1', 'migrations', 'apply', 'llmcake-registry', '--local', '--persist-to', persistDir]);
 
 const worker = spawn(
@@ -103,7 +116,7 @@ const worker = spawn(
     '--var', `API_KEY:${TEST_API_KEY}`,
     '--var', `CLAIM_SIGNING_SECRET:${TEST_CLAIM_SECRET}`,
   ],
-  { cwd: registryDir, stdio: ['ignore', 'pipe', 'pipe'] },
+  { cwd: registryDir, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
 );
 
 let stderrBuf = '';
@@ -498,4 +511,551 @@ try {
     assert.equal(c4.status, 201);
     assert.equal(c4.json.config.theme, 'cyberpunk');
     assert.equal(c4.json.config.season, 'neon-winter');
+    assert.match(c4.json.decision_prompt, /cyberpunk/);
+    assert.match(c4.json.decision_prompt, /neon-winter/);
+    ok('Dynamic D1 config updates reflected in catalog & decision_prompt');
+  }
+
+  // T13: Keyless bot self-registration (POST /api/bots/register), name filter, anti-hijack, and OpenAPI check
+  let selfBotAToken = '';
+  let selfBotBToken = '';
+  {
+    const spec = await api('GET', '/openapi.json');
+    assert.equal(spec.status, 200);
+    assert.ok(spec.json.paths['/api/bots/register']?.post, 'OpenAPI must declare POST /api/bots/register');
+    assert.ok(spec.json.components?.parameters?.BotTokenHeader, 'OpenAPI must declare BotTokenHeader (X-Bot-Token)');
+
+    // Name filter rejects disallowed names
+    const badName = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.21',
+      body: { bot_id: 'bad-bot', display_name: 'fuck-bot' },
+    });
+    assert.equal(badName.status, 400);
+
+    // Invalid bot_id rejected
+    const badId = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.21',
+      body: { bot_id: 'INVALID ID!!', display_name: 'Good Name' },
+    });
+    assert.equal(badId.status, 400);
+
+    // Keyless self-registration for Bot A (explicit bot_id, no API_KEY, no X-Owner-Key)
+    const regA = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.21',
+      body: { bot_id: 'self-bot-a', display_name: 'Self Bot Alpha', assistant_kind: 'chatgpt' },
+    });
+    assert.equal(regA.status, 201);
+    assert.equal(regA.json.ok, true);
+    assert.equal(regA.json.created, true);
+    assert.equal(regA.json.bot_id, 'self-bot-a');
+    assert.ok(typeof regA.json.bot_token === 'string' && regA.json.bot_token.startsWith('lck_') && regA.json.bot_token.length >= 40);
+    selfBotAToken = regA.json.bot_token;
+
+    // Anti-hijack: re-registering existing bot_id without X-Owner-Key returns 409
+    const hijack = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.22',
+      body: { bot_id: 'self-bot-a', display_name: 'Hijacker' },
+    });
+    assert.equal(hijack.status, 409);
+    assert.equal(hijack.json.reason, 'bot-already-exists');
+    assert.equal(hijack.json.bot_token, undefined);
+
+    // Anti-hijack against pre-existing legacy bot without X-Owner-Key returns 409
+    const hijackLegacy = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.22',
+      body: { bot_id: 'grok-bot', display_name: 'Hijacked Grok' },
+    });
+    assert.equal(hijackLegacy.status, 409);
+
+    // Keyless self-registration for private Bot B (auto-generated bot_id from display_name)
+    const regB = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.23',
+      body: { display_name: 'Secret Pastry', assistant_kind: 'gemini', public: false },
+    });
+    assert.equal(regB.status, 201);
+    assert.match(regB.json.bot_id, /^secret-pastry-[0-9a-f]{6}$/);
+    selfBotBToken = regB.json.bot_token;
+    const botBId = regB.json.bot_id;
+
+    // Private Bot B is hidden from unauthenticated & Bot A, visible to Bot B via X-Bot-Token
+    const getBAnon = await api('GET', `/api/bot/${botBId}`);
+    assert.equal(getBAnon.status, 404);
+    const getBByA = await api('GET', `/api/bot/${botBId}`, { botToken: selfBotAToken });
+    assert.equal(getBByA.status, 404);
+    const getBByB = await api('GET', `/api/bot/${botBId}`, { botToken: selfBotBToken });
+    assert.equal(getBByB.status, 200);
+    assert.equal(getBByB.json.bot_id, botBId);
+
+    ok('Keyless bot self-registration, name filter, anti-hijack (409), and private bot scoping verified');
+  }
+
+  // T14: Per-bot token works via X-Bot-Token and Bearer, strictly scoped to own bot_id, rejected on PATCH /mode
+  {
+    // Bot A mints a claim_token via X-Bot-Token (ChatGPT Actions auth: None mode)
+    const ctA = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.24',
+      botToken: selfBotAToken,
+      body: { bot_id: 'self-bot-a', claim_id: 'clm_self_a_1' },
+    });
+    assert.equal(ctA.status, 201);
+
+    // Bot A claims slice using X-Bot-Token
+    const claimA1 = await api('POST', '/api/claim', {
+      ip: '198.51.100.24',
+      botToken: selfBotAToken,
+      body: { bot_id: 'self-bot-a', claim_id: 'clm_self_a_1', claim_token: ctA.json.claim_token },
+    });
+    assert.equal(claimA1.status, 201);
+    assert.equal(claimA1.json.balance, 1);
+
+    // Bot A claims second slice using Authorization: Bearer <bot_token>
+    const ctA2 = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.24',
+      bearer: selfBotAToken,
+      body: { bot_id: 'self-bot-a', claim_id: 'clm_self_a_2' },
+    });
+    assert.equal(ctA2.status, 201);
+    const claimA2 = await api('POST', '/api/claim', {
+      ip: '198.51.100.24',
+      bearer: selfBotAToken,
+      body: { bot_id: 'self-bot-a', claim_id: 'clm_self_a_2', claim_token: ctA2.json.claim_token },
+    });
+    assert.equal(claimA2.status, 201);
+    assert.equal(claimA2.json.balance, 2);
+
+    // Bot A buys an item using X-Bot-Token
+    const buyA = await api('POST', '/api/buy', {
+      ip: '198.51.100.24',
+      botToken: selfBotAToken,
+      body: { bot_id: 'self-bot-a', item_id: 'baseball-cap', request_id: 'req_self_a_buy_1' },
+    });
+    assert.equal(buyA.status, 201);
+    assert.equal(buyA.json.decided_by, 'agent');
+
+    // Bot A redecorates using X-Bot-Token
+    const redA = await api('POST', '/api/redecorate', {
+      ip: '198.51.100.24',
+      botToken: selfBotAToken,
+      body: {
+        bot_id: 'self-bot-a',
+        request_id: 'req_self_a_red_1',
+        placements: [{ item_id: 'baseball-cap', slot: 'head' }],
+      },
+    });
+    assert.equal(redA.status, 200);
+    assert.equal(redA.json.decided_by, 'agent');
+
+    // Cross-bot token scoping: Bot A token CANNOT act for bakery-tester (401)
+    const crossToken = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.24',
+      botToken: selfBotAToken,
+      body: { bot_id: 'bakery-tester', claim_id: 'clm_cross' },
+    });
+    assert.equal(crossToken.status, 401);
+
+    const crossBuy = await api('POST', '/api/buy', {
+      ip: '198.51.100.24',
+      bearer: selfBotAToken,
+      body: { bot_id: 'bakery-tester', item_id: 'round-glasses', request_id: 'req_cross_buy' },
+    });
+    assert.equal(crossBuy.status, 401);
+
+    const crossRed = await api('POST', '/api/redecorate', {
+      ip: '198.51.100.24',
+      botToken: selfBotAToken,
+      body: { bot_id: 'bakery-tester', request_id: 'req_cross_red', placements: [] },
+    });
+    assert.equal(crossRed.status, 401);
+
+    // Owner-only PATCH /mode rejects per-bot token (403)
+    const botPatchMode = await api('PATCH', '/api/bot/self-bot-a/mode', {
+      ip: '198.51.100.24',
+      botToken: selfBotAToken,
+      body: { mode: 'human_override' },
+    });
+    assert.equal(botPatchMode.status, 403);
+    assert.equal(botPatchMode.json.reason, 'owner-auth-required');
+
+    ok('Per-bot token (X-Bot-Token & Bearer), strict cross-bot scoping, and owner-only PATCH enforcement verified');
+  }
+
+  // T15: Owner can mint/rotate a per-bot token for an existing bot (e.g. bakery-tester) and old token is revoked
+  {
+    const mint1 = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.25',
+      ownerKey: OWNER_KEY,
+      body: { bot_id: 'bakery-tester' },
+    });
+    assert.equal(mint1.status, 200);
+    assert.equal(mint1.json.created, false);
+    assert.equal(mint1.json.token_rotated, true);
+    const tok1 = mint1.json.bot_token;
+
+    // tok1 works for bakery-tester
+    const ct1 = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.25',
+      botToken: tok1,
+      body: { bot_id: 'bakery-tester', claim_id: 'clm_rot_1' },
+    });
+    assert.equal(ct1.status, 201);
+
+    // Rotate token -> tok2 works, tok1 is rejected (401)
+    const mint2 = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.25',
+      ownerKey: OWNER_KEY,
+      body: { bot_id: 'bakery-tester' },
+    });
+    assert.equal(mint2.status, 200);
+    const tok2 = mint2.json.bot_token;
+    assert.notEqual(tok1, tok2);
+
+    const ctOld = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.25',
+      botToken: tok1,
+      body: { bot_id: 'bakery-tester', claim_id: 'clm_rot_old' },
+    });
+    assert.equal(ctOld.status, 401);
+
+    const ctNew = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.25',
+      botToken: tok2,
+      body: { bot_id: 'bakery-tester', claim_id: 'clm_rot_new' },
+    });
+    assert.equal(ctNew.status, 201);
+
+    ok('Owner-authenticated token mint/rotation for existing bots verified');
+  }
+
+  // T16: Per-IP registration rate limit (5/hour -> 6th returns 429)
+  {
+    const floodIp = '198.51.100.99';
+    for (let i = 1; i <= 5; i += 1) {
+      const r = await api('POST', '/api/bots/register', {
+        ip: floodIp,
+        body: { bot_id: `rate-reg-bot-${i}`, display_name: `Rate Reg Bot ${i}` },
+      });
+      assert.equal(r.status, 201, `Expected 201 on registration ${i}, got ${r.status}`);
+    }
+    const r6 = await api('POST', '/api/bots/register', {
+      ip: floodIp,
+      body: { bot_id: 'rate-reg-bot-6', display_name: 'Rate Reg Bot 6' },
+    });
+    assert.equal(r6.status, 429);
+    assert.equal(r6.json.reason, 'registration-rate-limited');
+    ok('Per-IP registration rate limit (5/hr -> 429) verified');
+  }
+
+  // T17: Per-bot action rate limit (20/10m -> 21st returns 429), while human owner PATCH /mode still succeeds
+  {
+    const regRateBot = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.77',
+      ownerKey: OWNER_KEY,
+      body: { bot_id: 'action-limit-bot', display_name: 'Action Limit Bot' },
+    });
+    assert.equal(regRateBot.status, 201);
+    const limitToken = regRateBot.json.bot_token;
+
+    for (let i = 1; i <= 20; i += 1) {
+      const r = await api('POST', '/api/claim-token', {
+        ip: `198.51.100.${100 + i}`,
+        botToken: limitToken,
+        body: { bot_id: 'action-limit-bot', claim_id: `clm_lim_${i}` },
+      });
+      assert.equal(r.status, 201, `Expected 201 on action ${i}, got ${r.status}`);
+    }
+    const r21 = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.199',
+      botToken: limitToken,
+      body: { bot_id: 'action-limit-bot', claim_id: 'clm_lim_21' },
+    });
+    assert.equal(r21.status, 429);
+    assert.equal(r21.json.reason, 'bot-rate-limited');
+
+    // Human owner can still emergency-override mode even when bot exhausted its own rate limit
+    const ownerOverride = await api('PATCH', '/api/bot/action-limit-bot/mode', {
+      ip: '198.51.100.199',
+      ownerKey: OWNER_KEY,
+      body: { mode: 'human_override', room_locked: true },
+    });
+    assert.equal(ownerOverride.status, 200);
+    assert.equal(ownerOverride.json.mode, 'human_override');
+    ok('Per-bot action rate limit (20/10m -> 429) & human owner emergency override bypass verified');
+  }
+
+  // T18: JSON body field bot_token works for clients that cannot set headers (and still enforces cross-bot scoping)
+  {
+    const regBody = await api('POST', '/api/bots/register', {
+      ip: '198.51.100.81',
+      body: { bot_id: 'body-token-bot', display_name: 'Body Token Bot', assistant_kind: 'gemini' },
+    });
+    assert.equal(regBody.status, 201);
+    const bodyTok = regBody.json.bot_token;
+
+    // Mint claim_token with bot_token ONLY in JSON body (no X-Bot-Token, no Authorization header)
+    const ctBody = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.81',
+      body: { bot_id: 'body-token-bot', claim_id: 'clm_body_1', bot_token: bodyTok },
+    });
+    assert.equal(ctBody.status, 201);
+
+    // Claim slice with bot_token in body
+    const clmBody = await api('POST', '/api/claim', {
+      ip: '198.51.100.81',
+      body: { bot_id: 'body-token-bot', claim_id: 'clm_body_1', claim_token: ctBody.json.claim_token, bot_token: bodyTok },
+    });
+    assert.equal(clmBody.status, 201);
+    assert.equal(clmBody.json.balance, 1);
+
+    const ctBody2 = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.81',
+      body: { bot_id: 'body-token-bot', claim_id: 'clm_body_2', bot_token: bodyTok },
+    });
+    assert.equal(ctBody2.status, 201);
+    const clmBody2 = await api('POST', '/api/claim', {
+      ip: '198.51.100.81',
+      body: { bot_id: 'body-token-bot', claim_id: 'clm_body_2', claim_token: ctBody2.json.claim_token, bot_token: bodyTok },
+    });
+    assert.equal(clmBody2.status, 201);
+    assert.equal(clmBody2.json.balance, 2);
+
+    // Buy & redecorate with bot_token in body
+    const buyBody = await api('POST', '/api/buy', {
+      ip: '198.51.100.81',
+      body: { bot_id: 'body-token-bot', item_id: 'baseball-cap', request_id: 'req_body_buy', bot_token: bodyTok },
+    });
+    assert.equal(buyBody.status, 201);
+
+    const redBody = await api('POST', '/api/redecorate', {
+      ip: '198.51.100.81',
+      body: { bot_id: 'body-token-bot', request_id: 'req_body_red', placements: [{ item_id: 'baseball-cap', slot: 'head' }], bot_token: bodyTok },
+    });
+    assert.equal(redBody.status, 200);
+
+    // Cross-bot body.bot_token rejected with 401
+    const crossBody = await api('POST', '/api/claim-token', {
+      ip: '198.51.100.81',
+      body: { bot_id: 'bakery-tester', claim_id: 'clm_body_cross', bot_token: bodyTok },
+    });
+    assert.equal(crossBody.status, 401);
+
+    // PATCH /mode with body.bot_token rejected with 403
+    const modeBody = await api('PATCH', '/api/bot/body-token-bot/mode', {
+      ip: '198.51.100.81',
+      body: { mode: 'human_override', bot_token: bodyTok },
+    });
+    assert.equal(modeBody.status, 403);
+
+    ok('JSON body.bot_token authentication & cross-bot / owner-only enforcement verified');
+  }
+
+  // T19: GET / and GET /llms.txt return plain-text agent instructions pointing to /openapi.json and /api/bots/register
+  {
+    const rootRes = await fetch(`${BASE}/`, { headers: { Origin: ORIGIN_OK } });
+    assert.equal(rootRes.status, 200);
+    assert.match(rootRes.headers.get('content-type') || '', /^text\/plain/i);
+    const rootText = await rootRes.text();
+    assert.match(rootText, /POST .*\/api\/bots\/register/);
+    assert.match(rootText, /\/openapi\.json/);
+    assert.match(rootText, /bot_token/);
+
+    const llmsRes = await fetch(`${BASE}/llms.txt`, { headers: { Origin: ORIGIN_OK } });
+    assert.equal(llmsRes.status, 200);
+    assert.equal(await llmsRes.text(), rootText);
+    ok('GET / and GET /llms.txt serve identical plain-text LLM onboarding guide');
+  }
+
+  // T20: Keyless Remote MCP (Streamable HTTP JSON-RPC 2.0) on BOTH POST / and POST /mcp
+  {
+    // Initialize on bare root POST /
+    const initRoot = await api('POST', '/', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test-client', version: '1.0' } } },
+    });
+    assert.equal(initRoot.status, 200);
+    assert.equal(initRoot.json.jsonrpc, '2.0');
+    assert.equal(initRoot.json.id, 1);
+    assert.equal(initRoot.json.result.protocolVersion, '2025-03-26');
+    assert.equal(initRoot.json.result.serverInfo.name, 'llmcake');
+
+    // Notification returns 202
+    const notif = await api('POST', '/mcp', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', method: 'notifications/initialized' },
+    });
+    assert.equal(notif.status, 202);
+
+    // tools/list on POST /mcp returns all 8 tools
+    const listRes = await api('POST', '/mcp', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+    });
+    assert.equal(listRes.status, 200);
+    const toolNames = listRes.json.result.tools.map((t) => t.name);
+    for (const expected of [
+      'llmcake_register_bot',
+      'llmcake_create_claim_token',
+      'llmcake_claim_slice',
+      'llmcake_get_bot',
+      'llmcake_get_catalog',
+      'llmcake_buy_item',
+      'llmcake_redecorate_room',
+      'llmcake_get_leaderboard',
+    ]) {
+      assert.ok(toolNames.includes(expected), `Missing MCP tool ${expected}`);
+    }
+
+    // End-to-end flow via MCP tools/call on bare root POST /: register -> claim-token -> claim -> catalog -> buy -> redecorate -> get_bot -> leaderboard
+    const mcpReg = await api('POST', '/', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'llmcake_register_bot', arguments: { bot_id: 'mcp-claude-bot', display_name: 'MCP Claude Bot', assistant_kind: 'claude' } } },
+    });
+    assert.equal(mcpReg.status, 200);
+    assert.equal(mcpReg.json.result.isError, false);
+    const mcpRegData = JSON.parse(mcpReg.json.result.content[0].text);
+    assert.equal(mcpRegData.bot_id, 'mcp-claude-bot');
+    const mcpToken = mcpRegData.bot_token;
+    assert.ok(mcpToken && mcpToken.startsWith('lck_'));
+
+    const mcpCt = await api('POST', '/', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'llmcake_create_claim_token', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, claim_id: 'clm_mcp_1' } } },
+    });
+    const mcpCtData = JSON.parse(mcpCt.json.result.content[0].text);
+    assert.equal(mcpCt.json.result.isError, false);
+
+    const mcpClaim = await api('POST', '/mcp', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'llmcake_claim_slice', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, claim_id: 'clm_mcp_1', claim_token: mcpCtData.claim_token } } },
+    });
+    assert.equal(mcpClaim.json.result.isError, false);
+    assert.equal(JSON.parse(mcpClaim.json.result.content[0].text).balance, 1);
+
+    const mcpCt2 = await api('POST', '/', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 51, method: 'tools/call', params: { name: 'llmcake_create_claim_token', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, claim_id: 'clm_mcp_2' } } },
+    });
+    const mcpCt2Data = JSON.parse(mcpCt2.json.result.content[0].text);
+    const mcpClaim2 = await api('POST', '/mcp', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 52, method: 'tools/call', params: { name: 'llmcake_claim_slice', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, claim_id: 'clm_mcp_2', claim_token: mcpCt2Data.claim_token } } },
+    });
+    assert.equal(mcpClaim2.json.result.isError, false);
+    assert.equal(JSON.parse(mcpClaim2.json.result.content[0].text).balance, 2);
+
+    const mcpBuy = await api('POST', '/', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'llmcake_buy_item', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, item_id: 'baseball-cap', request_id: 'req_mcp_buy_1' } } },
+    });
+    assert.equal(mcpBuy.json.result.isError, false);
+
+    const mcpRed = await api('POST', '/', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'llmcake_redecorate_room', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, request_id: 'req_mcp_red_1', placements: [{ item_id: 'baseball-cap', slot: 'head' }] } } },
+    });
+    assert.equal(mcpRed.json.result.isError, false);
+
+    const mcpGet = await api('POST', '/mcp', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'llmcake_get_bot', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken } } },
+    });
+    assert.equal(mcpGet.json.result.isError, false);
+    assert.equal(JSON.parse(mcpGet.json.result.content[0].text).owned_items.length, 1);
+
+    const mcpLb = await api('POST', '/', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'llmcake_get_leaderboard', arguments: { limit: 10 } } },
+    });
+    assert.equal(mcpLb.json.result.isError, false);
+
+    // Unknown tool returns JSON-RPC -32602 error
+    const mcpBadTool = await api('POST', '/', {
+      ip: '198.51.100.82',
+      body: { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'nonexistent_tool', arguments: {} } },
+    });
+    assert.equal(mcpBadTool.status, 200);
+    assert.equal(mcpBadTool.json.error.code, -32602);
+
+    ok('Keyless Remote MCP (Streamable HTTP JSON-RPC 2.0) on POST / and POST /mcp verified end-to-end');
+  }
+
+  // T21: Content negotiation on / and /mcp (GET text/event-stream -> 405, Accept HTML vs text/plain + Vary: Accept,
+  //      non-JSON-RPC POST -> 400, SSE-only POST -> text/event-stream, HEAD, OPTIONS, DELETE, /.well-known/*)
+  {
+    for (const ep of ['/', '/mcp']) {
+      // GET with Accept: text/event-stream -> 405 with Allow: POST (never llms.txt)
+      const sseGet = await fetch(`${BASE}${ep}`, { headers: { Accept: 'text/event-stream' } });
+      assert.equal(sseGet.status, 405, `Expected 405 on GET ${ep} with text/event-stream`);
+      assert.equal(sseGet.headers.get('allow'), 'POST');
+      const sseGetText = await sseGet.text();
+      assert.doesNotMatch(sseGetText, /Zero-Secret Setup/);
+
+      // GET with Accept: text/html -> HTML with Vary: Accept
+      const htmlGet = await fetch(`${BASE}${ep}`, { headers: { Accept: 'text/html' } });
+      assert.equal(htmlGet.status, 200);
+      assert.match(htmlGet.headers.get('content-type') || '', /^text\/html/i);
+      assert.match(htmlGet.headers.get('vary') || '', /Accept/i);
+
+      // GET with Accept: */* or no Accept -> text/plain with Vary: Accept
+      const plainGet = await fetch(`${BASE}${ep}`, { headers: { Accept: '*/*' } });
+      assert.equal(plainGet.status, 200);
+      assert.match(plainGet.headers.get('content-type') || '', /^text\/plain/i);
+      assert.match(plainGet.headers.get('vary') || '', /Accept/i);
+
+      // HEAD -> 200 with empty body
+      const headRes = await fetch(`${BASE}${ep}`, { method: 'HEAD' });
+      assert.equal(headRes.status, 200);
+      assert.equal(await headRes.text(), '');
+
+      // OPTIONS -> 204 with MCP + auth headers allowed
+      const optRes = await fetch(`${BASE}${ep}`, { method: 'OPTIONS', headers: { Origin: ORIGIN_OK } });
+      assert.equal(optRes.status, 204);
+      const allowHeaders = (optRes.headers.get('access-control-allow-headers') || '').toLowerCase();
+      for (const h of ['mcp-session-id', 'mcp-protocol-version', 'authorization', 'x-bot-token', 'content-type']) {
+        assert.ok(allowHeaders.includes(h), `OPTIONS ${ep} missing ${h} in Allow-Headers`);
+      }
+
+      // DELETE -> 204 gracefully
+      const delRes = await fetch(`${BASE}${ep}`, { method: 'DELETE' });
+      assert.equal(delRes.status, 204);
+
+      // Non-JSON-RPC POST -> 400 JSON error
+      const nonRpc = await api('POST', ep, { ip: '198.51.100.83', body: { hello: 'world' } });
+      assert.equal(nonRpc.status, 400);
+      assert.equal(nonRpc.json.error.code, -32600);
+
+      // POST with Accept: text/event-stream (only) -> SSE formatted response
+      const ssePost = await fetch(`${BASE}${ep}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 77, method: 'ping' }),
+      });
+      assert.equal(ssePost.status, 200);
+      assert.match(ssePost.headers.get('content-type') || '', /^text\/event-stream/i);
+      const ssePostBody = await ssePost.text();
+      assert.match(ssePostBody, /event: message\ndata: \{"jsonrpc":"2\.0","id":77,"result":\{\}\}/);
+    }
+
+    // /.well-known OAuth discovery returns clean 404 JSON; /.well-known/mcp.json returns server card
+    const wkPr = await api('GET', '/.well-known/oauth-protected-resource');
+    assert.equal(wkPr.status, 404);
+    assert.equal(wkPr.json.ok, false);
+
+    const wkAs = await api('GET', '/.well-known/oauth-authorization-server');
+    assert.equal(wkAs.status, 404);
+    assert.equal(wkAs.json.ok, false);
+
+    const wkMcp = await api('GET', '/.well-known/mcp.json');
+    assert.equal(wkMcp.status, 200);
+    assert.equal(wkMcp.json.name, 'llmcake');
+    assert.equal(wkMcp.json.authentication.type, 'none');
+
+    ok('Content negotiation on / & /mcp (SSE 405, HTML/plain + Vary, non-RPC 400, SSE POST, HEAD/OPTIONS/DELETE) and /.well-known/* verified');
+  }
+
+  console.log(`\nAll ${passed} LLM Cake API test suites passed!`);
+} finally {
+  try { process.kill(-worker.pid, 'SIGTERM'); } catch { worker.kill('SIGTERM'); }
+  fs.rmSync(persistDir, { recursive: true, force: true });
+}
 process.exit(0);
+

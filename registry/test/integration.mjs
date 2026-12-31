@@ -7,7 +7,19 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const registryDir = path.resolve(__dirname, '..');
-const PORT = 8799;
+import net from 'node:net';
+async function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+}
+const PORT = await getFreePort();
 const BASE = `http://127.0.0.1:${PORT}`;
 const ORIGIN_OK = 'https://fremen-labs.github.io';
 const ORIGIN_LOCAL = 'http://localhost:5173';
@@ -65,7 +77,7 @@ console.log('Starting wrangler dev...');
 const child = spawn(
   'npx',
   ['wrangler', 'dev', '--local', '--port', String(PORT), '--persist-to', persistDir, '--show-interactive-dev-session=false'],
-  { cwd: registryDir, stdio: ['ignore', 'pipe', 'pipe'] },
+  { cwd: registryDir, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
 );
 
 let stderrBuf = '';
@@ -414,6 +426,6 @@ try {
 
   console.log('ALL INTEGRATION TESTS PASSED!');
 } finally {
-  child.kill('SIGTERM');
+  try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); }
   fs.rmSync(persistDir, { recursive: true, force: true });
 }

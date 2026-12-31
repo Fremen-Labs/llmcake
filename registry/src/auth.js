@@ -1,5 +1,40 @@
 // Authentication, authorization, and HMAC-SHA256 signed claim tokens for LLM Cake REST API.
-import { extractBearerToken, extractOwnerKey, sha256Hex, timingSafeEqualStr } from './validation.js';
+import {
+  extractBearerToken,
+  extractBotToken,
+  extractOwnerKey,
+  sha256Hex,
+  timingSafeEqualStr,
+} from './validation.js';
+
+function randomHex(byteLen = 32) {
+  const bytes = new Uint8Array(byteLen);
+  crypto.getRandomValues(bytes);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+/**
+ * Generate a high-entropy per-bot agent token (shown once at registration/rotation).
+ */
+export function generateBotToken() {
+  return 'lck_' + randomHex(32);
+}
+
+export async function hashBotToken(token) {
+  return sha256Hex('agent:' + String(token));
+}
+
+/**
+ * Generate an unexposed high-entropy owner_key_hash for keyless self-registered bots
+ * so owner_key_hash remains NOT NULL and cannot be guessed or used by the agent.
+ */
+export async function generateUnclaimedOwnerKeyHash() {
+  return sha256Hex('owner:unclaimed:' + randomHex(32));
+}
 
 function b64urlEncodeBytes(bytes) {
   let bin = '';
@@ -101,12 +136,52 @@ export async function verifyClaimToken(secret, token, { bot_id, claim_id = '', n
   return { ok: true, payload };
 }
 
+/**
+ * Optional shared admin API_KEY fallback (Authorization: Bearer <API_KEY>).
+ */
 export function hasValidAgentApiKey(request, env) {
   const configured = typeof env?.API_KEY === 'string' ? env.API_KEY.trim() : '';
   if (!configured) return false;
   const bearer = extractBearerToken(request);
   if (!bearer) return false;
   return timingSafeEqualStr(bearer, configured);
+}
+
+/**
+ * Per-bot agent token check (X-Bot-Token or Authorization: Bearer <bot_token>).
+ * Strictly scoped to botRow.agent_token_hash.
+ */
+export async function hasValidBotTokenForBot(request, botRow, body = null) {
+  if (!botRow?.agent_token_hash) return false;
+  const rawBotHeader = request.headers.get('X-Bot-Token');
+  if (rawBotHeader !== null && rawBotHeader.trim() !== '') {
+    const token = extractBotToken(request);
+    if (!token) return false;
+    const hash = await hashBotToken(token);
+    return timingSafeEqualStr(hash, botRow.agent_token_hash);
+  }
+  const rawBodyToken = body && typeof body.bot_token === 'string' && body.bot_token.trim() !== ''
+    ? body.bot_token.trim()
+    : '';
+  if (rawBodyToken) {
+    const token = extractBotToken(request, body);
+    if (!token) return false;
+    const hash = await hashBotToken(token);
+    return timingSafeEqualStr(hash, botRow.agent_token_hash);
+  }
+  const bearer = extractBearerToken(request);
+  if (!bearer) return false;
+  const hash = await hashBotToken(bearer);
+  return timingSafeEqualStr(hash, botRow.agent_token_hash);
+}
+
+/**
+ * True if caller holds either the bot's own agent token or the optional admin API_KEY.
+ */
+export async function hasValidAgentAuthForBot(request, env, botRow, body = null) {
+  if (await hasValidBotTokenForBot(request, botRow, body)) return true;
+  if (hasValidAgentApiKey(request, env)) return true;
+  return false;
 }
 
 export async function hasValidOwnerKeyForBot(request, botRow) {
@@ -120,38 +195,57 @@ export async function hasValidOwnerKeyForBot(request, botRow) {
  * Determine actor ('human' or 'agent') strictly from authenticated credentials.
  * Never trusts body.actor.
  */
-export async function authenticateActor(request, env, botRow) {
-  const ownerKey = extractOwnerKey(request);
+export async function authenticateActor(request, env, botRow, body = null) {
+  const ownerKey = extractOwnerKey(request, body);
   if (ownerKey) {
     const hash = await sha256Hex('owner:' + ownerKey);
     if (botRow?.owner_key_hash && timingSafeEqualStr(hash, botRow.owner_key_hash)) {
-      return { ok: true, actor: 'human' };
+      return { ok: true, actor: 'human', authMethod: 'owner_key' };
     }
     return { ok: false, status: 403, reason: 'invalid-owner-key', error: 'Invalid X-Owner-Key for this bot.' };
   }
 
+  const rawBotHeader = request.headers.get('X-Bot-Token');
+  if (rawBotHeader !== null && rawBotHeader.trim() !== '') {
+    if (await hasValidBotTokenForBot(request, botRow, body)) {
+      return { ok: true, actor: 'agent', authMethod: 'bot_token' };
+    }
+    return { ok: false, status: 401, reason: 'invalid-bot-token', error: 'Invalid X-Bot-Token for this bot_id.' };
+  }
+
+  const rawBodyToken = body && typeof body.bot_token === 'string' && body.bot_token.trim() !== '';
+  if (rawBodyToken) {
+    if (await hasValidBotTokenForBot(request, botRow, body)) {
+      return { ok: true, actor: 'agent', authMethod: 'bot_token' };
+    }
+    return { ok: false, status: 401, reason: 'invalid-bot-token', error: 'Invalid bot_token for this bot_id.' };
+  }
+
   const bearer = extractBearerToken(request);
   if (bearer) {
-    if (hasValidAgentApiKey(request, env)) {
-      return { ok: true, actor: 'agent' };
+    if (await hasValidBotTokenForBot(request, botRow, body)) {
+      return { ok: true, actor: 'agent', authMethod: 'bot_token' };
     }
-    return { ok: false, status: 401, reason: 'invalid-api-key', error: 'Invalid API key.' };
+    if (hasValidAgentApiKey(request, env)) {
+      return { ok: true, actor: 'agent', authMethod: 'admin_api_key' };
+    }
+    return { ok: false, status: 401, reason: 'invalid-token', error: 'Invalid bot token or API key for this bot_id.' };
   }
 
   return {
     ok: false,
     status: 401,
     reason: 'unauthorized',
-    error: 'Authentication required. Provide X-Owner-Key (human owner) or Authorization: Bearer <API_KEY> (AI agent).',
+    error: 'Authentication required. Register via POST /api/bots/register to receive a bot_token and pass it via X-Bot-Token, Authorization: Bearer <bot_token>, or body.bot_token (or provide X-Owner-Key for human owner actions).',
   };
 }
 
 /**
  * Strictly enforce owner-level authentication for human-only controls (mode, room_locked).
- * Rejects agent API keys with 403.
+ * Rejects agent tokens and admin API keys with 403.
  */
-export async function authenticateOwnerOnly(request, env, botRow) {
-  const ownerKey = extractOwnerKey(request);
+export async function authenticateOwnerOnly(request, env, botRow, body = null) {
+  const ownerKey = extractOwnerKey(request, body);
   if (ownerKey) {
     const hash = await sha256Hex('owner:' + ownerKey);
     if (botRow?.owner_key_hash && timingSafeEqualStr(hash, botRow.owner_key_hash)) {
@@ -160,13 +254,12 @@ export async function authenticateOwnerOnly(request, env, botRow) {
     return { ok: false, status: 403, reason: 'invalid-owner-key', error: 'Invalid X-Owner-Key for this bot.' };
   }
 
-  const bearer = extractBearerToken(request);
-  if (bearer && hasValidAgentApiKey(request, env)) {
+  if (await hasValidAgentAuthForBot(request, env, botRow, body)) {
     return {
       ok: false,
       status: 403,
       reason: 'owner-auth-required',
-      error: 'AI agent API keys cannot modify human control settings. Owner authentication (X-Owner-Key) is required.',
+      error: 'AI agent tokens cannot modify human control settings. Owner authentication (X-Owner-Key) is required.',
     };
   }
 

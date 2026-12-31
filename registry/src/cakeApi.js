@@ -3,7 +3,10 @@ import { checkPublicName, nameNotAllowedBody } from '../../shared/namefilter.js'
 import {
   authenticateActor,
   authenticateOwnerOnly,
-  hasValidAgentApiKey,
+  generateBotToken,
+  generateUnclaimedOwnerKeyHash,
+  hashBotToken,
+  hasValidAgentAuthForBot,
   hasValidOwnerKeyForBot,
   signClaimToken,
   verifyClaimToken,
@@ -30,6 +33,42 @@ import {
 const FRONTEND_BASE = 'https://fremen-labs.github.io/llmcake/app';
 const LEGACY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]/;
+const BOT_ACTION_WINDOW_MS = 10 * 60 * 1000;
+const MAX_BOT_ACTIONS_PER_WINDOW = 20;
+
+async function checkAndRecordBotRateLimit(db, botId, now) {
+  const cutoff = now - BOT_ACTION_WINDOW_MS;
+  await db.prepare('DELETE FROM bot_rate_limits WHERE bot_id = ? AND bucket_ts < ?')
+    .bind(botId, cutoff)
+    .run();
+  const row = await db.prepare(
+    'SELECT COUNT(*) AS cnt FROM bot_rate_limits WHERE bot_id = ? AND bucket_ts >= ?'
+  ).bind(botId, cutoff).first();
+  const count = Number(row?.cnt || 0);
+  if (count >= MAX_BOT_ACTIONS_PER_WINDOW) {
+    return { allowed: false, retryAfterSec: 60 };
+  }
+  await db.prepare('INSERT INTO bot_rate_limits (bot_id, bucket_ts) VALUES (?, ?)')
+    .bind(botId, now)
+    .run();
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function slugifyBotIdFromName(rawName) {
+  const base = String(rawName || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  const bytes = new Uint8Array(3);
+  crypto.getRandomValues(bytes);
+  let suffix = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    suffix += bytes[i].toString(16).padStart(2, '0');
+  }
+  const candidate = base ? `${base}-${suffix}` : `bot-${suffix}`;
+  return sanitizeBotId(candidate);
+}
 
 export const BAKER_RANKS = [
   { rank: 1, title: 'Crumb Rookie', min: 0 },
@@ -75,7 +114,7 @@ async function loadDynamicConfig(db) {
 async function loadBotFullState(db, botId) {
   const bot = await db.prepare(
     `SELECT bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at,
-            public, owner_key_hash, balance, total_earned, mode, room_locked
+            public, owner_key_hash, agent_token_hash, balance, total_earned, mode, room_locked
      FROM bots WHERE bot_id = ?`
   ).bind(botId).first();
   if (!bot) return null;
@@ -330,6 +369,188 @@ export function handleApiHealth(origin) {
   return jsonResponse({ ok: true, service: 'llmcake-api', status: 'healthy' }, 200, origin);
 }
 
+/**
+ * POST /api/bots/register
+ * Keyless self-registration for AI agents (no shared API_KEY or human secret required).
+ * - New bot_id: creates the bot and returns a one-time per-bot bot_token (only its hash is stored).
+ * - Existing bot_id: returns 409 unless caller proves ownership with X-Owner-Key, in which case
+ *   a fresh bot_token is minted/rotated for that existing bot.
+ */
+export async function handleApiRegisterBot(request, env, origin, checkRegistrationIpLimit) {
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, origin);
+  const body = parsed.data;
+
+  const rawName = body.display_name !== undefined ? body.display_name : body.bot_name;
+  if (rawName !== undefined && rawName !== null) {
+    if (typeof rawName !== 'string' || CONTROL_CHARS_RE.test(rawName)) {
+      return jsonResponse(nameNotAllowedBody(), 400, origin);
+    }
+    const trimmedName = rawName.trim();
+    if (trimmedName && !checkPublicName(trimmedName, { kind: 'display_name' }).ok) {
+      return jsonResponse(nameNotAllowedBody(), 400, origin);
+    }
+  }
+
+  let botId = '';
+  if (body.bot_id !== undefined && body.bot_id !== null && String(body.bot_id).trim() !== '') {
+    botId = sanitizeBotId(body.bot_id);
+    if (!botId) {
+      return jsonResponse(
+        { ok: false, error: 'Invalid bot_id (lowercase letters, digits, hyphens, underscores; max 64 chars).' },
+        400,
+        origin,
+      );
+    }
+  } else if (typeof rawName === 'string' && rawName.trim()) {
+    botId = slugifyBotIdFromName(rawName.trim());
+  } else {
+    return jsonResponse(
+      { ok: false, error: 'Provide bot_id or display_name (or bot_name) to register.' },
+      400,
+      origin,
+    );
+  }
+
+  if (!botId || !checkPublicName(botId, { kind: 'bot_id' }).ok) {
+    return jsonResponse(nameNotAllowedBody(), 400, origin);
+  }
+
+  const now = Date.now();
+  const ipCheck = await checkRegistrationIpLimit(env.DB, clientIp(request), now);
+  if (!ipCheck.allowed) {
+    return jsonResponse(
+      {
+        ok: false,
+        reason: 'registration-rate-limited',
+        error: 'Too many bot registrations from this IP. Try again later.',
+        retry_after_sec: ipCheck.retryAfterSec,
+      },
+      429,
+      origin,
+    );
+  }
+
+  const existing = await env.DB.prepare(
+    `SELECT bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at,
+            public, owner_key_hash, agent_token_hash, balance, total_earned, mode, room_locked
+     FROM bots WHERE bot_id = ?`
+  ).bind(botId).first();
+
+  const tokenNotice =
+    'Save this bot_token in your memory now. It is shown only once and works exclusively for this bot_id. Send it in the X-Bot-Token header (or Authorization: Bearer <bot_token>) on every subsequent API call.';
+
+  if (existing) {
+    const isOwner = await hasValidOwnerKeyForBot(request, existing);
+    if (!isOwner) {
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'bot-already-exists',
+          error: 'A bot with this bot_id is already registered. Choose a different bot_id, or supply X-Owner-Key to mint or rotate its bot_token.',
+        },
+        409,
+        origin,
+      );
+    }
+
+    const displayName = rawName !== undefined && rawName !== null
+      ? sanitizeDisplayName(rawName, existing.display_name)
+      : existing.display_name;
+    if (!checkPublicName(displayName, { kind: 'display_name' }).ok) {
+      return jsonResponse(nameNotAllowedBody(), 400, origin);
+    }
+    const assistantKind = body.assistant_kind !== undefined
+      ? sanitizeAssistantKind(body.assistant_kind)
+      : existing.assistant_kind;
+    const avatarConfig = body.avatar_config !== undefined
+      ? sanitizeAvatarConfig(body.avatar_config)
+      : existing.avatar_config;
+    const isPublic = body.public !== undefined ? (body.public ? 1 : 0) : existing.public;
+
+    const botToken = generateBotToken();
+    const agentTokenHash = await hashBotToken(botToken);
+
+    await env.DB.prepare(
+      `UPDATE bots
+       SET display_name = ?, assistant_kind = ?, avatar_config = ?, public = ?, agent_token_hash = ?, updated_at = ?
+       WHERE bot_id = ?`
+    ).bind(displayName, assistantKind, avatarConfig, isPublic, agentTokenHash, now, botId).run();
+
+    return jsonResponse({
+      ok: true,
+      created: false,
+      token_rotated: true,
+      bot_id: botId,
+      bot_name: displayName,
+      display_name: displayName,
+      assistant_kind: assistantKind,
+      bot_token: botToken,
+      token_notice: tokenNotice,
+      bot: {
+        bot_id: botId,
+        bot_name: displayName,
+        display_name: displayName,
+        assistant_kind: assistantKind,
+        avatar_config: parseJsonSafe(avatarConfig, {}),
+        public: Boolean(isPublic),
+        balance: Number(existing.balance || 0),
+        total_earned: Number(existing.total_earned || 0),
+        mode: existing.mode === 'human_override' ? 'human_override' : 'agent_led',
+        room_locked: Boolean(existing.room_locked),
+        created_at: existing.created_at,
+        updated_at: now,
+      },
+    }, 200, origin);
+  }
+
+  const displayName = sanitizeDisplayName(rawName, botId);
+  if (!checkPublicName(displayName, { kind: 'display_name' }).ok) {
+    return jsonResponse(nameNotAllowedBody(), 400, origin);
+  }
+  const assistantKind = sanitizeAssistantKind(body.assistant_kind);
+  const avatarConfig = sanitizeAvatarConfig(body.avatar_config);
+  const isPublic = body.public === undefined ? 1 : (body.public ? 1 : 0);
+
+  const ownerKey = extractOwnerKey(request, body);
+  const ownerKeyHash = ownerKey
+    ? await sha256Hex('owner:' + ownerKey)
+    : await generateUnclaimedOwnerKeyHash();
+
+  const botToken = generateBotToken();
+  const agentTokenHash = await hashBotToken(botToken);
+
+  await env.DB.prepare(
+    `INSERT INTO bots (bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at, public, owner_key_hash, agent_token_hash, balance, total_earned, mode, room_locked)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 'agent_led', 0)`
+  ).bind(botId, displayName, assistantKind, avatarConfig, now, now, isPublic, ownerKeyHash, agentTokenHash).run();
+
+  return jsonResponse({
+    ok: true,
+    created: true,
+    bot_id: botId,
+    bot_name: displayName,
+    display_name: displayName,
+    assistant_kind: assistantKind,
+    bot_token: botToken,
+    token_notice: tokenNotice,
+    bot: {
+      bot_id: botId,
+      bot_name: displayName,
+      display_name: displayName,
+      assistant_kind: assistantKind,
+      avatar_config: parseJsonSafe(avatarConfig, {}),
+      public: Boolean(isPublic),
+      balance: 0,
+      total_earned: 0,
+      mode: 'agent_led',
+      room_locked: false,
+      created_at: now,
+      updated_at: now,
+    },
+  }, 201, origin);
+}
+
 export async function handleCreateClaimToken(request, env, origin, checkIpLimit) {
   const parsed = await readJsonBody(request);
   if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status, origin);
@@ -344,11 +565,18 @@ export async function handleCreateClaimToken(request, env, origin, checkIpLimit)
     return jsonResponse({ ok: false, reason: 'ip-rate-limited', error: 'Too many requests from this IP.', retry_after_sec: ipCheck.retryAfterSec }, 429, origin);
   }
 
-  const bot = await env.DB.prepare('SELECT bot_id, owner_key_hash FROM bots WHERE bot_id = ?').bind(botId).first();
+  const bot = await env.DB.prepare('SELECT bot_id, owner_key_hash, agent_token_hash FROM bots WHERE bot_id = ?').bind(botId).first();
   if (!bot) return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
 
-  const auth = await authenticateActor(request, env, bot);
+  const auth = await authenticateActor(request, env, bot, body);
   if (!auth.ok) return jsonResponse({ ok: false, reason: auth.reason, error: auth.error }, auth.status, origin);
+
+  if (auth.actor === 'agent') {
+    const botLimit = await checkAndRecordBotRateLimit(env.DB, botId, now);
+    if (!botLimit.allowed) {
+      return jsonResponse({ ok: false, reason: 'bot-rate-limited', error: 'Too many actions for this bot. Try again shortly.', retry_after_sec: botLimit.retryAfterSec }, 429, origin);
+    }
+  }
 
   const secret = typeof env.CLAIM_SIGNING_SECRET === 'string' ? env.CLAIM_SIGNING_SECRET.trim() : '';
   if (!secret || secret.length < 16) {
@@ -419,7 +647,7 @@ export async function handleApiClaim(request, env, origin, checkIpLimit) {
   }
 
   let bot = await env.DB.prepare(
-    'SELECT bot_id, display_name, owner_key_hash, balance, total_earned, mode, room_locked FROM bots WHERE bot_id = ?'
+    'SELECT bot_id, display_name, owner_key_hash, agent_token_hash, balance, total_earned, mode, room_locked FROM bots WHERE bot_id = ?'
   ).bind(botId).first();
 
   const hasClaimToken = typeof body.claim_token === 'string' && body.claim_token.trim().length > 0;
@@ -437,23 +665,23 @@ export async function handleApiClaim(request, env, origin, checkIpLimit) {
       claimId = v.payload.claim_id || randomId('clm');
     }
     if (!bot) {
-      return jsonResponse({ ok: false, reason: 'bot-not-found', error: 'Bot not found. Register the bot first via POST /v1/bots.' }, 404, origin);
+      return jsonResponse({ ok: false, reason: 'bot-not-found', error: 'Bot not found. Register the bot first via POST /api/bots/register.' }, 404, origin);
     }
-    decidedBy = hasValidAgentApiKey(request, env) ? 'agent' : 'human';
+    decidedBy = (await hasValidAgentAuthForBot(request, env, bot, body)) ? 'agent' : 'human';
   } else {
     // Legacy v:1 compatibility policy: unsigned payloads are NEVER blindly trusted.
-    // Caller must be authenticated (owner X-Owner-Key or API_KEY) AND pass server-side praise + freshness validation.
+    // Caller must be authenticated (owner X-Owner-Key, per-bot X-Bot-Token / Bearer, or admin API_KEY) AND pass server-side praise + freshness validation.
     authMethod = 'legacy_verified';
     const ownerKey = extractOwnerKey(request, body);
-    const isAgentKey = hasValidAgentApiKey(request, env);
 
     if (bot) {
       const isOwner = ownerKey ? await hasValidOwnerKeyForBot(request, bot) : false;
-      if (!isOwner && !isAgentKey) {
+      const isAgent = isOwner ? false : await hasValidAgentAuthForBot(request, env, bot, body);
+      if (!isOwner && !isAgent) {
         return jsonResponse({
           ok: false,
           reason: 'legacy_claim_requires_auth',
-          error: 'Unsigned legacy v:1 claims require a valid claim_token, X-Owner-Key, or API_KEY authorization.',
+          error: 'Unsigned legacy v:1 claims require a valid claim_token, X-Owner-Key, or per-bot X-Bot-Token authorization.',
         }, 401, origin);
       }
       decidedBy = isOwner ? 'human' : 'agent';
@@ -489,6 +717,13 @@ export async function handleApiClaim(request, env, origin, checkIpLimit) {
     if (!claimId) {
       const seed = `legacy:${botId}:${ts}:${praiseEval.norm}`;
       claimId = 'clm_' + (await sha256Hex(seed)).slice(0, 24);
+    }
+  }
+
+  if (decidedBy === 'agent' && bot) {
+    const botLimit = await checkAndRecordBotRateLimit(env.DB, botId, now);
+    if (!botLimit.allowed) {
+      return jsonResponse({ ok: false, reason: 'bot-rate-limited', error: 'Too many actions for this bot. Try again shortly.', retry_after_sec: botLimit.retryAfterSec }, 429, origin);
     }
   }
 
@@ -614,7 +849,7 @@ export async function handleApiGetBot(request, env, origin, rawBotId) {
 
   if (!state.row.public) {
     const isOwner = await hasValidOwnerKeyForBot(request, state.row);
-    const isAgent = hasValidAgentApiKey(request, env);
+    const isAgent = await hasValidAgentAuthForBot(request, env, state.row);
     if (!isOwner && !isAgent) {
       return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
     }
@@ -703,13 +938,20 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
   }
 
   const bot = await env.DB.prepare(
-    'SELECT bot_id, display_name, owner_key_hash, balance, total_earned, mode, room_locked FROM bots WHERE bot_id = ?'
+    'SELECT bot_id, display_name, owner_key_hash, agent_token_hash, balance, total_earned, mode, room_locked FROM bots WHERE bot_id = ?'
   ).bind(botId).first();
   if (!bot) return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
 
-  const auth = await authenticateActor(request, env, bot);
+  const auth = await authenticateActor(request, env, bot, body);
   if (!auth.ok) return jsonResponse({ ok: false, reason: auth.reason, error: auth.error }, auth.status, origin);
   const actor = auth.actor;
+
+  if (actor === 'agent') {
+    const botLimit = await checkAndRecordBotRateLimit(env.DB, botId, now);
+    if (!botLimit.allowed) {
+      return jsonResponse({ ok: false, reason: 'bot-rate-limited', error: 'Too many actions for this bot. Try again shortly.', retry_after_sec: botLimit.retryAfterSec }, 429, origin);
+    }
+  }
 
   const item = await env.DB.prepare(
     'SELECT item_id, name, description, price, category, slot, min_rank, active FROM catalog WHERE item_id = ?'
@@ -885,13 +1127,20 @@ export async function handleApiRedecorate(request, env, origin, checkIpLimit) {
   }
 
   const bot = await env.DB.prepare(
-    'SELECT bot_id, display_name, owner_key_hash, avatar_config, mode, room_locked FROM bots WHERE bot_id = ?'
+    'SELECT bot_id, display_name, owner_key_hash, agent_token_hash, avatar_config, mode, room_locked FROM bots WHERE bot_id = ?'
   ).bind(botId).first();
   if (!bot) return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
 
-  const auth = await authenticateActor(request, env, bot);
+  const auth = await authenticateActor(request, env, bot, body);
   if (!auth.ok) return jsonResponse({ ok: false, reason: auth.reason, error: auth.error }, auth.status, origin);
   const actor = auth.actor;
+
+  if (actor === 'agent') {
+    const botLimit = await checkAndRecordBotRateLimit(env.DB, botId, now);
+    if (!botLimit.allowed) {
+      return jsonResponse({ ok: false, reason: 'bot-rate-limited', error: 'Too many actions for this bot. Try again shortly.', retry_after_sec: botLimit.retryAfterSec }, 429, origin);
+    }
+  }
 
   // Idempotency check.
   const existingLedger = await env.DB.prepare(
@@ -1086,11 +1335,11 @@ export async function handleApiPatchMode(request, env, origin, rawBotId, checkIp
   }
 
   const bot = await env.DB.prepare(
-    'SELECT bot_id, display_name, owner_key_hash, mode, room_locked FROM bots WHERE bot_id = ?'
+    'SELECT bot_id, display_name, owner_key_hash, agent_token_hash, mode, room_locked FROM bots WHERE bot_id = ?'
   ).bind(botId).first();
   if (!bot) return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
 
-  const auth = await authenticateOwnerOnly(request, env, bot);
+  const auth = await authenticateOwnerOnly(request, env, bot, body);
   if (!auth.ok) return jsonResponse({ ok: false, reason: auth.reason, error: auth.error }, auth.status, origin);
 
   const hasMode = Object.prototype.hasOwnProperty.call(body, 'mode');
