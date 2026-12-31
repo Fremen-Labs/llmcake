@@ -5447,3 +5447,38 @@ button[data-testid^="play-"],
 button[data-testid^="unlock-"] {
   font-family: var(--font-display);
 }
+
+/* Shared header on every application route. */
+header.intro.app-header {
+  position: relative;
+  z-index: 60;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.app-header .bakery-nav,
+.app-header .bakery-nav-top {
+  width: 100%;
+  min-width: 0;
+}
+.app-header .bakery-nav-top {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.cake-link-shell > .app-header .bakery-nav,
+.intro-top.app-header {
+  margin-bottom: 0;
+}
+
+.hero-furniture-list label:hover,
+.hero-furniture-list label:focus-within {
+  background: #3b3054;
+  color: #fff7ea;
+}
+.hero-furniture-list label:has(input:checked),
+.hero-furniture-list label:has(input:checked):hover,
+.hero-furniture-list label:has(input:checked):focus-within {
+  background: #ffd24a;
+  color: #101a33;
+}

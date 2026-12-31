@@ -1,3 +1,5 @@
+import { humanPageText, humanTitle } from './pageCopy.js';
+import { PAGE_HEADER_CSS, pageHeader } from './pageHeader.js';
 // Public, read-only, human/bot-readable status pages for browsing bots that can only GET pages.
 // GET /bot/:bot_id, GET /leaderboard, GET /bakery (alias /catalog). ?format=json for JSON.
 import {
@@ -76,10 +78,10 @@ function pageResponse(request, origin, { status, text, title, json, url, cache =
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(title)}</title>
-  <style>body{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;max-width:860px;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#1f2328;background:#fff}pre{white-space:pre-wrap;word-break:break-word}</style>
+  <title>${escapeHtml(humanTitle(title))}</title>
+  <style>${PAGE_HEADER_CSS}</style>
 </head>
-<body><pre>${linkifyHtml(text)}</pre></body>
+<body>${pageHeader(url, json)}<pre>${linkifyHtml(humanPageText(text))}</pre></body>
 </html>`;
     return new Response(isHead ? null : html, {
       status,

@@ -1,3 +1,5 @@
+import { installFullscreenMenus } from "../../shared/fullscreenMenu.js";
+import { bakeryPath, homePath } from "./lib/utils";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
@@ -10,3 +12,5 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+installFullscreenMenus({ home: homePath, app: bakeryPath });

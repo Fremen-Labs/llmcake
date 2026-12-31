@@ -1,7 +1,7 @@
 <script setup>
 import { bakeryTabHash } from '../domain/bakeryTabs.js'
 import { computed, onMounted, ref, watch } from 'vue'
-import BrandLogo from './BrandLogo.vue'
+import AppHeader from './AppHeader.vue'
 import RegistryAvatarThumb from './RegistryAvatarThumb.vue'
 import { buildCakeLinkUrl, cakeSvgUrl } from '../adapters/cakeLinks.js'
 import { isStaticMode } from '../adapters/mode.js'
@@ -125,30 +125,7 @@ useRegistryRefresh(() => loadProfile(true))
     data-testid="registry-bot-profile-page"
   >
     <div class="cake-link-shell reg-shell">
-      <div class="intro-top">
-        <BrandLogo />
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-bench')"
-        >
-          ← Bakery Bench
-        </button>
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-leaderboard')"
-        >
-          🏆 Leaderboard
-        </button>
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-gallery')"
-        >
-          🤖 Bot Gallery
-        </button>
-      </div>
+      <AppHeader />
 
       <section
         v-if="loading"

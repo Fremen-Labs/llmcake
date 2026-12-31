@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import BrandLogo from './BrandLogo.vue'
+import AppHeader from './AppHeader.vue'
 import RegistryAvatarThumb from './RegistryAvatarThumb.vue'
 import { isStaticMode } from '../adapters/mode.js'
 import { loadLedger } from '../adapters/staticStore.js'
@@ -96,24 +96,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
     data-testid="registry-gallery-page"
   >
     <div class="cake-link-shell reg-shell">
-      <div class="intro-top">
-        <BrandLogo />
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-bench')"
-        >
-          ← Bakery Bench
-        </button>
-        <button
-          class="top-nav-btn"
-          data-testid="nav-to-leaderboard-btn"
-          type="button"
-          @click="emit('open-leaderboard')"
-        >
-          🏆 Leaderboard
-        </button>
-      </div>
+      <AppHeader />
 
       <section
         class="arcade-card reg-my-bots"

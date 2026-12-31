@@ -1,6 +1,7 @@
 <script setup>
 import { readHomeBotCandidates } from '../../shared/homeBot.js'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import AppHeader from './components/AppHeader.vue'
 import AgentAvatar from './components/AgentAvatar.vue'
 import RoomFurniture from './components/RoomFurniture.vue'
 import StageLighting from './components/StageLighting.vue'
@@ -38,7 +39,6 @@ import { WARDROBE_SLOTS, displaySlotItem, extraWardrobeSlots, wardrobeSlotOf } f
 import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
 import { parseHashRoute } from './adapters/cakeLinks.js'
 import { BAKERY_TABS, readBakeryTab, readHashBot, bakeryTabHash } from './domain/bakeryTabs.js'
-import ArcadeNavMenu from './components/ArcadeNavMenu.vue'
 import {
   getBalance,
   getBots,
@@ -1433,6 +1433,60 @@ onUnmounted(() => {
     globalThis.document.documentElement.classList.remove('avatar-fullscreen-open')
   }
 })
+
+function navigateFromHeader(id) {
+  if (!BAKERY_TABS.some((tab) => tab.id === id)) return
+  const route = hashRoute.value
+  if (route.route === 'bench' && !libraryPage.value) {
+    selectTab(id)
+    return
+  }
+  let bot = ''
+  if (route.route === 'bot') bot = route.paramD
+  else if (['claim', 'purchase', 'act'].includes(route.route)) {
+    try {
+      const b64 = route.paramD.replace(/-/g, '+').replace(/_/g, '/')
+      const bytes = Uint8Array.from(globalThis.atob(b64), (c) => c.charCodeAt(0))
+      const data = JSON.parse(new globalThis.TextDecoder().decode(bytes))
+      if (data && typeof data.bot_id === 'string' && data.bot_id !== 'default') bot = data.bot_id.trim()
+    } catch {
+      // An unreadable link still lets the visitor navigate with the menu.
+    }
+  }
+  if (bot && bot !== activeBotId.value) selectActiveBot(bot)
+  if (libraryPage.value) {
+    return globalThis.location.assign('/app/' + bakeryTabHash(id, activeBotId.value))
+  }
+  selectTab(id)
+  if (bot) {
+    const url = new globalThis.URL(globalThis.location.href)
+    url.hash = bakeryTabHash(id, bot)
+    globalThis.history.replaceState(globalThis.history.state, '', url.pathname + url.search + url.hash)
+  }
+  loadClaims()
+  loadEconomy()
+}
+
+provide('app-header-navigation', {
+  active: computed(() => hashRoute.value.route === 'bench' && !libraryPage.value ? activeTab.value : ''),
+  homeHref,
+  select: navigateFromHeader,
+  keydown: (event, id) => {
+    const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End']
+    if (hashRoute.value.route === 'bench' && !libraryPage.value) {
+      onTabKeydown(event, id)
+      return
+    }
+    if (!keys.includes(event.key)) return
+    event.preventDefault()
+    const index = BAKERY_TABS.findIndex((tab) => tab.id === id)
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? BAKERY_TABS.length - 1
+      : (index + (event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1) + BAKERY_TABS.length) % BAKERY_TABS.length
+    globalThis.document.getElementById('bakery-tab-' + BAKERY_TABS[next].id)?.focus()
+  },
+})
+
 </script>
 
 <template>
@@ -1492,6 +1546,7 @@ onUnmounted(() => {
     class="onboarding-page"
   >
     <div class="cake-link-shell">
+      <AppHeader />
       <SyncHandoffView
         :raw-bundle="hashRoute.paramD"
         @back="openBench"
@@ -1500,21 +1555,7 @@ onUnmounted(() => {
     </div>
   </main>
   <main v-else-if="libraryPage && !isStaticMode">
-    <div class="intro-top">
-      <BrandLogo />
-      <a
-        class="top-nav"
-        href="/app/"
-      >← Claim bench</a>
-      <a
-        class="top-nav"
-        href="/"
-      >Bakery Home</a>
-      <a
-        class="top-nav"
-        :href="liveAvatarHref"
-      >Live avatar</a>
-    </div>
+    <AppHeader />
     <AvatarLibrary
       :characters="avatarCharacters"
       :current="avatarCharacter"
@@ -1525,24 +1566,7 @@ onUnmounted(() => {
     v-else
     class="bench-main"
   >
-    <header class="intro">
-      <nav
-        aria-label="Bakery"
-        class="bakery-nav"
-      >
-        <div class="bakery-nav-top">
-          <BrandLogo />
-          <ArcadeNavMenu
-            :tabs="BAKERY_TABS"
-            :active="activeTab"
-            :home-href="homeHref"
-            @select="selectTab"
-            @keydown="onTabKeydown"
-          />
-        </div>
-      </nav>
-
-    </header>
+    <AppHeader />
     <div class="bakery-pinned" data-testid="bakery-pinned">
       <section
         aria-label="Active bot"

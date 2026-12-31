@@ -116,7 +116,7 @@ for (const [device, viewport] of [['desktop', { width: 1440, height: 900 }], ['m
     await toggle.click()
     const nav = page.getByRole('navigation', { name: 'Menu' })
     await expect(nav.getByRole('link', { name: 'Bakery', exact: true })).toHaveAttribute('href', '/app/#/?tab=bakery')
-    await expect(nav.getByRole('link', { name: 'Wardrobe', exact: true })).toHaveCount(0)
+    await expect(nav.getByRole('link', { name: 'Wardrobe', exact: true })).toHaveAttribute('href', '/app/#/?tab=wardrobe')
 
     await page.goto('about:blank')
     await page.goto(ctx.origin + '/?bot_id=test-bot')

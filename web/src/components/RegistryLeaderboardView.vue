@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import BrandLogo from './BrandLogo.vue'
+import AppHeader from './AppHeader.vue'
 import RegistryAvatarThumb from './RegistryAvatarThumb.vue'
 import { useRegistryRefresh } from '../utils/registryRefresh.js'
 import {
@@ -84,24 +84,9 @@ useRegistryRefresh(() => loadData(true))
     data-testid="registry-leaderboard-page"
   >
     <div class="cake-link-shell reg-shell">
-      <div v-if="!embedded" class="intro-top">
-        <BrandLogo />
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-bench')"
-        >
-          ← Bakery Bench
-        </button>
-        <button
-          class="top-nav-btn"
-          data-testid="nav-to-gallery-btn"
-          type="button"
-          @click="emit('open-gallery')"
-        >
-          🤖 Bot Gallery &amp; My Bots
-        </button>
-      </div>
+      <AppHeader
+        v-if="!embedded"
+      />
 
       <section class="arcade-card reg-hero">
         <p class="eyebrow">

@@ -29,6 +29,7 @@ export function mountLiveAvatar(host: HTMLElement, initial: EmbeddedOptions) {
   const mount = document.createElement("div");
   mount.className = "live-avatar-embed";
   shadow.append(style, mount);
+  host.dispatchEvent(new Event("llmcake:shadow-root", { bubbles: true, composed: true }));
   loadFonts(css);
 
   let options = initial;
