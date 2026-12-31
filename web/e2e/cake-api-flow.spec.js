@@ -199,3 +199,104 @@ test('awarded claim page shows the praise from the link', async ({ page }) => {
   expect(claims.length).toBe(1)
   expect(claims[0].praise).toBe(praise)
 })
+
+
+test('claim, avatar, purchase and redecoration pages show fresh authoritative values', async ({ page }) => {
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+    'access-control-allow-headers': 'content-type,authorization,x-owner-key',
+  }
+  const cap = { item_id: 'baseball-cap', name: 'Baseball Cap', price: 2, category: 'outfits_hats', slot: 'head', min_rank: 1, featured: true }
+  const bot = {
+    bot_id: 'chatgpt-display-test', bot_name: 'Display Bot', display_name: 'Display Bot',
+    avatar_config: {}, balance: 15, total_earned: 15, rank: 3, rank_title: 'Pastry Pro',
+    leaderboard_position: 2, mode: 'agent_led', room_locked: false,
+    owned_items: [], placed_items: [], unplaced_items: [], recent_ledger: [], config: {},
+  }
+  await page.route(MOCK_API + '/**', async (route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    const reply = (status, data) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) })
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (req.method() === 'POST' && url.pathname === '/api/claim') {
+      bot.balance += 1
+      bot.total_earned += 1
+      return reply(201, { ok: true, duplicate: false, claim_id: 'clm_display_1', receipt_id: 'rcpt_display_1', slices_added: 1, ...bot })
+    }
+    if (req.method() === 'POST' && url.pathname === '/v1/bots') {
+      bot.avatar_config = req.postDataJSON().avatar_config
+      return reply(200, { ok: true, bot_id: bot.bot_id })
+    }
+    if (req.method() === 'POST' && url.pathname === '/api/buy') {
+      bot.balance -= 2
+      bot.owned_items = [cap]
+      bot.unplaced_items = [cap]
+      return reply(201, { ok: true, status: 'purchased', item: cap, balance: bot.balance, total_earned: bot.total_earned })
+    }
+    if (req.method() === 'POST' && url.pathname === '/api/redecorate') {
+      bot.placed_items = [{ ...cap }]
+      bot.unplaced_items = []
+      return reply(200, { ok: true, status: 'redecorated', placements: bot.placed_items })
+    }
+    if (url.pathname.startsWith('/api/bot/')) return reply(200, { ok: true, ...bot })
+    if (url.pathname === '/api/catalog') return reply(200, { ok: true, items: [cap], metadata: {} })
+    if (url.pathname === '/api/leaderboard' || url.pathname === '/v1/leaderboard') return reply(200, { ok: true, entries: [] })
+    return reply(200, { ok: true })
+  })
+
+  const open = async (kind, data) => {
+    await page.goto('about:blank')
+    await page.goto(srv.origin + '/app/#/' + kind + '?d=' + Buffer.from(JSON.stringify({ v: 1, bot_id: bot.bot_id, ...data })).toString('base64url'))
+  }
+
+  await open('claim', { bot_name: bot.bot_name, praise: 'You are wonderful, thank you!', ts: Date.now() })
+  await expect(page.getByTestId('cake-link-awarded')).toBeVisible()
+  await expect(page.getByTestId('cake-link-wallet')).toHaveText(/16 slices\s+·\s+2 Full Cakes\s+·\s+Rank 3 \(Pastry Pro\)/)
+  await expect(page.getByTestId('cake-link-receipt')).toHaveText('#rcpt_display_1')
+  await expect(page.getByTestId('cake-link-leaderboard')).toHaveText('#2')
+  await expect(page.getByTestId('cake-link-praise')).toHaveText('“You are wonderful, thank you!”')
+  await expect(page.getByTestId('claim-receipt-json')).not.toBeEmpty()
+  const receipt = JSON.parse(await page.getByTestId('claim-receipt-json').textContent())
+  assertReceipt(receipt)
+
+  function assertReceipt(r) {
+    expect(r.receipt_id).toBe('rcpt_display_1')
+    expect(r.claim_id).toBe('clm_display_1')
+    expect(r.bot_id).toBe(bot.bot_id)
+    expect(r.bot_name).toBe('Display Bot')
+    expect(r.slices_added).toBe(1)
+    expect(r.balance).toBe(16)
+    expect(r.rank).toBe(3)
+    expect(r.pos).toBe(2)
+    expect(r.mode).toBe('agent_led')
+    expect(r.room_locked).toBe(false)
+    expect(r.unplaced_items).toEqual([])
+    expect(r.next_step).toBe('choose_avatar')
+    expect(r.currency).toBe('slices')
+    expect(Number.isFinite(r.ts)).toBe(true)
+  }
+
+  await open('act', { action: 'choose_avatar', avatar: 'bacondude', action_id: 'display-avatar' })
+  await expect(page.getByTestId('bot-action-balance')).toHaveText('16 slices')
+  await expect(page.getByTestId('bot-action-bot')).toContainText('Display Bot')
+  await expect(page.getByTestId('bot-action-title')).toContainText('Display Bot picked')
+
+  await open('claim', { bot_name: bot.bot_name, praise: 'This was great, thank you!', ts: Date.now() })
+  await expect(page.getByTestId('claim-receipt-json')).not.toBeEmpty()
+  await expect.poll(async () => JSON.parse(await page.getByTestId('claim-receipt-json').textContent()).avatar).toBe('bacondude')
+
+  await open('act', { action: 'buy', item_id: 'baseball-cap', action_id: 'display-buy' })
+  await expect(page.getByTestId('bot-action-balance')).toHaveText('15 slices')
+  await expect(page.getByTestId('bot-action-title')).toContainText('Display Bot picked out Baseball Cap')
+  await expect(page.getByTestId('bot-action-summary')).toContainText('Baseball Cap · 2 slices · 15 slices left.')
+
+  await open('act', { action: 'redecorate', items: ['baseball-cap'], action_id: 'display-red' })
+  await expect(page.getByTestId('bot-action-balance')).toHaveText('15 slices')
+  await expect(page.getByTestId('bot-action-summary')).toContainText('Placed: Baseball Cap.')
+  assertNoLegacy(await page.evaluate(() => Object.keys(globalThis.localStorage)))
+  function assertNoLegacy(keys) {
+    expect(keys).not.toContain('llmcake.publicLedger.v1')
+    expect(keys).not.toContain('llmcake.publicWardrobe.v1')
+  }
+})

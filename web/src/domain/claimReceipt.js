@@ -91,7 +91,7 @@ export function buildClaimReceipt(state = {}, claimResult = {}) {
   const stateVersion = Math.max(1, Math.floor(Number(state.stateVersion || gear.stateVersion) || RECEIPT_STATE_VERSION))
 
   // Actual owned-but-unplaced inventory only, never the entire catalog.
-  const unplaced = items
+  const unplaced = Array.isArray(gear.unplacedIds) ? [...gear.unplacedIds] : items
     .filter((it) => it && (it.lifecycle_state === ITEM_STATE_UNPLACED || (Boolean(it.owned) && !it.equipped)))
     .map((it) => String(it.id))
 
