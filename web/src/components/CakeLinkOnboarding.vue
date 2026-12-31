@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import BrandLogo from './BrandLogo.vue'
+import AppHeader from './AppHeader.vue'
 import { buildSetupPrompt } from '../adapters/setupPrompt.js'
 import {
   buildCakeLinkUrl,
@@ -208,16 +208,9 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
     data-testid="cake-link-onboarding"
   >
     <div class="cake-link-shell setup-shell">
-      <div v-if="!embedded" class="cake-link-nav">
-        <BrandLogo />
-        <button
-          class="top-nav-btn"
-          type="button"
-          @click="emit('open-bench')"
-        >
-          ← Bakery Bench
-        </button>
-      </div>
+      <AppHeader
+        v-if="!embedded"
+      />
 
       <section class="arcade-card setup-step">
         <p class="eyebrow">
