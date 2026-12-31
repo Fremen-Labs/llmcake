@@ -217,7 +217,7 @@ export function exportLedgerCode() {
 }
 
 export function importLedgerCode() {
-  return { ok: false, error: 'Local ledger import has been replaced by server-side D1 persistence.' }
+  return { ok: false, error: "Your slices are now saved online, so this old backup can't be imported." }
 }
 
 export function exportPublicReceipts() {
@@ -769,7 +769,7 @@ function avatarRefusal(error, extra = {}) {
 async function writableAvatarBot(botId) {
   const raw = typeof botId === 'string' ? botId.trim().toLowerCase() : ''
   if (!raw || raw === 'default') {
-    return { failure: avatarRefusal('No bot yet. Set up Cake Links before changing an avatar.') }
+    return { failure: avatarRefusal('No bot yet. Connect your bot before changing an avatar.') }
   }
   const id = normBotId(raw)
   const current = await fetchAuthoritativeBot(id)
@@ -777,7 +777,7 @@ async function writableAvatarBot(botId) {
     return { failure: avatarRefusal(OFFLINE_ERROR_MESSAGE, { offline: Boolean(current.offline) }) }
   }
   if (current.notFound || !current.bot || current.bot.bot_id !== id) {
-    return { failure: avatarRefusal('Bot "' + id + '" was not found. Set up Cake Links before changing its avatar.') }
+    return { failure: avatarRefusal('Bot "' + id + '" was not found. Connect your bot before changing its avatar.') }
   }
   const ownerKey = getOwnerKey(id)
   if (!ownerKey) {
@@ -1022,7 +1022,7 @@ async function applyBotAction(input) {
     return { ok: false, offline: true, status: 'offline', error: OFFLINE_ERROR_MESSAGE }
   }
   if (bot.mode === MODE_HUMAN_OVERRIDE) {
-    return { ok: false, status: 'blocked', reason: 'human_override', error: 'Bot is in Human Override mode.' }
+    return { ok: false, status: 'blocked', reason: 'human_override', error: "You're picking items yourself, so your bot can't buy this item." }
   }
 
   if (payload.action === 'choose_avatar') {
@@ -1179,6 +1179,7 @@ export async function staticExecuteBotAction(input) {
     const visual = findArt(index, display.item_id)
     display.item = {
       ...item,
+      category: item.category || (fresh?.owned_items || []).find((row) => canonicalGearId(String(row.item_id || row.id || '')) === itemKey)?.category,
       id: display.item_id,
       url: item.url || visual.url || '',
       ...(item.category === 'rooms' && visual.stage_id ? { stage_id: visual.stage_id } : {}),

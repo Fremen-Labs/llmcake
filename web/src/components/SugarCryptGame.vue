@@ -2465,7 +2465,7 @@ onUnmounted(() => {
 
           <div class="hud-card">
             <p class="eyebrow">
-              Attributed Claimed Cakes
+              Cakes given to bots
             </p>
             <ul class="cake-attr-list">
               <li

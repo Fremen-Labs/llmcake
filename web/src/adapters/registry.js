@@ -11,7 +11,7 @@ const SLICES_PER_CAKE = 7
 const UPLOADED_KEY = 'llmcake.registryUploaded.v1'
 const ALTERNATE_KEYS_KEY = 'llmcake.registryImportedKeys.v1'
 export const REGISTRY_CHANGED_EVENT = 'llmcake:registry-changed'
-export const OWNERSHIP_CONFLICT_MESSAGE = 'This bot is owned on another device; import your sync code from that device to connect it. Your slices are still saved in this browser.'
+export const OWNERSHIP_CONFLICT_MESSAGE = 'This bot is connected to another device. Import the transfer code from that device to connect it here. Your slices are still saved in this browser.'
 
 function readMap(key) {
   try {
@@ -264,7 +264,7 @@ async function registryFetch(path, { method = 'GET', body, ownerKey, timeoutMs =
       status: 0,
       offline: true,
       unconfigured: true,
-      error: 'Public bot registry URL is not configured yet.',
+      error: "Public profiles aren't available here yet.",
       data: null,
     }
   }
@@ -303,7 +303,7 @@ async function registryFetch(path, { method = 'GET', body, ownerKey, timeoutMs =
       status: 0,
       offline: true,
       unconfigured: false,
-      error: 'Could not reach the public bot registry. Your local slices are safe.',
+      error: "Couldn't reach the public profiles. Your slices are safe.",
       data: null,
     }
   }

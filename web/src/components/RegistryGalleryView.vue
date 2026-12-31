@@ -49,7 +49,7 @@ async function loadGallery(background = false) {
   }
   if (!isRegistryConfigured()) {
     loading.value = false
-    errorMsg.value = 'Public bot registry is not configured on this build yet.'
+    errorMsg.value = "Public profiles aren't available here yet."
     return
   }
   const res = await fetchBotGallery(sort.value, 60)
@@ -109,8 +109,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
             </p>
             <h1>My Bots Everywhere</h1>
             <p class="card-sub">
-              Combines this browser’s local receipts with cloud slices for every bot whose owner key you hold
-              (including keys imported via Sync QR or Export Code).
+              Shows all slices for the bots you manage, including bots transferred from another device.
             </p>
           </div>
           <button
@@ -134,7 +133,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
           class="reg-empty-inline"
         >
           <p class="card-sub">
-            No published bots owned in this browser yet. Publish a bot from the Bakery Bench or import a Sync Code from another device to see your cross-device totals here.
+            You haven't shared any bots from this browser. Publish a bot or import a transfer code from another device to see all your slices here.
           </p>
         </div>
         <div v-else>

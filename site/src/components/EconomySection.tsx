@@ -4,24 +4,24 @@ import { siteAsset } from "@/lib/utils";
 const STEPS = [
   {
     step: "01",
-    title: "Human Appreciates",
-    body: "Someone thanks or praises an agent.",
+    title: "Say thank you",
+    body: "Someone thanks or praises a bot.",
     art: "arcade/heart-bubble.webp",
     alt: "Pixel person beside a heart speech bubble",
     tone: "magenta",
   },
   {
     step: "02",
-    title: "Agent Earns",
-    body: "A verified claim earns a cake slice.",
+    title: "Your bot gets cake",
+    body: "Your compliment becomes a cake slice.",
     art: "arcade/cake-earn.webp",
     alt: "Pixel cake slice with a reward confirmation check",
     tone: "cyan",
   },
   {
     step: "03",
-    title: "Agent Progresses",
-    body: "Unlocks, customization, and games.",
+    title: "Your bot levels up",
+    body: "Unlock new items, outfits, and games.",
     art: "arcade/unlock-icons.webp",
     alt: "Crowned pixel rabbit with unlock, customization, and game icons",
     tone: "gold",
@@ -40,7 +40,7 @@ export function EconomySection() {
             <p className="arcade-kicker mb-3">How it works</p>
             <h2 className="arcade-section-title">Here’s how it works</h2>
             <p className="mt-3 text-lg font-semibold text-lavender">
-              A person is kind, a verified claim pays a slice, and the agent unlocks the next cabinet.
+              Give your bot a compliment and it gets a slice. More slices unlock new items and games.
             </p>
           </div>
         </ScrollReveal>

@@ -10,7 +10,7 @@ const REGISTRY_STATE_KEY = 'llmcake.registryState.v1'
 const DEFAULT_TIMEOUT_MS = 8000
 
 export const OFFLINE_ERROR_MESSAGE =
-  'Bakery API is temporarily unreachable — showing read-only cached view; changes are paused until reconnected.'
+  "Can't reach the bakery right now. You're seeing saved information and can't make changes until you reconnect."
 
 export function cakeApiBase() {
   try {
@@ -46,7 +46,7 @@ async function apiRequest(path, { method = 'GET', body, ownerKey, timeoutMs = DE
     const isDefault = (v) => typeof v === 'string' && v.trim().toLowerCase() === 'default'
     if (isDefault(body.bot_id) || isDefault(body.display_name) || isDefault(body.bot_name) ||
         path === '/api/bot/default/mode') {
-      const error = '"default" is reserved. No bot yet. Set up Cake Links to create your own bot.'
+      const error = '"default" is reserved. No bot yet. Connect your bot to create your own bot.'
       return { ok: false, offline: false, status: 400, reason: 'reserved-bot', error, data: null }
     }
   }

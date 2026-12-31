@@ -68,7 +68,7 @@ async function saveNote(cakeNumber) {
     <div class="section-head">
       <div>
         <p class="eyebrow">
-          Human–Bot Social Mirror · Provenance &amp; Continuity
+          Cakes you and your bot have collected
         </p>
         <h2 id="feedback-mirror-heading">
           Full Cake Gallery
@@ -92,7 +92,7 @@ async function saveNote(cakeNumber) {
         v-if="props.gallery.cakes.length === 0"
         class="mirror-empty"
       >
-        Every 7 earned slices bakes a verifiable Full Cake with a SHA-256 provenance badge and a Baker's Dedication Note.
+        Every 7 slices make a full cake, and you can add a note to each one.
       </p>
       <div
         v-else
@@ -111,7 +111,7 @@ async function saveNote(cakeNumber) {
             </div>
             <span
               class="receipt-pill"
-              title="Deterministic SHA-256 provenance hash over all 7 slice receipts"
+              title="Code that verifies which 7 slices made this cake"
             >
               #{{ cake.provenance_hash }}
             </span>

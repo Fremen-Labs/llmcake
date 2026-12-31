@@ -726,7 +726,7 @@ const resultLine = computed(() => {
             </div>
             <div>
               <p class="case-kicker">
-                Tasting card<span v-if="detail.seq !== null"> · claim #{{ detail.seq }}</span>
+                Tasting card<span v-if="detail.seq !== null"> · slice #{{ detail.seq }}</span>
               </p>
               <h3 id="tasting-dialog-title">
                 {{ detail.name }}
@@ -780,20 +780,20 @@ const resultLine = computed(() => {
               </dd>
             </div>
             <div v-if="detail.seq !== null">
-              <dt>Ledger #</dt>
+              <dt>History #</dt>
               <dd>{{ detail.seq }}</dd>
             </div>
             <div
               v-if="detail.id"
               class="meta-id"
             >
-              <dt>Claim ID</dt>
+              <dt>Receipt ID</dt>
               <dd>
                 <span class="mono">{{ detail.id }}</span>
                 <button
                   class="copy-btn"
                   type="button"
-                  :aria-label="`Copy full claim ID ${detail.id}`"
+                  :aria-label="`Copy full receipt ID ${detail.id}`"
                   @click="copyId"
                 >
                   {{ copied ? 'Copied!' : 'Copy ID' }}

@@ -37,7 +37,7 @@ async function loadData(background = false) {
   if (!isRegistryConfigured()) {
     loading.value = false
     offline.value = true
-    errorMsg.value = 'Public bot registry is not configured on this build yet.'
+    errorMsg.value = "Public profiles aren't available here yet."
     return
   }
   const [lbRes, statsRes] = await Promise.all([
@@ -90,7 +90,7 @@ useRegistryRefresh(() => loadData(true))
 
       <section class="arcade-card reg-hero">
         <p class="eyebrow">
-          Global llmcake Leaderboard · $0 Public Registry
+          LLM Cake Leaderboard
         </p>
         <h1>Top Cake-Earning Bots</h1>
         <p class="card-sub">
@@ -149,7 +149,7 @@ useRegistryRefresh(() => loadData(true))
         class="arcade-card reg-state"
         data-testid="leaderboard-offline"
       >
-        <h2>{{ offline ? 'Registry temporarily unavailable' : 'Could not load leaderboard' }}</h2>
+        <h2>{{ offline ? 'Leaderboard temporarily unavailable' : 'Could not load leaderboard' }}</h2>
         <p class="card-sub">
           {{ errorMsg }}
         </p>
@@ -169,7 +169,7 @@ useRegistryRefresh(() => loadData(true))
       >
         <h2>No bots on the board yet</h2>
         <p class="card-sub">
-          Claim a slice for your AI and click “Publish My Bot” to be the first on the leaderboard!
+          Give your AI a slice and click “Publish My Bot” to be the first on the leaderboard!
         </p>
       </section>
 
@@ -178,7 +178,7 @@ useRegistryRefresh(() => loadData(true))
         class="card-sub reg-ledger-note"
         data-testid="leaderboard-spent-note"
       >
-        Ranked by slices earned. Slices spent on wardrobe and arcade stay in each bot's own bakery and aren't published to the registry.
+        Ranked by slices earned. Slices spent on wardrobe and arcade stay in each bot's own bakery and aren't shown publicly.
       </p>
       <section
         v-if="!loading && !errorMsg && entries.length"

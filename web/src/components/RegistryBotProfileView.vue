@@ -68,7 +68,7 @@ async function loadProfile(background = false) {
   }
   if (!isRegistryConfigured()) {
     loading.value = false
-    errorMsg.value = 'Public bot registry is not configured on this build yet.'
+    errorMsg.value = "Public profiles aren't available here yet."
     return
   }
   const res = await fetchPublicBotProfile(props.botId)
@@ -78,7 +78,7 @@ async function loadProfile(background = false) {
     if (background && bot.value && res.status !== 404) return
     bot.value = null
     slices.value = []
-    errorMsg.value = res.error || 'Bot not found in the public registry.'
+    errorMsg.value = res.error || "Couldn't find this bot's public profile."
     return
   }
   errorMsg.value = ''
@@ -143,7 +143,7 @@ useRegistryRefresh(() => loadProfile(true))
       >
         <h1>Bot Not Found</h1>
         <p class="card-sub">
-          {{ errorMsg || 'This bot is not published in the public registry.' }}
+          {{ errorMsg || "This bot doesn't have a public profile." }}
         </p>
       </section>
 
@@ -226,7 +226,7 @@ useRegistryRefresh(() => loadProfile(true))
               type="button"
               @click="onDelete"
             >
-              {{ deleting ? 'Removing…' : 'Remove from Public Registry' }}
+              {{ deleting ? 'Removing…' : 'Remove public profile' }}
             </button>
           </div>
         </section>
@@ -243,7 +243,7 @@ useRegistryRefresh(() => loadProfile(true))
             v-if="!slices.length"
             class="card-sub"
           >
-            No slices synced to the public registry yet.
+            No slices have been shared on this public profile yet.
           </p>
           <div
             v-else

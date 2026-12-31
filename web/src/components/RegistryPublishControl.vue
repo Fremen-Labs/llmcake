@@ -106,11 +106,11 @@ async function onUnpublish() {
   try {
     const res = await deletePublishedBot(props.botId)
     if (!res.ok) {
-      errorMsg.value = res.error || 'Could not remove bot from registry.'
+      errorMsg.value = res.error || "Couldn't remove this bot's public profile."
       return
     }
     settings.value = getBotPublishSettings(props.botId)
-    notice.value = 'Removed from the public registry. Local slices stay intact.'
+    notice.value = 'Public profile removed. Your slices are still saved here.'
   } finally {
     busy.value = false
   }
@@ -126,7 +126,7 @@ async function onUnpublish() {
     <div class="reg-publish-head">
       <div>
         <p class="eyebrow">
-          Public Bot Registry · Free Cross-Device &amp; Leaderboard
+          Share your bot's profile
         </p>
         <h3 v-if="settings.enabled">
           {{ botName || botId }} is published
@@ -153,7 +153,7 @@ async function onUnpublish() {
           type="button"
           @click="onPublish"
         >
-          {{ busy ? 'Syncing…' : (settings.enabled ? '↻ Sync to Registry' : (claimPrompt ? '🏆 Add to public leaderboard' : '🌐 Publish My Bot')) }}
+          {{ busy ? 'Syncing…' : (settings.enabled ? '↻ Update public profile' : (claimPrompt ? '🏆 Add to public leaderboard' : '🌐 Publish My Bot')) }}
         </button>
         <button
           v-if="settings.enabled"
@@ -218,7 +218,7 @@ async function onUnpublish() {
       type="button"
       @click="emit('import-sync')"
     >
-      Import a sync code →
+      Import a transfer code →
     </button>
     <p
       v-if="publishing"

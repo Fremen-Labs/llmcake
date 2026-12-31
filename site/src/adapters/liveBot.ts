@@ -114,7 +114,7 @@ export async function cloud(path: string, id = "", body?: unknown): Promise<Row>
   try { data = await response.json(); } catch { /* handled below */ }
   if (response.status === 404 && body === undefined) throw new MissingBot("Bot not found");
   if (!response.ok) {
-    throw new Error(String(data.error || data.reason || "The bakery API is not reachable."));
+    throw new Error(String(data.error || data.reason || "Can't reach the bakery right now."));
   }
   return data;
 }
@@ -128,7 +128,7 @@ async function local(path: string, id = "", method = "GET", body?: unknown): Pro
   });
   let data: Row = {};
   try { data = await response.json(); } catch { /* handled below */ }
-  if (!response.ok) throw new Error(String(data.reason || data.error || "The bakery API is not reachable."));
+  if (!response.ok) throw new Error(String(data.reason || data.error || "Can't reach the bakery right now."));
   return data;
 }
 
@@ -303,6 +303,7 @@ export async function loadBot(id: string): Promise<LiveData> {
       const placementSlot = String(placement?.slot || own.slot || "");
       let slot = visual?.slot || ART_SLOTS[placementSlot] || base.wardrobe_slot || placementSlot;
       if (visual?.slot === "eyewear" || base.wardrobe_slot === "eyewear") slot = "eyewear";
+      if (placement?.slot === "hand_left" || placement?.slot === "held_prop_left") slot = "hand_left";
       return {
         price: 0, rarity: "common", min_rank: 1, blurb: "",
         ...base,

@@ -667,7 +667,7 @@ onUnmounted(() => {
       data-testid="public-arcade-notice"
     >
       <span>
-        🌐 <strong>Browser Arcade</strong> · Progress saves in this browser. Puzzle wins award trophies &amp; score only (no public cake slices; nothing is sent to the registry).
+        🌐 <strong>Browser Arcade</strong> · Progress saves in this browser. Puzzle wins award trophies &amp; score only (no public cake slices; nothing is published).
       </span>
       <a
         class="arcade-btn btn-secondary btn-sm local-arcade-link"
@@ -1093,7 +1093,7 @@ onUnmounted(() => {
           <div class="card-head">
             <div>
               <p class="eyebrow">
-                Multi-Bot Bakery Leaderboard · Per-Bot Ledgers
+                Bakery Leaderboard
               </p>
               <p class="card-sub">
                 Tracks slices earned and spent (wardrobe and arcade), trophies, milestones, and best cartridge runs across every bot.
@@ -1127,7 +1127,7 @@ onUnmounted(() => {
             v-else
             class="card-sub"
           >
-            No per-bot claims yet — pass bot_id via MCP or POST /v1/claims.
+            No slices yet. Give your bot a compliment to add one.
           </p>
         </div>
 

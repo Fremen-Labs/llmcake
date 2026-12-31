@@ -26,7 +26,6 @@ import RegistryLeaderboardView from './components/RegistryLeaderboardView.vue'
 import RegistryGalleryView from './components/RegistryGalleryView.vue'
 import RegistryBotProfileView from './components/RegistryBotProfileView.vue'
 import RegistryPublishControl from './components/RegistryPublishControl.vue'
-import BrandLogo from './components/BrandLogo.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import PurchaseReceipt from './components/PurchaseReceipt.vue'
 import BotActionReveal from './components/BotActionReveal.vue'
@@ -228,13 +227,22 @@ let lastCelebratedSeq = 0
 let lastLocalAwardAt = 0
 
 const currentAvatar = computed(() => avatarCharacters.value.find((row) => row.id === avatarCharacter.value) || null)
-const avatarStageSrc = computed(() => {
-  const row = avatarStages.value.find((item) => item.id === avatarStage.value)
-  const saved = row && typeof row.url === 'string' ? row.url : ''
-  return previewStageSrc(saved, previewItem.value, avatarFurniture.value, avatarStage.value)
+const wardrobeStage = computed(() => {
+  if (avatarStage.value && avatarStage.value !== 'none') return avatarStage.value
+  const room = previewCurrentRoom.value
+  if (!room) return 'none'
+  return room.stage_id || ({
+    'room-kitchen': 'kitchen', 'room-living': 'living_room',
+    'room-bedroom': 'bedroom', 'room-bathroom': 'bathroom',
+  }[room.id]) || room.id
 })
-const benchFurniture = computed(() => previewFurniture(gearItems.value, previewItem.value, avatarFurniture.value, avatarStage.value))
-const benchRoom = computed(() => previewRoom(avatarStage.value, previewItem.value, avatarFurniture.value))
+const avatarStageSrc = computed(() => {
+  const row = avatarStages.value.find((item) => item.id === wardrobeStage.value)
+  const saved = row && typeof row.url === 'string' ? row.url : ''
+  return previewStageSrc(saved, previewItem.value, avatarFurniture.value, wardrobeStage.value)
+})
+const benchFurniture = computed(() => previewFurniture(gearItems.value, previewItem.value, avatarFurniture.value, wardrobeStage.value))
+const benchRoom = computed(() => previewRoom(wardrobeStage.value, previewItem.value, avatarFurniture.value))
 const benchStageStyle = computed(() => stageAvatarStyle(avatarLayouts.value[benchRoom.value], benchRoom.value, avatarStages.value))
 const benchFocus = computed(() => stageFocus(avatarLayouts.value[benchRoom.value]))
 const { instant: todInstant } = useTimeOfDay()
@@ -492,7 +500,7 @@ const decisionPrompt = computed(() => buildDecisionPrompt({
 async function onSetControlMode(mode) {
   const outcome = await postControlMode(mode, activeBotId.value)
   if (!outcome.ok) {
-    shopNotice.value = 'Could not switch control mode right now.'
+    shopNotice.value = "Couldn't change who chooses items right now."
     return
   }
   controlMode.value = normalizeMode(outcome.controlMode || mode)
@@ -505,7 +513,7 @@ async function onCopyDecisionPrompt() {
     if (globalThis.navigator && globalThis.navigator.clipboard) {
       await globalThis.navigator.clipboard.writeText(text)
     }
-    promptCopied.value = 'Decision prompt copied. Paste it to the agent.'
+    promptCopied.value = "Message copied. Paste it into your bot's chat."
     shopNotice.value = promptCopied.value
   } catch {
     shopNotice.value = text
@@ -787,7 +795,7 @@ async function onGearAction(item, options) {
       // The wallet may have changed elsewhere (arcade plays, another tab).
       loadEconomy()
     } else if (outcome.error === 'agent-led') {
-      shopNotice.value = outcome.reason || 'This LLM Avatar is Agent-Led. Prompt the agent to decide, or switch to Human Override to buy.'
+      shopNotice.value = outcome.reason || 'Your bot chooses its own items. Ask your bot, or choose to pick items yourself.'
     } else {
       shopNotice.value = outcome.reason || 'Could not update gear right now. Try again.'
     }
@@ -886,7 +894,7 @@ const previewRoomOptions = computed(() => [
   { value: 'none', label: 'Plain' },
   ...previewOwnedRooms.value.map((item) => ({
     value: item.id,
-    label: item.name + (!item.equipped && previewCurrentRoom.value?.id === item.id ? ' (not placed)' : ''),
+    label: item.name,
   })),
 ])
 
@@ -931,7 +939,7 @@ function previewWardrobeOptions(category) {
     { value: '', label: 'None' },
     ...previewWardrobeChoices(category).map((item) => ({
       value: item.id,
-      label: item.name + (!item.equipped && item.id === value ? ' (not placed)' : ''),
+      label: item.name,
     })),
   ]
 }
@@ -1343,7 +1351,7 @@ async function onShuffleLook() {
     await loadEconomy()
     await syncAvatarFromGear(bot)
     celebrateToken.value += 1
-    showLiveToast('Shuffled agent look!')
+    showLiveToast('Gave your bot a new random look!')
   } finally {
     if (alive) shuffleBusy.value = false
   }
@@ -1598,7 +1606,7 @@ provide('app-header-navigation', {
             aria-label="Choose which bot's avatar and wallet to view"
             :model-value="hasLinkedBot || !isStaticMode ? activeBotId : ''"
             :options="botSwitchOptions"
-            :placeholder="showNoBot ? 'No bot yet. Set up Cake Links' : botUnavailableLabel"
+            :placeholder="showNoBot ? 'No bot yet. Connect your bot' : botUnavailableLabel"
             @change="selectActiveBot"
           />
         </div>
@@ -1607,7 +1615,7 @@ provide('app-header-navigation', {
           class="baker-status-rank"
           type="button"
           @click="openSetup"
-        >No bot yet. Set up Cake Links</button>
+        >No bot yet. Connect your bot</button>
         <span v-else class="baker-status-rank">{{ botUnavailableLabel }}</span>
       </section>
     </div>
@@ -1734,7 +1742,7 @@ provide('app-header-navigation', {
         <div class="hero-preview-bowl">
           <div class="hero-preview-bowl-head">
             <span>Mixing Bowl · Next Full Cake</span>
-            <button v-if="showNoBot" class="quiet-link" type="button" @click="openSetup">No bot yet. Set up Cake Links</button>
+            <button v-if="showNoBot" class="quiet-link" type="button" @click="openSetup">No bot yet. Connect your bot</button>
             <span v-else-if="hasLinkedBot">{{ activeCakeProgress }}/{{ activeSlicesPerCake }} slices</span>
             <span v-else>{{ botUnavailableLabel }}</span>
           </div>
@@ -2052,8 +2060,7 @@ provide('app-header-navigation', {
             class="card-sub bowl-monitor-note"
             data-testid="bowl-monitor-note"
           >
-            Status monitor only. Ingredients are dropped by verified-work hooks and automation
-            (tests green, PR merged, schema checks, thumbs-up), never by clicking in the browser.
+            This shows progress only. Ingredients are added automatically when work is completed.
           </p>
           <details
             class="bowl-snippet"
@@ -2159,7 +2166,7 @@ provide('app-header-navigation', {
           <template v-else>
             <h2>All Gear Owned!</h2>
             <p class="card-sub">
-              Your agent has collected the entire bakery wardrobe.
+              Your bot has collected every item in the bakery.
             </p>
           </template>
         </article>
