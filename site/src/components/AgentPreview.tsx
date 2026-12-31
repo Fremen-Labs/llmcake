@@ -164,7 +164,15 @@ function AgentPreviewView() {
   const slots = Array.from({ length: balanceInfo.slices_per_cake || 7 }, (_, i) => i < balanceInfo.cake_progress);
   const equippedIds = [...equipped];
   const gearItems = overlaysFromManifest(equippedIds, gearManifest);
-  const plateSrc = stageSrc(avatarStage);
+  // Plain is a display room with walls and a floor, not an owned room or furniture.
+  const isPlainRoom = Boolean(live.data && !live.data.showcase && (!avatarStage || avatarStage === "none"));
+  const sceneRoom = isPlainRoom ? "living_room" : avatarStage;
+  const plainLayout = useMemo(
+    () => avatarLayouts.living_room ? { ...avatarLayouts.living_room, lights: [] } : undefined,
+    [avatarLayouts.living_room],
+  );
+  const sceneLayout = isPlainRoom ? plainLayout : avatarLayouts[avatarStage];
+  const plateSrc = stageSrc(sceneRoom);
   const roomPieces = live.data?.pieces ?? [];
   const ownedRooms = useMemo(
     () => catalog.filter((item) => item.category === "rooms" && item.owned),
@@ -178,8 +186,8 @@ function AgentPreviewView() {
     [avatarFurniture, avatarStage, catalog],
   );
   const { band: todBand, override: todOverride, instant: todInstant, pick: pickTod } = useTimeOfDay();
-  const stageLights = visibleStageLights(lightsFromLayout(avatarLayouts[avatarStage]), roomPieces);
-  const todCaption = todLabel(todBand, avatarStage, stageLights);
+  const stageLights = visibleStageLights(lightsFromLayout(sceneLayout), roomPieces);
+  const todCaption = todLabel(todBand, sceneRoom, stageLights);
   const [pendingPicks, setPendingPicks] = useState<Record<string, string>>({});
   const [, setClearedPicks] = useState<Record<string, boolean>>({});
   const [fullscreen, setFullscreen] = useState(false);
@@ -206,6 +214,19 @@ function AgentPreviewView() {
     setClearedPicks({});
   }, [liveBot]);
 
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>("[data-testid=\"bakery-pinned\"]") || document.querySelector<HTMLElement>("header.arcade-nav");
+    const preview = previewRef.current;
+    if (!bar || !preview) return;
+    const update = () => {
+      preview.style.scrollMarginTop = (bar.getBoundingClientRect().height + 12) + "px";
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <aside
       className="toy-card w-full overflow-visible bg-cream p-5 sm:p-6"
@@ -217,7 +238,7 @@ function AgentPreviewView() {
       data-status={live.status}
     >
       <div className="mb-3">
-        <p className="font-display text-xs font-bold uppercase tracking-wide text-frosting">
+        <p className="live-avatar-label font-display text-xs font-bold uppercase tracking-wide text-frosting">
           Live avatar
         </p>
         <h3 className="font-display text-2xl font-bold">
@@ -268,15 +289,15 @@ function AgentPreviewView() {
         aria-label={fullscreen ? "Live avatar stage, full screen" : undefined}
         aria-modal={fullscreen ? true : undefined}
         role={fullscreen ? "dialog" : undefined}
-        className={`avatar-stage mb-4${fullscreen ? " stage-fullscreen" : ""}${plateSrc ? " staged" : ""}${avatarStage === "bedroom" ? " bedroom" : ""}${avatarStage === "bathroom" ? " bathroom" : ""}${avatarStage === "kitchen" ? " kitchen" : ""}${avatarStage === "living_room" ? " living-room" : ""}`}
+        className={`avatar-stage mb-4${fullscreen ? " stage-fullscreen" : ""}${plateSrc ? " staged" : ""}${sceneRoom === "bedroom" ? " bedroom" : ""}${sceneRoom === "bathroom" ? " bathroom" : ""}${sceneRoom === "kitchen" ? " kitchen" : ""}${sceneRoom === "living_room" ? " living-room" : ""}`}
         data-tod={plateSrc ? todBand : undefined}
         data-tod-instant={plateSrc && todInstant ? "1" : undefined}
-        style={stageAvatarStyle(avatarLayouts[avatarStage], avatarStage)}
+        style={stageAvatarStyle(sceneLayout, sceneRoom)}
       >
         <StageViewport
           active={Boolean(plateSrc)}
-          focusX={stageFocus(avatarLayouts[avatarStage]).x}
-          focusY={stageFocus(avatarLayouts[avatarStage]).y}
+          focusX={stageFocus(sceneLayout).x}
+          focusY={stageFocus(sceneLayout).y}
           resetKey={avatarStage}
           fullscreen={fullscreen}
           onFullscreenToggle={() => setFullscreen((open) => !open)}
@@ -284,8 +305,8 @@ function AgentPreviewView() {
           {plateSrc ? (
             <img alt="" className="avatar-stage-plate" data-testid="avatar-stage-plate" src={plateSrc} />
           ) : null}
-          {plateSrc ? <RoomFurniture pieces={roomPieces} room={avatarStage} /> : null}
-          {plateSrc ? <StageLighting layout={avatarLayouts[avatarStage]} pieces={roomPieces} /> : null}
+          {plateSrc ? <RoomFurniture pieces={roomPieces} room={sceneRoom} /> : null}
+          {plateSrc ? <StageLighting layout={sceneLayout} pieces={roomPieces} /> : null}
           {plateSrc ? null : <div className="voxel-contact" aria-hidden="true" />}
           {online && avatarCharacter ? (
             <AgentAvatar
@@ -308,8 +329,8 @@ function AgentPreviewView() {
               roomVibe={Boolean(setLook.roomVibe)}
               walkEnabled={Boolean(plateSrc)}
               walkFurniture={roomPieces}
-              walkLayout={avatarLayouts[avatarStage]}
-              walkRoom={avatarStage}
+              walkLayout={sceneLayout}
+              walkRoom={sceneRoom}
             />
           ) : (
             <p className="relative z-[1] mb-6 font-display text-sm font-bold">

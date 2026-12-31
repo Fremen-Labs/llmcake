@@ -840,7 +840,7 @@ const resultLine = computed(() => {
 
 .case-kicker {
   margin: 0 0 0.2rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -891,7 +891,7 @@ const resultLine = computed(() => {
 }
 
 .stat dt {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -901,7 +901,7 @@ const resultLine = computed(() => {
 
 .stat dd {
   margin: 0.1rem 0 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.8rem;
   font-weight: 700;
   line-height: 1.1;
@@ -963,7 +963,7 @@ const resultLine = computed(() => {
 .size-bar.size-slab { border-top: 0.3125rem solid var(--pink-text); }
 
 .size-bar-n {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 1.15rem;
 }
@@ -1003,7 +1003,7 @@ const resultLine = computed(() => {
 }
 
 .control-label {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1304,7 +1304,7 @@ const resultLine = computed(() => {
 
 .tasting-dialog .dialog-lore h4 {
   margin: 0 0 0.25rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1326,7 +1326,7 @@ const resultLine = computed(() => {
 }
 
 .tasting-dialog .dialog-meta dt {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;

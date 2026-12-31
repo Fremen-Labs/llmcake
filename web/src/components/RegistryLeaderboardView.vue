@@ -11,6 +11,9 @@ import {
 } from '../adapters/registry.js'
 import { sliceLedger, slicesLabel } from '../domain/sliceLedger.js'
 
+defineProps({
+  embedded: { type: Boolean, default: false },
+})
 const emit = defineEmits(['open-bench', 'open-gallery', 'open-bot'])
 
 const period = ref('week')
@@ -81,7 +84,7 @@ useRegistryRefresh(() => loadData(true))
     data-testid="registry-leaderboard-page"
   >
     <div class="cake-link-shell reg-shell">
-      <div class="intro-top">
+      <div v-if="!embedded" class="intro-top">
         <BrandLogo />
         <button
           class="top-nav-btn"

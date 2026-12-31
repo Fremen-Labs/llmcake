@@ -853,7 +853,7 @@ onUnmounted(() => {
   background: linear-gradient(90deg, #2e1065, #1e1b4b);
   border: 0.125rem solid #facc15;
   color: #fef08a;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 700;
 }

@@ -102,8 +102,8 @@ p {
 h1,
 h2,
 h3 {
-  font-family: var(--font-pixel);
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-weight: 700;
   line-height: 1.35;
   letter-spacing: 0.01em;
 }
@@ -203,7 +203,7 @@ input:focus-visible {
 
 label,
 legend {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
 }
 
@@ -239,7 +239,7 @@ button {
   border: 0.1875rem solid var(--border);
   border-radius: 0.95rem;
   background: var(--surface);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
@@ -309,7 +309,7 @@ button:disabled {
 
 .status-label,
 .selected-flag {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
 }
 
@@ -421,7 +421,7 @@ fieldset {
   border-radius: 62.4375rem;
   background: var(--accent-gold);
   color: #2a1b2e;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -547,7 +547,7 @@ img[src*="/static-assets/cakes/"] {
   padding: 0.4rem 0.9rem;
   border-radius: 62.4375rem;
   border: 0.1875rem solid var(--border);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.92rem;
   box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
@@ -616,7 +616,7 @@ img[src*="/static-assets/cakes/"] {
   background: var(--surface-alt);
   color: var(--fg);
   box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
@@ -664,7 +664,7 @@ html.avatar-fullscreen-open body {
 
 .hero-preview-kicker {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -675,7 +675,7 @@ html.avatar-fullscreen-open body {
 
 .hero-preview-name {
   margin: 0.1rem 0 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.5rem;
   font-weight: 700;
 }
@@ -690,7 +690,7 @@ html.avatar-fullscreen-open body {
   background: var(--surface-alt);
   box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
   padding: 0.2rem 0.55rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -776,7 +776,7 @@ html.avatar-fullscreen-open body {
   justify-content: space-between;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -801,7 +801,7 @@ html.avatar-fullscreen-open body {
   border-radius: 0.5rem;
   background: var(--surface);
   color: var(--muted);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -830,7 +830,7 @@ html.avatar-fullscreen-open body {
 
 .hero-preview-wish-name {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1rem;
   font-weight: 700;
 }
@@ -943,7 +943,7 @@ html.avatar-fullscreen-open body {
   border-radius: 62.4375rem;
   border: 0.15625rem solid var(--border);
   background: var(--surface-alt);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 0.85rem;
 }
@@ -1036,7 +1036,7 @@ html.avatar-fullscreen-open body {
 
 .eyebrow {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -1046,7 +1046,8 @@ html.avatar-fullscreen-open body {
 
 .arcade-card h2 {
   margin: 0.15rem 0 0.35rem;
-  font-family: var(--font-pixel);
+  font-family: var(--font-sans);
+  font-weight: 700;
   font-size: clamp(0.82rem, 1.6vw, 1.02rem);
 }
 
@@ -1096,7 +1097,7 @@ html.avatar-fullscreen-open body {
   border: 0.15625rem solid var(--border);
   background: var(--accent-gold);
   color: #2a1b2e;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.85rem;
 }
@@ -1114,7 +1115,7 @@ html.avatar-fullscreen-open body {
   border-radius: 0.75rem;
   border: 0.15625rem solid var(--border);
   background: var(--surface-alt);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.88rem;
   color: var(--muted);
@@ -1156,7 +1157,7 @@ html.avatar-fullscreen-open body {
   background: none;
   box-shadow: none;
   padding: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.85rem;
   color: var(--pink-text);
@@ -1171,7 +1172,7 @@ html.avatar-fullscreen-open body {
   border: 0.1875rem solid var(--border);
   background: var(--accent-gold);
   color: #2a1b2e;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
 }
@@ -1191,7 +1192,7 @@ html.avatar-fullscreen-open body {
 
 .section-head h2 {
   margin: 0.15rem 0 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.65rem;
 }
 
@@ -1207,7 +1208,7 @@ html.avatar-fullscreen-open body {
   border: 0.15625rem solid var(--border);
   background: var(--surface);
   color: var(--fg);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.86rem;
   cursor: pointer;
@@ -1270,7 +1271,7 @@ html.avatar-fullscreen-open body {
   padding: 0.18rem 0.6rem;
   border-radius: 62.4375rem;
   border: 0.125rem solid var(--border);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.74rem;
   text-transform: uppercase;
@@ -1289,7 +1290,7 @@ html.avatar-fullscreen-open body {
   border-radius: 62.4375rem;
   border: 0.125rem solid var(--border);
   background: var(--surface-alt);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.74rem;
 }
@@ -1301,7 +1302,7 @@ html.avatar-fullscreen-open body {
 
 .shop-card-title {
   margin: 0.1rem 0 0.3rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.08rem;
 }
 
@@ -1331,7 +1332,7 @@ html.avatar-fullscreen-open body {
 }
 
 .shop-price {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.98rem;
 }
 
@@ -1339,7 +1340,7 @@ html.avatar-fullscreen-open body {
   padding: 0.15rem 0.55rem;
   border-radius: 62.4375rem;
   border: 0.125rem solid var(--border);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.74rem;
 }
@@ -1357,7 +1358,7 @@ html.avatar-fullscreen-open body {
   padding: 0.5rem 0.75rem;
   border-radius: 0.9rem;
   border: 0.15625rem solid var(--border);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.86rem;
   cursor: pointer;
@@ -1806,7 +1807,7 @@ html.avatar-fullscreen-open body {
   border: 0.1875rem solid var(--accent-gold);
   background: var(--accent-gold);
   color: #12081c;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 0.95rem;
   box-shadow: 0.25rem 0.25rem 0 var(--shadow);
@@ -1967,7 +1968,7 @@ textarea::placeholder {
 }
 
 .dex-qmark {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 1.6rem;
   color: var(--muted);
@@ -1982,13 +1983,13 @@ textarea::placeholder {
   border: 0.125rem solid #2A1B2E;
   background: #FFC82C;
   color: #2A1B2E;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 0.72rem;
 }
 
 .dex-name {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.9rem;
   line-height: 1.2;
 }
@@ -2970,7 +2971,7 @@ main.live-avatar-stage {
   border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--muted);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 0.85rem;
   box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
@@ -2978,7 +2979,7 @@ main.live-avatar-stage {
 
 .live-avatar-name {
   margin: 0.75rem 0 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   color: var(--fg);
 }
@@ -2989,7 +2990,7 @@ main.live-avatar-stage {
   gap: 0.3rem;
   width: min(16rem, 100%);
   margin: 0.75rem auto 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
 }
 
@@ -3010,7 +3011,7 @@ main.live-avatar-stage {
   border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--fg);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
   cursor: pointer;
@@ -3027,7 +3028,7 @@ main.live-avatar-stage {
   border-radius: 62.4375rem;
   background: var(--accent-gold);
   color: #2a1b2e;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 800;
   box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
 }
@@ -3047,7 +3048,7 @@ main.live-avatar-stage {
   border-radius: 62.4375rem;
   border: 0.15625rem solid var(--border);
   background: var(--surface-alt);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 0.85rem;
 }
@@ -3062,7 +3063,7 @@ main.live-avatar-stage {
 }
 
 .live-avatar-drawer summary {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   cursor: pointer;
 }
@@ -3116,7 +3117,7 @@ main.live-avatar-stage {
 .avatar-library-kicker {
   margin: 0;
   color: var(--muted);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -3152,7 +3153,7 @@ main.live-avatar-stage {
   border-radius: 1.1rem;
   background: var(--surface);
   color: inherit;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
@@ -3223,7 +3224,7 @@ main.live-avatar-stage {
 
 .full-cake-title {
   display: block;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.05rem;
 }
 
@@ -3234,7 +3235,7 @@ main.live-avatar-stage {
 }
 
 .receipt-pill {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-sans);
   font-size: 0.74rem;
   font-weight: 700;
   padding: 0.18rem 0.5rem;
@@ -3415,7 +3416,7 @@ main.live-avatar-stage {
 }
 .bot-switcher-editing {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   color: var(--fg);
 }
@@ -3545,7 +3546,7 @@ main.live-avatar-stage {
 .cake-link-page, .onboarding-page { max-width: 48.75rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
 .cake-link-shell { display: flex; flex-direction: column; gap: 1.25rem; }
 .cake-link-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
-.cake-link-card h1 { margin: 0.25rem 0 0.5rem; font-family: var(--font-display); }
+.cake-link-card h1 { margin: 0.25rem 0 0.5rem; font-family: var(--font-sans); }
 .cake-link-eyebrow-good { color: var(--good-border); }
 .cake-link-eyebrow-bad { color: var(--bad-border); }
 .cake-link-awarded { border-color: var(--good-border); }
@@ -3867,7 +3868,7 @@ main.live-avatar-stage {
 }
 
 .bot-stat-val {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.25rem;
   font-weight: 900;
   color: var(--fg);
@@ -3961,7 +3962,7 @@ textarea:focus-visible {
 
 /* Name your AI (setup page) */
 .name-ai-preview { display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; font-size: 0.85rem; font-weight: 700; }
-.name-ai-preview strong { font-family: var(--font-display, inherit); font-size: 1.15rem; }
+.name-ai-preview strong { font-family: var(--font-sans); font-size: 1.15rem; }
 .my-bots { margin-top: 1rem; }
 .my-bots-list { list-style: none; padding: 0; margin: 0.5rem 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .my-bot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; border: 0.125rem solid var(--border); border-radius: 0.75rem; padding: 0.6rem 0.75rem; background: var(--surface); }
@@ -4101,7 +4102,7 @@ textarea:focus-visible {
 
 .tod-switcher-label {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -4125,7 +4126,7 @@ textarea:focus-visible {
   border-radius: 0;
   background: var(--surface);
   color: var(--fg);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1;
@@ -4795,7 +4796,7 @@ button.set-chip {
   padding: 0 0.75rem;
   border: 0.1875rem solid var(--border);
   border-radius: 62.4375rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.9rem;
   line-height: 1;
   white-space: nowrap;
@@ -4977,7 +4978,7 @@ button.set-chip {
 
 .baker-status-name {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -5016,7 +5017,7 @@ button.set-chip {
   display: grid;
   justify-items: end;
   gap: 0.05rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.82rem;
   font-weight: 700;
   white-space: nowrap;
@@ -5041,7 +5042,7 @@ button.set-chip {
   background: none;
   box-shadow: none;
   color: var(--pink-text);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.85rem;
   font-weight: 700;
   white-space: nowrap;
@@ -5052,7 +5053,7 @@ button.set-chip {
 .hero-status-wallet {
   margin-left: auto;
   color: var(--muted);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.85rem;
   font-weight: 700;
 }
@@ -5278,14 +5279,19 @@ button.set-chip {
 .bakery-pinned .baker-status {
   margin-bottom: 0.4rem;
 }
+.bakery-nav .bakery-nav-top {
+  width: 100%;
+  flex: 1 1 auto;
+}
+.bench-main > .intro {
+  position: relative;
+  z-index: 60;
+}
 .bakery-tabs {
   position: relative;
   display: block;
-  padding: 0.25rem;
-  border: 0.125rem solid var(--border);
-  border-radius: 0.5rem;
-  background: #0b0614;
-  max-width: 100%;
+  margin-left: auto;
+  flex: 0 0 auto;
   box-sizing: border-box;
 }
 .bakery-menu-tabs,
@@ -5293,10 +5299,25 @@ button.set-chip {
   display: contents;
 }
 .bakery-menu-list {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
+  display: none;
+  position: absolute;
+  z-index: 70;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  box-sizing: border-box;
+  width: min(16rem, calc(100vw - 2rem));
+  flex-direction: column;
   gap: 0.25rem;
+  padding: 0.6rem;
+  background: #0b0614;
+  border: 0.125rem solid #3ce0ff;
+  border-radius: 0.35rem;
+  box-shadow: 0 0 1.2rem rgba(255, 61, 181, 0.25);
+  max-height: 65vh;
+  overflow-y: auto;
+}
+.bakery-menu-list.is-open {
+  display: flex;
 }
 .bakery-tabs .bakery-tab {
   box-sizing: border-box;
@@ -5338,51 +5359,35 @@ button.set-chip {
   outline: 0.1875rem solid var(--focus);
   outline-offset: 2px;
 }
-.bakery-menu-toggle {
-  display: none;
+.bakery-menu-toggle.arcade-menu-btn {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  transform: none;
+  cursor: pointer;
 }
-@media (max-width: 1023px) {
-  .bakery-menu-toggle.arcade-menu-btn {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: 2.75rem;
-    margin: 0;
-    padding: 0 0.75rem;
-    box-shadow: none;
-    transform: none;
-  }
-  .bakery-menu-list {
-    display: none;
-    position: absolute;
-    z-index: 50;
-    top: calc(100% + 0.2rem);
-    left: 0;
-    right: 0;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.6rem;
-    background: #0b0614;
-    border: 0.125rem solid #3ce0ff;
-    border-radius: 0.35rem;
-    box-shadow: 0 0 1.2rem rgba(255, 61, 181, 0.25);
-    max-height: 65vh;
-    overflow-y: auto;
-  }
-  .bakery-menu-list.is-open {
-    display: flex;
-  }
-  .bakery-tabs .bakery-tab {
-    flex: 0 0 auto;
-    justify-content: flex-start;
-    text-align: left;
-    padding-inline: 0.75rem;
-  }
-  .bakery-tabs .bakery-tab-home {
-    border-bottom: 1px solid rgba(60, 224, 255, 0.35);
-    border-radius: 0;
-  }
+.bakery-tabs .bakery-menu-list .bakery-tab {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  text-align: left;
+  padding-inline: 0.75rem;
+}
+.bakery-tabs .bakery-menu-list .bakery-tab-home {
+  border-bottom: 1px solid rgba(60, 224, 255, 0.35);
+  border-radius: 0;
+}
+.bakery-current-section {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  opacity: 0.75;
 }
 
 .bakery-panel-extra {
@@ -5432,4 +5437,11 @@ button.set-chip {
 .bakery-wardrobe-preview .hero-stage .stage-tod-layer * {
   animation: none !important;
   transition: none !important;
+}
+/* Decorative type is reserved for primary actions and menu items. */
+:where(button, a):is(.primary, .btn-primary, .btn-gold),
+:where(button).wardrobe-primary-btn.btn-cyan,
+button[data-testid^="play-"],
+button[data-testid^="unlock-"] {
+  font-family: var(--font-display);
 }

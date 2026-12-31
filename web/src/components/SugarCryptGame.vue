@@ -2840,7 +2840,7 @@ onUnmounted(() => {
 }
 .fs-ticker-line {
   margin: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-sans);
   font-size: clamp(0.72rem, 0.8vw, 1.05rem);
   line-height: 1.3;
   color: #b9a6c2;
@@ -2972,7 +2972,7 @@ onUnmounted(() => {
   border: 0.09375rem solid #6c5574;
   border-radius: 6.1875rem;
   padding: 0.25rem 0.65rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 800;
 }
@@ -3274,16 +3274,16 @@ onUnmounted(() => {
   font-size: 0.75rem;
 }
 .floor-note-bar { display: flex; gap: 0.5rem; margin-top: 0.5rem; align-items: center; }
-.floor-note-input { flex: 1; min-width: 0; font-family: monospace; font-size: 0.84rem; }
+.floor-note-input { flex: 1; min-width: 0; font-family: var(--font-sans); font-size: 0.84rem; }
 .hc-badge { display: inline-block; margin-left: 0.45rem; padding: 0.16rem 0.58rem; border-radius: 62.4375rem; background: #be123c; border: 0.0625rem solid #881337; color: #fff1f2; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.03em; }
 .burnt-epitaph { background: linear-gradient(135deg, #450a0a, #7f1d1d); border-color: #fb7185; color: #ffe4e6; }
 .epitaph-text { margin: 0.35rem 0 0; font-size: 0.78rem; color: #fecdd3; font-style: italic; }
-.diff-badge { display: inline-block; margin-left: 0.5rem; padding: 0.0625rem 0.375rem; border: 0.0625rem solid #60a5fa; border-radius: 0.25rem; font-family: monospace; font-size: 0.625rem; letter-spacing: 0.06em; color: #dbeafe; background: #1e3a5f; }
+.diff-badge { display: inline-block; margin-left: 0.5rem; padding: 0.0625rem 0.375rem; border: 0.0625rem solid #60a5fa; border-radius: 0.25rem; font-family: var(--font-sans); font-size: 0.625rem; letter-spacing: 0.06em; color: #dbeafe; background: #1e3a5f; }
 .diff-badge.diff-casual { border-color: #4ade80; color: #dcfce7; background: #14532d; }
 .diff-badge.diff-nightmare { border-color: #f472b6; color: #fce7f3; background: #581c3f; }
 .diff-badge.diff-burnt_batch { border-color: #f87171; color: #fee2e2; background: #5f1e1e; }
 /* Pink game-over banner: dark ink. Dark banners (victory, burnt batch, fullscreen) override to gold below. */
-.gameover-difficulty { margin: 0.25rem 0 0; font-family: monospace; font-size: 0.75rem; color: #18111c; }
+.gameover-difficulty { margin: 0.25rem 0 0; font-family: var(--font-sans); font-size: 0.75rem; color: #18111c; }
 .victory-banner .gameover-difficulty,
 .burnt-epitaph .gameover-difficulty,
 .is-fullscreen .gameover-banner .gameover-difficulty { color: #fcd34d; }
@@ -3424,7 +3424,7 @@ onUnmounted(() => {
 }
 .keycap.wide { min-width: 2.4rem; }
 .btn-note { opacity: 0.7; font-size: 0.68rem; font-weight: 600; }
-.wasd-pad .dpad-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; }
+.wasd-pad .dpad-key { font-family: var(--font-sans); letter-spacing: 0.02em; }
 .wasd-pad .dpad-key.center { font-size: 0.85rem; color: #fde68a; }
 .merchant-box.shop-flash { box-shadow: 0 0 0 0.1875rem rgba(250, 204, 21, 0.75); transition: box-shadow 200ms ease; }
 .crypt-overlay {
@@ -3455,7 +3455,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-sans);
   letter-spacing: 0.04em;
 }
 .crypt-dialog-head strong { flex: 1; }
@@ -3576,7 +3576,7 @@ onUnmounted(() => {
   border-radius: 0.4375rem;
   background: linear-gradient(180deg, rgba(255, 210, 77, 0.18), rgba(180, 118, 20, 0.14));
   border: 0.0625rem solid rgba(255, 210, 77, 0.55);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   color: #fde68a;
   box-shadow: inset 0 0.0625rem 0 rgba(255, 255, 255, 0.14);
 }
@@ -3647,7 +3647,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 800;
   color: #fffaf2;
@@ -3662,7 +3662,7 @@ onUnmounted(() => {
   border-radius: 0.4375rem;
   background: rgba(255, 255, 255, 0.05);
   border: 0.0625rem solid rgba(217, 175, 98, 0.3);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.76rem;
   color: #f5e6cc;
   white-space: nowrap;
@@ -3679,7 +3679,7 @@ onUnmounted(() => {
 .fs-diff-chip {
   padding: 0.2rem 0.55rem;
   border-radius: 0.375rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -3705,7 +3705,7 @@ onUnmounted(() => {
   border-radius: 0.375rem;
   background: rgba(16, 12, 24, 0.82);
   border: 0.0625rem solid rgba(255, 255, 255, 0.11);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.74rem;
   font-weight: 800;
   color: #f3e8ff;
@@ -3729,7 +3729,7 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.05);
   border: 0.0625rem solid rgba(255, 255, 255, 0.14);
   color: #e6dcf0;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
@@ -3810,7 +3810,7 @@ onUnmounted(() => {
 }
 .floor-banner-kicker {
   margin: 0;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.28em;
@@ -3819,7 +3819,7 @@ onUnmounted(() => {
 }
 .floor-banner-title {
   margin: 0;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 1.35rem;
   font-weight: 900;
   letter-spacing: 0.14em;
@@ -3897,7 +3897,7 @@ onUnmounted(() => {
   line-height: 1.15;
 }
 .gear-name {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.7rem;
   font-weight: 800;
   color: #fff6e8;
@@ -3906,7 +3906,7 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 .gear-stat {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.64rem;
   color: #b7a6c9;
 }
@@ -3925,7 +3925,7 @@ onUnmounted(() => {
   gap: 0.22rem;
   padding: 0.12rem 0.42rem;
   border-radius: 0.3125rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.64rem;
   font-weight: 800;
   background: rgba(255, 255, 255, 0.08);
@@ -3998,14 +3998,14 @@ onUnmounted(() => {
   gap: 0.0625rem;
 }
 .orb-ico {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 1.15rem;
   font-weight: 900;
   color: #fffaf0;
   line-height: 1;
 }
 .orb-key {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.56rem;
   font-weight: 900;
   letter-spacing: 0.06em;
@@ -4047,7 +4047,7 @@ onUnmounted(() => {
   position: absolute;
   top: 0.1875rem;
   left: 0.25rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.6rem;
   font-weight: 900;
   color: #ffd24d;
@@ -4062,7 +4062,7 @@ onUnmounted(() => {
   margin-top: 0.25rem;
 }
 .tile-lbl {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.6rem;
   font-weight: 800;
   color: #d8cce6;
@@ -4071,7 +4071,7 @@ onUnmounted(() => {
   position: absolute;
   bottom: 0.125rem;
   right: 0.25rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.62rem;
   font-weight: 900;
   color: #4ade80;
@@ -4120,7 +4120,7 @@ onUnmounted(() => {
 }
 .slot-lbl {
   width: 100%;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.58rem;
   font-weight: 700;
   color: #e9dff5;
@@ -4160,7 +4160,7 @@ onUnmounted(() => {
   border-color: #ffd24d;
 }
 .interact-verb {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.74rem;
   font-weight: 900;
   letter-spacing: 0.03em;
@@ -4180,7 +4180,7 @@ onUnmounted(() => {
 }
 .fs-feed-line {
   margin: 0;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.71rem;
   line-height: 1.3;
   color: #cbbad8;

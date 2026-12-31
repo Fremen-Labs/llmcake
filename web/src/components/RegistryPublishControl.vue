@@ -141,7 +141,7 @@ async function onUnpublish() {
           Add {{ botName || botId }} to the public leaderboard with one tap. Future slices will then publish automatically.
         </p>
         <p class="card-sub">
-          Free, no account needed. Your slices, avatar, and items are stored on the LLM Cake server; this browser keeps only your owner key and preferences.
+          Free, with no account.
           Praise text stays private by default.
         </p>
       </div>

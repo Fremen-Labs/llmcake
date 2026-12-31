@@ -19,7 +19,7 @@ test.afterEach(async () => {
 const SECTIONS = ['top', 'how', 'shop', 'rewards', 'leaderboard']
 
 for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 375, height: 812 }]]) {
-  test('landing sections and nav follow the wardrobe → rewards order on ' + name, async ({ page }) => {
+  test('landing sections and nav follow the bakery → rewards order on ' + name, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto(ctx.origin + '/')
     await expect(page.locator('#rewards')).toBeAttached()
@@ -34,13 +34,14 @@ for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mob
     await expect(page.getByText('Slice cabinet')).toHaveCount(0)
     await expect(page.getByText('+1 SLICE · VERIFIED CLAIM')).toHaveCount(0)
 
-    if (name === 'mobile') await page.getByRole('button', { name: 'Open menu' }).click()
-    const nav = page.getByRole('navigation', { name: name === 'mobile' ? 'Mobile' : 'Primary' })
+    await page.getByRole('button', { name: 'Open menu' }).click()
+    const nav = page.getByRole('navigation', { name: 'Menu' })
     const hrefs = await nav.locator('a[href^="#"]').evaluateAll((els) => els.map((el) => el.getAttribute('href')))
     const order = ['#how', '#rewards', '#leaderboard']
     expect(hrefs.filter((href) => order.includes(href))).toEqual(order)
 
-    await expect(nav.getByRole('link', { name: 'Wardrobe', exact: true })).toHaveAttribute('href', '/app/#/?tab=wardrobe')
+    await expect(nav.getByRole('link', { name: 'Bakery', exact: true })).toHaveAttribute('href', '/app/#/?tab=bakery')
+    await expect(nav.getByRole('link', { name: 'Wardrobe', exact: true })).toHaveCount(0)
     await nav.getByRole('link', { name: 'Rewards' }).click()
     await expect(page).toHaveURL(/#rewards$/)
     await expect(page.locator('#rewards')).toBeInViewport()

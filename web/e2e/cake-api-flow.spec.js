@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openBakeryTab } from './nav.js'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
@@ -661,17 +662,20 @@ test('fresh visitor makes no bot registration and sees a clear no-bot state', as
   const header = page.getByTestId('active-bot-switcher')
   await expect(header).toContainText('No bot yet. Set up Cake Links')
   await expect(page.getByTestId('bot-switch')).toBeVisible()
-  await page.getByTestId('bakery-tab-stats').click()
+  await openBakeryTab(page, 'stats')
   await expect(page.getByTestId('bot-profile-card')).toContainText('No bot yet. Set up Cake Links')
   await expect(page.getByTestId('bot-profile-card')).not.toContainText('Max title')
   await expect(page.getByTestId('registry-publish-control')).toHaveCount(0)
   await page.waitForTimeout(300)
   expect(writes).toEqual([])
   const topNav = page.locator('.bakery-nav')
-  await expect(topNav.getByRole('button')).toHaveCount(0)
+  await expect(topNav.getByRole('button')).toHaveCount(1)
+  await expect(topNav.getByTestId('bakery-menu-toggle')).toBeVisible()
   await expect(topNav.getByRole('link')).toHaveCount(1)
   await expect(topNav.getByRole('link', { name: 'LLM Cake' })).toBeVisible()
+  await page.getByTestId('bakery-menu-toggle').click()
   await expect(page.getByTestId('bakery-tab-setup')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByTestId('cookie-notice')).toHaveCount(0)
 })
 
@@ -751,7 +755,7 @@ for (const placed of [false, true]) {
     await expect(headOptions.filter({ hasText: 'Round Glasses' })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(page.getByText('Hats', { exact: true })).toHaveCount(0)
-    await page.getByTestId('bakery-tab-bakery').click()
+    await openBakeryTab(page, 'bakery')
     await expect(page.getByTestId('bakery-shop-panel').getByRole('tab', { name: /^Headwear/ })).toBeVisible()
     expect(writes).toEqual([])
   })
@@ -769,7 +773,7 @@ for (const mobile of [false, true]) {
       await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/')
       const tabs = page.getByTestId('bakery-tabs').getByRole('tab')
       const openMenu = async () => {
-        if (mobile) {
+        {
           const toggle = page.getByTestId('bakery-menu-toggle')
           await expect(toggle).toBeVisible()
           if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
@@ -778,7 +782,7 @@ for (const mobile of [false, true]) {
       const choose = async (id) => {
         await openMenu()
         await page.getByTestId('bakery-tab-' + id).click()
-        if (mobile) await expect(page.getByTestId('bakery-menu-toggle')).toHaveAttribute('aria-expanded', 'false')
+        await expect(page.getByTestId('bakery-menu-toggle')).toHaveAttribute('aria-expanded', 'false')
       }
       await openMenu()
       await expect(tabs).toHaveText(['Avatar', 'Wardrobe', 'Bakery', 'Stats', 'Leaderboard', 'Setup', 'Arcade'])
@@ -787,10 +791,8 @@ for (const mobile of [false, true]) {
       expect(await home.evaluate((el) => new URL(el.href).pathname)).toBe('/')
       expect(await page.locator('#bakery-menu-list a, #bakery-menu-list button').first().evaluate((el) => el.textContent.trim())).toBe('< Home')
       await expect(page.locator('.bakery-nav').getByRole('link', { name: '← Bakery Home' })).toHaveCount(0)
-      if (mobile) {
-        await page.keyboard.press('Escape')
-        await expect(page.getByTestId('bakery-menu-toggle')).toHaveAttribute('aria-expanded', 'false')
-      }
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('bakery-menu-toggle')).toHaveAttribute('aria-expanded', 'false')
       await expect(page.getByTestId('bakery-tab-avatar')).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByTestId('shared-live-avatar')).toBeVisible()
       await expect(page.locator('.hero-stage')).toBeHidden()
@@ -834,7 +836,8 @@ for (const mobile of [false, true]) {
       await choose('setup')
       await expect(page.getByTestId('bakery-tab-setup')).toHaveAttribute('aria-selected', 'true')
       await expect(page.locator('.bakery-nav').getByRole('link')).toHaveCount(1)
-      await expect(page.locator('.bakery-nav').getByRole('button')).toHaveCount(0)
+      await expect(page.locator('.bakery-nav').getByRole('button')).toHaveCount(1)
+      await expect(page.locator('.bakery-nav').getByTestId('bakery-menu-toggle')).toBeVisible()
       await expect(page.getByTestId('bots-gallery-nav-link')).toHaveCount(0)
       await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/leaderboard')
       await expect(page.getByTestId('bakery-tab-leaderboard')).toHaveAttribute('aria-selected', 'true')
@@ -887,7 +890,7 @@ test('live avatar links open the linked bot walking stage and wardrobe keeps a s
   await expect(live).toHaveAttribute('data-character', 'robothead')
   await live.getByTestId('stage-fullscreen-exit').click()
 
-  await page.getByTestId('bakery-tab-wardrobe').click()
+  await openBakeryTab(page, 'wardrobe')
   const preview = page.getByTestId('wardrobe-preview')
   await expect(preview).toBeVisible()
   await expect(preview.getByTestId('avatar-outfits_hats-pick')).toBeVisible()

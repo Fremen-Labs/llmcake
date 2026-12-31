@@ -248,7 +248,7 @@ function onToggleAuto() {
 
 <style scoped>
 .jukebox-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
-.jukebox-pill { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.55rem; border-radius: 0.625rem; background: #140f24; border: 0.0625rem solid #3f3066; color: #f8fafc; font-family: ui-monospace, monospace; }
+.jukebox-pill { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.55rem; border-radius: 0.625rem; background: #140f24; border: 0.0625rem solid #3f3066; color: #f8fafc; font-family: var(--font-sans); }
 .mini-eq { display: inline-flex; align-items: flex-end; gap: 0.125rem; height: 1.125rem; width: 1.375rem; padding: 0 0.125rem; }
 .eq-bar { width: 0.1875rem; border-radius: 0.0625rem; transition: height 90ms linear; }
 .jb-icon-btn { background: #23193f; color: #e2e8f0; border: 0.0625rem solid #4c3b7a; border-radius: 0.375rem; padding: 0.2rem 0.42rem; cursor: pointer; font-size: 0.78rem; line-height: 1; white-space: nowrap; }
@@ -257,7 +257,7 @@ function onToggleAuto() {
 .jb-meta-btn { display: flex; flex-direction: column; align-items: flex-start; background: transparent; border: none; color: #f8fafc; cursor: pointer; padding: 0 0.3rem; text-align: left; }
 .jb-title { font-size: 0.76rem; font-weight: 700; color: #ffd24d; line-height: 1.1; }
 .jb-bpm { font-size: 0.64rem; color: #94a3b8; line-height: 1.1; }
-.jukebox-deck { position: absolute; top: calc(100% + 0.45rem); right: 0; z-index: 60; width: 28.75rem; max-width: 92vw; max-height: 78vh; overflow-y: auto; background: #120c22; border: 0.125rem solid #4c3b7a; border-radius: 0.75rem; padding: 0.85rem; box-shadow: 0 1.125rem 2.5rem rgba(0, 0, 0, 0.65); font-family: ui-monospace, monospace; color: #f1f5f9; }
+.jukebox-deck { position: absolute; top: calc(100% + 0.45rem); right: 0; z-index: 60; width: 28.75rem; max-width: 92vw; max-height: 78vh; overflow-y: auto; background: #120c22; border: 0.125rem solid #4c3b7a; border-radius: 0.75rem; padding: 0.85rem; box-shadow: 0 1.125rem 2.5rem rgba(0, 0, 0, 0.65); font-family: var(--font-sans); color: #f1f5f9; }
 .jb-deck-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; margin-bottom: 0.55rem; }
 .jb-now-wrap { min-width: 0; }
 .jb-eyebrow { margin: 0 0 0.15rem; font-size: 0.6rem; letter-spacing: 0.08em; color: #38bdf8; }

@@ -934,7 +934,7 @@ function primaryButtonText(item) {
 
 .case-kicker {
   margin: 0 0 0.2rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -944,7 +944,7 @@ function primaryButtonText(item) {
 
 .case-header h2 {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.65rem;
 }
 
@@ -968,7 +968,7 @@ function primaryButtonText(item) {
   border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--fg);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.76rem;
   font-weight: 800;
   white-space: nowrap;
@@ -1033,7 +1033,7 @@ function primaryButtonText(item) {
 }
 
 .control-label {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1107,7 +1107,7 @@ function primaryButtonText(item) {
   border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--pink-text);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 800;
   cursor: pointer;
@@ -1232,7 +1232,7 @@ function primaryButtonText(item) {
   padding: 0.08rem 0.55rem;
   border: 0.125rem solid #2a1b2e;
   border-radius: 62.4375rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 0.7rem;
   line-height: 1.35;
@@ -1292,7 +1292,7 @@ function primaryButtonText(item) {
 
 .shop-card-title {
   margin: 0.05rem 0 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.08rem;
   line-height: 1.2;
 }

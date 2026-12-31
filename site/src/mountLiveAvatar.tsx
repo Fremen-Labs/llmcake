@@ -25,7 +25,7 @@ export function mountLiveAvatar(host: HTMLElement, initial: EmbeddedOptions) {
   style.textContent = css
     .replace(/:root/g, ":host")
     .replace(/body\.arcade-home/g, ".live-avatar-embed") +
-    ":host{display:block;width:100%;min-width:0}.live-avatar-embed{color:#f6ebd4;font-family:'Pixelify Sans',sans-serif;text-align:left}";
+    ":host{display:block;width:100%;min-width:0;--font-sans:'SF Pro Text',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}.live-avatar-embed{color:#f6ebd4;font-family:'SF Pro Text',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:left}.live-avatar-embed :is(*):not(.font-mono,code,pre,kbd,samp,code *,pre *,kbd *),.live-avatar-embed *::before,.live-avatar-embed *::after{font-family:'SF Pro Text',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif !important}.live-avatar-embed :is(button,a):is(.primary,.btn-primary,.toy-btn),.live-avatar-embed :is(button,a):is(.primary,.btn-primary,.toy-btn) span{font-family:'Pixelify Sans',sans-serif !important}";
   const mount = document.createElement("div");
   mount.className = "live-avatar-embed";
   shadow.append(style, mount);

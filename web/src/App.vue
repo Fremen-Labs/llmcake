@@ -1515,6 +1515,13 @@ onUnmounted(() => {
       >
         <div class="bakery-nav-top">
           <BrandLogo />
+          <ArcadeNavMenu
+            :tabs="BAKERY_TABS"
+            :active="activeTab"
+            :home-href="homeHref"
+            @select="selectTab"
+            @keydown="onTabKeydown"
+          />
         </div>
       </nav>
 
@@ -1562,14 +1569,11 @@ onUnmounted(() => {
         >No bot yet. Set up Cake Links</button>
         <span v-else class="baker-status-rank">{{ botUnavailableLabel }}</span>
       </section>
-      <ArcadeNavMenu
-        :tabs="BAKERY_TABS"
-        :active="activeTab"
-        :home-href="homeHref"
-        @select="selectTab"
-        @keydown="onTabKeydown"
-      />
     </div>
+
+    <p class="bakery-current-section" data-testid="bakery-current-section">
+      {{ BAKERY_TABS.find((tab) => tab.id === activeTab)?.label }}
+    </p>
 
 
 
@@ -1921,6 +1925,7 @@ onUnmounted(() => {
       class="bakery-panel"
     >
       <CartridgeArcade
+        embedded
         :bot-id="activeBotId"
         :bot-name="activeBotName"
         @balance-changed="loadBalance"
@@ -1934,7 +1939,7 @@ onUnmounted(() => {
       aria-labelledby="bakery-tab-setup"
       class="bakery-panel bakery-setup-panel"
     >
-      <CakeLinkOnboarding @open-bench="openBench" />
+      <CakeLinkOnboarding embedded @open-bench="openBench" />
     </div>
 
     <div
@@ -1945,6 +1950,7 @@ onUnmounted(() => {
       class="bakery-panel bakery-setup-panel"
     >
       <RegistryLeaderboardView
+        embedded
         @open-bench="openBench"
         @open-bot="openBotProfile"
         @open-gallery="openGallery"
@@ -2300,6 +2306,6 @@ onUnmounted(() => {
       </div>
     </template>
   </main>
-  <SiteFooter />
+  <SiteFooter :embedded="hashRoute.route === 'bench' && !(libraryPage && !isStaticMode)" />
 
 </template>

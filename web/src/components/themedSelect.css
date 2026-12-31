@@ -94,7 +94,7 @@
 .themed-select--stage .themed-select__trigger {
   min-height: 2.75rem;
   background: var(--surface-alt);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
 }
 
