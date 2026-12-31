@@ -213,3 +213,82 @@ for (const width of [360, 390, 1280]) {
     }
   })
 }
+
+const allStages = JSON.parse(fs.readFileSync(new URL('../../data/stages/manifest.json', import.meta.url), 'utf8'))
+const roomItemIds = { living_room: 'room-living', kitchen: 'room-kitchen', bedroom: 'room-bedroom' }
+const typicalCombos = {
+  living_room: ['fireplace', 'stove-pipe', 'painting-landscape', 'console-table', 'couch-side', 'sofa', 'coffee-table', 'rug-lounge-large', 'houseplant', 'floor-lamp'],
+  kitchen: ['stairs-left', 'refrigerator', 'sink-cabinet', 'stove-oven', 'counter-drawers', 'window-double-left', 'dining-table-kitchen', 'chair-left', 'chair-right', 'rug-kitchen', 'plant-grey-pot'],
+  bedroom: ['wardrobe', 'bed', 'nightstand-left', 'lamp-left', 'rug-center', 'string-lights'],
+  none: ['window-double', 'sofa', 'coffee-table', 'rug-lounge-large', 'pizza-oven', 'plant-corner-bl', 'floor-lamp', 'bookshelf'],
+}
+const rugUnderlays = {
+  'rug-dining': ['dining-table', 'chair-top', 'chair-bottom'],
+  'rug-lounge-large': ['coffee-table'],
+}
+
+function assertRoomLayout(data, label, expected) {
+  expect(data.pieces.map((p) => p.id).sort(), label).toEqual(expected.map((f) => f.id).sort())
+  expect(data.controls.length, label).toBeGreaterThanOrEqual(2)
+  for (let i = 0; i < data.pieces.length; i += 1) {
+    const a = data.pieces[i]
+    expect(a.left, label + ' ' + a.id).toBeGreaterThanOrEqual(-0.2)
+    expect(a.top, label + ' ' + a.id).toBeGreaterThanOrEqual(-0.2)
+    expect(a.right, label + ' ' + a.id).toBeLessThanOrEqual(100.2)
+    expect(a.bottom, label + ' ' + a.id).toBeLessThanOrEqual(a.id === 'fridge-white' ? 103 : 100.2)
+    for (const control of data.controls) {
+      expect(intersects(a, control), label + ': ' + a.id + ' is under a zoom control').toBe(false)
+    }
+    for (let j = i + 1; j < data.pieces.length; j += 1) {
+      const b = data.pieces[j]
+      // Flat rugs may lie beneath the furniture that belongs to their group.
+      const underlay = (a.z < b.z && rugUnderlays[a.id]?.includes(b.id)) ||
+        (b.z < a.z && rugUnderlays[b.id]?.includes(a.id))
+      if (underlay) continue
+      expect.soft(intersects(a, b), label + ': ' + a.id + ' overlaps ' + b.id).toBe(false)
+    }
+  }
+}
+
+for (const width of [360, 1280]) {
+  for (const stage of allStages.stages.filter((s) => s.id !== 'bathroom')) {
+    test('Room layouts do not overlap in ' + stage.id + ' at ' + width + 'px', async ({ browser }) => {
+      test.setTimeout(60000)
+      const context = await browser.newContext({
+        viewport: { width, height: 900 },
+        ...(width < 600 ? { isMobile: true, hasTouch: true } : {}),
+      })
+      try {
+        const page = await context.newPage()
+        const source = stage.id === 'none' ? 'living_room' : stage.id
+        const full = allStages.furniture.filter((f) => f.rooms.includes(source))
+        const combo = full.filter((f) => typicalCombos[stage.id].includes(f.id))
+        expect(combo.length).toBe(typicalCombos[stage.id].length)
+        const calls = await mockBakery(page, { placed: [] })
+
+        for (const [name, expected] of [['full set', full], ['typical combo', combo]]) {
+          const furniture = full.map((f) => ({ item_id: f.id, id: f.id, name: f.label, category: 'furniture', slot: 'furniture:' + f.id }))
+          const room = stage.id === 'none' ? [] : [{
+            item_id: roomItemIds[stage.id], id: roomItemIds[stage.id], name: stage.label, category: 'rooms', slot: 'room',
+          }]
+          const placedIds = new Set(expected.map((f) => f.id))
+          calls.bot.owned_items = [...room, ...furniture]
+          calls.bot.placed_items = [...room, ...furniture.filter((f) => placedIds.has(f.id))]
+          calls.bot.unplaced_items = furniture.filter((f) => !placedIds.has(f.id))
+
+          await page.goto('about:blank')
+          await page.goto(srv.origin + '/app/#/?tab=avatar&bot=' + BOT)
+          const live = page.locator('#bakery-panel-avatar').getByTestId('shared-live-avatar')
+          await expect(live).toHaveAttribute('data-stage', stage.id)
+          const label = stage.id + ' ' + name + ' ' + width + 'px'
+          assertRoomLayout(await snapshot(live, expected), label, expected)
+          await live.getByTestId('stage-fullscreen').click()
+          await expect(live.locator('.avatar-stage')).toHaveClass(/stage-fullscreen/)
+          assertRoomLayout(await snapshot(live, expected), label + ' full screen', expected)
+        }
+      } finally {
+        await context.close()
+      }
+    })
+  }
+}
