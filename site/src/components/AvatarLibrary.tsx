@@ -22,7 +22,7 @@ export function AvatarLibrary() {
             />
           </a>
           <nav className="flex items-center gap-4">
-            <a href={`${homePath}#shop`} className="arcade-nav-link">
+            <a href={`${bakeryPath}#/?tab=wardrobe`} className="arcade-nav-link">
               Wardrobe
             </a>
             <a href={bakeryPath} className="toy-btn arcade-btn-gold py-2 text-base">

@@ -36,9 +36,10 @@ for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mob
     if (name === 'mobile') await page.getByRole('button', { name: 'Open menu' }).click()
     const nav = page.getByRole('navigation', { name: name === 'mobile' ? 'Mobile' : 'Primary' })
     const hrefs = await nav.locator('a[href^="#"]').evaluateAll((els) => els.map((el) => el.getAttribute('href')))
-    const order = ['#how', '#shop', '#rewards', '#leaderboard']
+    const order = ['#how', '#rewards', '#leaderboard']
     expect(hrefs.filter((href) => order.includes(href))).toEqual(order)
 
+    await expect(nav.getByRole('link', { name: 'Wardrobe', exact: true })).toHaveAttribute('href', '/app/#/?tab=wardrobe')
     await nav.getByRole('link', { name: 'Rewards' }).click()
     await expect(page).toHaveURL(/#rewards$/)
     await expect(page.locator('#rewards')).toBeInViewport()
@@ -73,7 +74,7 @@ for (const [name, viewport, rabbitWidth] of [
   ['820px', { width: 820, height: 530 }, 206],
   ['mobile', { width: 390, height: 844 }, 103],
 ]) {
-  test('landing hero keeps the original banner and rabbit size on ' + name, async ({ page }) => {
+  test('landing hero keeps the original banner and card size on ' + name, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize(viewport)
     await page.goto(ctx.origin + '/')
@@ -81,7 +82,7 @@ for (const [name, viewport, rabbitWidth] of [
     const rabbit = page.locator('.arcade-hero-rabbit')
     await expect(banner).toBeVisible()
     await expect(rabbit).toBeVisible()
-    await page.waitForFunction(() => [...document.querySelectorAll('.arcade-banner img, .arcade-hero-rabbit')]
+    await page.waitForFunction(() =>  [...document.querySelectorAll('.arcade-banner img'), ...document.querySelector('[data-testid="home-shared-live"]')?.shadowRoot?.querySelectorAll('.arcade-hero-rabbit') || []]
       .every((img) => img.complete && img.naturalWidth > 0))
 
     const bannerBox = await banner.boundingBox()
@@ -89,8 +90,10 @@ for (const [name, viewport, rabbitWidth] of [
     expect(Math.abs(bannerBox.width / bannerBox.height - 1248 / 832)).toBeLessThan(0.03)
 
     const rabbitBox = await rabbit.boundingBox()
-    expect(Math.abs(rabbitBox.width - rabbitWidth)).toBeLessThanOrEqual(2)
-    expect(Math.abs(rabbitBox.height - rabbitWidth * 302 / 206)).toBeLessThanOrEqual(3)
+    expect(rabbitBox.width).toBeGreaterThan(0)
+    expect(Math.abs(rabbitBox.height / rabbitBox.width - 302 / 206)).toBeLessThanOrEqual(0.03)
+    const castBox = await page.locator('.arcade-stage-cast').boundingBox()
+    expect(Math.abs(castBox.height - (rabbitWidth === 103 ? 168 : 320))).toBeLessThanOrEqual(3)
     await expect(rabbit).toHaveCSS('image-rendering', 'pixelated')
     if (name !== 'mobile') {
       const bannerBottom = bannerBox.y + bannerBox.height
@@ -119,15 +122,19 @@ for (const [name, viewport, reducedMotion] of [
     await page.evaluate(() => document.fonts.ready.then(() => true))
 
     const sample = () => stage.evaluate((el) => {
-      const nodes = [el, ...el.querySelectorAll('*')]
+      const shadow = el.querySelector('[data-testid="home-shared-live"]')?.shadowRoot
+      const nodes = [el, ...el.querySelectorAll('*'), ...(shadow ? shadow.querySelectorAll('*') : [])]
       return {
-        positions: [el.querySelector('.arcade-hero-rabbit'), ...el.querySelectorAll('.arcade-unlock')].map((node) => {
+        positions: [shadow.querySelector('.arcade-hero-rabbit'), ...el.querySelectorAll('.arcade-unlock')].map((node) => {
           const r = node.getBoundingClientRect()
           return { x: r.x + window.scrollX, y: r.y + window.scrollY }
         }),
+        staticTransforms: [...shadow.querySelectorAll('*')].map((node) => getComputedStyle(node).transform),
         animations: nodes.flatMap((node) => ['', '::before', '::after'].map((pseudo) => {
           const c = getComputedStyle(node, pseudo || null)
-          return { name: c.animationName, transform: pseudo ? 'none' : c.transform }
+          // Kitchen objects use fixed transforms for placement; compare those over time below.
+          const staticPosition = shadow.contains(node)
+          return { name: c.animationName, transform: pseudo || staticPosition ? 'none' : c.transform }
         })).filter((item) => item.name !== 'none' || item.transform !== 'none'),
       }
     })
@@ -139,6 +146,7 @@ for (const [name, viewport, reducedMotion] of [
       const current = await sample()
       expect(current.positions).toEqual(initial.positions)
       expect(current.animations).toEqual([])
+      expect(current.staticTransforms).toEqual(initial.staticTransforms)
     }
   })
 }

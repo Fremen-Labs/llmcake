@@ -138,11 +138,10 @@ async function onUnpublish() {
           v-if="claimPrompt && !settings.enabled"
           class="card-sub"
         >
-          This slice is saved only in this browser. Add {{ botName || botId }} and all of its slices here
-          to the public leaderboard with one tap. Future slices will then publish automatically.
+          Add {{ botName || botId }} to the public leaderboard with one tap. Future slices will then publish automatically.
         </p>
         <p class="card-sub">
-          Optional &amp; free. Your browser keeps an owner key (carried in Sync QR/export) — no account needed.
+          Free, no account needed. Your slices, avatar, and items are stored on the LLM Cake server; this browser keeps only your owner key and preferences.
           Praise text stays private by default.
         </p>
       </div>

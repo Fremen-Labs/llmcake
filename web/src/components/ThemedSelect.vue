@@ -29,6 +29,7 @@ const normalized = computed(() =>
         disabled: Boolean(opt.disabled),
         locked: Boolean(opt.locked),
         badge: opt.badge !== undefined && opt.badge !== null ? String(opt.badge) : '',
+        image: typeof opt.image === 'string' ? opt.image : '',
         index,
       }
     }
@@ -409,6 +410,7 @@ onBeforeUnmount(() => {
         class="themed-select__value"
         :class="{ 'is-placeholder': !selected }"
       >
+        <img v-if="selected && selected.image" class="themed-select__image" :src="selected.image" alt="" width="28" height="28">
         <span class="themed-select__label">{{ selected ? selected.label : placeholder }}</span>
         <span
           v-if="selected && selected.badge"
@@ -489,6 +491,7 @@ onBeforeUnmount(() => {
               />
             </svg>
           </span>
+          <img v-if="opt.image" class="themed-select__image" :src="opt.image" alt="" width="28" height="28">
           <span class="themed-select__label">{{ opt.label }}</span>
           <span
             v-if="opt.badge"
@@ -755,5 +758,13 @@ onBeforeUnmount(() => {
   .themed-select--compact .themed-select__trigger {
     min-height: 2.75rem;
   }
+}
+.themed-select__image {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 auto;
+  object-fit: contain;
+  border-radius: 50%;
+  image-rendering: pixelated;
 }
 </style>

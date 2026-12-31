@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { useCake } from "@/context/CakeContext";
 import { avatarLibraryPath, bakeryPath, siteAsset } from "@/lib/utils";
+import { ArcadeNavItems } from "@/components/ArcadeNavItems";
+import { watchNavEscape } from "../../../shared/arcadeNavMenu.js";
 
 const NAV_LINKS = [
   { href: "#how", label: "How It Works" },
-  { href: "#shop", label: "Wardrobe" },
+  { href: bakeryPath + "#/?tab=wardrobe", label: "Wardrobe" },
   { href: "#rewards", label: "Rewards" },
   { href: "#leaderboard", label: "Leaderboard" },
   { href: avatarLibraryPath, label: "Avatars" },
@@ -24,11 +26,7 @@ export function Header() {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return watchNavEscape(() => setOpen(false));
   }, [open]);
 
   return (
@@ -44,11 +42,7 @@ export function Header() {
         </a>
 
         <nav className="hidden items-center gap-5 lg:flex" aria-label="Primary">
-          {NAV_LINKS.map((link) => (
-            <a key={link.href} href={link.href} className="arcade-nav-link">
-              {link.label}
-            </a>
-          ))}
+          <ArcadeNavItems items={NAV_LINKS.map((link) => ({ key: link.href, ...link }))} />
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
@@ -73,19 +67,10 @@ export function Header() {
       {open && (
         <div id="mobile-nav" className="arcade-mobile-nav lg:hidden">
           <nav className="container mx-auto flex flex-col gap-3 py-4" aria-label="Mobile">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="arcade-nav-link"
-                onClick={() => setOpen(false)}
-              >
-                {link.label}
-              </a>
-            ))}
-            <a href="#docs" className="arcade-nav-link" onClick={() => setOpen(false)}>
-              Docs
-            </a>
+            <ArcadeNavItems
+              items={[...NAV_LINKS, { href: "#docs", label: "Docs" }].map((link) => ({ key: link.href, ...link }))}
+              onSelect={() => setOpen(false)}
+            />
             <a href={bakeryPath} className="toy-btn arcade-btn-gold" onClick={() => setOpen(false)}>
               Get Started
             </a>

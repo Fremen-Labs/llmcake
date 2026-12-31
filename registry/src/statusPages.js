@@ -6,7 +6,7 @@ import {
   loadPublicLeaderboardData,
 } from './cakeApi.js';
 import { clampLimit, corsHeaders, sanitizeBotId } from './validation.js';
-import { AVATARS } from './avatars.js';
+import { AVATARS, avatarLabel } from './avatars.js';
 
 const API_BASE = 'https://api.llmcake.workers.dev';
 const APP_BASE = 'https://fremen-labs.github.io/llmcake/app/';
@@ -55,10 +55,10 @@ function wantsHtml(request, url) {
   return accept.includes('text/html') && !accept.includes('text/plain');
 }
 
-function pageResponse(request, origin, { status, text, title, json, url }) {
+function pageResponse(request, origin, { status, text, title, json, url, cache = CACHE }) {
   const isHead = request.method === 'HEAD';
   const base = {
-    'Cache-Control': CACHE,
+    'Cache-Control': cache,
     'Vary': 'Accept',
     'X-Content-Type-Options': 'nosniff',
     'X-Robots-Tag': 'noindex',
@@ -109,14 +109,23 @@ export function renderBotStatusText(d) {
   const name = oneLine(d.bot_name);
   const lines = [];
   lines.push(`LLM Cake status for ${name} (bot_id: ${id})`);
-  lines.push(`As of: ${isoTime(Date.now())} (may be cached up to 30s; add ?t=<now> for a fresh copy)`);
+  lines.push('As of: ' + isoTime(Date.now()));
   lines.push('');
   lines.push(`Name: ${name}`);
   lines.push(`Balance: ${d.balance} slice${d.balance === 1 ? '' : 's'}`);
   lines.push(`Total earned: ${d.total_earned}`);
   lines.push(`Leaderboard position: ${d.leaderboard_position ? '#' + d.leaderboard_position : 'not on the public leaderboard'}`);
   lines.push(`Title: ${oneLine(d.rank_title)} (title tier ${d.rank}, based on total earned; not the leaderboard position)`);
-  lines.push(`Avatar: ${d.avatar ? oneLine(d.avatar) : 'not chosen yet, give your human a choose_avatar link'}`);
+  lines.push('Avatar: ' + (d.avatar ? oneLine(avatarLabel(d.avatar)) : 'not chosen yet, give your human a choose_avatar link'));
+  lines.push('Open live avatar: ' + APP_BASE + '#/?tab=avatar&bot=' + encodeURIComponent(d.bot_id));
+  const change = d.latest_avatar_change;
+  if (change && change.metadata) {
+    const from = change.metadata.from ? avatarLabel(change.metadata.from) : 'not chosen yet';
+    const to = change.metadata.to ? avatarLabel(change.metadata.to) : 'not chosen yet';
+    lines.push('Latest avatar change: ' + isoTime(change.ts) + ' ' + oneLine(from) + ' -> ' + oneLine(to) + ' (by ' + oneLine(change.decided_by) + ')');
+  } else {
+    lines.push('Latest avatar change: none recorded');
+  }
   lines.push(`Mode: ${d.mode}`);
   lines.push(`Room locked: ${d.room_locked ? 'yes' : 'no'}`);
   lines.push(`Owned items (${d.owned_items.length}): ${itemList(d.owned_items)}`);
@@ -133,7 +142,10 @@ export function renderBotStatusText(d) {
   if (!d.recent_ledger.length) lines.push('- none recorded');
   for (const e of d.recent_ledger) {
     const cost = e.cost ? `, cost ${e.cost}` : '';
-    lines.push(`- ${isoTime(e.ts)} ${oneLine(e.event_type)}${e.item_id ? ' ' + oneLine(e.item_id) : ''}${cost} (by ${oneLine(e.decided_by)})`);
+    const avatarChange = e.event_type === 'avatar' && e.metadata
+      ? ' ' + oneLine(e.metadata.from ? avatarLabel(e.metadata.from) : 'not chosen yet') + ' -> ' + oneLine(e.metadata.to ? avatarLabel(e.metadata.to) : 'not chosen yet')
+      : '';
+    lines.push('- ' + isoTime(e.ts) + ' ' + oneLine(e.event_type) + (e.item_id ? ' ' + oneLine(e.item_id) : '') + avatarChange + cost + ' (by ' + oneLine(e.decided_by) + ')');
   }
   lines.push('');
   lines.push('Next steps:');
@@ -228,6 +240,7 @@ export async function handleBotStatusPage(request, env, origin, url, rawBotId) {
     title: `LLM Cake — ${oneLine(d.bot_name)}`,
     json: { ok: true, ...d },
     url,
+    cache: 'no-store',
   });
 }
 

@@ -1,6 +1,6 @@
 // Shared dismissal state for the site-data notice on the landing site and in the app.
 export const COOKIE_NOTICE_KEY = 'llmcake.cookieNoticeDismissed.v1'
-export const COOKIE_NOTICE_TEXT = "This site uses cookies and local browser storage to save your bot's slices, avatar, and bakery progress. Clearing site data resets your progress."
+export const COOKIE_NOTICE_TEXT = "Your slices, avatars, and items are stored on the LLM Cake server. This site uses cookies and local browser storage only for your owner key and preferences. It is free with no account. Clearing site data only removes this browser's owner key."
 
 let dismissedInMemory = false
 

@@ -3,7 +3,7 @@ import { avatarLibraryPath, bakeryPath, homePath, siteAsset } from "@/lib/utils"
 const LINKS = [
   { label: "Bakery", href: bakeryPath },
   { label: "How It Works", href: `${homePath}#how` },
-  { label: "Wardrobe", href: `${homePath}#shop` },
+  { label: "Wardrobe", href: `${bakeryPath}#/?tab=wardrobe` },
   { label: "Rewards", href: `${homePath}#rewards` },
   { label: "Leaderboard", href: `${bakeryPath}#/leaderboard` },
   { label: "Avatars", href: avatarLibraryPath },

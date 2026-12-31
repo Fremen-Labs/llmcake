@@ -13,6 +13,11 @@ import {
 } from './auth.js';
 import { evaluatePraiseText } from './positive.js';
 import {
+  RESERVED_BOT_ERROR, hasReservedIdentity, validateAvatarWrite, avatarSql,
+  avatarActor, avatarUpdateEvent, avatarCreateEvent,
+} from './botWrites.js';
+import { isKnownAvatar, avatarLabel } from './avatars.js';
+import {
   clampLimit,
   clientIp,
   extractOwnerKey,
@@ -414,6 +419,10 @@ export async function handleApiRegisterBot(request, env, origin, checkRegistrati
     );
   }
 
+  if (hasReservedIdentity(botId, body.display_name, body.bot_name)) {
+    return jsonResponse(RESERVED_BOT_ERROR, 400, origin);
+  }
+
   if (!botId || !checkPublicName(botId, { kind: 'bot_id' }).ok) {
     return jsonResponse(nameNotAllowedBody(), 400, origin);
   }
@@ -465,19 +474,27 @@ export async function handleApiRegisterBot(request, env, origin, checkRegistrati
     const assistantKind = body.assistant_kind !== undefined
       ? sanitizeAssistantKind(body.assistant_kind)
       : existing.assistant_kind;
-    const avatarConfig = body.avatar_config !== undefined
-      ? sanitizeAvatarConfig(body.avatar_config)
-      : existing.avatar_config;
+    const avatarError = validateAvatarWrite(body, existing.avatar_config);
+    if (avatarError) return jsonResponse(avatarError, 400, origin);
+    const target = body.avatar_config !== undefined
+      ? avatarSql(sanitizeAvatarConfig(body.avatar_config))
+      : body.avatar !== undefined
+        ? avatarSql(JSON.stringify({ character: body.avatar }), 'merge')
+        : avatarSql('{}', 'preserve');
     const isPublic = body.public !== undefined ? (body.public ? 1 : 0) : existing.public;
 
     const botToken = generateBotToken();
     const agentTokenHash = await hashBotToken(botToken);
 
-    await env.DB.prepare(
-      `UPDATE bots
-       SET display_name = ?, assistant_kind = ?, avatar_config = ?, public = ?, agent_token_hash = ?, updated_at = ?
-       WHERE bot_id = ?`
-    ).bind(displayName, assistantKind, avatarConfig, isPublic, agentTokenHash, now, botId).run();
+    await env.DB.batch([
+      avatarUpdateEvent(env.DB, botId, target, { decidedBy: avatarActor(body), now }),
+      env.DB.prepare(
+        'UPDATE bots SET display_name = ?, assistant_kind = ?, avatar_config = ' + target.sql +
+        ', public = ?, agent_token_hash = ?, updated_at = ? WHERE bot_id = ?'
+      ).bind(displayName, assistantKind, ...target.args, isPublic, agentTokenHash, now, botId),
+    ]);
+    const saved = await env.DB.prepare('SELECT avatar_config FROM bots WHERE bot_id = ?').bind(botId).first();
+    const avatarConfig = saved ? saved.avatar_config : existing.avatar_config;
 
     return jsonResponse({
       ok: true,
@@ -511,7 +528,12 @@ export async function handleApiRegisterBot(request, env, origin, checkRegistrati
     return jsonResponse(nameNotAllowedBody(), 400, origin);
   }
   const assistantKind = sanitizeAssistantKind(body.assistant_kind);
-  const avatarConfig = sanitizeAvatarConfig(body.avatar_config);
+  const avatarError = validateAvatarWrite(body);
+  if (avatarError) return jsonResponse(avatarError, 400, origin);
+  const avatarConfig = sanitizeAvatarConfig(
+    body.avatar_config !== undefined ? body.avatar_config :
+      (body.avatar !== undefined ? { character: body.avatar } : undefined)
+  );
   const isPublic = body.public === undefined ? 1 : (body.public ? 1 : 0);
 
   const ownerKey = extractOwnerKey(request, body);
@@ -522,10 +544,13 @@ export async function handleApiRegisterBot(request, env, origin, checkRegistrati
   const botToken = generateBotToken();
   const agentTokenHash = await hashBotToken(botToken);
 
-  await env.DB.prepare(
+  const create = env.DB.prepare(
     `INSERT INTO bots (bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at, public, owner_key_hash, agent_token_hash, balance, total_earned, mode, room_locked)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 'agent_led', 0)`
-  ).bind(botId, displayName, assistantKind, avatarConfig, now, now, isPublic, ownerKeyHash, agentTokenHash).run();
+  ).bind(botId, displayName, assistantKind, avatarConfig, now, now, isPublic, ownerKeyHash, agentTokenHash);
+  const event = avatarCreateEvent(env.DB, botId, avatarConfig, { decidedBy: avatarActor(body), now });
+  if (event) await env.DB.batch([create, event]);
+  else await create.run();
 
   return jsonResponse({
     ok: true,
@@ -625,6 +650,9 @@ export async function handleApiClaim(request, env, origin, checkIpLimit) {
   const botId = sanitizeBotId(body.bot_id);
   if (!botId) {
     return jsonResponse({ ok: false, error: 'Invalid bot_id (lowercase letters, digits, hyphens, underscores; max 64 chars).' }, 400, origin);
+  }
+  if (hasReservedIdentity(botId, body.display_name, body.bot_name)) {
+    return jsonResponse(RESERVED_BOT_ERROR, 400, origin);
   }
   if (!checkPublicName(botId, { kind: 'bot_id' }).ok) {
     return jsonResponse(nameNotAllowedBody(), 400, origin);
@@ -1261,8 +1289,17 @@ export async function handleApiRedecorate(request, env, origin, checkIpLimit) {
     }
   }
 
+  const changesAvatar = body.avatar !== undefined && body.avatar !== null && body.avatar !== '';
+  if (changesAvatar && !isKnownAvatar(body.avatar)) {
+    return jsonResponse({
+      ok: false, reason: 'unknown-avatar',
+      error: 'Unknown avatar ' + String(JSON.stringify(body.avatar)).slice(0, 160) + '. Use an exact avatar id from /avatars. No changes were saved.',
+    }, 400, origin);
+  }
   const existingAvatar = parseJsonSafe(bot.avatar_config || '{}', {});
-  const updatedAvatarJson = buildUpdatedAvatarConfig(existingAvatar, normalized, ownedById, body.avatar);
+  const updatedAvatarJson = buildUpdatedAvatarConfig(existingAvatar, normalized, ownedById, changesAvatar ? body.avatar : '');
+  // A redecoration must not overwrite a character selected by a concurrent request.
+  const avatarTarget = avatarSql(updatedAvatarJson, changesAvatar ? 'replace' : 'keep-character');
   const ledgerId = randomId('ldg');
   const metadataJson = JSON.stringify({
     placement_count: normalized.length,
@@ -1278,7 +1315,8 @@ export async function handleApiRedecorate(request, env, origin, checkIpLimit) {
          VALUES (?, ?, ?, ?, ?, ?)`
       ).bind(randomId('plc'), botId, p.item_id, p.slot, p.position_json, now)
     ),
-    env.DB.prepare('UPDATE bots SET avatar_config = ?, updated_at = ? WHERE bot_id = ?').bind(updatedAvatarJson, now, botId),
+    avatarUpdateEvent(env.DB, botId, avatarTarget, { decidedBy: actor, now, requestId }),
+    env.DB.prepare('UPDATE bots SET avatar_config = ' + avatarTarget.sql + ', updated_at = ? WHERE bot_id = ?').bind(...avatarTarget.args, now, botId),
     env.DB.prepare(
       `INSERT INTO ledger (id, bot_id, event_type, item_id, cost, decided_by, request_id, claim_id, metadata_json, ts)
        VALUES (?, ?, 'redecorate', NULL, 0, ?, ?, NULL, ?, ?)`
@@ -1403,7 +1441,7 @@ export async function handleApiLeaderboard(request, env, origin, url) {
   const res = await env.DB.prepare(
     // Same ordering as the website's GET /v1/leaderboard (all-time):
     // slice count DESC, most recent slice DESC, bot created_at ASC.
-    `SELECT b.bot_id, b.display_name, b.total_earned, b.balance
+    `SELECT b.bot_id, b.display_name, b.total_earned, b.balance, b.avatar_config
      FROM bots b
      LEFT JOIN slices s ON s.bot_id = b.bot_id
      WHERE b.public = 1
@@ -1418,6 +1456,7 @@ export async function handleApiLeaderboard(request, env, origin, url) {
     bot_name: r.display_name,
     total_earned: Number(r.total_earned || 0),
     balance: Number(r.balance || 0),
+    avatar_config: parseJsonSafe(r.avatar_config || '{}', {}),
     stats_url: `${PUBLIC_API_BASE}/bot/${encodeURIComponent(r.bot_id)}`,
   }));
 
@@ -1449,6 +1488,9 @@ export async function loadPublicBotStatusData(request, env, origin, botId) {
     ).bind(d.bot_id).all(),
     Promise.resolve(d.recent_ledger || []),
   ]);
+  const latestAvatar = await env.DB.prepare(
+    "SELECT id, event_type, decided_by, metadata_json, ts FROM ledger WHERE bot_id = ? AND event_type = 'avatar' ORDER BY ts DESC, rowid DESC LIMIT 1"
+  ).bind(d.bot_id).first();
   const avatar = d.avatar_config && typeof d.avatar_config === 'object' ? d.avatar_config : {};
   const pick = (i) => ({ item_id: i.item_id, name: i.name, slot: i.slot || '' });
   return {
@@ -1458,6 +1500,14 @@ export async function loadPublicBotStatusData(request, env, origin, botId) {
       bot_name: d.bot_name,
       assistant_kind: d.assistant_kind,
       avatar: typeof avatar.character === 'string' ? avatar.character : '',
+      avatar_name: typeof avatar.character === 'string' && avatar.character ? avatarLabel(avatar.character) : '',
+      latest_avatar_change: latestAvatar ? {
+        id: latestAvatar.id,
+        event_type: latestAvatar.event_type,
+        decided_by: latestAvatar.decided_by,
+        metadata: parseJsonSafe(latestAvatar.metadata_json, {}),
+        ts: Number(latestAvatar.ts),
+      } : null,
       balance: d.balance,
       total_earned: d.total_earned,
       rank: d.rank,
@@ -1480,6 +1530,7 @@ export async function loadPublicBotStatusData(request, env, origin, botId) {
         cost: e.cost,
         decided_by: e.decided_by,
         ts: e.ts,
+        ...(e.event_type === 'avatar' ? { metadata: e.metadata } : {}),
       })),
       config: d.config,
       updated_at: d.updated_at,

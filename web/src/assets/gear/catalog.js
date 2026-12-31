@@ -1065,7 +1065,8 @@ export function portraitSrc(character, cacheKey) {
   character = canonicalAvatarId(character)
   if (isStaticMode) {
     const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : './'
-    const norm = base.endsWith('/') ? base : base + '/'
+    let norm = base.endsWith('/') ? base : base + '/'
+    if (import.meta.env && import.meta.env.VITE_SHARED_HOMEPAGE) norm += 'app/'
     return norm + 'static-assets/avatars/' + encodeURIComponent(character || 'bacondude') + '.png'
   }
   const v = cacheKey || 0

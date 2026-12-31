@@ -1,3 +1,4 @@
+@import "../../shared/arcadeNavMenu.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -2014,13 +2015,6 @@ body.arcade-home .avatar-stage {
   backdrop-filter: blur(8px);
 }
 
-.arcade-nav.is-scrolled,
-.arcade-mobile-nav {
-  background: #0b0614;
-  border-bottom: 0.125rem solid #3ce0ff;
-  box-shadow: 0 0 1.2rem rgba(255, 61, 181, 0.25);
-}
-
 .arcade-logo img {
   display: block;
   width: auto;
@@ -2039,27 +2033,6 @@ body.arcade-home .avatar-stage {
   letter-spacing: 0.04em;
   color: #f6ebd4;
   text-shadow: 0 0 0.6rem rgba(60, 224, 255, 0.7);
-}
-
-.arcade-nav-link {
-  font-family: "Pixelify Sans", sans-serif;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #f6ebd4;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.arcade-nav-link:hover {
-  color: #3ce0ff;
-  text-shadow: 0 0 0.6rem rgba(60, 224, 255, 0.8);
-}
-
-.arcade-menu-btn {
-  border: 0.125rem solid #3ce0ff;
-  background: #161022;
-  color: #f6ebd4;
-  border-radius: 0.35rem;
 }
 
 .arcade-kicker {
@@ -2572,4 +2545,47 @@ body.arcade-home .shop-panel .set-card {
   .shop-panel-chevron {
     transition: none;
   }
+}
+
+/* Replace only the content inside the original hero cast area. */
+.arcade-stage-sizing {
+  width: 103px;
+  height: 151px;
+  pointer-events: none;
+}
+@media (min-width: 768px) {
+  .arcade-stage-sizing {
+    width: 206px;
+    height: 302px;
+  }
+}
+.arcade-stage-content {
+  position: absolute;
+  inset: 0 0 0.85rem;
+  z-index: 1;
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+}
+.arcade-shared-live {
+  width: 100%;
+  height: 100%;
+}
+.arcade-stage--linked {
+  cursor: pointer;
+}
+.arcade-stage-link {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+}
+.arcade-stage-link:focus-visible {
+  outline: 3px solid #ffd24a;
+  outline-offset: 2px;
+}
+.arcade-stage--linked .arcade-stage-caption {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
 }

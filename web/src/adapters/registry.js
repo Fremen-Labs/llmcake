@@ -1,3 +1,4 @@
+import { isKnownAvatar } from '../../../registry/src/avatars.js'
 import { checkPublicName, NAME_NOT_ALLOWED_MESSAGE } from '../../../shared/namefilter.js'
 import { sharedKindFor, defaultFamilyFor, browserOwnsSharedId, resolveClaimIdentity, rehomeLocalClaims, autoNamedBot, regenerateCakeBot } from './botIdentity.js'
 // Client adapter for llmcake's free public bot registry (Cloudflare Workers + D1).
@@ -308,6 +309,12 @@ async function registryFetch(path, { method = 'GET', body, ownerKey, timeoutMs =
   }
 }
 
+function publishedInitialAvatar(avatar) {
+  // Publishing creates or reveals a bot; it never substitutes or overwrites an avatar.
+  if (avatar && isKnownAvatar(avatar.character)) return { character: avatar.character }
+  return {}
+}
+
 export async function registerOrUpdateBot({
   bot_id,
   display_name,
@@ -317,6 +324,17 @@ export async function registerOrUpdateBot({
 }) {
   const id = normalizeBotId(bot_id)
   const nameToCheck = String(display_name || id).trim()
+  if (id === 'default' || nameToCheck.toLowerCase() === 'default') {
+    return {
+      ok: false,
+      status: 400,
+      offline: false,
+      unconfigured: false,
+      reason: 'reserved-bot',
+      error: '"default" is reserved. Choose a different bot name.',
+      data: null,
+    }
+  }
   if (!checkPublicName(id, { kind: 'bot_id' }).ok || !checkPublicName(nameToCheck, { kind: 'display_name' }).ok) {
     return {
       ok: false,
@@ -337,7 +355,8 @@ export async function registerOrUpdateBot({
       bot_id: id,
       display_name: display_name || id,
       assistant_kind: kind,
-      avatar_config: avatar_config || {},
+      avatar_config: publishedInitialAvatar(avatar_config),
+      preserve_avatar: true,
       public: Boolean(isPublic),
     },
   })
@@ -352,7 +371,8 @@ export async function registerOrUpdateBot({
           bot_id: id,
           display_name: display_name || id,
           assistant_kind: kind,
-          avatar_config: avatar_config || {},
+          avatar_config: publishedInitialAvatar(avatar_config),
+          preserve_avatar: true,
           public: Boolean(isPublic),
         },
       })

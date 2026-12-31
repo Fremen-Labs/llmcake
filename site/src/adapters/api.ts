@@ -24,6 +24,8 @@ export type GearItem = {
   url?: string;
   owned: boolean;
   equipped: boolean;
+  slot?: string;
+  acquired_at?: number;
 };
 
 export type Treat = {

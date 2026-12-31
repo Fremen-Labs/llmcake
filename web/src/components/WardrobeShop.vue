@@ -85,6 +85,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  panel: {
+    type: String,
+    default: 'all',
+  },
 })
 
 const emit = defineEmits(['action', 'pin', 'preview', 'hunt-set', 'select-set', 'set-mode', 'copy-prompt', 'hold', 'set-lock'])
@@ -94,7 +98,8 @@ const categories = [
   { id: 'all', label: 'All' },
   { id: 'starters', label: '1-Slice Starters' },
   { id: 'tattoos', label: 'Tattoos' },
-  { id: 'outfits_hats', label: 'Hats' },
+  { id: 'outfits_hats', label: 'Headwear' },
+  { id: 'eyewear', label: 'Eyewear' },
   { id: 'desk_objects', label: 'Desk Objects' },
   { id: 'hobbies', label: 'Hobbies' },
   { id: 'rooms', label: 'Rooms' },
@@ -183,27 +188,37 @@ function canAfford(item) {
 
 const visibleCategories = computed(() => categories.filter((cat) => cat.id === 'all' || categoryCount(cat.id) > 0))
 
+const panelItems = computed(() => props.panel === 'wardrobe' ? props.items.filter((item) => item.owned) : props.items)
+
+function inCategory(item, catId) {
+  if (catId === 'eyewear') return item.slot === 'eyewear'
+  if (catId === 'outfits_hats') return item.category === 'outfits_hats' && item.slot !== 'eyewear'
+  return item.category === catId
+}
+
 function categoryCount(catId) {
-  if (catId === 'all') return props.items.length
-  if (catId === 'starters') return props.items.filter((item) => item.price === 1).length
-  return props.items.filter((item) => item.category === catId).length
+  if (catId === 'all') return panelItems.value.length
+  if (catId === 'starters') return panelItems.value.filter((item) => item.price === 1).length
+  return panelItems.value.filter((item) => inCategory(item, catId)).length
 }
 
 const categoryItems = computed(() => {
-  if (activeCategory.value === 'all') return props.items
-  if (activeCategory.value === 'starters') return props.items.filter((item) => item.price === 1)
-  return props.items.filter((item) => item.category === activeCategory.value)
+  if (activeCategory.value === 'all') return panelItems.value
+  if (activeCategory.value === 'starters') return panelItems.value.filter((item) => item.price === 1)
+  return panelItems.value.filter((item) => inCategory(item, activeCategory.value))
 })
 
 const statusChips = computed(() => {
   const base = categoryItems.value
-  return [
+  const chips = [
     { id: 'all', label: 'All', count: base.length },
     { id: 'owned', label: 'Owned', count: base.filter((i) => i.owned).length },
     { id: 'equipped', label: 'Equipped', count: base.filter((i) => i.equipped).length },
     { id: 'affordable', label: 'Affordable', count: base.filter((i) => !i.owned && !isRankLocked(i) && canAfford(i)).length },
     { id: 'pinned', label: 'Pinned', count: base.filter((i) => props.wishlistId === i.id).length },
   ]
+  if (props.panel === 'wardrobe') return chips.filter((chip) => ['all', 'equipped', 'pinned'].includes(chip.id))
+  return chips
 })
 
 const filteredItems = computed(() => {
@@ -254,6 +269,11 @@ const hasActiveFilters = computed(() => (
   || sortBy.value !== 'catalog'
 ))
 
+watch(() => props.panel, () => {
+  resetFilters()
+  emit('preview', null)
+})
+
 function resetFilters() {
   activeCategory.value = 'all'
   statusFilter.value = 'all'
@@ -269,13 +289,16 @@ function rarityLabel(rarity) {
 function slotLabel(item) {
   const slot = props.slotById[item.id]
   const labels = {
-    hair: 'Hat / Hair',
+    hair: 'Headwear',
+    head: 'Headwear',
+    eyewear: 'Eyewear',
     clothing: 'Outfit',
     bottoms: 'Bottoms',
     neck_tattoo: 'Tattoo',
     held_prop: 'Right Hand',
     held_prop_left: 'Left Hand',
   }
+  if (item.slot === 'eyewear') return 'Eyewear'
   if (slot && labels[slot]) return labels[slot]
   if (item.category === 'rooms') return 'Room Stage'
   if (item.category === 'furniture') return 'Furniture'
@@ -439,11 +462,12 @@ function primaryButtonText(item) {
   <section
     aria-labelledby="wardrobe-heading"
     class="arcade-section wardrobe-case"
+    :data-testid="panel === 'wardrobe' ? 'wardrobe-panel' : 'bakery-shop-panel'"
   >
     <div class="case-header">
       <div class="case-heading-block">
         <h2 id="wardrobe-heading">
-          LLM Avatar Closet
+          {{ panel === 'bakery' ? 'Bakery Shop' : 'LLM Avatar Wardrobe' }}
         </h2>
         <ControlModePanel
           :decision-prompt="decisionPrompt"
@@ -471,7 +495,7 @@ function primaryButtonText(item) {
             {{ equippedCount }} equipped
           </span>
           <span class="wardrobe-stat-pill">
-            Rank {{ bakerRank }}
+            Rank {{ bakerRank || 1 }}
           </span>
         </div>
         <p

@@ -4,9 +4,8 @@ import AgentAvatar from './components/AgentAvatar.vue'
 import RoomFurniture from './components/RoomFurniture.vue'
 import StageLighting from './components/StageLighting.vue'
 import StageViewport from './components/StageViewport.vue'
-import TodSwitcher from './components/TodSwitcher.vue'
 import AvatarLibrary from './components/AvatarLibrary.vue'
-import LiveAvatarStage from './components/LiveAvatarStage.vue'
+import SharedLiveAvatar from './components/SharedLiveAvatar.vue'
 import ThemedSelect from './components/ThemedSelect.vue'
 import CakeDex from './components/CakeDex.vue'
 import CakeGallery from './components/CakeGallery.vue'
@@ -34,13 +33,16 @@ import { autoPublishClaimIfEnabled } from './adapters/registry.js'
 import { isStaticMode } from './adapters/mode.js'
 import { subscribeToPublicSlices } from './adapters/sliceEvents.js'
 import { autoNamedBot, familyLabel } from './adapters/botIdentity.js'
+import { countValue, rankProgress } from './domain/ranks.js'
+import { WARDROBE_SLOTS, displaySlotItem, extraWardrobeSlots, wardrobeSlotOf } from './domain/wardrobeSlots.js'
 import { portraitSrc as portraitSrcForStatic } from './assets/gear/catalog.js'
 import { parseHashRoute } from './adapters/cakeLinks.js'
+import { BAKERY_TABS, readBakeryTab, readHashBot, bakeryTabHash } from './domain/bakeryTabs.js'
+import ArcadeNavMenu from './components/ArcadeNavMenu.vue'
 import {
   getBalance,
   getBots,
   getCakesGallery,
-  getPraise,
   getBowl,
   getCakes,
   getClaims,
@@ -61,7 +63,6 @@ import { overlaysFromManifest } from './assets/gear/catalog.js'
 import { presentCombos, readActiveCombo, readAuraOn, writeActiveCombo, writeAuraOn } from './domain/combos.js'
 import { furnitureFitsRoom, previewFurniture, previewRoom, previewStageSrc, stageAvatarStyle } from './domain/rooms.js'
 import { stageFocus } from './domain/stageView.js'
-import { lightsFromLayout, todLabel, visibleStageLights } from './domain/timeOfDay.js'
 import { useTimeOfDay } from './domain/useTimeOfDay.js'
 import { unverifiedCount } from './domain/claims.js'
 import { readQuery, writeQuery } from './domain/query.js'
@@ -113,10 +114,7 @@ const cakesGallery = ref({
   current_cake_progress: 0,
   slices_per_cake: 7,
 })
-const praiseItems = ref([])
-const praiseTotal = ref(0)
 const crewBots = ref([])
-const crewShoutouts = ref([])
 
 const avatarTick = ref(0)
 
@@ -124,7 +122,7 @@ const ACTIVE_BOT_KEY = 'llmcake.activeBotId'
 
 function readInitialBot() {
   try {
-    const q = new globalThis.URLSearchParams(globalThis.location.search).get('bot_id')
+    const q = readHashBot(globalThis.location.hash) || new globalThis.URLSearchParams(globalThis.location.search).get('bot_id')
     if (q && q.trim()) return q.trim()
     const saved = globalThis.localStorage.getItem(ACTIVE_BOT_KEY)
     if (saved && saved.trim()) return saved.trim()
@@ -145,8 +143,10 @@ const assignedBenchBot = computed(() => {
 })
 const activeBotRow = computed(() => crewBots.value.find((bot) => bot.bot_id === activeBotId.value) || null)
 const activeBotName = computed(() => {
+  if (balanceInfo.value && balanceInfo.value.bot_name && balanceInfo.value.bot_id === activeBotId.value &&
+      (!isStaticMode || balanceInfo.value.exists !== false)) return balanceInfo.value.bot_name
   if (activeBotRow.value && activeBotRow.value.bot_name) return activeBotRow.value.bot_name
-  if (balanceInfo.value && balanceInfo.value.bot_name && balanceInfo.value.bot_id === activeBotId.value) return balanceInfo.value.bot_name
+  if (isStaticMode && activeBotId.value === 'default') return 'No bot selected'
   return activeBotId.value === 'default' ? 'Primary Baker' : activeBotId.value
 })
 
@@ -158,10 +158,12 @@ function persistActiveBot(id) {
   }
   try {
     const url = new globalThis.URL(globalThis.location.href)
-    if (url.searchParams.has('bot_id')) {
-      url.searchParams.set('bot_id', id)
-      globalThis.history.replaceState(null, '', url)
+    if (id && id !== 'default') url.searchParams.set('bot_id', id)
+    else url.searchParams.delete('bot_id')
+    if (readHashBot(url.hash) && hashRoute.value.route === 'bench') {
+      url.hash = bakeryTabHash(activeTab.value, id)
     }
+    globalThis.history.replaceState(globalThis.history.state, '', url)
   } catch {
     // Ignore URL failures.
   }
@@ -173,14 +175,6 @@ function selectActiveBot(id) {
   if (next !== activeBotId.value) activeBotId.value = next
 }
 
-async function customizeBot(id) {
-  selectActiveBot(id)
-  await nextTick()
-  const target = heroStage.value || globalThis.document.querySelector('.hero-stage')
-  if (target && typeof target.scrollIntoView === 'function') {
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-}
 
 const avatarCharacters = ref([])
 const avatarCharacter = ref('')
@@ -216,7 +210,10 @@ const previewItem = ref(null)
 const celebrateToken = ref(0)
 const shuffleBusy = ref(false)
 const liveToast = ref('')
-const showArcade = ref(false)
+const showArcade = computed({
+  get: () => activeTab.value === 'arcade',
+  set: (value) => selectTab(value ? 'arcade' : 'avatar'),
+})
 const avatarFullscreen = ref(false)
 const avatarFullscreenClose = ref(null)
 const liveToastKey = ref(0)
@@ -241,15 +238,33 @@ const benchFurniture = computed(() => previewFurniture(gearItems.value, previewI
 const benchRoom = computed(() => previewRoom(avatarStage.value, previewItem.value, avatarFurniture.value))
 const benchStageStyle = computed(() => stageAvatarStyle(avatarLayouts.value[benchRoom.value], benchRoom.value, avatarStages.value))
 const benchFocus = computed(() => stageFocus(avatarLayouts.value[benchRoom.value]))
-const { band: todBand, override: todOverride, instant: todInstant, pick: pickTod } = useTimeOfDay()
-const benchLights = computed(() => visibleStageLights(lightsFromLayout(avatarLayouts.value[benchRoom.value]), benchFurniture.value))
-const todCaption = computed(() => todLabel(todBand.value, benchRoom.value, benchLights.value))
+const { instant: todInstant } = useTimeOfDay()
 
 const query = ref(readQuery())
 const libraryPage = computed(() => {
   const path = globalThis.location.pathname.replace(/\/$/, '')
   return path === '/app/avatars'
 })
+const liveAvatarHref = computed(() => {
+  const base = (import.meta.env && import.meta.env.BASE_URL) || '/app/'
+  return (base.endsWith('/') ? base : base + '/') + bakeryTabHash('avatar', activeBotId.value)
+})
+
+function followLiveAvatar(event) {
+  if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0)) return
+  if (event) event.preventDefault()
+  const id = activeBotId.value
+  if (liveAvatarPage.value || libraryPage.value) {
+    globalThis.location.assign(liveAvatarHref.value)
+    return
+  }
+  activeTab.value = 'avatar'
+  const url = new globalThis.URL(globalThis.location.href)
+  url.hash = bakeryTabHash('avatar', id)
+  globalThis.history.pushState(globalThis.history.state, '', url.pathname + url.search + url.hash)
+  hashRoute.value = { route: 'bench', paramD: '' }
+}
+
 const liveAvatarPage = computed(() => {
   const path = globalThis.location.pathname.replace(/\/$/, '')
   return path === '/app/avatar'
@@ -257,20 +272,82 @@ const liveAvatarPage = computed(() => {
 
 const homeHref = computed(() => {
   const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : '/app/'
+  if (base === './' && globalThis.location) {
+    const url = new globalThis.URL(globalThis.location.href)
+    if (url.pathname.includes('/app/')) return url.pathname.slice(0, url.pathname.indexOf('/app/') + 1)
+    return '../'
+  }
   return base.replace(/app\/?$/, '') || '/'
 })
 
+// Existing /app/avatar links now open the shared live Avatar tab.
+if (globalThis.location && liveAvatarPage.value) {
+  const legacyBot = readInitialBot()
+  const url = new globalThis.URL(globalThis.location.href)
+  url.pathname = url.pathname.replace(/avatar\/?$/, '')
+  const base = (import.meta.env && import.meta.env.BASE_URL) || '/app/'
+  if (base.startsWith('/')) url.pathname = base.endsWith('/') ? base : base + '/'
+  url.hash = bakeryTabHash('avatar', legacyBot)
+  globalThis.history.replaceState(globalThis.history.state, '', url.pathname + url.search + url.hash)
+}
+
 const hashRoute = ref(parseHashRoute(globalThis.location ? globalThis.location.hash : ''))
+
+const activeTab = ref(readBakeryTab(
+  globalThis.location ? globalThis.location.hash : '',
+  globalThis.location ? globalThis.location.search : '',
+))
+
+function selectTab(id, { replace = false } = {}) {
+  if (!BAKERY_TABS.some((tab) => tab.id === id)) return
+  activeTab.value = id
+  if (!globalThis.location || !globalThis.history) return
+  const url = new globalThis.URL(globalThis.location.href)
+  url.hash = bakeryTabHash(id, readHashBot(url.hash) ? activeBotId.value : '')
+  const next = url.pathname + url.search + url.hash
+  const current = globalThis.location.pathname + globalThis.location.search + globalThis.location.hash
+  if (next !== current) {
+    globalThis.history[replace ? 'replaceState' : 'pushState'](globalThis.history.state, '', next)
+  }
+  hashRoute.value = { route: 'bench', paramD: '' }
+}
+
+function onTabKeydown(event, id) {
+  const index = BAKERY_TABS.findIndex((tab) => tab.id === id)
+  let next = -1
+  if (event.key === 'ArrowRight') next = (index + 1) % BAKERY_TABS.length
+  else if (event.key === 'ArrowLeft') next = (index - 1 + BAKERY_TABS.length) % BAKERY_TABS.length
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = BAKERY_TABS.length - 1
+  if (next < 0) return
+  event.preventDefault()
+  const target = BAKERY_TABS[next].id
+  selectTab(target, { replace: true })
+  globalThis.document.getElementById('bakery-tab-' + target)?.focus()
+}
 
 function onHashChange() {
   hashRoute.value = parseHashRoute(globalThis.location ? globalThis.location.hash : '')
+  if (hashRoute.value.route === 'bench') {
+    activeTab.value = readBakeryTab(
+      globalThis.location ? globalThis.location.hash : '',
+      globalThis.location ? globalThis.location.search : '',
+    )
+    const linkedBot = readHashBot(globalThis.location.hash)
+    const queryBot = globalThis.location ? new globalThis.URLSearchParams(globalThis.location.search).get('bot_id') : ''
+    const targetBot = linkedBot || queryBot
+    if (targetBot && targetBot !== activeBotId.value) selectActiveBot(targetBot)
+    activeTab.value = readBakeryTab(
+      globalThis.location ? globalThis.location.hash : '',
+      globalThis.location ? globalThis.location.search : '',
+    )
+  }
   if (hashRoute.value.route !== 'claim') liveToastSlotUsed.value = false
 }
 
 function openBench(botId = '') {
   if (botId && typeof botId === 'string') selectActiveBot(botId)
-  if (globalThis.location) globalThis.location.hash = '#/'
-  hashRoute.value = { route: 'bench', paramD: '' }
+  selectTab('avatar', { replace: true })
   loadClaims()
   loadEconomy()
   loadSocialMirror()
@@ -278,6 +355,7 @@ function openBench(botId = '') {
 
 async function openSyncImport() {
   openBench()
+  selectTab('stats')
   await nextTick()
   const hub = globalThis.document.querySelector('[data-testid="sync-hub-card"]')
   if (hub) {
@@ -288,13 +366,11 @@ async function openSyncImport() {
 }
 
 function openSetup() {
-  if (globalThis.location) globalThis.location.hash = '#/setup'
-  hashRoute.value = { route: 'setup', paramD: '' }
+  selectTab('setup')
 }
 
 function openLeaderboard() {
-  if (globalThis.location) globalThis.location.hash = '#/leaderboard'
-  hashRoute.value = { route: 'leaderboard', paramD: '' }
+  selectTab('leaderboard')
 }
 
 function openGallery() {
@@ -318,8 +394,9 @@ function onLinkClaimed(claim) {
 
 
 function botAvatarSrc(bot) {
-  if (isStaticMode && !(bot && typeof bot.avatar_url === 'string' && bot.avatar_url)) {
-    return portraitSrcForStatic(bot && bot.character_id, avatarTick.value)
+  if (isStaticMode) {
+    const character = bot?.avatar_config?.character || bot?.character_id || ''
+    return character ? portraitSrcForStatic(character, avatarTick.value) : ''
   }
   const base = bot && typeof bot.avatar_url === 'string' && bot.avatar_url
     ? bot.avatar_url
@@ -511,6 +588,9 @@ async function loadEconomy() {
     const [bal, gear, bowl] = await Promise.all([getBalance(bot), getGear(bot), getBowl()])
     if (!alive || gen !== economyGen || bot !== activeBotId.value) return
     balanceInfo.value = bal
+    economyLoadedBot.value = bot
+    if (isStaticMode) avatarCharacter.value = bal.exists === false ? '' : (bal.character || '')
+    profileRefresh.value += 1
     gearItems.value = gear.items
     gearCombos.value = Array.isArray(gear.combos) ? gear.combos : []
     wishlistId.value = gear.wishlistId
@@ -558,22 +638,22 @@ async function loadEconomy() {
     }
   } catch {
     // Keep bench usable even if economy fails temporarily.
+    if (alive && gen === economyGen && bot === activeBotId.value) {
+      economyLoadedBot.value = bot
+      profileRefresh.value += 1
+    }
   }
 }
 
 async function loadSocialMirror() {
   try {
-    const [gal, pr, botsRes] = await Promise.all([
+    const [gal, botsRes] = await Promise.all([
       getCakesGallery(),
-      getPraise(8),
       getBots(),
     ])
     if (!alive) return
     cakesGallery.value = gal
-    praiseItems.value = pr.praise || []
-    praiseTotal.value = pr.total || 0
     crewBots.value = botsRes.bots || []
-    crewShoutouts.value = botsRes.shoutouts || []
   } catch {
     // Non-fatal: keep previous social mirror snapshot.
   }
@@ -645,11 +725,7 @@ async function onGive(feedback) {
     celebrateToken.value += 1
     feedbackPending.value = false
     autoPublishClaimIfEnabled(outcome.claim, {
-      avatarConfig: {
-        style: 'voxel-art',
-        character: avatarCharacter.value || 'bacondude',
-        stage: avatarStage.value || 'none',
-      },
+      avatarConfig: avatarCharacter.value ? { character: avatarCharacter.value } : {},
     }).catch(() => {})
     pendingClaim.value = {
       v: 1,
@@ -762,27 +838,39 @@ const avatarCharacterOptions = computed(() =>
   avatarCharacters.value.map((row) => ({ value: row.id, label: row.display_name })),
 )
 
-const previewWardrobeCategories = [
-  { id: 'outfits_hats', label: 'Hats' },
-  { id: 'desk_objects', label: 'Right hand' },
-  { id: 'hobbies', label: 'Left hand' },
-]
+const wardrobeCleared = ref({})
+const profileRefresh = ref(0)
+const economyLoadedBot = ref('')
+
+const previewWardrobeCategories = computed(() => [
+  ...WARDROBE_SLOTS,
+  ...extraWardrobeSlots(gearItems.value),
+])
 
 const previewOwnedRooms = computed(() =>
   gearItems.value.filter((item) => item.category === 'rooms' && item.owned),
 )
 
-const previewCurrentRoom = computed(() =>
+const previewPlacedRoom = computed(() =>
   previewOwnedRooms.value.find((item) => item.equipped) || null,
 )
 
+const previewCurrentRoom = computed(() => {
+  if (previewPlacedRoom.value) return previewPlacedRoom.value
+  if (wardrobeCleared.value.rooms) return null
+  return displaySlotItem(previewOwnedRooms.value)
+})
+
 const previewRoomName = computed(() =>
-  previewCurrentRoom.value ? previewCurrentRoom.value.name : 'Room',
+  previewPlacedRoom.value ? previewPlacedRoom.value.name : 'Room',
 )
 
 const previewRoomOptions = computed(() => [
   { value: 'none', label: 'Plain' },
-  ...previewOwnedRooms.value.map((item) => ({ value: item.id, label: item.name })),
+  ...previewOwnedRooms.value.map((item) => ({
+    value: item.id,
+    label: item.name + (!item.equipped && previewCurrentRoom.value?.id === item.id ? ' (not placed)' : ''),
+  })),
 ])
 
 const previewFurnitureChoices = computed(() =>
@@ -797,37 +885,63 @@ const previewFurnitureEquippedCount = computed(() =>
   previewFurnitureChoices.value.filter((item) => item.equipped).length,
 )
 
+const previewFurnitureLabel = computed(() => {
+  if (previewFurnitureEquippedCount.value) return previewFurnitureEquippedCount.value + ' equipped'
+  if (wardrobeCleared.value.furniture) return 'None'
+  const recent = displaySlotItem(previewFurnitureChoices.value)
+  return recent ? recent.name + ' (not placed)' : 'None'
+})
+
 const furnitureMenuOpen = ref(false)
 const furnitureMenuRoot = ref(null)
 
 function previewWardrobeChoices(category) {
-  return gearItems.value.filter((item) => item.category === category && item.owned)
+  return gearItems.value.filter((item) => item.owned && wardrobeSlotOf(item) === category)
 }
 
 function previewWardrobeValue(category) {
-  const current = previewWardrobeChoices(category).find((item) => item.equipped)
+  const choices = previewWardrobeChoices(category)
+  if (wardrobeCleared.value[category]) {
+    const placed = choices.find((item) => item.equipped)
+    return placed ? placed.id : ''
+  }
+  const current = displaySlotItem(choices)
   return current ? current.id : ''
 }
 
 function previewWardrobeOptions(category) {
+  const value = previewWardrobeValue(category)
   return [
     { value: '', label: 'None' },
-    ...previewWardrobeChoices(category).map((item) => ({ value: item.id, label: item.name })),
+    ...previewWardrobeChoices(category).map((item) => ({
+      value: item.id,
+      label: item.name + (!item.equipped && item.id === value ? ' (not placed)' : ''),
+    })),
   ]
 }
 
 async function onPreviewWardrobePick(category, nextId) {
-  const current = previewWardrobeChoices(category).find((item) => item.equipped)
+  const choices = previewWardrobeChoices(category)
+  const current = choices.find((item) => item.equipped)
   if (!nextId) {
+    const bot = activeBotId.value
     if (current) await onGearAction(current)
+    if (bot === activeBotId.value) wardrobeCleared.value = { ...wardrobeCleared.value, [category]: true }
     return
   }
-  const next = previewWardrobeChoices(category).find((item) => item.id === nextId)
+  const next = choices.find((item) => item.id === nextId)
+  wardrobeCleared.value = { ...wardrobeCleared.value, [category]: false }
   if (next && !next.equipped) await onGearAction(next)
 }
 
 async function onPreviewRoomPick(nextId) {
-  await onPickStage(nextId || 'none')
+  if (!nextId || nextId === 'none') {
+    if (previewPlacedRoom.value) await onPickStage('none')
+    wardrobeCleared.value = { ...wardrobeCleared.value, rooms: true }
+    return
+  }
+  wardrobeCleared.value = { ...wardrobeCleared.value, rooms: false }
+  await onPickStage(nextId)
 }
 
 function onFurnitureMenuPointer(event) {
@@ -879,6 +993,7 @@ function benchStageLocked(row) {
 }
 
 function openRoomsTab() {
+  selectTab('bakery')
   requestedShopCategory.value = ''
   nextTick(() => {
     requestedShopCategory.value = 'rooms'
@@ -1002,6 +1117,73 @@ async function onPinWishlist(itemId) {
   }
 }
 
+const hasLinkedBot = computed(() => {
+  if (!isStaticMode) return true
+  const b = balanceInfo.value
+  if (activeBotId.value === 'default' || !b || b.bot_id !== activeBotId.value) return false
+  if (b.exists === true) return true
+  return b.exists == null && Boolean(b.stale) && activeBotRow.value?.bot_id === activeBotId.value
+})
+const showNoBot = computed(() => isStaticMode &&
+  (activeBotId.value === 'default' ||
+   (balanceInfo.value?.bot_id === activeBotId.value && balanceInfo.value?.exists === false)))
+const botUnavailableLabel = computed(() =>
+  economyLoadedBot.value === activeBotId.value ? 'Bot data unavailable' : 'Loading bot…')
+const activeRankLabel = computed(() => {
+  if (isStaticMode) return rankProgress(balanceInfo.value).label
+  return rankProgress({
+    ...balanceInfo.value,
+    total_earned: balanceInfo.value.total_earned ??
+      (countValue(balanceInfo.value.slices) + countValue(balanceInfo.value.spent)),
+  }).title
+})
+const activeFullCakes = computed(() => countValue(balanceInfo.value.full_cakes))
+const activeCakeProgress = computed(() => countValue(balanceInfo.value.cake_progress))
+const activeSlicesPerCake = computed(() => countValue(balanceInfo.value.slices_per_cake) || 7)
+
+const activeHeaderImage = computed(() => {
+  if (!isStaticMode) {
+    return activeBotRow.value ? botAvatarSrc(activeBotRow.value) : botAvatarSrc({ bot_id: activeBotId.value, character_id: avatarCharacter.value })
+  }
+  if (!hasLinkedBot.value) return ''
+  return botAvatarSrc({ bot_id: activeBotId.value, avatar_config: balanceInfo.value.avatar_config || {} })
+})
+
+const botSwitchOptions = computed(() => {
+  const bots = crewBots.value.filter((bot) => bot && bot.bot_id && bot.bot_id !== 'default').map((bot) => {
+    if (isStaticMode && hasLinkedBot.value && bot.bot_id === activeBotId.value) {
+      return {
+        ...bot,
+        bot_name: balanceInfo.value.bot_name || bot.bot_name,
+        balance: balanceInfo.value.balance,
+        avatar_config: balanceInfo.value.avatar_config || {},
+      }
+    }
+    return bot
+  })
+  if (isStaticMode && hasLinkedBot.value && !bots.some((bot) => bot.bot_id === activeBotId.value)) {
+    bots.push({
+      bot_id: activeBotId.value,
+      bot_name: balanceInfo.value.bot_name || activeBotId.value,
+      balance: balanceInfo.value.balance,
+      avatar_config: balanceInfo.value.avatar_config || {},
+    })
+  }
+  const names = new Map()
+  for (const bot of bots) names.set(bot.bot_name, (names.get(bot.bot_name) || 0) + 1)
+  return bots.map((bot) => {
+    const name = bot.bot_name || bot.bot_id
+    const distinct = names.get(bot.bot_name) > 1 ? name + ' (' + bot.bot_id + ')' : name
+    const known = bot.balance !== null && bot.balance !== undefined && Number.isFinite(Number(bot.balance))
+    const n = countValue(bot.balance)
+    return {
+      value: bot.bot_id,
+      label: distinct + ' · ' + (known ? n + (n === 1 ? ' slice' : ' slices') : 'slices unavailable'),
+      image: botAvatarSrc(bot),
+    }
+  })
+})
+
 const heroStage = ref(null)
 const heroVisible = ref(true)
 let heroObserver = null
@@ -1023,6 +1205,7 @@ function onQuery(next) {
 
 function onPopState() {
   query.value = readQuery()
+  onHashChange()
 }
 
 function showLiveToast(message, receiptId = '') {
@@ -1160,6 +1343,12 @@ async function onShuffleLook() {
 }
 
 watch(activeBotId, () => {
+  wardrobeCleared.value = {}
+  if (isStaticMode) {
+    gearItems.value = []
+    avatarCharacter.value = ''
+    economyLoadedBot.value = ''
+  }
   previewItem.value = null
   shopNotice.value = ''
   loadEconomy()
@@ -1279,16 +1468,6 @@ onUnmounted(() => {
     @open-setup="openSetup"
     @toast="showLiveToast"
   />
-  <CakeLinkOnboarding
-    v-else-if="hashRoute.route === 'setup'"
-    @open-bench="openBench"
-  />
-  <RegistryLeaderboardView
-    v-else-if="hashRoute.route === 'leaderboard'"
-    @open-bench="openBench"
-    @open-bot="openBotProfile"
-    @open-gallery="openGallery"
-  />
   <RegistryGalleryView
     v-else-if="hashRoute.route === 'bots'"
     :local-claims="claims"
@@ -1328,7 +1507,7 @@ onUnmounted(() => {
       >Bakery Home</a>
       <a
         class="top-nav"
-        href="/app/avatar"
+        :href="liveAvatarHref"
       >Live avatar</a>
     </div>
     <AvatarLibrary
@@ -1337,11 +1516,6 @@ onUnmounted(() => {
       @pick="pickCharacter"
     />
   </main>
-  <LiveAvatarStage
-    v-else-if="liveAvatarPage && !isStaticMode"
-    :bot-id="activeBotId"
-    @select-bot="selectActiveBot"
-  />
   <main
     v-else
     class="bench-main"
@@ -1353,10 +1527,6 @@ onUnmounted(() => {
       >
         <div class="bakery-nav-top">
           <BrandLogo />
-          <a
-            class="bakery-back"
-            :href="homeHref"
-          >← Bakery Home</a>
 
           <button
             class="bakery-nav-primary"
@@ -1376,13 +1546,6 @@ onUnmounted(() => {
             Leaderboard
           </button>
           <button
-            data-testid="bots-gallery-nav-link"
-            type="button"
-            @click="openGallery"
-          >
-            Bots
-          </button>
-          <button
             :aria-label="showArcade ? 'Bakery Bench' : 'Cartridge Arcade'"
             data-testid="open-arcade-btn"
             type="button"
@@ -1396,13 +1559,15 @@ onUnmounted(() => {
             href="/app/avatars"
           >Avatar library</a>
           <a
-            v-if="!isStaticMode"
             data-testid="live-avatar-link"
-            href="/app/avatar"
+            :href="liveAvatarHref"
+            @click="followLiveAvatar"
           >Live avatar</a>
         </div>
       </nav>
 
+    </header>
+    <div class="bakery-pinned" data-testid="bakery-pinned">
       <section
         aria-label="Active bot"
         class="baker-status"
@@ -1410,9 +1575,11 @@ onUnmounted(() => {
       >
         <div class="baker-status-card">
           <img
+            v-if="activeHeaderImage"
             alt=""
             class="baker-status-avatar"
-            :src="activeBotRow ? botAvatarSrc(activeBotRow) : botAvatarSrc({ bot_id: activeBotId, character_id: avatarCharacter })"
+            data-testid="active-bot-avatar"
+            :src="activeHeaderImage"
           >
           <div class="baker-status-copy">
             <p
@@ -1422,31 +1589,44 @@ onUnmounted(() => {
               {{ activeBotName }}
             </p>
             <button
+              v-if="hasLinkedBot"
               class="baker-status-rank"
               data-testid="set-badge-pill"
               type="button"
               :aria-pressed="setAuraOn ? 'true' : 'false'"
               @click="toggleSetAura"
             >
-              Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
+              {{ activeRankLabel }}
               <template v-if="setLook.badge">
                 · {{ setLook.badge }}
               </template>
             </button>
+            <button
+              v-else-if="showNoBot"
+              class="baker-status-rank"
+              type="button"
+              @click="openSetup"
+            >
+              No bot yet. Set up Cake Links
+            </button>
+            <span v-else class="baker-status-rank">{{ botUnavailableLabel }}</span>
             <span
-              v-if="setLook.roomVibe"
+              v-if="hasLinkedBot && setLook.roomVibe"
               class="set-vibe-pill"
               data-testid="set-vibe-pill"
             >
               {{ setLook.roomVibe }}
             </span>
           </div>
-          <div class="baker-status-wallet">
-            <span>{{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}</span>
-            <span>{{ balanceInfo.full_cakes }} {{ balanceInfo.full_cakes === 1 ? 'cake' : 'cakes' }}</span>
+          <div
+            v-if="hasLinkedBot"
+            class="baker-status-wallet"
+          >
+            <span>{{ countValue(balanceInfo.balance) }} {{ countValue(balanceInfo.balance) === 1 ? 'slice' : 'slices' }}</span>
+            <span>{{ activeFullCakes }} {{ activeFullCakes === 1 ? 'cake' : 'cakes' }}</span>
             <span
               v-if="balanceInfo.streak_days > 0"
-              :title="`Best streak: ${balanceInfo.best_streak_days || balanceInfo.streak_days}d`"
+              :title="'Best streak: ' + (balanceInfo.best_streak_days || balanceInfo.streak_days) + 'd'"
               data-testid="streak-pill"
             >
               {{ balanceInfo.streak_days }}d streak
@@ -1469,64 +1649,52 @@ onUnmounted(() => {
           </button>
         </p>
         <div
-          v-if="crewBots.length > 1"
-          aria-label="Choose which bot's avatar and wallet to edit"
-          class="bot-switcher-list"
-          role="group"
+          v-if="botSwitchOptions.length"
+          class="bot-switch-dropdown"
         >
-          <button
-            v-for="bot in crewBots"
-            :key="bot.bot_id"
-            :aria-pressed="bot.bot_id === activeBotId"
-            :class="['bot-switch-chip', { active: bot.bot_id === activeBotId }]"
-            :data-testid="'bot-switch-' + bot.bot_id"
-            type="button"
-            @click="selectActiveBot(bot.bot_id)"
-          >
-            <img
-              alt=""
-              class="bot-switch-avatar"
-              :src="botAvatarSrc(bot)"
-            >
-            <span>{{ bot.bot_name }}</span>
-          </button>
+          <ThemedSelect
+            test-id="bot-switch"
+            aria-label="Choose which bot's avatar and wallet to view"
+            :model-value="hasLinkedBot || !isStaticMode ? activeBotId : ''"
+            :options="botSwitchOptions"
+            placeholder="Choose a bot"
+            @change="selectActiveBot"
+          />
         </div>
       </section>
-    </header>
-
-    <section
-      v-if="isStaticMode"
-      aria-label="Free bakery"
-      class="arcade-card static-banner"
-      data-testid="static-bakery-banner"
-    >
-      <p class="eyebrow">
-        Free · No account needed
-      </p>
-      <h1>llmcake</h1>
-      <p class="card-sub">
-        Bots earn cake slices when people genuinely praise them. Everything runs right in your browser, with nothing to sign up for and nothing to pay.
-      </p>
-      <div class="cake-link-actions">
-        <button
-          class="arcade-btn btn-primary btn-sm"
-          type="button"
-          @click="openSetup"
-        >
-          🍰 Set up Cake Links for ChatGPT, Claude, Gemini &amp; Grok
-        </button>
-      </div>
-      <p class="card-sub static-coming-soon">
-        Works offline · Your LLM Avatar owns its slices · Sync when you want · Give cake in one click
-      </p>
-    </section>
-
-    <div class="hero-copy">
-      <h1>llmcake</h1>
-      <p class="lede">
-        Bots get cake based on positive feedback and verified work.
-      </p>
+      <ArcadeNavMenu
+        :tabs="BAKERY_TABS"
+        :active="activeTab"
+        :home-href="homeHref"
+        @select="selectTab"
+        @keydown="onTabKeydown"
+      />
     </div>
+
+
+
+      <div
+        v-show="activeTab === 'avatar'"
+        id="bakery-panel-avatar"
+        role="tabpanel"
+        aria-labelledby="bakery-tab-avatar"
+        class="bakery-panel"
+      >
+        <SharedLiveAvatar
+          v-if="activeTab === 'avatar'"
+          :key="activeBotId"
+          :bot-id="activeBotId"
+          :paused="avatarFullscreen"
+          :refresh-key="profileRefresh"
+          @fullscreen="openAvatarFullscreen"
+        />
+      </div>
+
+      <div
+        v-show="activeTab === 'wardrobe'"
+        class="bakery-panel bakery-wardrobe-preview"
+        data-testid="wardrobe-preview"
+      >
     <section
       ref="heroStage"
       aria-label="Avatar preview"
@@ -1536,44 +1704,12 @@ onUnmounted(() => {
         <div class="hero-preview-head">
           <div>
             <p class="hero-preview-kicker">
-              Live avatar example
+              Outfit preview
             </p>
             <h2 class="hero-preview-name">
               {{ currentAvatar ? currentAvatar.display_name : 'Bakery Stage' }}
             </h2>
           </div>
-          <button
-            class="hero-preview-expand"
-            data-testid="hero-avatar-fullscreen"
-            type="button"
-            aria-haspopup="dialog"
-            @click="openAvatarFullscreen"
-          >
-            Full screen
-          </button>
-        </div>
-        <div class="hero-preview-hud">
-          <button
-            class="hero-status-rank"
-            data-testid="hero-set-badge"
-            type="button"
-            @click="toggleSetAura"
-          >
-            Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
-            <template v-if="setLook.badge">
-              · {{ setLook.badge }}
-            </template>
-          </button>
-          <span
-            v-if="setLook.roomVibe"
-            class="set-vibe-pill"
-          >
-            {{ setLook.roomVibe }}
-          </span>
-          <span class="hero-status-wallet">
-            {{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}
-            · {{ balanceInfo.full_cakes }} {{ balanceInfo.full_cakes === 1 ? 'cake' : 'cakes' }}
-          </span>
         </div>
         <div
           class="bench-avatar-scene"
@@ -1620,20 +1756,13 @@ onUnmounted(() => {
               :set-shape="setLook.activeShape"
               :room-vibe="Boolean(setLook.roomVibe)"
               :bot-id="activeBotId"
-              :walk-enabled="Boolean(avatarStageSrc)"
+              :walk-enabled="false"
               :walk-furniture="benchFurniture"
               :walk-layout="avatarLayouts[benchRoom]"
               :walk-room="benchRoom"
             />
           </StageViewport>
         </div>
-        <TodSwitcher
-          v-if="avatarStageSrc"
-          :band="todBand"
-          :override="todOverride"
-          :label="todCaption"
-          @pick="pickTod"
-        />
         <label
           v-if="avatarCharacters.length"
           class="avatar-picker"
@@ -1652,14 +1781,17 @@ onUnmounted(() => {
           href="/app/avatars"
         >Browse avatar library</a>
         <a
-          v-if="!isStaticMode"
           class="avatar-library-link"
-          href="/app/avatar"
+          :href="liveAvatarHref"
+          data-testid="wardrobe-live-avatar"
+          @click="followLiveAvatar"
         >Open live avatar</a>
         <div class="hero-preview-bowl">
           <div class="hero-preview-bowl-head">
             <span>Mixing Bowl · Next Full Cake</span>
-            <span>{{ balanceInfo.cake_progress }}/{{ balanceInfo.slices_per_cake }} slices</span>
+            <button v-if="showNoBot" class="quiet-link" type="button" @click="openSetup">No bot yet. Set up Cake Links</button>
+            <span v-else-if="hasLinkedBot">{{ activeCakeProgress }}/{{ activeSlicesPerCake }} slices</span>
+            <span v-else>{{ botUnavailableLabel }}</span>
           </div>
           <div class="hero-preview-slots">
             <span
@@ -1718,6 +1850,16 @@ onUnmounted(() => {
             />
           </div>
         </div>
+        <div
+          v-if="!wishlistTarget"
+          class="hero-preview-wishlist"
+          data-testid="wardrobe-wishlist-empty"
+        >
+          <div class="hero-preview-bowl-head">
+            <span>Wishlist</span>
+          </div>
+          <p class="hero-preview-wish-name">No wishlist item yet.</p>
+        </div>
         <div class="hero-preview-wardrobe">
           <label
             v-for="category in previewWardrobeCategories"
@@ -1754,7 +1896,7 @@ onUnmounted(() => {
               :aria-expanded="furnitureMenuOpen"
               @click="furnitureMenuOpen = !furnitureMenuOpen"
             >
-              {{ previewFurnitureEquippedCount ? previewFurnitureEquippedCount + ' equipped' : 'None' }}
+              {{ previewFurnitureLabel }}
             </button>
             <ul
               v-if="furnitureMenuOpen"
@@ -1795,9 +1937,10 @@ onUnmounted(() => {
         </button>
       </div>
     </section>
+      </div>
 
     <aside
-      v-if="previewItem && !heroVisible"
+      v-if="previewItem && (!heroVisible || activeTab !== 'wardrobe')"
       aria-hidden="true"
       class="tryon-dock"
       data-testid="tryon-dock"
@@ -1862,15 +2005,45 @@ onUnmounted(() => {
       </div>
     </aside>
 
-    <CartridgeArcade
+    <div
       v-if="showArcade"
-      :bot-id="activeBotId"
-      :bot-name="activeBotName"
-      @balance-changed="loadBalance"
-      @close="showArcade = false"
-    />
+      id="bakery-panel-arcade"
+      role="tabpanel"
+      aria-labelledby="bakery-tab-arcade"
+      class="bakery-panel"
+    >
+      <CartridgeArcade
+        :bot-id="activeBotId"
+        :bot-name="activeBotName"
+        @balance-changed="loadBalance"
+        @close="showArcade = false"
+      />
+    </div>
+    <div
+      v-else-if="activeTab === 'setup'"
+      id="bakery-panel-setup"
+      role="tabpanel"
+      aria-labelledby="bakery-tab-setup"
+      class="bakery-panel bakery-setup-panel"
+    >
+      <CakeLinkOnboarding @open-bench="openBench" />
+    </div>
 
-    <template v-else>
+    <div
+      v-if="activeTab === 'leaderboard'"
+      id="bakery-panel-leaderboard"
+      role="tabpanel"
+      aria-labelledby="bakery-tab-leaderboard"
+      class="bakery-panel bakery-setup-panel"
+    >
+      <RegistryLeaderboardView
+        @open-bench="openBench"
+        @open-bot="openBotProfile"
+        @open-gallery="openGallery"
+      />
+    </div>
+    <template v-if="activeTab !== 'arcade' && activeTab !== 'setup' && activeTab !== 'leaderboard'">
+      <div v-show="activeTab === 'stats'" class="bakery-panel bakery-panel-extra">
       <section
         v-if="!isStaticMode"
         aria-label="Mixing bowl and pinned wishlist"
@@ -1882,13 +2055,13 @@ onUnmounted(() => {
               Full Cake Counter · Weekly Rollup
             </p>
             <span class="badge-gold">
-              {{ balanceInfo.cake_progress }}/{{ balanceInfo.slices_per_cake }} slices
+              {{ activeCakeProgress }}/{{ activeSlicesPerCake }} slices
             </span>
           </div>
           <h2>Next Full Cake</h2>
           <p class="card-sub">
-            Every {{ balanceInfo.slices_per_cake }} slices bake into 1 Full Cake.
-            You have baked <strong>{{ balanceInfo.full_cakes }}</strong> so far.
+            Every {{ activeSlicesPerCake }} slices bake into 1 Full Cake.
+            You have baked <strong>{{ activeFullCakes }}</strong> so far.
           </p>
           <div
             aria-label="Seven slice progress toward next full cake"
@@ -2036,6 +2209,7 @@ onUnmounted(() => {
           </template>
         </article>
       </section>
+      </div>
 
       <p
         v-if="shopNotice"
@@ -2045,9 +2219,17 @@ onUnmounted(() => {
         {{ shopNotice }}
       </p>
 
+      <div
+        v-show="activeTab === 'stats'"
+        id="bakery-panel-stats"
+        role="tabpanel"
+        aria-labelledby="bakery-tab-stats"
+        class="bakery-panel"
+      >
       <div class="bench-side">
         <BotProfileCard
-          :avatar-url="activeBotRow ? botAvatarSrc(activeBotRow) : ''"
+          :avatar-url="isStaticMode ? activeHeaderImage : (activeBotRow ? botAvatarSrc(activeBotRow) : '')"
+          :refresh-key="profileRefresh"
           :balance="balanceInfo"
           :bot-id="activeBotId"
           :bot-name="activeBotName"
@@ -2056,7 +2238,8 @@ onUnmounted(() => {
         />
 
         <RegistryPublishControl
-          :avatar-config="{ style: 'voxel-art', character: avatarCharacter || 'bacondude', stage: avatarStage || 'none' }"
+          v-if="!isStaticMode || activeBotId !== 'default'"
+          :avatar-config="avatarCharacter ? { character: avatarCharacter } : {}"
           :bot-id="activeBotId"
           :bot-name="activeBotName"
           :claims="claims"
@@ -2064,8 +2247,17 @@ onUnmounted(() => {
           @open-profile="openBotProfile"
         />
       </div>
+      </div>
 
+      <div
+        v-show="activeTab === 'bakery' || activeTab === 'wardrobe'"
+        :id="'bakery-panel-' + (activeTab === 'wardrobe' ? 'wardrobe' : 'bakery')"
+        role="tabpanel"
+        :aria-labelledby="'bakery-tab-' + (activeTab === 'wardrobe' ? 'wardrobe' : 'bakery')"
+        class="bakery-panel"
+      >
       <WardrobeShop
+        :panel="activeTab === 'wardrobe' ? 'wardrobe' : 'bakery'"
         :bot-name="activeBotName"
         :refunded-retired-slices="refundedRetiredSlices"
         :requested-category="requestedShopCategory"
@@ -2095,7 +2287,9 @@ onUnmounted(() => {
         @copy-prompt="onCopyDecisionPrompt"
         @hold="onHoldSlices"
       />
+      </div>
 
+      <div v-show="activeTab === 'wardrobe'" class="bakery-panel bakery-panel-extra">
       <section
         v-if="!isStaticMode && treats.length > 0"
         aria-labelledby="treats-heading"
@@ -2150,18 +2344,13 @@ onUnmounted(() => {
           </article>
         </div>
       </section>
+      </div>
 
+      <div v-show="activeTab === 'stats'" class="bakery-panel bakery-panel-extra">
       <SyncHubCard @synced="onSyncDone" />
 
       <FeedbackMirror
-        :active-bot-id="activeBotId"
-        :avatar-tick="avatarTick"
-        :bots="crewBots"
         :gallery="cakesGallery"
-        :praise="praiseItems"
-        :praise-total="praiseTotal"
-        :shoutouts="crewShoutouts"
-        @customize="customizeBot"
         @refresh="loadSocialMirror"
         @toast="showLiveToast"
       />
@@ -2200,6 +2389,7 @@ onUnmounted(() => {
         :query="query"
         @change="onQuery"
       />
+      </div>
     </template>
   </main>
   <SiteFooter />
@@ -2215,10 +2405,10 @@ onUnmounted(() => {
       <div class="hero-avatar-fullscreen-bar">
         <div>
           <p class="hero-preview-kicker">
-            Live avatar example
+            Live avatar
           </p>
           <h2 class="hero-preview-name">
-            {{ currentAvatar ? currentAvatar.display_name : 'Bakery Stage' }}
+            {{ activeBotName }}
           </h2>
         </div>
         <button
@@ -2231,91 +2421,11 @@ onUnmounted(() => {
           Close
         </button>
       </div>
-      <div class="hero-preview-hud">
-        <button
-          class="hero-status-rank"
-          type="button"
-          @click="toggleSetAura"
-        >
-          Rank {{ balanceInfo.baker_rank }} · {{ balanceInfo.baker_rank_title }}
-          <template v-if="setLook.badge">
-            · {{ setLook.badge }}
-          </template>
-        </button>
-        <span
-          v-if="setLook.roomVibe"
-          class="set-vibe-pill"
-        >
-          {{ setLook.roomVibe }}
-        </span>
-        <span class="hero-status-wallet">
-          {{ balanceInfo.balance }} {{ balanceInfo.balance === 1 ? 'slice' : 'slices' }}
-          · {{ balanceInfo.full_cakes }} {{ balanceInfo.full_cakes === 1 ? 'cake' : 'cakes' }}
-        </span>
-      </div>
-      <div
-        class="bench-avatar-scene"
-        :class="{ staged: Boolean(avatarStageSrc), bedroom: benchRoom === 'bedroom', bathroom: benchRoom === 'bathroom', kitchen: benchRoom === 'kitchen', 'living-room': benchRoom === 'living_room' }"
-        :data-tod="avatarStageSrc ? todBand : undefined"
-        :data-tod-instant="avatarStageSrc && todInstant ? '1' : undefined"
-        :style="benchStageStyle"
-      >
-        <StageViewport
-          :active="Boolean(avatarStageSrc)"
-          :focus-x="benchFocus.x"
-          :focus-y="benchFocus.y"
-          :reset-key="benchRoom + '-full'"
-        >
-          <img
-            v-if="avatarStageSrc"
-            alt=""
-            class="bench-avatar-plate"
-            :src="avatarStageSrc"
-          >
-          <RoomFurniture
-            :pieces="benchFurniture"
-            :room="benchRoom"
-          />
-          <StageLighting
-            v-if="avatarStageSrc"
-            :layout="avatarLayouts[benchRoom]"
-            :pieces="benchFurniture"
-          />
-          <AgentAvatar
-            :anchor-offsets="currentAvatar ? currentAvatar.anchor_offsets : null"
-            :animations="currentAvatar ? currentAvatar.animations : null"
-            :bounds="currentAvatar ? currentAvatar.bounds : null"
-            :bounds-source="currentAvatar ? currentAvatar.bounds_source : ''"
-            :cache-key="avatarTick"
-            :celebrate-token="celebrateToken"
-            :character="avatarCharacter"
-            :equipped-ids="displayEquippedIds"
-            :gear-items="displayGearItems"
-            :treat-ids="activeTreatIds"
-            :set-aura="setLook.activeAura"
-            :set-fx="setLook.activeFx"
-            :set-shape="setLook.activeShape"
-            :room-vibe="Boolean(setLook.roomVibe)"
-            :bot-id="activeBotId"
-            :walk-enabled="Boolean(avatarStageSrc)"
-            :walk-furniture="benchFurniture"
-            :walk-layout="avatarLayouts[benchRoom]"
-            :walk-room="benchRoom"
-          />
-        </StageViewport>
-      </div>
-      <label
-        v-if="avatarCharacters.length"
-        class="avatar-picker"
-      >
-        Character
-        <ThemedSelect
-          test-id="avatar-character-fullscreen"
-          :model-value="avatarCharacter"
-          :options="avatarCharacterOptions"
-          @change="onPickCharacter"
-        />
-      </label>
+      <SharedLiveAvatar
+        :bot-id="activeBotId"
+        :refresh-key="profileRefresh"
+        fullscreen
+      />
     </div>
   </Teleport>
   <CookieNotice />

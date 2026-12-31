@@ -123,13 +123,13 @@ try {
         bot_id: 'chatgpt-a1b2c3',
         display_name: 'Alpha GPT',
         assistant_kind: 'chatgpt',
-        avatar_config: { character: 'polybot', stage: 'kitchen', equipped_items: { hair: 'hat-chef' } },
+        avatar_config: { character: 'cool-cone', stage: 'kitchen', equipped_items: { hair: 'hat-chef' } },
         public: true,
       },
     });
     assert.equal(createA.status, 201);
     assert.equal(createA.json.created, true);
-    assert.equal(createA.json.bot.avatar_config.character, 'polybot');
+    assert.equal(createA.json.bot.avatar_config.character, 'cool-cone');
 
     // Update with wrong key must fail 403
     const badUpdate = await api('POST', '/v1/bots', {

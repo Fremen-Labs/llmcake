@@ -9,7 +9,15 @@ import { TodSwitcher } from "@/components/TodSwitcher";
 import { ThemedSelect } from "@/components/ThemedSelect";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
-import { avatarLibraryPath, bakeryPath, isStaticSite } from "@/lib/utils";
+import { avatarLibraryPath, bakeryPath } from "@/lib/utils";
+import { readHomeBotCandidates } from "../../../shared/homeBot.js";
+
+function homepageLiveHref() {
+  const params = new URLSearchParams(window.location.search);
+  const explicit = (params.get("bot_id") || params.get("bot") || "").trim();
+  const id = (explicit && explicit !== "default" ? explicit : "") || readHomeBotCandidates()[0] || "";
+  return bakeryPath + "#/?tab=avatar" + (id ? "&bot=" + encodeURIComponent(id) : "");
+}
 import { equippedFurniture, furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
 import { stageFocus } from "@/domain/stageView";
 import { lightsFromLayout, todLabel, visibleStageLights } from "@/domain/timeOfDay";
@@ -18,11 +26,27 @@ import { useTimeOfDay } from "@/domain/useTimeOfDay";
 const SELECT_CLASS =
   "voxel-press w-full rounded-[14px] border-[2.5px] border-cocoa bg-white px-2 py-1 shadow-toy-sm";
 
-const WARDROBE_CATEGORIES = [
-  { id: "outfits_hats", label: "Hats" },
+const WARDROBE_CATEGORIES: { id: string; label: string }[] = [
+  { id: "outfits_hats", label: "Headwear" },
+  { id: "eyewear", label: "Eyewear" },
   { id: "desk_objects", label: "Right hand" },
   { id: "hobbies", label: "Left hand" },
-] as const;
+];
+
+type SlottedItem = GearItem & { slot?: string; acquired_at?: number };
+function slotCategory(item: SlottedItem): string {
+  if (item.slot === "eyewear") return "eyewear";
+  if (item.slot === "head") return "outfits_hats";
+  return item.category;
+}
+function displayedChoice(choices: SlottedItem[]): SlottedItem | undefined {
+  const placed = choices.find((item) => item.equipped);
+  if (placed) return placed;
+  return choices.reduce<SlottedItem | undefined>(
+    (best, item) => (!best || (Number(item.acquired_at) || 0) > (Number(best.acquired_at) || 0) ? item : best),
+    undefined,
+  );
+}
 
 function pickExclusive(
   catalog: GearItem[],
@@ -161,6 +185,7 @@ export function AgentPreview() {
   const stageLights = visibleStageLights(lightsFromLayout(avatarLayouts[avatarStage]), roomPieces);
   const todCaption = todLabel(todBand, avatarStage, stageLights);
   const [pendingPicks, setPendingPicks] = useState<Record<string, string>>({});
+  const [clearedPicks, setClearedPicks] = useState<Record<string, boolean>>({});
   const [fullscreen, setFullscreen] = useState(false);
   const exitRef = useRef<HTMLButtonElement>(null);
   const previewRef = useRef<HTMLElement>(null);
@@ -168,6 +193,7 @@ export function AgentPreview() {
     Object.prototype.hasOwnProperty.call(pendingPicks, key) ? pendingPicks[key] : actual;
   const choose = (key: string, nextId: string, current: GearItem | undefined, empty = "") => {
     setPendingPicks((picks) => ({ ...picks, [key]: nextId || empty }));
+    setClearedPicks((picks) => ({ ...picks, [key]: !nextId }));
     void pickExclusive(catalog, nextId, current, toggleItem).finally(() => {
       setPendingPicks((picks) => {
         const next = { ...picks };
@@ -304,7 +330,10 @@ export function AgentPreview() {
           <a
             className="mt-2 block text-sm font-bold underline"
             data-testid="live-avatar-link"
-            href={isStaticSite ? bakeryPath : "/app/avatar"}
+            href={homepageLiveHref()}
+            onClick={(event) => {
+              event.currentTarget.href = homepageLiveHref();
+            }}
           >
             Open live avatar
           </a>
@@ -368,14 +397,15 @@ export function AgentPreview() {
 
       <div className="grid gap-2 sm:grid-cols-2">
         {WARDROBE_CATEGORIES.map((category) => {
-          const choices = catalog.filter((item) => item.category === category.id && item.owned);
+          const choices = catalog.filter((item) => slotCategory(item) === category.id && item.owned);
           const current = choices.find((item) => item.equipped);
+          const displayed = clearedPicks[category.id] ? current : displayedChoice(choices);
           return (
             <label key={category.id} className="flex flex-col gap-1 text-sm font-bold">
               {category.label}
               <ThemedSelect
                 testId={`avatar-${category.id}-pick`}
-                value={shownPick(category.id, current?.id ?? "")}
+                value={shownPick(category.id, displayed?.id ?? "")}
                 options={[{ value: "", label: "None" }, ...choices.map((item) => ({ value: item.id, label: item.name }))]}
                 onChange={(next) => choose(category.id, next, current)}
               />
@@ -386,7 +416,7 @@ export function AgentPreview() {
           Room
           <ThemedSelect
             testId="avatar-stage-pick"
-            value={shownPick("rooms", currentRoom?.id ?? "none")}
+            value={shownPick("rooms", (currentRoom ?? (clearedPicks.rooms ? undefined : displayedChoice(ownedRooms)))?.id ?? "none")}
             options={[{ value: "none", label: "Plain" }, ...ownedRooms.map((item) => ({ value: item.id, label: item.name }))]}
             onChange={(next) => choose("rooms", next === "none" ? "" : next, currentRoom, "none")}
           />

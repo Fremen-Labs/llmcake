@@ -1072,7 +1072,7 @@ try {
     const txt = await get('/bot/status-page-bot');
     assert.equal(txt.status, 200);
     assert.match(txt.headers.get('content-type') || '', /^text\/plain/);
-    assert.equal(txt.headers.get('cache-control'), 'public, max-age=30');
+    assert.equal(txt.headers.get('cache-control'), 'no-store');
     const body = await txt.text();
     assert.match(body, /bot_id: status-page-bot/);
     assert.match(body, /Balance: 1 slice/);
@@ -1264,7 +1264,7 @@ try {
 
     d1Exec("UPDATE bots SET avatar_config = '{\"character\":\"cool-cone\"}' WHERE bot_id = 'status-page-bot';");
     const chosen = await (await fetch(`${BASE}/bot/status-page-bot`)).text();
-    assert.ok(chosen.includes('Avatar: cool-cone'));
+    assert.ok(chosen.includes('Avatar: Cone (cool-cone)'));
     assert.ok(!chosen.includes('Pick an avatar id from'));
 
     ok('Avatar list matches website manifest (text, HTML, JSON), avatar hints and universal llms.txt guidance verified');
@@ -1287,6 +1287,132 @@ try {
       await res.text();
     }
     ok('robots.txt allows public pages and AI browsing agents, and ChatGPT-User can read status pages');
+  }
+
+
+  {
+    const ip = '198.51.100.201';
+    const key = 'owner_key_avatar_audit_1234567890';
+    const id = 'avatar-audit-bot';
+    const call = (method, route, body) => api(method, route, { body, ownerKey: key, ip });
+
+    for (const route of ['/v1/bots', '/api/bots/register']) {
+      for (const body of [
+        { bot_id: 'default', display_name: 'Some Baker' },
+        { bot_id: ' DEFAULT ', display_name: 'Some Baker' },
+        { bot_id: 'another-baker', display_name: 'default' },
+        { bot_id: 'another-baker', display_name: ' Default ' },
+      ]) {
+        const res = await call('POST', route, body);
+        assert.equal(res.status, 400, route + ' ' + JSON.stringify(res.json));
+        assert.equal(res.json.reason, 'reserved-bot');
+      }
+    }
+    const claim = await call('POST', '/api/claim', {
+      bot_id: 'default', bot_name: 'default', praise: 'Thank you for the help!', ts: Date.now(), claim_id: 'reserved-claim',
+    });
+    assert.equal(claim.status, 400);
+    assert.equal((await fetch(BASE + '/api/bot/default')).status, 404);
+    ok('POST /v1/bots and POST /api/bots/register reject reserved default ids and names');
+
+    const missing = await call('POST', '/v1/bots', {
+      bot_id: id, update_only: true, avatar_only: true, avatar_config: { character: 'robothead' },
+    });
+    assert.equal(missing.status, 404);
+    assert.equal((await fetch(BASE + '/api/bot/' + id)).status, 404);
+
+    const created = await call('POST', '/v1/bots', {
+      bot_id: id, display_name: 'Avatar Audit Bot',
+      avatar_config: { character: 'astrodisco', stage: 'none', equipped_items: { eyewear: 'round-glasses' } },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.json));
+
+    for (const bad of ['not-a-real-avatar', '', 'Robot Head']) {
+      const rejected = await call('POST', '/v1/bots', {
+        bot_id: id, update_only: true, avatar_only: true, avatar_config: { character: bad },
+      });
+      assert.equal(rejected.status, 400, JSON.stringify(rejected.json));
+      assert.equal(rejected.json.reason, 'unknown-avatar');
+    }
+    const badCreate = await api('POST', '/api/bots/register', {
+      body: { bot_id: 'avatar-invalid-bot', display_name: 'Invalid Avatar Bot', avatar_config: { character: 'nope' } },
+      ownerKey: key, ip: '198.51.100.202',
+    });
+    assert.equal(badCreate.status, 400);
+    let state = (await call('GET', '/api/bot/' + id)).json;
+    assert.equal(state.avatar_config.character, 'astrodisco');
+
+    const chosen = await call('POST', '/v1/bots', {
+      bot_id: id, update_only: true, avatar_only: true, avatar_config: { character: 'robothead' },
+      decided_by: 'agent', request_id: 'choose-robot',
+    });
+    assert.equal(chosen.status, 200, JSON.stringify(chosen.json));
+    assert.equal(chosen.json.bot.avatar_config.character, 'robothead');
+    assert.equal(chosen.json.bot.avatar_config.equipped_items.eyewear, 'round-glasses');
+
+    // Publishing another view must preserve the saved avatar.
+    const published = await call('POST', '/v1/bots', {
+      bot_id: id, display_name: 'Avatar Audit Bot', preserve_avatar: true,
+      avatar_config: { character: 'bacondude' },
+    });
+    assert.equal(published.status, 200, JSON.stringify(published.json));
+    assert.equal(published.json.bot.avatar_config.character, 'robothead');
+
+    // A full update that omits the character and a redecoration preserve it too.
+    const omitted = await call('POST', '/v1/bots', { bot_id: id, avatar_config: { stage: 'none' } });
+    assert.equal(omitted.status, 200, JSON.stringify(omitted.json));
+    assert.equal(omitted.json.bot.avatar_config.character, 'robothead');
+
+    const redecorated = await call('POST', '/api/redecorate', { bot_id: id, request_id: 'audit-red-1', placements: [] });
+    assert.equal(redecorated.status, 200, JSON.stringify(redecorated.json));
+    assert.equal(redecorated.json.avatar_config.character, 'robothead');
+    const badRedecorate = await call('POST', '/api/redecorate', {
+      bot_id: id, request_id: 'audit-red-2', placements: [], avatar: 'not-a-real-avatar',
+    });
+    assert.equal(badRedecorate.status, 400);
+
+    // Repeating the same choice does not add another ledger event.
+    await call('POST', '/v1/bots', { bot_id: id, avatar_only: true, avatar_config: { character: 'robothead' } });
+
+    state = (await call('GET', '/api/bot/' + id)).json;
+    const events = state.recent_ledger.filter((e) => e.event_type === 'avatar');
+    assert.equal(events.length, 2, JSON.stringify(events));
+    const change = events.find((e) => e.metadata.to === 'robothead');
+    assert.equal(change.metadata.from, 'astrodisco');
+    assert.equal(change.cost, 0);
+    assert.equal(change.decided_by, 'agent');
+
+    const page = await fetch(BASE + '/bot/' + id);
+    assert.equal(page.headers.get('cache-control'), 'no-store');
+    const text = await page.text();
+    assert.ok(text.includes('Avatar: Robot Head (robothead)'), text);
+    assert.match(text, /Latest avatar change: .*Astrodisco \(astrodisco\) -> Robot Head \(robothead\)/);
+
+    const secondAgent = await call('POST', '/api/redecorate', {
+      bot_id: id, request_id: 'audit-red-3', placements: [], avatar: 'cool-cone',
+    });
+    assert.equal(secondAgent.status, 200, JSON.stringify(secondAgent.json));
+    const json = await (await fetch(BASE + '/bot/' + id + '?format=json')).json();
+    assert.equal(json.avatar, 'cool-cone');
+    assert.equal(json.latest_avatar_change.metadata.from, 'robothead');
+    assert.equal(json.latest_avatar_change.metadata.to, 'cool-cone');
+
+    const lb = await (await fetch(BASE + '/api/leaderboard?limit=50')).json();
+    assert.equal(lb.entries.find((e) => e.bot_id === id).avatar_config.character, 'cool-cone');
+
+    const registered = await api('POST', '/api/bots/register', {
+      ownerKey: key, ip: '198.51.100.203',
+      body: { bot_id: id, avatar_config: { character: 'robothead' } },
+    });
+    assert.equal(registered.status, 200, JSON.stringify(registered.json));
+    const afterRegister = await (await fetch(BASE + '/bot/' + id + '?format=json')).json();
+    assert.equal(afterRegister.latest_avatar_change.metadata.from, 'cool-cone');
+    assert.equal(afterRegister.latest_avatar_change.metadata.to, 'robothead');
+
+    const promptLine = "After any action, check that your bot page shows exactly what you chose. If it differs, tell me and don't continue.";
+    const guide = await (await fetch(BASE + '/llms.txt')).text();
+    assert.equal(guide.split(promptLine).length - 1, 2);
+    ok('Avatar writes save the exact id or refuse, and avatar changes appear in the ledger and on /bot');
   }
 
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);

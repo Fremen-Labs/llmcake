@@ -221,6 +221,10 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
           Cake Links
         </p>
         <h1>Set up in three steps</h1>
+        <p class="card-sub" data-testid="setup-storage-note">
+          Free, with no account. Your slices, avatars, and items are stored on the LLM Cake server.
+          This browser keeps only your owner key and preferences; clearing site data only removes this browser's owner key.
+        </p>
       </section>
 
       <section

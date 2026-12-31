@@ -24,6 +24,7 @@ Migrations live in `registry/migrations/` and are tracked by Wrangler's `d1_migr
 2. `0002_cake_api_schema.sql` — additively extends `bots` (`balance`, `total_earned`, `mode`, `room_locked` + validation triggers + one-time backfill from existing `slices`), creates `catalog`, `inventory`, `placements`, `ledger`, `claims`, and `config`.
 3. `0003_seed_catalog_and_config.sql` — idempotently seeds default `config` (`theme`, `season`, `cadence`, `decision_prompt_template`) and 205 active bakery `catalog` items.
 4. `0004_bot_agent_tokens.sql` — additively adds `bots.agent_token_hash` for per-bot self-registration tokens and `bot_rate_limits` for per-bot action rate limiting.
+5. `0005_avatar_ledger.sql` — preserves the existing ledger and adds `avatar` events.
 
 Apply locally:
 ```bash

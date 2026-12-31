@@ -1,0 +1,31 @@
+.arcade-nav.is-scrolled,
+.arcade-mobile-nav {
+  background: #0b0614;
+  border-bottom: 0.125rem solid #3ce0ff;
+  box-shadow: 0 0 1.2rem rgba(255, 61, 181, 0.25);
+}
+
+.arcade-nav-items {
+  display: contents;
+}
+
+.arcade-nav-link {
+  font-family: "Pixelify Sans", sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #f6ebd4;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.arcade-nav-link:hover {
+  color: #3ce0ff;
+  text-shadow: 0 0 0.6rem rgba(60, 224, 255, 0.8);
+}
+
+.arcade-menu-btn {
+  border: 0.125rem solid #3ce0ff;
+  background: #161022;
+  color: #f6ebd4;
+  border-radius: 0.35rem;
+}

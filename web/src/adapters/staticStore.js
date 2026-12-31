@@ -17,6 +17,7 @@ import {
   normalizeMode,
 } from '../domain/controlMode.js'
 import { canonicalAvatarId } from '../domain/avatarAliases.js'
+import { isKnownAvatar, avatarLabel } from '../../../registry/src/avatars.js'
 import { getOrCreateOwnerKey, getOwnerKey } from './registry.js'
 import { resolveClaimIdentity } from './botIdentity.js'
 import { parseBotActionLink } from '../domain/botActionLink.js'
@@ -384,12 +385,23 @@ export async function staticGetCakes() {
 }
 
 export async function staticGetBalance(botId = '') {
-  const { bot, offline } = await fetchAuthoritativeBot(botId)
+  const { bot, offline, notFound, ok, error } = await fetchAuthoritativeBot(botId)
   const total = Number(bot.total_earned || 0)
   const bal = Number(bot.balance || 0)
   const spent = Math.max(0, total - bal)
   const r = rankFor(total)
   return {
+    exists: ok ? !notFound : null,
+    error: error || '',
+    slices: bal,
+    cake_progress: total % SLICES_PER_CAKE,
+    baker_rank: r.rank,
+    baker_rank_title: r.title,
+    leaderboard_position: bot.leaderboard_position ?? null,
+    avatar_config: bot.avatar_config || {},
+    character: botCharacter(bot),
+    streak_days: Math.max(0, Number(bot.streak_days) || 0),
+    best_streak_days: Math.max(0, Number(bot.best_streak_days) || 0),
     bot_id: bot.bot_id,
     bot_name: bot.bot_name,
     total,
@@ -398,6 +410,7 @@ export async function staticGetBalance(botId = '') {
     spent,
     balance: bal,
     cakes: Math.floor(total / SLICES_PER_CAKE),
+    full_cakes: Math.floor(total / SLICES_PER_CAKE),
     progress: total % SLICES_PER_CAKE,
     slices_per_cake: SLICES_PER_CAKE,
     rank: r.rank,
@@ -431,7 +444,10 @@ export async function staticGetBots() {
     total_earned: e.total_earned,
     balance: e.balance,
     rank: e.rank,
-  }))
+    leaderboard_position: e.rank,
+    avatar_config: e.avatar_config || {},
+    character_id: e.avatar_config && typeof e.avatar_config.character === 'string' ? canonicalAvatarId(e.avatar_config.character) : '',
+  })).filter((e) => e.bot_id !== 'default')
   return { bots, stale: false, offline: false }
 }
 
@@ -611,10 +627,12 @@ export async function staticGetGear(botId = 'default') {
   })
   const ownedSet = new Set((bot.owned_items || []).map((i) => i.item_id))
   const placedSet = new Set((bot.placed_items || []).map((p) => p.item_id))
+  const acquired = new Map((bot.owned_items || []).map((i) => [i.item_id, Number(i.acquired_at) || 0]))
   const items = (catalog.items || []).map((it) => ({
     ...it,
     owned: ownedSet.has(it.item_id),
     equipped: placedSet.has(it.item_id),
+    acquired_at: acquired.get(it.item_id) || 0,
   }))
   const r = rankFor(bot.total_earned)
   return {
@@ -743,28 +761,66 @@ export async function staticGetRoomView(botId = 'default') {
   return { ...view, state_hash: JSON.stringify([bot.bot_id, botCharacter(bot), view]) }
 }
 
-export async function staticChooseAvatar(botId = 'default', character = '') {
+function avatarRefusal(error, extra = {}) {
+  return { ok: false, error, reason: error, ...extra }
+}
+
+async function writableAvatarBot(botId) {
+  const raw = typeof botId === 'string' ? botId.trim().toLowerCase() : ''
+  if (!raw || raw === 'default') {
+    return { failure: avatarRefusal('No bot yet. Set up Cake Links before changing an avatar.') }
+  }
+  const id = normBotId(raw)
+  const current = await fetchAuthoritativeBot(id)
+  if (!current.ok || current.offline) {
+    return { failure: avatarRefusal(OFFLINE_ERROR_MESSAGE, { offline: Boolean(current.offline) }) }
+  }
+  if (current.notFound || !current.bot || current.bot.bot_id !== id) {
+    return { failure: avatarRefusal('Bot "' + id + '" was not found. Set up Cake Links before changing its avatar.') }
+  }
+  const ownerKey = getOwnerKey(id)
+  if (!ownerKey) {
+    return { failure: avatarRefusal('This browser does not hold the owner key for ' + id + '. No changes were saved.') }
+  }
+  return { id, ownerKey, bot: current.bot }
+}
+
+export async function staticChooseAvatar(botId = '', character = '', decidedBy = DECIDED_BY_HUMAN, requestId = '') {
+  if (!isKnownAvatar(character)) {
+    return avatarRefusal('Unknown avatar "' + String(character ?? '') + '". Use an exact avatar id from /avatars. No changes were saved.')
+  }
   await runLegacyMigration()
-  const id = normBotId(botId)
-  const charId = canonicalAvatarId(character)
-  const ownerKey = getOrCreateOwnerKey(id)
-  const { bot } = await fetchAuthoritativeBot(id)
-  const nextAvatar = { ...(bot.avatar_config || {}), character: charId }
+  const target = await writableAvatarBot(botId)
+  if (target.failure) return target.failure
+  const { id, ownerKey } = target
 
   const res = await apiUpsertBot(
     {
       bot_id: id,
-      display_name: bot.bot_name || id,
-      avatar_config: nextAvatar,
+      update_only: true,
+      avatar_only: true,
+      avatar_config: { character },
+      decided_by: decidedBy === DECIDED_BY_AGENT ? DECIDED_BY_AGENT : DECIDED_BY_HUMAN,
+      ...(requestId ? { request_id: requestId } : {}),
     },
     { ownerKey },
   )
   recordApiResult(res)
   if (!res.ok) {
-    return { ok: false, offline: Boolean(res.offline), error: res.error || OFFLINE_ERROR_MESSAGE }
+    return avatarRefusal(res.error || OFFLINE_ERROR_MESSAGE, { offline: Boolean(res.offline) })
   }
-  await fetchAuthoritativeBot(id)
-  return { ok: true, avatar: nextAvatar, character: charId }
+  const stored = res.data && res.data.bot && res.data.bot.avatar_config
+  if (!stored || stored.character !== character) {
+    return avatarRefusal('The server did not confirm that ' + avatarLabel(character) + ' was saved. Check your bot page.')
+  }
+  const fresh = await fetchAuthoritativeBot(id)
+  if (fresh.ok && !fresh.notFound) {
+    const actual = fresh.bot.avatar_config && fresh.bot.avatar_config.character
+    if (actual !== character) {
+      return avatarRefusal('Avatar mismatch: requested ' + avatarLabel(character) + ', but the saved avatar is ' + (actual ? avatarLabel(actual) : 'not chosen') + '.')
+    }
+  }
+  return { ok: true, avatar: stored, character }
 }
 
 export async function staticPurchaseItem(itemId, botId = 'default', decidedBy = DECIDED_BY_HUMAN, opts = {}) {
@@ -836,21 +892,34 @@ export async function staticPostGear(itemId, equip = true, botId = 'default', de
   return { ok: true }
 }
 
-export async function staticPatchAvatar(patch = {}, botId = 'default') {
-  const id = normBotId(botId)
-  const ownerKey = getOrCreateOwnerKey(id)
-  const { bot } = await fetchAuthoritativeBot(id)
-  const nextAvatar = { ...(bot.avatar_config || {}), ...patch }
+export async function staticPatchAvatar(patch = {}, botId = '') {
+  await runLegacyMigration()
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'character')) {
+    const keys = Object.keys(patch)
+    if (keys.length === 1) return staticChooseAvatar(botId, patch.character, DECIDED_BY_HUMAN)
+    if (!isKnownAvatar(patch.character)) {
+      return avatarRefusal('Unknown avatar "' + String(patch.character ?? '') + '". Use an exact avatar id from /avatars. No changes were saved.')
+    }
+  }
+  const target = await writableAvatarBot(botId)
+  if (target.failure) return target.failure
+  const { id, ownerKey } = target
+  const clean = {}
+  for (const key of ['style', 'character', 'stage', 'equipped_items']) {
+    if (patch && Object.prototype.hasOwnProperty.call(patch, key)) clean[key] = patch[key]
+  }
+  // A change to clothing or rooms must never send back an older character.
+  if (clean.character === undefined) delete clean.character
   const res = await apiUpsertBot(
-    { bot_id: id, display_name: bot.bot_name || id, avatar_config: nextAvatar },
+    { bot_id: id, update_only: true, avatar_patch: true, avatar_config: clean, decided_by: DECIDED_BY_HUMAN },
     { ownerKey },
   )
   recordApiResult(res)
   if (!res.ok) {
-    return { ok: false, offline: Boolean(res.offline), error: res.error || OFFLINE_ERROR_MESSAGE }
+    return avatarRefusal(res.error || OFFLINE_ERROR_MESSAGE, { offline: Boolean(res.offline) })
   }
   await fetchAuthoritativeBot(id)
-  return { ok: true, avatar: nextAvatar }
+  return { ok: true, avatar: res.data?.bot?.avatar_config || clean }
 }
 
 export async function staticPostWishlist() {
@@ -953,10 +1022,13 @@ async function applyBotAction(input) {
   }
 
   if (payload.action === 'choose_avatar') {
-    const res = await staticChooseAvatar(botId, payload.avatar)
-    if (!res.ok) return { ok: false, status: 'failed', error: res.error }
+    if (typeof payload.bot_id !== 'string' || !payload.bot_id.trim()) {
+      return avatarRefusal('choose_avatar requires a bot id. No changes were saved.', { status: 'invalid' })
+    }
+    const res = await staticChooseAvatar(botId, payload.avatar, DECIDED_BY_AGENT, payload.action_id || '')
+    if (!res.ok) return { ok: false, status: 'failed', error: res.error, reason: res.error }
     inMemoryProcessedActions.add(key)
-    return { ok: true, status: 'applied', action: 'choose_avatar', avatar: res.character, bot_id: botId }
+    return { ok: true, status: 'applied', action: 'choose_avatar', avatar: res.character, avatar_name: avatarLabel(res.character), bot_id: botId }
   }
 
   if (payload.action === 'buy') {
@@ -1069,6 +1141,12 @@ export async function staticExecuteBotAction(input) {
     balance: null,
     total_earned: null,
     balance_available: false,
+  }
+  if (result.action === 'choose_avatar' && fresh) {
+    const actual = fresh.avatar_config && fresh.avatar_config.character
+    if (actual !== result.avatar) {
+      return avatarRefusal('Avatar mismatch: requested ' + avatarLabel(result.avatar) + ', but the saved avatar is ' + (actual ? avatarLabel(actual) : 'not chosen') + '.')
+    }
   }
   if (fresh) {
     display.balance = Number(fresh.balance)
