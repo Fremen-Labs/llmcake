@@ -258,6 +258,7 @@ for (const source of ['selected', 'owner']) {
     await expect(live.locator('h3')).toHaveText("Flobert's ChatGPT")
     await expect(live.getByTestId('front-set-badge')).toContainText('Sous Whisk')
     await expect(live.getByTestId('live-avatar-slices')).toContainText('4 slices')
+    await expect(live.getByTestId('live-bot-switch')).toBeVisible()
     await expect(live.getByTestId('live-bot-switch')).toHaveAttribute('data-value', 'chatgpt-3kwuyb')
     await expect(live.locator('.agent-avatar-strip')).toHaveCSS('background-image', /robothead\.png/)
     await expectPlain(live, true)
@@ -275,16 +276,23 @@ for (const source of ['selected', 'owner']) {
     await expect(app.getByTestId('avatar-library-link')).toBeVisible()
     await expectPlain(app, true)
 
-    // Both app dropdowns stay in sync, and the top dropdown drives the live view.
+    // The app uses only its page-level dropdown to drive the live view.
+    await expect(page.getByTestId('bot-switch')).toBeVisible()
+    await expect(app.getByTestId('live-bot-switch')).toHaveCount(0)
+    await expect(app.getByText('Bot', { exact: true })).toHaveCount(0)
     await page.getByTestId('bot-switch').click()
     await page.locator('[data-testid="bot-switch-option"][data-value="other-bot"]').click()
+    await expect(app).toHaveAttribute('data-bot-id', 'other-bot')
     await expect(app).toHaveAttribute('data-character', 'cool-cone')
-    await expect(app.getByTestId('live-bot-switch')).toHaveAttribute('data-value', 'other-bot')
     await expectPlain(app, false)
 
-    await chooseBot(page, app, 'chatgpt-3kwuyb')
+    await page.getByTestId('bot-switch').click()
+    await page.locator('[data-testid="bot-switch-option"][data-value="chatgpt-3kwuyb"]').click()
+    await expect(app).toHaveAttribute('data-bot-id', 'chatgpt-3kwuyb')
     await expect(app).toHaveAttribute('data-character', 'robothead')
     await expect(page.getByTestId('bot-switch')).toHaveAttribute('data-value', 'chatgpt-3kwuyb')
+    await expect(app.getByTestId('live-bot-switch')).toHaveCount(0)
+    await expectPlain(app, true)
     expect(calls.writes).toEqual([])
   })
 }

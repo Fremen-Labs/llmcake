@@ -207,7 +207,7 @@ export function LiveAvatarProvider(props: LiveAvatarProps) {
   }, [bots, data, controlled, props.botOptions]);
 
   const selected = controlled ? controlledId : (data ? data.botId : (candidates[0] || ""));
-  const picker = (
+  const picker = props.embedded ? null : (
     <div className="mb-3 flex flex-col gap-1 text-sm font-bold">
       <span>Bot</span>
       <LiveBotDropdown
