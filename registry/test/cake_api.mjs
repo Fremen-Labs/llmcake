@@ -1265,6 +1265,25 @@ try {
     ok('Avatar list matches website manifest (text, HTML, JSON), avatar hints and universal llms.txt guidance verified');
   }
 
+  {
+    const robots = await fetch(BASE + '/robots.txt');
+    assert.equal(robots.status, 200);
+    assert.match(robots.headers.get('content-type') || '', /^text\/plain/);
+    const text = await robots.text();
+    const groups = text.trim().split('\n\n');
+    const agents = ['*', 'ChatGPT-User', 'OAI-SearchBot', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended'];
+    assert.deepEqual(groups, agents.map((agent) => ['User-agent: ' + agent, 'Content-Signal: search=yes, ai-input=yes, ai-train=no', 'Allow: /'].join('\n')));
+    const head = await fetch(BASE + '/robots.txt', { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), '');
+    for (const p of ['/bot/status-page-bot', '/avatars', '/bakery', '/leaderboard']) {
+      const res = await fetch(BASE + p, { headers: { 'User-Agent': 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot' } });
+      assert.equal(res.status, 200, p);
+      await res.text();
+    }
+    ok('robots.txt allows public pages and AI browsing agents, and ChatGPT-User can read status pages');
+  }
+
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);
 } finally {
   try { process.kill(-worker.pid, 'SIGTERM'); } catch { worker.kill('SIGTERM'); }

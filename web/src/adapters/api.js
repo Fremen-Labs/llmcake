@@ -14,6 +14,7 @@ import {
   staticGetGearCatalog,
   staticGetGearManifest,
   staticGetAvatarOptions,
+  staticGetRoomView,
   staticPostGear,
   staticPatchAvatar,
   staticPostWishlist,
@@ -139,15 +140,21 @@ export async function getGearManifest() {
 
 export async function getAvatarState(botId = '') {
   if (isStaticMode) {
-    const options = await staticGetAvatarOptions(botId)
-    const [gear, ledger, balance] = await Promise.all([staticGetGear(botId), staticGetClaims(), staticGetBalance(botId)])
+    const [options, gear, ledger, balance, room] = await Promise.all([
+      staticGetAvatarOptions(botId),
+      staticGetGear(botId),
+      staticGetClaims(),
+      staticGetBalance(botId),
+      staticGetRoomView(botId),
+    ])
     return {
-      character: options.avatar.character,
-      avatar: options.avatar,
+      ...room,
+      character: options.avatar ? options.avatar.character : gear.avatar.character,
+      avatar: options.avatar || gear.avatar,
       equipped: gear.items.filter((item) => item.equipped).map((item) => item.id),
       ledger,
       balance,
-      state_hash: 'static',
+      state_hash: room.state_hash,
     }
   }
   const response = await globalThis.fetch(botQuery('/v1/avatar/state', botId), {

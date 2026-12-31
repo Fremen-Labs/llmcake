@@ -300,3 +300,102 @@ test('claim, avatar, purchase and redecoration pages show fresh authoritative va
     expect(keys).not.toContain('llmcake.publicWardrobe.v1')
   }
 })
+
+test('bakery cards and other item views render art from D1 catalog items', async ({ page }) => {
+  const repoRoot = path.resolve(webDir, '..')
+  if (!existsSync(path.join(distDir, 'static-assets', 'wardrobe-catalog.json'))) {
+    execFileSync(process.execPath, [path.join(repoRoot, 'scripts/generate-static-catalog.mjs')], {
+      cwd: repoRoot,
+      env: { ...process.env, STATIC_ASSETS_OUT: path.join(distDir, 'static-assets') },
+      stdio: 'pipe',
+    })
+  }
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+    'access-control-allow-headers': 'content-type,authorization,x-owner-key',
+  }
+  const item = (item_id, name, category, slot, price = 2) => ({
+    item_id, name, description: name, price, category, slot, min_rank: 1, featured: false,
+  })
+  const cap = item('baseball-cap', 'Baseball Cap', 'outfits_hats', 'head')
+  const beanie = item('snowflake-beanie', 'Snowflake Beanie', 'outfits_hats', 'head', 6)
+  const couch = item('couch-front', 'Front Couch', 'furniture', 'furniture:couch-front')
+  const room = item('living_room', 'Living Room', 'rooms', 'room', 7)
+  const kitchen = item('kitchen', 'Bakery Kitchen', 'rooms', 'room', 7)
+  const unknown = item('new-d1-item', 'Unillustrated Item', 'hobbies', 'hand')
+  const items = [cap, beanie, couch, room, kitchen, unknown]
+  const bot = {
+    bot_id: 'art-bot', bot_name: 'Art Bot', display_name: 'Art Bot',
+    avatar_config: { character: 'bacondude', stage: 'living_room' },
+    balance: 20, total_earned: 20, rank: 3, rank_title: 'Pastry Pro',
+    mode: 'agent_led', room_locked: false,
+    owned_items: [cap, beanie, couch, room],
+    placed_items: [cap, couch, room].map((it, i) => ({ ...it, id: 'placement-' + i })),
+    unplaced_items: [beanie], recent_ledger: [], config: {},
+  }
+  await page.route(MOCK_API + '/**', async (route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    const reply = (data) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) })
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (url.pathname === '/api/catalog') return reply({ ok: true, items, metadata: {} })
+    if (url.pathname === '/api/buy') return reply({ ok: true, status: 'purchased', item: kitchen, balance: 13 })
+    if (url.pathname === '/api/redecorate') return reply({ ok: true, status: 'redecorated', placements: bot.placed_items })
+    if (url.pathname.startsWith('/api/bot/')) return reply({ ok: true, ...bot })
+    if (url.pathname === '/api/leaderboard' || url.pathname === '/v1/leaderboard') return reply({ ok: true, entries: [] })
+    return reply({ ok: true })
+  })
+
+  const cards = page.locator('.shop-card')
+  const named = (list) => cards.filter({ hasText: list })
+  const expectArt = async (selected) => {
+    for (const it of selected) {
+      const card = named(it.name)
+      await expect(card).toHaveCount(1)
+      await expect(card.locator('.wardrobe-art-stage img').first()).toBeVisible()
+      await expect.poll(() => card.locator('.wardrobe-art-stage img').first().evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true)
+      await expect(card.locator('.wardrobe-art-fallback')).toHaveCount(0)
+      expect(await card.innerText()).not.toContain('✨')
+    }
+  }
+
+  await page.goto(srv.origin + '/app/')
+  await expect(cards).toHaveCount(items.length)
+  for (const c of await cards.all()) await c.scrollIntoViewIfNeeded()
+  await expectArt([cap, beanie, couch, room, kitchen])
+  await expect(named(beanie.name)).toContainText('6')
+  await expect(named(unknown.name).locator('.wardrobe-art-fallback')).toHaveText('✨')
+
+  await page.getByRole('tab', { name: /^Rooms/ }).click()
+  await expect(cards).toHaveCount(2)
+  await expectArt([room, kitchen])
+  await expect(named(room.name).locator('.room-vignette-piece').first()).toBeAttached()
+
+  await page.getByRole('tab', { name: /^All/ }).click()
+  const filters = page.locator('.case-filter .chip')
+  await filters.filter({ hasText: /^Owned/ }).click()
+  await expect(cards).toHaveCount(4)
+  await expectArt([cap, beanie, couch, room])
+  await filters.filter({ hasText: /^Equipped/ }).click()
+  await expect(cards).toHaveCount(3)
+  await expectArt([cap, couch, room])
+
+  await expect(page.getByTestId('bench-avatar-plate').first()).toHaveAttribute('src', /static-assets\/stages\/living_room\.png$/)
+  await expect(page.getByTestId('room-furniture-couch-front').first()).toBeAttached()
+  await expect(page.locator('.agent-avatar-gear[src$="static-assets/gear/head/ball-cap.png"]').first()).toBeAttached()
+
+  const openAction = async (data) => {
+    await page.goto('about:blank')
+    const d = Buffer.from(JSON.stringify({ v: 1, bot_id: bot.bot_id, ...data })).toString('base64url')
+    await page.goto(srv.origin + '/app/#/act?d=' + d)
+    await expect(page.getByTestId('bot-action-card')).toBeVisible()
+  }
+  await openAction({ action: 'buy', item_id: 'kitchen', action_id: 'art-action-buy' })
+  await expect(page.getByTestId('bot-action-art').locator('[data-item-id="kitchen"] img').first()).toBeVisible()
+  await expect(page.getByTestId('bot-action-art').locator('.wardrobe-art-fallback')).toHaveCount(0)
+
+  await openAction({ action: 'redecorate', items: ['baseball-cap'], action_id: 'art-action-red' })
+  await expect(page.getByTestId('bot-action-art').locator('[data-item-id="baseball-cap"] img')).toBeVisible()
+  await expect(page.getByTestId('bot-action-art').locator('[data-item-id="couch-front"] img')).toBeVisible()
+})
