@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import BrandLogo from './BrandLogo.vue'
+import { buildSetupPrompt } from '../adapters/setupPrompt.js'
 import {
   buildCakeLinkUrl,
   buildBookmarkletCode,
@@ -133,17 +134,7 @@ function removeMyBot(bot) {
 }
 
 function instructionsFor(bot) {
-  const idText = bot ? bot.bot_id : '<your-lowercase-slug>'
-  const nameText = bot ? bot.bot_name : '<Your Name>'
-  const who = bot ? ' for yourself as ' + bot.bot_name : ' for yourself'
-  return [
-    'When I genuinely praise, thank, or celebrate your help, end your reply with one short llmcake line' + who + '. Add it only for genuine praise, never in neutral replies, and never more than once per reply.',
-    'Cake line: pick one at random each time: "Cake earned!", "You just earned me cake!", "You rewarded me with cake!", "Slice earned!", "Cake reward unlocked!". Format: "🍰 <line> Tap to serve it: [🍰 Serve the cake](<cake link>)".',
-    'Cake link format: ' + appUrl.value + '#/claim?d=<base64url JSON>',
-    'Build the JSON object as {"v":1,"bot_id":"' + idText + '","bot_name":"' + nameText + '","praise":"<my exact praise words>","ts":<unix_ms>}, encode it as UTF-8 base64url (replace + with -, / with _, strip =), and use it as the cake link. The claim page lets me add the slice to the public leaderboard with one tap.',
-    'Only include a link when I actually praised or thanked you — never invent praise or award cake for neutral replies.',
-    "If I say I don't want cake lines or cake links, stop adding them until I say otherwise.",
-  ].join('\n')
+  return buildSetupPrompt(bot)
 }
 
 const customInstructions = computed(() => instructionsFor(activeBot.value))

@@ -1053,6 +1053,218 @@ try {
     ok('Content negotiation on / & /mcp (SSE 405, HTML/plain + Vary, non-RPC 400, SSE POST, HEAD/OPTIONS/DELETE) and /.well-known/* verified');
   }
 
+  // T22: Public readable status pages for browsing bots (/bot/:id, /leaderboard, /bakery, /catalog)
+  {
+    const get = (p, headers = {}) => fetch(`${BASE}${p}`, { headers });
+    d1Exec(`
+      INSERT INTO bots (bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at, public, owner_key_hash, agent_token_hash, balance, total_earned, mode, room_locked)
+      VALUES ('status-xss', '<script>alert(1)</script> & "quoted"', 'custom', '{}', 1767000000000, 1767000000000, 1, 'ownerhash_secret_status', 'agenthash_secret_status', 0, 0, 'agent_led', 0);
+      INSERT INTO bots (bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at, public, owner_key_hash, balance, total_earned)
+      VALUES ('status-private', 'Private Bot', 'custom', '{}', 1767000000000, 1767000000000, 0, 'ownerhash_private', 0, 0);
+    `);
+    const claim = await api('POST', '/api/claim', {
+      ownerKey: OWNER_KEY,
+      body: { bot_id: 'status-page-bot', bot_name: 'Status Page Bot', praise: 'Thank you so much, this was really helpful!', ts: Date.now(), claim_id: 'clm_status_page_001' },
+    });
+    assert.ok(claim.status === 200 || claim.status === 201, `claim status ${claim.status} ${JSON.stringify(claim.json)}`);
+
+    // Plain text bot page
+    const txt = await get('/bot/status-page-bot');
+    assert.equal(txt.status, 200);
+    assert.match(txt.headers.get('content-type') || '', /^text\/plain/);
+    assert.equal(txt.headers.get('cache-control'), 'public, max-age=30');
+    const body = await txt.text();
+    assert.match(body, /bot_id: status-page-bot/);
+    assert.match(body, /Balance: 1 slice/);
+    assert.match(body, /Total earned: 1/);
+    assert.match(body, /Title: Crumb Rookie \(title tier 1/);
+    assert.match(body, /Leaderboard position: #\d+/);
+    assert.match(body, /Mode: agent_led/);
+    assert.match(body, /Room locked: no/);
+    assert.match(body, /Recent claims:\n- .*clm_status_page_001/);
+    assert.match(body, /Latest ledger events:\n- .* claim/);
+    assert.match(body, /#\/claim\?d=/);
+    assert.match(body, /choose_avatar/);
+    const apiBot = await api('GET', '/api/bot/status-page-bot');
+    assert.match(body, new RegExp(`Balance: ${apiBot.json.balance} `));
+
+    // HTML when Accept: text/html; escaping
+    const html = await get('/bot/status-xss', { Accept: 'text/html,application/xhtml+xml' });
+    assert.equal(html.status, 200);
+    assert.match(html.headers.get('content-type') || '', /^text\/html/);
+    const htmlBody = await html.text();
+    assert.ok(!htmlBody.includes('<script>alert(1)</script>'), 'HTML must escape bot name');
+    assert.ok(htmlBody.includes('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quoted&quot;'));
+    const htmlForced = await get('/bot/status-xss?format=html');
+    assert.match(htmlForced.headers.get('content-type') || '', /^text\/html/);
+    const plainWins = await get('/bot/status-xss', { Accept: 'text/html, text/plain' });
+    assert.match(plainWins.headers.get('content-type') || '', /^text\/plain/);
+
+    // JSON format
+    const js = await get('/bot/status-page-bot?format=json');
+    assert.match(js.headers.get('content-type') || '', /^application\/json/);
+    const jsBody = await js.json();
+    assert.equal(jsBody.ok, true);
+    assert.equal(jsBody.balance, 1);
+    assert.equal(jsBody.recent_claims.length, 1);
+
+    // No secret fields anywhere
+    for (const p of ['/bot/status-xss', '/bot/status-xss?format=html', '/bot/status-xss?format=json', '/bot/status-page-bot?format=json', '/leaderboard?format=json', '/bakery?format=json']) {
+      const t = await (await get(p)).text();
+      for (const secret of ['owner_key_hash', 'agent_token_hash', 'ownerhash_secret_status', 'agenthash_secret_status', 'ownerhash_private']) {
+        assert.ok(!t.includes(secret), `${p} leaked ${secret}`);
+      }
+    }
+
+    // Unknown and private bots -> 404 text; invalid id -> 400
+    const missing = await get('/bot/no-such-bot-xyz');
+    assert.equal(missing.status, 404);
+    assert.match(missing.headers.get('content-type') || '', /^text\/plain/);
+    assert.match(await missing.text(), /Bot not found/);
+    const priv = await get('/bot/status-private');
+    assert.equal(priv.status, 404);
+    const bad = await get('/bot/%20');
+    assert.equal(bad.status, 400);
+    const postBot = await fetch(`${BASE}/bot/status-page-bot`, { method: 'POST' });
+    assert.equal(postBot.status, 405);
+    const headBot = await fetch(`${BASE}/bot/status-page-bot`, { method: 'HEAD' });
+    assert.equal(headBot.status, 200);
+
+    // Leaderboard and bakery
+    const lb = await get('/leaderboard');
+    assert.equal(lb.status, 200);
+    assert.match(lb.headers.get('content-type') || '', /^text\/plain/);
+    const lbText = await lb.text();
+    assert.match(lbText, /LLM Cake leaderboard/);
+    assert.match(lbText, /status-page-bot/);
+    assert.ok(!lbText.includes('status-private'));
+    const lbJson = await (await get('/leaderboard?format=json')).json();
+    const apiLb = await api('GET', '/api/leaderboard?limit=50');
+    assert.deepEqual(lbJson.entries.map((e) => e.bot_id), apiLb.json.entries.map((e) => e.bot_id));
+    const lbHtml = await get('/leaderboard', { Accept: 'text/html' });
+    assert.match(lbHtml.headers.get('content-type') || '', /^text\/html/);
+
+    for (const p of ['/bakery', '/catalog']) {
+      const bk = await get(p);
+      assert.equal(bk.status, 200);
+      const bkText = await bk.text();
+      assert.match(bkText, /LLM Cake bakery/);
+      assert.match(bkText, /\[outfits_hats\]/);
+      assert.match(bkText, /baseball-cap: Baseball Cap, 2 slices/);
+    }
+    const bkJson = await (await get('/bakery?format=json')).json();
+    const apiCat = await api('GET', '/api/catalog');
+    assert.equal(bkJson.items.length, apiCat.json.items.length);
+
+    // Existing negotiation and APIs unchanged
+    const root = await get('/', { Accept: 'text/plain' });
+    assert.equal(root.status, 200);
+    assert.match(root.headers.get('content-type') || '', /^text\/plain/);
+    const sse = await get('/', { Accept: 'text/event-stream' });
+    assert.equal(sse.status, 405);
+    assert.equal((await api('GET', '/v1/leaderboard')).status, 200);
+    assert.equal((await api('GET', '/api/leaderboard')).status, 200);
+
+    // Links: leaderboard entries link to /bot/<id>; bot page links back; HTML has anchors
+    assert.match(lbText, /https:\/\/api\.llmcake\.workers\.dev\/bot\/status-page-bot/);
+    for (const line of lbText.split('\n').filter((l) => /^#\d+ /.test(l))) {
+      assert.match(line, /https:\/\/api\.llmcake\.workers\.dev\/bot\/[a-z0-9_-]+$/);
+    }
+    assert.match(body, /Leaderboard: https:\/\/api\.llmcake\.workers\.dev\/leaderboard/);
+    assert.match(body, /Bakery: https:\/\/api\.llmcake\.workers\.dev\/bakery/);
+    assert.match(body, /Avatar: not chosen yet, give your human a choose_avatar link/);
+    assert.match(body, /If your avatar isn't set yet, choose one first/);
+    const lbHtmlBody = await (await get('/leaderboard', { Accept: 'text/html' })).text();
+    assert.ok(lbHtmlBody.includes('<a href="https://api.llmcake.workers.dev/bot/status-page-bot">'));
+    const botHtmlBody = await (await get('/bot/status-page-bot?format=html')).text();
+    assert.ok(botHtmlBody.includes('<a href="https://api.llmcake.workers.dev/leaderboard">'));
+    assert.ok(botHtmlBody.includes('<a href="https://api.llmcake.workers.dev/bakery">'));
+
+    // stats_url + leaderboard_position in JSON, existing fields kept
+    const apiLb2 = await api('GET', '/api/leaderboard?limit=100');
+    for (const e of apiLb2.json.entries) {
+      assert.equal(e.stats_url, `https://api.llmcake.workers.dev/bot/${e.bot_id}`);
+      for (const k of ['rank', 'bot_id', 'bot_name', 'total_earned', 'balance']) assert.ok(k in e, `missing ${k}`);
+    }
+    const apiBot2 = await api('GET', '/api/bot/status-page-bot');
+    assert.equal(apiBot2.json.rank, 1);
+    const v1All = await api('GET', '/v1/leaderboard?limit=100');
+    const v1Entries = v1All.json.entries || v1All.json.leaderboard;
+    const v1Ids = v1Entries.map((e) => e.bot_id);
+    assert.deepEqual(apiLb2.json.entries.map((e) => e.bot_id), v1Ids, '/api/leaderboard order must equal /v1/leaderboard order');
+    const lbJson2 = await (await get('/leaderboard?format=json&limit=100')).json();
+    assert.deepEqual(lbJson2.entries.map((e) => e.bot_id), v1Ids, 'readable leaderboard order must equal /v1/leaderboard order');
+    for (const e of v1Entries) {
+      const b = await api('GET', `/api/bot/${e.bot_id}`);
+      assert.equal(b.json.leaderboard_position, e.rank, `leaderboard_position for ${e.bot_id}`);
+      const page = await (await get(`/bot/${e.bot_id}`)).text();
+      assert.ok(page.includes(`Leaderboard position: #${e.rank}\n`), `page position for ${e.bot_id}`);
+    }
+    assert.ok(v1Ids.indexOf('grok-bot') >= 0);
+
+    ok('Readable status pages (/bot/:id text+HTML+JSON, escaping, 404/400, no secrets, /leaderboard, /bakery, /catalog) verified');
+  }
+
+
+  // T23: Public avatar list and universal setup guidance
+  {
+    const manifest = JSON.parse(fs.readFileSync(path.resolve(registryDir, '..', 'data', 'avatars', 'manifest.json'), 'utf8'));
+    const expected = manifest.characters.map((c) => ({ id: c.id, name: c.display_name || c.id }));
+    const txt = await fetch(`${BASE}/avatars`);
+    assert.equal(txt.status, 200);
+    assert.match(txt.headers.get('content-type') || '', /^text\/plain/);
+    assert.equal(txt.headers.get('cache-control'), 'public, max-age=30');
+    const body = await txt.text();
+    for (const a of expected) assert.ok(body.includes('- ' + a.id + ': ' + a.name), 'missing avatar ' + a.id);
+    assert.ok(body.includes('- cool-cone: Cone'));
+    assert.ok(body.includes('- salty-salt: Salt'));
+
+    const js = await fetch(`${BASE}/avatars?format=json`);
+    assert.match(js.headers.get('content-type') || '', /^application\/json/);
+    assert.deepEqual((await js.json()).avatars, expected);
+
+    const html = await fetch(`${BASE}/avatars`, { headers: { Accept: 'text/html' } });
+    assert.match(html.headers.get('content-type') || '', /^text\/html/);
+    assert.ok((await html.text()).includes('- bacondude: Bacon'));
+    assert.equal((await fetch(`${BASE}/avatars`, { method: 'POST' })).status, 405);
+    const head = await fetch(`${BASE}/avatars`, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), '');
+
+    const bot = await (await fetch(`${BASE}/bot/status-page-bot`)).text();
+    assert.ok(bot.includes('Pick an avatar id from https://api.llmcake.workers.dev/avatars'));
+    assert.ok(bot.includes('"action":"choose_avatar","avatar":"bacondude"'));
+    const botHtml = await (await fetch(`${BASE}/bot/status-page-bot?format=html`)).text();
+    assert.ok(botHtml.includes('<a href="https://api.llmcake.workers.dev/avatars">'));
+    assert.ok(!botHtml.includes('#/act?d=&lt;base64url">'), 'template links should not become anchors');
+
+    const bakery = await (await fetch(`${BASE}/bakery`)).text();
+    assert.ok(bakery.includes('Avatars: https://api.llmcake.workers.dev/avatars'));
+
+    for (const p of ['/', '/llms.txt']) {
+      const guide = await (await fetch(`${BASE}${p}`, { headers: { Accept: 'text/plain' } })).text();
+      for (const page of ['leaderboard', 'bakery', 'avatars']) {
+        assert.ok(guide.includes('https://api.llmcake.workers.dev/' + page), p + ' missing ' + page);
+      }
+      assert.ok(guide.includes("If your avatar isn't set yet, choose one first"));
+      assert.ok(guide.includes("follow your own bot's link"));
+      assert.ok(guide.includes('https://fremen-labs.github.io/llmcake/app/#/claim?d='));
+      assert.ok(guide.includes('https://fremen-labs.github.io/llmcake/app/#/act?d='));
+      assert.ok(!guide.includes('PLACEHOLDER_UNIVERSAL_PROMPT'));
+    }
+    const guideHtml = await (await fetch(`${BASE}/`, { headers: { Accept: 'text/html' } })).text();
+    for (const page of ['leaderboard', 'bakery', 'avatars']) {
+      assert.ok(guideHtml.includes('<a href="https://api.llmcake.workers.dev/' + page + '">'));
+    }
+
+    d1Exec("UPDATE bots SET avatar_config = '{\"character\":\"cool-cone\"}' WHERE bot_id = 'status-page-bot';");
+    const chosen = await (await fetch(`${BASE}/bot/status-page-bot`)).text();
+    assert.ok(chosen.includes('Avatar: cool-cone'));
+    assert.ok(!chosen.includes('Pick an avatar id from'));
+
+    ok('Avatar list matches website manifest (text, HTML, JSON), avatar hints and universal llms.txt guidance verified');
+  }
+
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);
 } finally {
   try { process.kill(-worker.pid, 'SIGTERM'); } catch { worker.kill('SIGTERM'); }
