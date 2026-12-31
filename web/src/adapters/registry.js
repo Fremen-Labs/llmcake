@@ -55,12 +55,8 @@ function notifyRegistryChanged(botId) {
 }
 
 function localLedgerClaims() {
-  try {
-    const ledger = JSON.parse(globalThis.localStorage.getItem('llmcake.publicLedger.v1') || 'null')
-    return ledger && Array.isArray(ledger.claims) ? ledger.claims : []
-  } catch {
-    return []
-  }
+  // Deprecated: authoritative claims live in Cloudflare D1, not browser localStorage.
+  return []
 }
 
 function receiptIdFor(c) {

@@ -1,4 +1,4 @@
-// Strict input validation, size caps, hashing, and CORS policy for llmcake-registry.
+// Strict input validation, size caps, hashing, and CORS policy for llmcake-registry & REST API.
 
 const ALLOWED_ORIGINS = new Set([
   'https://fremen-labs.github.io',
@@ -15,12 +15,14 @@ export const MAX_CAKE_ID_LEN = 80;
 export const MAX_CAKE_NAME_LEN = 120;
 export const MAX_OWNER_KEY_LEN = 128;
 export const MIN_OWNER_KEY_LEN = 16;
+export const MAX_ID_LEN = 128;
 
 const VALID_SIZES = new Set(['sliver', 'slice', 'slab']);
 const VALID_KINDS = new Set([
   'chatgpt', 'claude', 'gemini', 'grok', 'meta', 'copilot', 'cursor', 'local', 'custom',
 ]);
 const BOT_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const SAFE_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/;
 
 export function isOriginAllowed(origin) {
   if (!origin || typeof origin !== 'string') return false;
@@ -35,8 +37,8 @@ export function corsHeaders(origin) {
   };
   if (isOriginAllowed(origin)) {
     headers['Access-Control-Allow-Origin'] = origin;
-    headers['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, OPTIONS';
-    headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Owner-Key';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, DELETE, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Owner-Key';
     headers['Access-Control-Max-Age'] = '86400';
   }
   return headers;
@@ -88,11 +90,42 @@ export async function sha256Hex(str) {
   return hex;
 }
 
+export function timingSafeEqualStr(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i += 1) {
+    diff |= ab[i] ^ bb[i];
+  }
+  return diff === 0;
+}
+
+export function randomId(prefix = '') {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return prefix ? `${prefix}_${hex}` : hex;
+}
+
 export function sanitizeBotId(raw) {
   if (typeof raw !== 'string') return '';
   const cleaned = raw.trim().toLowerCase();
   if (!cleaned || cleaned.length > MAX_BOT_ID_LEN) return '';
   if (!BOT_ID_RE.test(cleaned)) return '';
+  return cleaned;
+}
+
+export function sanitizeSafeId(raw) {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned.length > MAX_ID_LEN) return '';
+  if (!SAFE_ID_RE.test(cleaned)) return '';
   return cleaned;
 }
 
@@ -151,6 +184,13 @@ export function extractOwnerKey(request, body = null) {
     return '';
   }
   return key;
+}
+
+export function extractBearerToken(request) {
+  const auth = request.headers.get('Authorization') || '';
+  const m = auth.match(/^Bearer\s+(.+)$/i);
+  if (!m) return '';
+  return m[1].trim();
 }
 
 export function clampLimit(raw, defaultVal = 50, maxVal = 100) {

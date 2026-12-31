@@ -2,6 +2,18 @@
 import { checkPublicName, nameNotAllowedBody } from '../../shared/namefilter.js';
 import { evaluatePraiseText } from './positive.js';
 import {
+  handleApiBuy,
+  handleApiCatalog,
+  handleApiClaim,
+  handleApiGetBot,
+  handleApiHealth,
+  handleApiLeaderboard,
+  handleApiPatchMode,
+  handleApiRedecorate,
+  handleCreateClaimToken,
+} from './cakeApi.js';
+import { handleOpenApi } from './openapi.js';
+import {
   clampLimit,
   clientIp,
   corsHeaders,
@@ -316,11 +328,14 @@ async function handleCreateSlice(request, env, origin) {
     );
   }
 
-  await env.DB.prepare(
-    'INSERT INTO slices (id, bot_id, cake_id, cake_name, size, ts, praise, praise_hash, praise_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(sliceId, botId, cakeId, cakeName, size, ts, storedPraise, praiseHash, praisePublic, now).run();
-
-  await env.DB.prepare('UPDATE bots SET updated_at = ? WHERE bot_id = ?').bind(now, botId).run();
+  await env.DB.batch([
+    env.DB.prepare(
+      'INSERT INTO slices (id, bot_id, cake_id, cake_name, size, ts, praise, praise_hash, praise_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(sliceId, botId, cakeId, cakeName, size, ts, storedPraise, praiseHash, praisePublic, now),
+    env.DB.prepare(
+      'UPDATE bots SET balance = balance + 1, total_earned = total_earned + 1, updated_at = ? WHERE bot_id = ?'
+    ).bind(now, botId),
+  ]);
 
   return jsonResponse({
     ok: true,
@@ -557,6 +572,41 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     try {
+      // --- New LLM Cake REST API (/health, /openapi.json, /api/*) ---
+      if (request.method === 'GET' && path === '/health') {
+        return handleApiHealth(origin);
+      }
+      if (request.method === 'GET' && path === '/openapi.json') {
+        return handleOpenApi(origin);
+      }
+      if (request.method === 'POST' && path === '/api/claim-token') {
+        return await handleCreateClaimToken(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'POST' && path === '/api/claim') {
+        return await handleApiClaim(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'GET' && path === '/api/catalog') {
+        return await handleApiCatalog(request, env, origin, url);
+      }
+      if (request.method === 'POST' && path === '/api/buy') {
+        return await handleApiBuy(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'POST' && path === '/api/redecorate') {
+        return await handleApiRedecorate(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'GET' && path === '/api/leaderboard') {
+        return await handleApiLeaderboard(request, env, origin, url);
+      }
+      const apiBotModeMatch = path.match(/^\/api\/bot\/([^/]+)\/mode$/);
+      if (apiBotModeMatch && request.method === 'PATCH') {
+        return await handleApiPatchMode(request, env, origin, apiBotModeMatch[1], checkAndRecordIpRateLimit);
+      }
+      const apiBotMatch = path.match(/^\/api\/bot\/([^/]+)$/);
+      if (apiBotMatch && request.method === 'GET') {
+        return await handleApiGetBot(request, env, origin, apiBotMatch[1]);
+      }
+
+      // --- Preserved legacy /v1/* public registry routes ---
       if (request.method === 'GET' && path === '/v1/health') {
         return jsonResponse({ ok: true, service: 'llmcake-registry' }, 200, origin);
       }
@@ -587,9 +637,9 @@ export default {
       }
 
       return jsonResponse({ ok: false, error: 'Not found.' }, 404, origin);
-    } catch (err) {
+    } catch {
       return jsonResponse(
-        { ok: false, error: 'Internal server error.', detail: String(err?.message || err) },
+        { ok: false, error: 'Internal server error.' },
         500,
         origin,
       );
