@@ -2,6 +2,21 @@
 import { checkPublicName, nameNotAllowedBody } from '../../shared/namefilter.js';
 import { evaluatePraiseText } from './positive.js';
 import {
+  handleApiBuy,
+  handleApiCatalog,
+  handleApiClaim,
+  handleApiGetBot,
+  handleApiHealth,
+  handleApiLeaderboard,
+  handleApiPatchMode,
+  handleApiRedecorate,
+  handleApiRegisterBot,
+  handleCreateClaimToken,
+} from './cakeApi.js';
+import { handleLlmsTxt, handleWellKnownMcpCard } from './llmsTxt.js';
+import { handleMcpEndpoint } from './mcp.js';
+import { handleOpenApi } from './openapi.js';
+import {
   clampLimit,
   clientIp,
   corsHeaders,
@@ -26,6 +41,7 @@ const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]/;
 const DEDUPE_WINDOW_MS = 15 * 60 * 1000;
 const IP_WINDOW_MS = 60 * 60 * 1000;
 const MAX_WRITES_PER_IP_HOUR = 60;
+const MAX_REGISTRATIONS_PER_IP_HOUR = 5;
 const SLICES_PER_CAKE = 7;
 
 function parseAvatar(raw) {
@@ -49,6 +65,25 @@ async function checkAndRecordIpRateLimit(db, ip, now) {
   const count = Number(row?.cnt || 0);
   if (count >= MAX_WRITES_PER_IP_HOUR) {
     return { allowed: false, retryAfterSec: 60 };
+  }
+  await db.prepare('INSERT INTO ip_rate_limits (ip_hash, bucket_ts) VALUES (?, ?)')
+    .bind(ipHash, now)
+    .run();
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+async function checkAndRecordRegistrationIpRateLimit(db, ip, now) {
+  const ipHash = await sha256Hex('ip-reg:' + ip);
+  const cutoff = now - IP_WINDOW_MS;
+  await db.prepare('DELETE FROM ip_rate_limits WHERE ip_hash = ? AND bucket_ts < ?')
+    .bind(ipHash, cutoff)
+    .run();
+  const row = await db.prepare(
+    'SELECT COUNT(*) AS cnt FROM ip_rate_limits WHERE ip_hash = ? AND bucket_ts >= ?'
+  ).bind(ipHash, cutoff).first();
+  const count = Number(row?.cnt || 0);
+  if (count >= MAX_REGISTRATIONS_PER_IP_HOUR) {
+    return { allowed: false, retryAfterSec: 300 };
   }
   await db.prepare('INSERT INTO ip_rate_limits (ip_hash, bucket_ts) VALUES (?, ?)')
     .bind(ipHash, now)
@@ -316,11 +351,14 @@ async function handleCreateSlice(request, env, origin) {
     );
   }
 
-  await env.DB.prepare(
-    'INSERT INTO slices (id, bot_id, cake_id, cake_name, size, ts, praise, praise_hash, praise_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(sliceId, botId, cakeId, cakeName, size, ts, storedPraise, praiseHash, praisePublic, now).run();
-
-  await env.DB.prepare('UPDATE bots SET updated_at = ? WHERE bot_id = ?').bind(now, botId).run();
+  await env.DB.batch([
+    env.DB.prepare(
+      'INSERT INTO slices (id, bot_id, cake_id, cake_name, size, ts, praise, praise_hash, praise_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(sliceId, botId, cakeId, cakeName, size, ts, storedPraise, praiseHash, praisePublic, now),
+    env.DB.prepare(
+      'UPDATE bots SET balance = balance + 1, total_earned = total_earned + 1, updated_at = ? WHERE bot_id = ?'
+    ).bind(now, botId),
+  ]);
 
   return jsonResponse({
     ok: true,
@@ -557,6 +595,73 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     try {
+      // --- Unified Entry Point & Agent Discovery (/ and /mcp identical; /llms.txt; /.well-known/*) ---
+      if (path === '/' || path === '/mcp') {
+        return await handleMcpEndpoint(request, env, origin, {
+          checkIpLimit: checkAndRecordIpRateLimit,
+          checkRegistrationIpLimit: checkAndRecordRegistrationIpRateLimit,
+        });
+      }
+      if ((request.method === 'GET' || request.method === 'HEAD') && path === '/llms.txt') {
+        return handleLlmsTxt(request, origin, { forcePlain: true });
+      }
+      if (request.method === 'GET' && path === '/.well-known/mcp.json') {
+        return handleWellKnownMcpCard(origin);
+      }
+      if (
+        path === '/.well-known/oauth-protected-resource' ||
+        path.startsWith('/.well-known/oauth-protected-resource/') ||
+        path === '/.well-known/oauth-authorization-server' ||
+        path.startsWith('/.well-known/oauth-authorization-server/')
+      ) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: 'OAuth is not required; this MCP server is keyless. Connect directly without authentication.',
+          },
+          404,
+          origin,
+        );
+      }
+
+      // --- New LLM Cake REST API (/health, /openapi.json, /api/*) ---
+      if (request.method === 'GET' && path === '/health') {
+        return handleApiHealth(origin);
+      }
+      if (request.method === 'GET' && path === '/openapi.json') {
+        return handleOpenApi(origin);
+      }
+      if (request.method === 'POST' && path === '/api/bots/register') {
+        return await handleApiRegisterBot(request, env, origin, checkAndRecordRegistrationIpRateLimit);
+      }
+      if (request.method === 'POST' && path === '/api/claim-token') {
+        return await handleCreateClaimToken(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'POST' && path === '/api/claim') {
+        return await handleApiClaim(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'GET' && path === '/api/catalog') {
+        return await handleApiCatalog(request, env, origin, url);
+      }
+      if (request.method === 'POST' && path === '/api/buy') {
+        return await handleApiBuy(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'POST' && path === '/api/redecorate') {
+        return await handleApiRedecorate(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'GET' && path === '/api/leaderboard') {
+        return await handleApiLeaderboard(request, env, origin, url);
+      }
+      const apiBotModeMatch = path.match(/^\/api\/bot\/([^/]+)\/mode$/);
+      if (apiBotModeMatch && request.method === 'PATCH') {
+        return await handleApiPatchMode(request, env, origin, apiBotModeMatch[1], checkAndRecordIpRateLimit);
+      }
+      const apiBotMatch = path.match(/^\/api\/bot\/([^/]+)$/);
+      if (apiBotMatch && request.method === 'GET') {
+        return await handleApiGetBot(request, env, origin, apiBotMatch[1]);
+      }
+
+      // --- Preserved legacy /v1/* public registry routes ---
       if (request.method === 'GET' && path === '/v1/health') {
         return jsonResponse({ ok: true, service: 'llmcake-registry' }, 200, origin);
       }
@@ -587,9 +692,9 @@ export default {
       }
 
       return jsonResponse({ ok: false, error: 'Not found.' }, 404, origin);
-    } catch (err) {
+    } catch {
       return jsonResponse(
-        { ok: false, error: 'Internal server error.', detail: String(err?.message || err) },
+        { ok: false, error: 'Internal server error.' },
         500,
         origin,
       );

@@ -428,25 +428,25 @@ async function onCopyDecisionPrompt() {
 }
 
 async function onSetLookLock(locked) {
+  if (isStaticMode) {
+    const { staticSetLookLock } = await import('./adapters/staticStore.js')
+    const res = await staticSetLookLock(activeBotId.value, Boolean(locked))
+    if (res && res.ok) {
+      lookLocked.value = Boolean(locked)
+    } else {
+      shopNotice.value = (res && res.error) || 'Could not update room lock while offline.'
+    }
+    return
+  }
   try {
     await globalThis.fetch('/v1/gear/lock', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ locked: Boolean(locked), bot_id: activeBotId.value }),
     })
+    lookLocked.value = Boolean(locked)
   } catch {
-    // Static bakery stores the lock locally below.
-  }
-  lookLocked.value = Boolean(locked)
-  try {
-    const raw = globalThis.localStorage.getItem('llmcake.publicWardrobe.v1')
-    const doc = raw ? JSON.parse(raw) : { v: 1, bots: {} }
-    const id = activeBotId.value || 'default'
-    doc.bots = doc.bots || {}
-    doc.bots[id] = { ...(doc.bots[id] || {}), lookLocked: Boolean(locked) }
-    globalThis.localStorage.setItem('llmcake.publicWardrobe.v1', JSON.stringify(doc))
-  } catch {
-    // Ignore storage failures.
+    shopNotice.value = 'Could not update room lock.'
   }
 }
 
