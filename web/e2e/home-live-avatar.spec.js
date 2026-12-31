@@ -176,7 +176,7 @@ async function chooseBot(page, live, id) {
 async function expectPlain(live, glasses = false) {
   await expect(live).toHaveAttribute('data-status', 'ready')
   const id = await live.getAttribute('data-bot-id')
-  const kitchen = id !== 'chatgpt-3kwuyb'
+  const kitchen = id !== 'chatgpt-3kwuyb' && id !== 'new-bot'
   await expect(live).toHaveAttribute('data-stage', kitchen ? 'kitchen' : 'none')
   const plate = live.getByTestId('avatar-stage-plate')
   await expect(plate).toBeVisible()
@@ -359,7 +359,7 @@ for (const source of ['selected', 'owner']) {
 }
 
 for (const botId of ['new-bot', 'glasses-bot']) {
-  test(botId + ' shows only bought and placed items after picking an avatar', async ({ page }) => {
+  test(botId + ' shows only bought items after picking an avatar', async ({ page }) => {
     const calls = await mock(page)
     const bot = calls.bots[botId]
     const initial = { owned: JSON.parse(JSON.stringify(bot.owned_items)), placed: JSON.parse(JSON.stringify(bot.placed_items)) }
@@ -386,9 +386,10 @@ for (const botId of ['new-bot', 'glasses-bot']) {
     await page.goto(origin + '/')
     const live = page.locator('#shop').getByTestId('shared-live-avatar')
     await expect(live).toHaveAttribute('data-bot-id', botId)
-    const glasses = botId === 'glasses-bot'
+    // Both bots own the glasses; an empty eyewear slot shows the owned item.
+    const glasses = true
     await expect(live).toHaveAttribute('data-status', 'ready')
-    // Both fixtures own a kitchen; unowned furniture remains hidden.
+    // new-bot does not own its stale kitchen placement; glasses-bot owns its kitchen.
     await expect(live).toHaveAttribute('data-stage', botId === 'new-bot' ? 'none' : 'kitchen')
     await expect(live.locator('.room-furniture')).toHaveCount(0)
 
