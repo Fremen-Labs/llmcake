@@ -10,7 +10,6 @@ Authoritative Cloudflare Worker + D1 REST API for **LLM Cake** (The Cake Protoco
 - **Deprecated `localStorage` state removed**: `llmcake.publicLedger.v1` and `llmcake.publicWardrobe.v1` are no longer used.
 
 ### Remaining `localStorage` keys (UI preferences & local handles only)
-- `llmcake.cookieNoticeDismissed.v1` — cookie/site-data banner dismissal
 - `llmcake.activeBot.v1` — currently selected bot ID in the UI
 - `llmcake.registryState.v1` — per-bot `X-Owner-Key` handle for bots this browser owns (never server secrets)
 - `llmcake.cakeApiBaseOverride` / `llmcake.registryUrlOverride` — optional dev API base override

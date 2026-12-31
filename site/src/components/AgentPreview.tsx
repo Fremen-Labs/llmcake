@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { FurniturePiece, GearItem } from "@/adapters/api";
 import { overlaysFromManifest } from "@/assets/gear/catalog";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -10,15 +10,11 @@ import { ThemedSelect } from "@/components/ThemedSelect";
 import { VoxelGlyph } from "@/components/VoxelGlyph";
 import { useCake } from "@/context/CakeContext";
 import { avatarLibraryPath, bakeryPath } from "@/lib/utils";
-import { readHomeBotCandidates } from "../../../shared/homeBot.js";
 
-function homepageLiveHref() {
-  const params = new URLSearchParams(window.location.search);
-  const explicit = (params.get("bot_id") || params.get("bot") || "").trim();
-  const id = (explicit && explicit !== "default" ? explicit : "") || readHomeBotCandidates()[0] || "";
-  return bakeryPath + "#/?tab=avatar" + (id ? "&bot=" + encodeURIComponent(id) : "");
-}
-import { equippedFurniture, furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
+import { furnitureFitsRoom, stageAvatarStyle, stageSrc } from "@/domain/rooms";
+import { LiveAvatarProvider, type LiveAvatarProps } from "@/components/LiveAvatarProvider";
+import { LiveAvatarInfoContext } from "@/context/liveAvatar";
+import { rabbitImage } from "@/adapters/liveBot";
 import { stageFocus } from "@/domain/stageView";
 import { lightsFromLayout, todLabel, visibleStageLights } from "@/domain/timeOfDay";
 import { useTimeOfDay } from "@/domain/useTimeOfDay";
@@ -39,15 +35,6 @@ function slotCategory(item: SlottedItem): string {
   if (item.slot === "head") return "outfits_hats";
   return item.category;
 }
-function displayedChoice(choices: SlottedItem[]): SlottedItem | undefined {
-  const placed = choices.find((item) => item.equipped);
-  if (placed) return placed;
-  return choices.reduce<SlottedItem | undefined>(
-    (best, item) => (!best || (Number(item.acquired_at) || 0) > (Number(best.acquired_at) || 0) ? item : best),
-    undefined,
-  );
-}
-
 function pickExclusive(
   catalog: GearItem[],
   nextId: string,
@@ -158,7 +145,16 @@ function roomObjects(
   });
 }
 
-export function AgentPreview() {
+export function AgentPreview(props: Omit<LiveAvatarProps, "children">) {
+  return (
+    <LiveAvatarProvider {...props}>
+      <AgentPreviewView />
+    </LiveAvatarProvider>
+  );
+}
+
+function AgentPreviewView() {
+  const live = useContext(LiveAvatarInfoContext)!;
   const { equipped, balanceInfo, items, gearManifest, wishlistId, pinWishlist, toggleItem, online, avatarKey, avatarCharacters, avatarCharacter, avatarStage, avatarFurniture, avatarLayouts, pickCharacter, confettiKey, treatIds, setLook, toggleSetAura } = useCake();
   const currentAvatar = avatarCharacters.find((row) => row.id === avatarCharacter);
   const catalog = items;
@@ -170,13 +166,14 @@ export function AgentPreview() {
   const equippedIds = [...equipped];
   const gearItems = overlaysFromManifest(equippedIds, gearManifest);
   const plateSrc = stageSrc(avatarStage);
-  const roomPieces = equippedFurniture(items, avatarFurniture, avatarStage);
+  const roomPieces = live.data?.pieces ?? [];
   const ownedRooms = useMemo(
     () => catalog.filter((item) => item.category === "rooms" && item.owned),
     [catalog],
   );
   const currentRoom = ownedRooms.find((item) => item.equipped);
   const roomName = currentRoom?.name ?? "Room";
+  const isShowcase = Boolean(live.data?.showcase);
   const furnitureChoices = useMemo(
     () => roomObjects(catalog, avatarFurniture, avatarStage),
     [avatarFurniture, avatarStage, catalog],
@@ -185,7 +182,7 @@ export function AgentPreview() {
   const stageLights = visibleStageLights(lightsFromLayout(avatarLayouts[avatarStage]), roomPieces);
   const todCaption = todLabel(todBand, avatarStage, stageLights);
   const [pendingPicks, setPendingPicks] = useState<Record<string, string>>({});
-  const [clearedPicks, setClearedPicks] = useState<Record<string, boolean>>({});
+  const [, setClearedPicks] = useState<Record<string, boolean>>({});
   const [fullscreen, setFullscreen] = useState(false);
   const exitRef = useRef<HTMLButtonElement>(null);
   const previewRef = useRef<HTMLElement>(null);
@@ -204,17 +201,32 @@ export function AgentPreview() {
   };
 
   useStageFullscreen(fullscreen, () => setFullscreen(false), exitRef, previewRef);
+  const liveBot = live.data?.botId ?? "";
+  useEffect(() => {
+    setPendingPicks({});
+    setClearedPicks({});
+  }, [liveBot]);
 
   return (
-    <aside className="toy-card w-full overflow-visible bg-cream p-5 sm:p-6" ref={previewRef}>
+    <aside
+      className="toy-card w-full overflow-visible bg-cream p-5 sm:p-6"
+      ref={previewRef}
+      data-testid="shared-live-avatar"
+      data-bot-id={live.data?.botId ?? ""}
+      data-character={avatarCharacter}
+      data-stage={avatarStage}
+      data-status={live.status}
+    >
       <div className="mb-3">
         <p className="font-display text-xs font-bold uppercase tracking-wide text-frosting">
           Live avatar
         </p>
         <h3 className="font-display text-2xl font-bold">
-          {currentAvatar?.display_name ?? "Bakery Stage"}
+          {live.data?.name ?? "Bakery Stage"}
         </h3>
       </div>
+      {live.picker}
+      {live.message ? <p role="status" className="mb-3 text-sm font-bold">{live.message}</p> : null}
 
       <div className="avatar-stage-hud mb-3 flex flex-wrap gap-3">
         <button type="button" className="voxel-chip bg-frosting text-white" data-testid="front-set-badge" onClick={toggleSetAura}>
@@ -226,7 +238,7 @@ export function AgentPreview() {
             {setLook.roomVibe}
           </span>
         ) : null}
-        <span className="voxel-chip bg-white">
+        <span className="voxel-chip bg-white" data-testid="live-avatar-slices">
           <VoxelGlyph id="slice" className="h-4 w-4" />
           {balanceInfo.balance} slices
         </span>
@@ -238,7 +250,7 @@ export function AgentPreview() {
 
       {fullscreen ? (
         <div className="stage-fullscreen-bar" data-testid="stage-fullscreen-bar">
-          <span className="stage-fullscreen-title">{currentAvatar?.display_name ?? "Live avatar"}</span>
+          <span className="stage-fullscreen-title">{live.data?.name ?? "Live avatar"}</span>
           <button
             type="button"
             className="stage-fullscreen-exit"
@@ -278,6 +290,9 @@ export function AgentPreview() {
           {plateSrc ? null : <div className="voxel-contact" aria-hidden="true" />}
           {online && avatarCharacter ? (
             <AgentAvatar
+              key={liveBot + "-" + avatarCharacter}
+              customSrc={isShowcase ? rabbitImage() : undefined}
+              botId={liveBot}
               anchorOffsets={currentAvatar?.anchor_offsets}
               animations={currentAvatar?.animations}
               bounds={currentAvatar?.bounds}
@@ -299,7 +314,9 @@ export function AgentPreview() {
               walkRoom={avatarStage}
             />
           ) : (
-            <p className="relative z-[1] mb-6 font-display text-sm font-bold">Avatar offline</p>
+            <p className="relative z-[1] mb-6 font-display text-sm font-bold">
+              {live.status === "loading" ? "Loading avatar…" : live.status === "missing" ? "Bot not found" : live.data ? "No avatar chosen yet" : "Bot data unavailable"}
+            </p>
           )}
         </StageViewport>
       </div>
@@ -315,7 +332,10 @@ export function AgentPreview() {
               <ThemedSelect
                 testId="avatar-character"
                 value={avatarCharacter}
-                options={avatarCharacters.map((row) => ({ value: row.id, label: row.display_name }))}
+                options={[
+                  ...(isShowcase ? [{ value: "bakery-rabbit", label: "Bakery Rabbit" }] : []),
+                  ...avatarCharacters.map((row) => ({ value: row.id, label: row.display_name })),
+                ]}
                 onChange={(next) => pickCharacter(next)}
               />
             </label>
@@ -327,16 +347,15 @@ export function AgentPreview() {
           >
             Browse avatar library
           </a>
-          <a
-            className="mt-2 block text-sm font-bold underline"
-            data-testid="live-avatar-link"
-            href={homepageLiveHref()}
-            onClick={(event) => {
-              event.currentTarget.href = homepageLiveHref();
-            }}
-          >
-            Open live avatar
-          </a>
+          {live.embedded ? null : (
+            <a
+              className="mt-2 block text-sm font-bold underline"
+              data-testid="live-avatar-link"
+              href={bakeryPath + "#/?tab=avatar" + (liveBot ? "&bot=" + encodeURIComponent(liveBot) : "")}
+            >
+              Open live avatar
+            </a>
+          )}
         </div>
       ) : null}
 
@@ -399,7 +418,7 @@ export function AgentPreview() {
         {WARDROBE_CATEGORIES.map((category) => {
           const choices = catalog.filter((item) => slotCategory(item) === category.id && item.owned);
           const current = choices.find((item) => item.equipped);
-          const displayed = clearedPicks[category.id] ? current : displayedChoice(choices);
+          const displayed = current;
           return (
             <label key={category.id} className="flex flex-col gap-1 text-sm font-bold">
               {category.label}
@@ -416,16 +435,19 @@ export function AgentPreview() {
           Room
           <ThemedSelect
             testId="avatar-stage-pick"
-            value={shownPick("rooms", (currentRoom ?? (clearedPicks.rooms ? undefined : displayedChoice(ownedRooms)))?.id ?? "none")}
+            value={shownPick("rooms", currentRoom?.id ?? "none")}
             options={[{ value: "none", label: "Plain" }, ...ownedRooms.map((item) => ({ value: item.id, label: item.name }))]}
             onChange={(next) => choose("rooms", next === "none" ? "" : next, currentRoom, "none")}
           />
         </label>
         {avatarStage && avatarStage !== "none" ? (
           <FurnitureMenu
-            items={furnitureChoices}
+            items={isShowcase ? roomPieces.map((piece) => ({
+              id: piece.id, name: piece.label || piece.id, price: 0, rarity: "common",
+              category: "furniture", min_rank: 1, blurb: "", owned: true, equipped: true,
+            })) : furnitureChoices}
             label={`${roomName} objects`}
-            onToggle={toggleItem}
+            onToggle={isShowcase ? () => {} : toggleItem}
           />
         ) : null}
       </div>

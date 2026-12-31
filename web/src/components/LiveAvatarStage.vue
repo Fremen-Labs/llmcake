@@ -56,7 +56,8 @@ function storedBot() {
   try {
     const q = new globalThis.URLSearchParams(globalThis.location.search).get('bot_id')
     if (q) return q
-    return globalThis.localStorage.getItem(BOT_KEY) || 'default'
+    const saved = globalThis.localStorage.getItem(BOT_KEY)
+    return saved && saved !== ':showcase:' ? saved : 'default'
   } catch {
     return 'default'
   }

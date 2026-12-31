@@ -1,4 +1,5 @@
 <script setup>
+import { readHomeBotCandidates } from '../../shared/homeBot.js'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AgentAvatar from './components/AgentAvatar.vue'
 import RoomFurniture from './components/RoomFurniture.vue'
@@ -16,7 +17,6 @@ import CartridgeArcade from './components/CartridgeArcade.vue'
 import WardrobeShop from './components/WardrobeShop.vue'
 import FeedbackMirror from './components/FeedbackMirror.vue'
 import CakeLinkClaim from './components/CakeLinkClaim.vue'
-import CookieNotice from './components/CookieNotice.vue'
 import CakeLinkOnboarding from './components/CakeLinkOnboarding.vue'
 import SyncHubCard from './components/SyncHubCard.vue'
 import SyncHandoffView from './components/SyncHandoffView.vue'
@@ -125,13 +125,14 @@ function readInitialBot() {
     const q = readHashBot(globalThis.location.hash) || new globalThis.URLSearchParams(globalThis.location.search).get('bot_id')
     if (q && q.trim()) return q.trim()
     const saved = globalThis.localStorage.getItem(ACTIVE_BOT_KEY)
+    if (saved === ':showcase:') return 'default'
     if (saved && saved.trim()) return saved.trim()
+    if (isStaticMode) return readHomeBotCandidates()[0] || 'default'
   } catch {
     // Storage may be unavailable; fall back to the primary bot.
   }
   return 'default'
 }
-
 const activeBotId = ref(readInitialBot())
 const requestedShopCategory = ref('')
 const refundedRetiredSlices = ref(0)
@@ -152,7 +153,7 @@ const activeBotName = computed(() => {
 
 function persistActiveBot(id) {
   try {
-    globalThis.localStorage.setItem(ACTIVE_BOT_KEY, id)
+    globalThis.localStorage.setItem(ACTIVE_BOT_KEY, isStaticMode && id === 'default' ? ':showcase:' : id)
   } catch {
     // Ignore storage failures.
   }
@@ -214,8 +215,6 @@ const showArcade = computed({
   get: () => activeTab.value === 'arcade',
   set: (value) => selectTab(value ? 'arcade' : 'avatar'),
 })
-const avatarFullscreen = ref(false)
-const avatarFullscreenClose = ref(null)
 const liveToastKey = ref(0)
 const liveToastReceipt = ref('')
 let liveToastTimer = null
@@ -953,31 +952,6 @@ async function onPickCharacter(id) {
   await pickCharacter(id)
 }
 
-function openAvatarFullscreen() {
-  avatarFullscreen.value = true
-  nextTick(() => {
-    const btn = avatarFullscreenClose.value
-    if (btn && typeof btn.focus === 'function') btn.focus()
-  })
-}
-
-function closeAvatarFullscreen() {
-  avatarFullscreen.value = false
-}
-
-function onAvatarFullscreenKey(event) {
-  if (!avatarFullscreen.value || event.key !== 'Escape') return
-  const openMenu = globalThis.document.querySelector('.hero-avatar-fullscreen [aria-expanded="true"]')
-  if (openMenu) return
-  event.preventDefault()
-  closeAvatarFullscreen()
-}
-
-watch(avatarFullscreen, (open) => {
-  const root = globalThis.document && globalThis.document.documentElement
-  if (root) root.classList.toggle('avatar-fullscreen-open', open)
-})
-
 async function pickCharacter(id) {
   const bot = activeBotId.value
   const outcome = await patchAvatar({ character: id }, bot)
@@ -1129,14 +1103,6 @@ const showNoBot = computed(() => isStaticMode &&
    (balanceInfo.value?.bot_id === activeBotId.value && balanceInfo.value?.exists === false)))
 const botUnavailableLabel = computed(() =>
   economyLoadedBot.value === activeBotId.value ? 'Bot data unavailable' : 'Loading bot…')
-const activeRankLabel = computed(() => {
-  if (isStaticMode) return rankProgress(balanceInfo.value).label
-  return rankProgress({
-    ...balanceInfo.value,
-    total_earned: balanceInfo.value.total_earned ??
-      (countValue(balanceInfo.value.slices) + countValue(balanceInfo.value.spent)),
-  }).title
-})
 const activeFullCakes = computed(() => countValue(balanceInfo.value.full_cakes))
 const activeCakeProgress = computed(() => countValue(balanceInfo.value.cake_progress))
 const activeSlicesPerCake = computed(() => countValue(balanceInfo.value.slices_per_cake) || 7)
@@ -1161,25 +1127,49 @@ const botSwitchOptions = computed(() => {
     }
     return bot
   })
-  if (isStaticMode && hasLinkedBot.value && !bots.some((bot) => bot.bot_id === activeBotId.value)) {
-    bots.push({
+  if (hasLinkedBot.value && !bots.some((bot) => bot.bot_id === activeBotId.value)) {
+    bots.push(isStaticMode ? {
       bot_id: activeBotId.value,
       bot_name: balanceInfo.value.bot_name || activeBotId.value,
       balance: balanceInfo.value.balance,
       avatar_config: balanceInfo.value.avatar_config || {},
+    } : {
+      bot_id: activeBotId.value,
+      bot_name: activeBotName.value,
+      balance: balanceInfo.value.balance,
     })
   }
   const names = new Map()
   for (const bot of bots) names.set(bot.bot_name, (names.get(bot.bot_name) || 0) + 1)
   return bots.map((bot) => {
-    const name = bot.bot_name || bot.bot_id
+    const active = hasLinkedBot.value && bot.bot_id === activeBotId.value
+    const name = active ? activeBotName.value : (bot.bot_name || bot.bot_id)
     const distinct = names.get(bot.bot_name) > 1 ? name + ' (' + bot.bot_id + ')' : name
-    const known = bot.balance !== null && bot.balance !== undefined && Number.isFinite(Number(bot.balance))
-    const n = countValue(bot.balance)
+    const balance = active ? balanceInfo.value.balance : bot.balance
+    const known = balance !== null && balance !== undefined && Number.isFinite(Number(balance))
+    const n = countValue(balance)
+    const slices = known ? n + (n === 1 ? ' slice' : ' slices') : 'slices unavailable'
+    const items = []
+    if (active || bot.total_earned !== undefined || bot.total !== undefined) {
+      const info = active ? balanceInfo.value : bot
+      const progress = rankProgress({
+        total_earned: info.total_earned ?? info.total ?? (active && !isStaticMode ? countValue(info.slices) + countValue(info.spent) : 0),
+        leaderboard_position: info.leaderboard_position,
+      })
+      items.push(progress.title, slices)
+      if (isStaticMode) items.push(progress.label.slice(progress.title.length + 3))
+    } else {
+      items.push(slices)
+    }
+    if (active && setLook.value.badge) items.push(setLook.value.badge)
+    if (active && setLook.value.roomVibe) items.push(setLook.value.roomVibe)
+    if (active && balanceInfo.value.streak_days > 0) items.push(balanceInfo.value.streak_days + 'd streak')
     return {
       value: bot.bot_id,
-      label: distinct + ' · ' + (known ? n + (n === 1 ? ' slice' : ' slices') : 'slices unavailable'),
-      image: botAvatarSrc(bot),
+      label: [distinct, ...items].join(' · '),
+      title: distinct,
+      details: items.join(' · '),
+      image: active ? activeHeaderImage.value : botAvatarSrc(bot),
     }
   })
 })
@@ -1384,7 +1374,6 @@ onMounted(() => {
   globalThis.addEventListener('popstate', onPopState)
   globalThis.addEventListener('hashchange', onHashChange)
   globalThis.addEventListener('mousedown', onFurnitureMenuPointer)
-  globalThis.addEventListener('keydown', onAvatarFullscreenKey)
   loadEconomy()
   loadSocialMirror()
   loadClaims()
@@ -1423,7 +1412,6 @@ onUnmounted(() => {
   alive = false
   globalThis.removeEventListener('popstate', onPopState)
   globalThis.removeEventListener('hashchange', onHashChange)
-  globalThis.removeEventListener('keydown', onAvatarFullscreenKey)
   if (globalThis.document && globalThis.document.documentElement) {
     globalThis.document.documentElement.classList.remove('avatar-fullscreen-open')
   }
@@ -1527,42 +1515,6 @@ onUnmounted(() => {
       >
         <div class="bakery-nav-top">
           <BrandLogo />
-
-          <button
-            class="bakery-nav-primary"
-            data-testid="cake-links-setup-link"
-            type="button"
-            @click="openSetup"
-          >
-            Cake Links Setup
-          </button>
-        </div>
-        <div class="bakery-nav-links">
-          <button
-            data-testid="leaderboard-nav-link"
-            type="button"
-            @click="openLeaderboard"
-          >
-            Leaderboard
-          </button>
-          <button
-            :aria-label="showArcade ? 'Bakery Bench' : 'Cartridge Arcade'"
-            data-testid="open-arcade-btn"
-            type="button"
-            @click="showArcade = !showArcade"
-          >
-            {{ showArcade ? 'Bakery Bench' : 'Arcade' }}
-          </button>
-          <a
-            v-if="!isStaticMode"
-            data-testid="avatar-library-link"
-            href="/app/avatars"
-          >Avatar library</a>
-          <a
-            data-testid="live-avatar-link"
-            :href="liveAvatarHref"
-            @click="followLiveAvatar"
-          >Live avatar</a>
         </div>
       </nav>
 
@@ -1573,66 +1525,6 @@ onUnmounted(() => {
         class="baker-status"
         data-testid="active-bot-switcher"
       >
-        <div class="baker-status-card">
-          <img
-            v-if="activeHeaderImage"
-            alt=""
-            class="baker-status-avatar"
-            data-testid="active-bot-avatar"
-            :src="activeHeaderImage"
-          >
-          <div class="baker-status-copy">
-            <p
-              class="baker-status-name"
-              data-testid="active-bot-editing"
-            >
-              {{ activeBotName }}
-            </p>
-            <button
-              v-if="hasLinkedBot"
-              class="baker-status-rank"
-              data-testid="set-badge-pill"
-              type="button"
-              :aria-pressed="setAuraOn ? 'true' : 'false'"
-              @click="toggleSetAura"
-            >
-              {{ activeRankLabel }}
-              <template v-if="setLook.badge">
-                · {{ setLook.badge }}
-              </template>
-            </button>
-            <button
-              v-else-if="showNoBot"
-              class="baker-status-rank"
-              type="button"
-              @click="openSetup"
-            >
-              No bot yet. Set up Cake Links
-            </button>
-            <span v-else class="baker-status-rank">{{ botUnavailableLabel }}</span>
-            <span
-              v-if="hasLinkedBot && setLook.roomVibe"
-              class="set-vibe-pill"
-              data-testid="set-vibe-pill"
-            >
-              {{ setLook.roomVibe }}
-            </span>
-          </div>
-          <div
-            v-if="hasLinkedBot"
-            class="baker-status-wallet"
-          >
-            <span>{{ countValue(balanceInfo.balance) }} {{ countValue(balanceInfo.balance) === 1 ? 'slice' : 'slices' }}</span>
-            <span>{{ activeFullCakes }} {{ activeFullCakes === 1 ? 'cake' : 'cakes' }}</span>
-            <span
-              v-if="balanceInfo.streak_days > 0"
-              :title="'Best streak: ' + (balanceInfo.best_streak_days || balanceInfo.streak_days) + 'd'"
-              data-testid="streak-pill"
-            >
-              {{ balanceInfo.streak_days }}d streak
-            </span>
-          </div>
-        </div>
         <p
           v-if="isStaticMode && assignedBenchBot"
           class="assigned-bot-note"
@@ -1654,13 +1546,21 @@ onUnmounted(() => {
         >
           <ThemedSelect
             test-id="bot-switch"
+            variant="bot"
             aria-label="Choose which bot's avatar and wallet to view"
             :model-value="hasLinkedBot || !isStaticMode ? activeBotId : ''"
             :options="botSwitchOptions"
-            placeholder="Choose a bot"
+            :placeholder="showNoBot ? 'No bot yet. Set up Cake Links' : botUnavailableLabel"
             @change="selectActiveBot"
           />
         </div>
+        <button
+          v-else-if="showNoBot"
+          class="baker-status-rank"
+          type="button"
+          @click="openSetup"
+        >No bot yet. Set up Cake Links</button>
+        <span v-else class="baker-status-rank">{{ botUnavailableLabel }}</span>
       </section>
       <ArcadeNavMenu
         :tabs="BAKERY_TABS"
@@ -1682,11 +1582,11 @@ onUnmounted(() => {
       >
         <SharedLiveAvatar
           v-if="activeTab === 'avatar'"
-          :key="activeBotId"
           :bot-id="activeBotId"
-          :paused="avatarFullscreen"
           :refresh-key="profileRefresh"
-          @fullscreen="openAvatarFullscreen"
+          :bot-options="botSwitchOptions"
+          @select="selectActiveBot"
+          @changed="loadEconomy"
         />
       </div>
 
@@ -1925,6 +1825,14 @@ onUnmounted(() => {
         </div>
       </div>
       <div class="hero-actions">
+        <button
+          v-if="hasLinkedBot && setLook.badge"
+          class="arcade-btn btn-sm"
+          data-testid="set-badge-pill"
+          type="button"
+          :aria-pressed="setAuraOn ? 'true' : 'false'"
+          @click="toggleSetAura"
+        >{{ setLook.badge }} · Aura {{ setAuraOn ? 'on' : 'off' }}</button>
         <button
           v-if="ownedItems.length >= 2"
           :disabled="shuffleBusy"
@@ -2393,40 +2301,5 @@ onUnmounted(() => {
     </template>
   </main>
   <SiteFooter />
-  <Teleport to="body">
-    <div
-      v-if="avatarFullscreen"
-      class="hero-avatar-fullscreen"
-      data-testid="hero-avatar-fullscreen-view"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Live avatar full screen"
-    >
-      <div class="hero-avatar-fullscreen-bar">
-        <div>
-          <p class="hero-preview-kicker">
-            Live avatar
-          </p>
-          <h2 class="hero-preview-name">
-            {{ activeBotName }}
-          </h2>
-        </div>
-        <button
-          ref="avatarFullscreenClose"
-          class="hero-avatar-fullscreen-close"
-          data-testid="hero-avatar-fullscreen-close"
-          type="button"
-          @click="closeAvatarFullscreen"
-        >
-          Close
-        </button>
-      </div>
-      <SharedLiveAvatar
-        :bot-id="activeBotId"
-        :refresh-key="profileRefresh"
-        fullscreen
-      />
-    </div>
-  </Teleport>
-  <CookieNotice />
+
 </template>

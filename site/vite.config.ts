@@ -35,6 +35,20 @@ export default defineConfig({
         return null;
       },
     },
+    {
+      name: "live-avatar-embed-manifest",
+      generateBundle(_options, bundle) {
+        for (const output of Object.values(bundle)) {
+          if (output.type === "chunk" && output.isEntry && output.name === "live-avatar-embed") {
+            this.emitFile({
+              type: "asset",
+              fileName: "live-avatar-manifest.json",
+              source: JSON.stringify({ file: output.fileName }),
+            });
+          }
+        }
+      },
+    },
     react(),
     vue,
   ],
@@ -49,6 +63,15 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src"),
       vue: path.resolve(__dirname, "../web/node_modules/vue/dist/vue.runtime.esm-bundler.js"),
+    },
+  },
+  build: {
+    rollupOptions: {
+      preserveEntrySignatures: "exports-only",
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        "live-avatar-embed": path.resolve(__dirname, "src/mountLiveAvatar.tsx"),
+      },
     },
   },
 });

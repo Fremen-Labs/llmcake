@@ -13,7 +13,9 @@ export function homeBotCandidates(storage = globalThis.localStorage) {
     if (id && !result.includes(id)) result.push(id)
   }
   try {
-    add(storage.getItem(SELECTED_BOT_KEY))
+    const selected = storage.getItem(SELECTED_BOT_KEY)
+    if (selected === ':showcase:') return result
+    add(selected)
   } catch {
     // Storage can be unavailable.
   }

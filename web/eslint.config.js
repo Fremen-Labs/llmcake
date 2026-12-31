@@ -4,7 +4,7 @@ import pluginVue from 'eslint-plugin-vue'
 export default [
   { ignores: ['dist/**', 'dist-app/**', 'dist-home-live-e2e/**', 'dist-cake-api-e2e/**', 'dist-cake-api-e2e.lock/**', 'dist-attrib-static/**', 'dist-claim-mode-static/**', 'public/wasm/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'] },
   {
-    files: ['vite.config.js'],
+    files: ['vite.config.js', 'playwright.config.js'],
     languageOptions: { globals: { process: 'readonly' } },
   },
   {

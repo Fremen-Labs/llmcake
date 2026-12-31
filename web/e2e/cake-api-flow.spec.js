@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -20,7 +20,11 @@ function startStatic() {
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1')
-      let file = path.join(distDir, decodeURIComponent(url.pathname).replace(/^\/app\/?/, '/'))
+      const pathname = decodeURIComponent(url.pathname)
+      const siteFile = path.join(distDir, '.live-site', pathname)
+      let file = !pathname.startsWith('/app/') && (pathname === '/live-avatar-manifest.json' || pathname.startsWith('/assets/') || pathname.startsWith('/arcade/'))
+        ? siteFile
+        : path.join(distDir, pathname.replace(/^\/app\/?/, '/'))
       if (url.pathname.endsWith('/')) file = path.join(file, 'index.html')
       const body = await readFile(file)
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' })
@@ -53,10 +57,23 @@ test.beforeAll(async () => {
     }
   }
   try {
+    const run = process.env.LLMCAKE_E2E_RUN || String(process.ppid)
+    const marker = path.join(distDir, '.build-run')
+    if (!existsSync(marker) || (await readFile(marker, 'utf8')) !== run) {
+      rmSync(distDir, { recursive: true, force: true })
+    }
     if (!existsSync(path.join(distDir, 'index.html'))) {
       execFileSync('npx', ['vite', 'build', '--bypass-lock', '--base', './', '--outDir', distDir], {
         cwd: webDir,
         env: { ...process.env, VITE_STATIC_MODE: '1', VITE_CAKE_API_BASE: MOCK_API, VITE_REGISTRY_URL: MOCK_API },
+        stdio: 'pipe',
+      })
+    }
+    if (!existsSync(path.join(distDir, '.live-site', 'live-avatar-manifest.json'))) {
+      const repoRoot = path.resolve(webDir, '..')
+      execFileSync('npx', ['vite', 'build', '--outDir', path.join(distDir, '.live-site'), '--emptyOutDir'], {
+        cwd: path.join(repoRoot, 'site'),
+        env: { ...process.env, PAGES_BASE: '/', VITE_STATIC_MODE: '1', VITE_CAKE_API_BASE: MOCK_API, VITE_REGISTRY_URL: MOCK_API },
         stdio: 'pipe',
       })
     }
@@ -68,6 +85,7 @@ test.beforeAll(async () => {
         stdio: 'pipe',
       })
     }
+    await writeFile(marker, run)
   } finally {
     rmSync(lockDir, { recursive: true, force: true })
   }
@@ -508,11 +526,7 @@ for (const mobile of [false, true]) {
       await page.goto(srv.origin + '/app/?bot_id=tryon-bot#/?tab=bakery')
       const cards = page.locator('.shop-card')
       await expect(cards).toHaveCount(cases.length)
-      const dismiss = page.getByRole('button', { name: 'Got it' })
-      if (await dismiss.isVisible()) {
-        if (mobile) await dismiss.tap()
-        else await dismiss.click()
-      }
+      await expect(page.getByTestId('cookie-notice')).toHaveCount(0)
       if (!mobile) await page.mouse.move(0, 0)
       const bench = page.locator('.hero-stage')
       const dock = page.getByTestId('tryon-dock')
@@ -653,7 +667,12 @@ test('fresh visitor makes no bot registration and sees a clear no-bot state', as
   await expect(page.getByTestId('registry-publish-control')).toHaveCount(0)
   await page.waitForTimeout(300)
   expect(writes).toEqual([])
-  await expect(page.getByTestId('cake-links-setup-link')).toBeVisible()
+  const topNav = page.locator('.bakery-nav')
+  await expect(topNav.getByRole('button')).toHaveCount(0)
+  await expect(topNav.getByRole('link')).toHaveCount(1)
+  await expect(topNav.getByRole('link', { name: 'LLM Cake' })).toBeVisible()
+  await expect(page.getByTestId('bakery-tab-setup')).toBeVisible()
+  await expect(page.getByTestId('cookie-notice')).toHaveCount(0)
 })
 
 test('profile card at zero slices shows the starting title and progress to the next title', async ({ page }) => {
@@ -681,7 +700,6 @@ test('profile card, header and bot dropdown use each selected bot live D1 state'
   await expect(header).toContainText('Sous Whisk')
   await expect(header).toContainText('#3 on leaderboard')
     await expect(header).toContainText('4 slices')
-  await expect(header).toContainText('0 cakes')
   await expect(page.getByTestId('active-bot-avatar')).toHaveAttribute('src', /avatars\/robothead\.png/)
 
   const card = page.getByTestId('bot-profile-card')
@@ -696,8 +714,10 @@ test('profile card, header and bot dropdown use each selected bot live D1 state'
   await select.click()
   const options = page.getByTestId('bot-switch-option')
   await expect(options).toHaveCount(2)
-  await expect(options.nth(0)).toContainText("Flobert's ChatGPT · 4 slices")
-  await expect(options.nth(1)).toContainText('Other Bot · 1 slice')
+  await expect(options.nth(0)).toContainText("Flobert's ChatGPT")
+  await expect(options.nth(0)).toContainText('Sous Whisk · 4 slices · #3 on leaderboard')
+  await expect(options.nth(1)).toContainText('Other Bot')
+  await expect(options.nth(1)).toContainText('Crumb Rookie · 1 slice · #4 on leaderboard')
   await expect(options.nth(0).locator('img')).toHaveAttribute('src', /avatars\/robothead\.png/)
   await expect(options.nth(1).locator('img')).toHaveAttribute('src', /avatars\/cool-cone\.png/)
   await options.nth(1).click()
@@ -811,9 +831,10 @@ for (const mobile of [false, true]) {
       await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb&shop=rooms#wardrobe-heading')
       await expect(page.getByTestId('bakery-tab-bakery')).toHaveAttribute('aria-selected', 'true')
 
-      await page.getByTestId('cake-links-setup-link').click()
+      await choose('setup')
       await expect(page.getByTestId('bakery-tab-setup')).toHaveAttribute('aria-selected', 'true')
-      await expect(page.getByTestId('leaderboard-nav-link')).toBeVisible()
+      await expect(page.locator('.bakery-nav').getByRole('link')).toHaveCount(1)
+      await expect(page.locator('.bakery-nav').getByRole('button')).toHaveCount(0)
       await expect(page.getByTestId('bots-gallery-nav-link')).toHaveCount(0)
       await page.goto(srv.origin + '/app/?bot_id=chatgpt-3kwuyb#/leaderboard')
       await expect(page.getByTestId('bakery-tab-leaderboard')).toHaveAttribute('aria-selected', 'true')
@@ -855,14 +876,16 @@ test('live avatar links open the linked bot walking stage and wardrobe keeps a s
   const live = page.getByTestId('shared-live-avatar')
   await expect(live).toHaveAttribute('data-character', 'robothead')
   await expect(live).toHaveAttribute('data-bot-id', 'chatgpt-3kwuyb')
-  await expect(live.getByTestId('shared-live-stats')).toContainText("Flobert's ChatGPT")
-  await expect(live.getByTestId('live-avatar-plate')).toHaveAttribute('src', /living_room\.png$/)
+  await expect(page.getByTestId('bot-switch')).toContainText("Flobert's ChatGPT")
+  await expect(live.getByTestId('shared-live-stats')).toHaveCount(0)
+  await expect(live.getByTestId('avatar-stage-plate')).toHaveAttribute('src', /living_room\.png$/)
   await expect(live.locator('.agent-avatar-gear')).toHaveCount(1)
   await expect(live.locator('.hero-preview-wardrobe')).toHaveCount(0)
 
-  await page.getByTestId('hero-avatar-fullscreen').click()
-  await expect(page.getByTestId('hero-avatar-fullscreen-view').getByTestId('shared-live-avatar')).toHaveAttribute('data-character', 'robothead')
-  await page.getByTestId('hero-avatar-fullscreen-close').click()
+  await live.getByTestId('stage-fullscreen').click()
+  await expect(live.locator('.avatar-stage')).toHaveClass(/stage-fullscreen/)
+  await expect(live).toHaveAttribute('data-character', 'robothead')
+  await live.getByTestId('stage-fullscreen-exit').click()
 
   await page.getByTestId('bakery-tab-wardrobe').click()
   const preview = page.getByTestId('wardrobe-preview')

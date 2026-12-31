@@ -97,7 +97,7 @@ test('/ renders the landing pixel mascot with no runtime errors', async ({ page 
   const siteOptions = await page.request.get(`${ctx.origin}/v1/avatar/options`)
   const siteCatalog = await siteOptions.json()
   await page.getByTestId('avatar-character').click()
-  await expect(page.getByTestId('avatar-character-option')).toHaveCount(siteCatalog.characters.length)
+  await expect(page.getByTestId('avatar-character-option')).toHaveCount(siteCatalog.characters.length + 1) // Bakery Rabbit showcase option
   await page.keyboard.press('Escape')
   await page.waitForLoadState('networkidle')
   expect(errors).toEqual([])
@@ -111,7 +111,7 @@ test('/app/avatar shows the live stage and updates after a claim', async ({ page
   await expect(live).toHaveAttribute('data-status', 'ready')
   await expect(page.getByTestId('bakery-tab-avatar')).toHaveAttribute('aria-selected', 'true')
   await expect(live.getByTestId('agent-avatar')).toBeVisible()
-  const stats = live.getByTestId('shared-live-stats')
+  const stats = page.getByTestId('bot-switch')
   const before = await stats.innerText()
   await page.mouse.move(0, 0)
 
@@ -138,7 +138,7 @@ test('/app/avatar shows the live stage and updates after a claim', async ({ page
 
   await page.getByTestId('bakery-tab-avatar').click()
   await expect(live).toHaveAttribute('data-character', next)
-  await expect(live.getByTestId('live-avatar-plate')).toHaveCount(0)
+  await expect(live.getByTestId('avatar-stage-plate')).toHaveCount(0)
   await page.getByTestId('bakery-tab-bakery').click()
   await page.getByTestId('bakery-shop-panel').getByRole('tab', { name: 'Rooms' }).click()
   const kitchen = page.locator('.shop-card').filter({

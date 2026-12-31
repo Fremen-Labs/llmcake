@@ -18,7 +18,7 @@ test.afterEach(async () => {
 
 async function openBotRow(page) {
   await page.goto(ctx.origin + '/app/')
-  await page.getByTestId('open-arcade-btn').click()
+  await page.getByTestId('bakery-tab-arcade').click()
   const row = page.getByTestId('arcade-bot-row-default')
   await expect(row).toBeVisible()
   return row
