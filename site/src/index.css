@@ -683,12 +683,14 @@ body.stage-fullscreen-open .arcade-nav {
   z-index: 4;
 }
 
-/* The ground flips with facing. Counter-flip the hands so each item stays
-   on the same screen-side hand, including the static portrait walk.
-   Vue roots use .agent-avatar; React roots use .agent-avatar-sprite. */
-.agent-avatar[data-walk-face="left"] .gear-layer-hands,
-.agent-avatar-sprite[data-walk-face="left"] .gear-layer-hands {
-  transform: scaleX(-1);
+/* Body and every worn overlay mirror together around the character center. */
+.agent-avatar .agent-avatar-ground,
+.agent-avatar-sprite .agent-avatar-ground {
+  transform-origin: center center;
+}
+.agent-avatar .gear-layer-hands,
+.agent-avatar-sprite .gear-layer-hands {
+  transform: none;
 }
 
 .gear-layer-hands .gear-item[data-hand="left"],
