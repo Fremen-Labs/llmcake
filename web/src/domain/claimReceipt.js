@@ -176,7 +176,7 @@ export function buildClaimReceipt(state = {}, claimResult = {}) {
   payload.generated_at = generatedAt
 
   const added = payload.slices_added
-  const rankText = pos > 0 ? `Rank #${pos}` : `Baker Rank ${rank}`
+  const rankText = pos > 0 ? `Baker Rank ${rank}, Leaderboard #${pos}` : `Baker Rank ${rank}`
   let line = `🍰 Receipt: +${added} slice${added === 1 ? '' : 's'} served! Balance: ${wallet} (${rankText}). Mode: ${mode}. Unplaced items: ${unplaced.length}.`
   if (chooseAvatarFirst) {
     line += ' First step: paste this back so your bot can pick its avatar.'

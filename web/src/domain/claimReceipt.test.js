@@ -54,7 +54,7 @@ describe('buildClaimReceipt', () => {
     assert.equal(JSON.stringify(inputState), beforeSnapshot)
     assert.equal(r.readOnly, true)
 
-    assert.equal(r.line, '🍰 Receipt: +1 slice served! Balance: 42 (Rank #7). Mode: agent_led. Unplaced items: 2. Paste this back to your agent to decide.')
+    assert.equal(r.line, '🍰 Receipt: +1 slice served! Balance: 42 (Baker Rank 3, Leaderboard #7). Mode: agent_led. Unplaced items: 2. Paste this back to your agent to decide.')
     assert.deepEqual(r.payload, {
       v: 1,
       schema_version: RECEIPT_SCHEMA_VERSION,
@@ -179,6 +179,17 @@ describe('buildClaimReceipt', () => {
     const r = buildClaimReceipt(state({ leaderboardPosition: 0 }), claim)
     assert.equal('pos' in r.payload, false)
     assert.match(r.line, /\(Baker Rank 3\)/)
+  })
+
+  it('keeps the receipt line Baker Rank aligned with JSON rank, not leaderboard pos', () => {
+    const r = buildClaimReceipt(state({
+      balance: { balance: 6, baker_rank: 2, slices: 6 },
+      leaderboardPosition: 1,
+    }), claim)
+    assert.equal(r.payload.rank, 2)
+    assert.equal(r.payload.pos, 1)
+    assert.match(r.line, /\(Baker Rank 2, Leaderboard #1\)/)
+    assert.doesNotMatch(r.line, /Rank #1/)
   })
 
   it('human_override notes agent purchases are locked and drops redecorate_hint', () => {

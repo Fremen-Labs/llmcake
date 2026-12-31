@@ -192,7 +192,7 @@ test('claim page shows the award and three steps, keeps JSON hidden, and copies 
   const copied = await page.evaluate(() => navigator.clipboard.readText())
   const lines = copied.split('\n')
   expect(lines).toHaveLength(2)
-  expect(lines[0]).toMatch(/^🍰 Receipt: \+1 slice served! Balance: 5 \(Rank #1\)\. Mode: agent_led\. Unplaced items: \d+\./)
+  expect(lines[0]).toMatch(/^🍰 Receipt: \+1 slice served! Balance: 5 \(Baker Rank \d+, Leaderboard #1\)\. Mode: agent_led\. Unplaced items: \d+\./)
   const payload = JSON.parse(lines[1])
   expect(payload.bot_id).toBe(BOT)
   expect(payload.receipt_id).toBe('rcpt_1')
