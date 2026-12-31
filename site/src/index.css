@@ -1361,6 +1361,19 @@ body.stage-fullscreen-open .arcade-nav {
 .tod-switcher-dot[data-tod-dot="evening"] .tod-switcher-pip { background: #a85c30; }
 .tod-switcher-dot[data-tod-dot="night"] .tod-switcher-pip { background: #24163a; }
 
+@media (max-width: 430px) {
+  .tod-switcher-dot {
+    gap: 0.12rem;
+    font-size: 0.62rem;
+  }
+  .tod-switcher-pip {
+    flex: 0 0 auto;
+    width: 0.4rem;
+    height: 0.4rem;
+    box-sizing: border-box;
+  }
+}
+
 .tod-switcher-auto:focus-visible,
 .tod-switcher-dot:focus-visible {
   outline: 3px solid #2ec4ff;
