@@ -18,6 +18,7 @@ import {
   avatarActor, avatarUpdateEvent, avatarCreateEvent,
 } from './botWrites.js';
 import { isKnownAvatar, avatarLabel } from './avatars.js';
+import { selectCatalogPreview } from './catalogPreview.js';
 import {
   clampLimit,
   clientIp,
@@ -295,30 +296,25 @@ function buildDecisionPrompt(state, catalogPreview) {
   return { prompt, redecorateHint, permittedActions };
 }
 
-async function loadCatalogPreview(db, ownedIdSet, limit = 12) {
+async function loadCatalogPreview(db, state, limit = 12) {
   const res = await db.prepare(
-    `SELECT item_id, name, description, price, category, slot, min_rank, featured
+    `SELECT item_id, name, description, price, category, slot, min_rank, featured, active
      FROM catalog
      WHERE active = 1
-     ORDER BY featured DESC, price ASC, item_id ASC
-     LIMIT 40`
+     ORDER BY featured DESC, price ASC, item_id ASC`
   ).all();
-  const list = [];
-  for (const r of res.results || []) {
-    if (ownedIdSet.has(r.item_id)) continue;
-    list.push({
-      item_id: r.item_id,
-      name: r.name,
-      description: r.description || '',
-      price: Number(r.price),
-      category: r.category || '',
-      slot: r.slot || '',
-      min_rank: Number(r.min_rank || 1),
-      featured: Boolean(r.featured),
-    });
-    if (list.length >= limit) break;
-  }
-  return list;
+  const rows = (res.results || []).map((r) => ({
+    item_id: r.item_id,
+    name: r.name,
+    description: r.description || '',
+    price: Number(r.price),
+    category: r.category || '',
+    slot: r.slot || '',
+    min_rank: Number(r.min_rank || 1),
+    featured: Boolean(r.featured),
+    active: r.active !== 0,
+  }));
+  return selectCatalogPreview(rows, state, limit);
 }
 
 function decodeBase64UrlJson(raw) {
@@ -781,8 +777,7 @@ export async function handleApiClaim(request, env, origin, checkIpLimit) {
   // Helper to build the spec-compliant claim response.
   const buildClaimResponse = async (existingClaim, isDuplicate) => {
     const state = await loadBotFullState(env.DB, botId);
-    const ownedIdSet = new Set(state.owned_items.map((i) => i.item_id));
-    const catalogPreview = await loadCatalogPreview(env.DB, ownedIdSet, 12);
+    const catalogPreview = await loadCatalogPreview(env.DB, state, 12);
     const { prompt, redecorateHint } = buildDecisionPrompt(state, catalogPreview);
     return jsonResponse({
       ok: true,

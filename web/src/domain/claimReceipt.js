@@ -69,6 +69,38 @@ function shortName(value, max = 24) {
   return s.length > max ? s.slice(0, max - 1) + '…' : s
 }
 
+function addReceiptRoom(rooms, value) {
+  const room = String(value || '').trim()
+  if (room && room !== 'none') rooms.add(room)
+}
+
+/** Current room plus rooms the bot already owns. */
+export function receiptAvailableRooms(gear = {}, items = []) {
+  const rooms = new Set()
+  addReceiptRoom(rooms, gear.stage)
+  addReceiptRoom(rooms, gear.avatar && gear.avatar.stage)
+  for (const it of items) {
+    if (!it || it.category !== 'rooms') continue
+    if (it.owned || it.equipped) addReceiptRoom(rooms, it.stage_id || it.id)
+  }
+  return rooms
+}
+
+function furnitureFitsAvailableRooms(item, availableRooms) {
+  if (!item || item.category !== 'furniture') return true
+  if (!Array.isArray(item.rooms) || item.rooms.length === 0) return false
+  if (!availableRooms || availableRooms.size === 0) return false
+  return item.rooms.some((room) => availableRooms.has(room))
+}
+
+function receiptPreviewItemAvailable(item, { wallet, rank, availableRooms }) {
+  if (!item || item.owned || item.purchase_pending) return false
+  const price = Number(item.price)
+  const minRank = Number(item.min_rank) || 1
+  if (!Number.isFinite(price) || price <= 0 || price > wallet || rank < minRank) return false
+  return furnitureFitsAvailableRooms(item, availableRooms)
+}
+
 /**
  * Build a Claim Receipt. Strictly pure and read-only.
  * @param {object} state  { balance, gear, leaderboardPosition, stateVersion, currency, now }
@@ -95,15 +127,11 @@ export function buildClaimReceipt(state = {}, claimResult = {}) {
     .filter((it) => it && (it.lifecycle_state === ITEM_STATE_UNPLACED || (Boolean(it.owned) && !it.equipped)))
     .map((it) => String(it.id))
 
-  // Compact informational preview: affordable or intentionally featured unowned items.
+  // Compact informational preview: unowned store items the bot can buy now.
+  // Furniture is limited to the current room and rooms the bot already owns.
+  const availableRooms = receiptAvailableRooms(gear, items)
   const preview = items
-    .filter((it) => {
-      if (!it || it.owned || it.purchase_pending) return false
-      const price = Number(it.price)
-      const minRank = Number(it.min_rank) || 1
-      if (!Number.isFinite(price) || price <= 0 || rank < minRank) return false
-      return price <= wallet || Boolean(it.featured)
-    })
+    .filter((it) => receiptPreviewItemAvailable(it, { wallet, rank, availableRooms }))
     .sort((a, b) => Number(a.price) - Number(b.price))
     .slice(0, CATALOG_PREVIEW_LIMIT)
     .map((it) => ({ id: String(it.id), name: shortName(it.name || it.id), price: Number(it.price) }))
@@ -148,7 +176,7 @@ export function buildClaimReceipt(state = {}, claimResult = {}) {
   payload.generated_at = generatedAt
 
   const added = payload.slices_added
-  const rankText = pos > 0 ? `Rank #${pos}` : `Baker Rank ${rank}`
+  const rankText = pos > 0 ? `Baker Rank ${rank}, Leaderboard #${pos}` : `Baker Rank ${rank}`
   let line = `🍰 Receipt: +${added} slice${added === 1 ? '' : 's'} served! Balance: ${wallet} (${rankText}). Mode: ${mode}. Unplaced items: ${unplaced.length}.`
   if (chooseAvatarFirst) {
     line += ' First step: paste this back so your bot can pick its avatar.'
