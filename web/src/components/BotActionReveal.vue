@@ -24,7 +24,7 @@ async function run() {
     if (seq !== runSeq) return
     result.value = res
     if (res.status === 'invalid') state.value = 'invalid'
-    else if (res.ok && res.alreadyClaimed) state.value = 'already'
+    else if (res.ok && (res.alreadyClaimed || res.status === 'already_claimed')) state.value = 'already'
     else if (res.ok) state.value = 'revealed'
     else state.value = 'blocked'
   } catch (err) {
@@ -35,7 +35,8 @@ async function run() {
 }
 
 function slices(n) {
-  const v = Math.max(0, Number(n) || 0)
+  if (n === null || n === undefined || !Number.isFinite(Number(n))) return 'unavailable'
+  const v = Math.max(0, Number(n))
   return v + ' ' + (v === 1 ? 'slice' : 'slices')
 }
 

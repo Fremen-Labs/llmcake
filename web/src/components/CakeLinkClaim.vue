@@ -3,7 +3,7 @@ import { isStaticMode } from '../adapters/mode.js'
 import { cakeSvgUrl, decodeCakeLinkPayload } from '../adapters/cakeLinks.js'
 import { shareSliceCard } from '../utils/shareCard.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { claimFromCakeLink, getStorageHealth, loadLedger, staticAssignItem, staticChooseAvatar, staticClearPendingClaim, staticGetAvatarOptions, staticGetBalance, staticGetBots, staticGetGear, staticPurchaseItem, staticRedecorate, staticSetControlMode, staticSetLookLock } from '../adapters/staticStore.js'
+import { claimFromCakeLink, staticGetClaimDisplay, loadStaticAvatarCharacters, getStorageHealth, loadLedger, staticAssignItem, staticChooseAvatar, staticClearPendingClaim, staticPurchaseItem, staticRedecorate, staticSetControlMode, staticSetLookLock } from '../adapters/staticStore.js'
 import ControlModePanel from './ControlModePanel.vue'
 import { buildDecisionPrompt, canHumanPurchase, normalizeMode } from '../domain/controlMode.js'
 import { maybeRedecorateHint } from '../domain/redecorate.js'
@@ -46,31 +46,44 @@ async function onPickAvatar(id) {
 async function refreshReceipt(c) {
   if (!c) {
     receipt.value = null
-    return
+    return null
   }
   try {
-    const [balance, gear, bots] = await Promise.all([
-      staticGetBalance(c.bot_id),
-      staticGetGear(c.bot_id),
-      staticGetBots().catch(() => null),
-    ])
-    let leaderboardPosition = 0
-    if (bots && Array.isArray(bots.bots)) {
-      const idx = bots.bots.findIndex((b) => b && b.bot_id === c.bot_id)
-      leaderboardPosition = idx >= 0 ? idx + 1 : 0
-    }
+    const display = await staticGetClaimDisplay(c.bot_id)
+    if (!display) throw new Error('Current bot state unavailable')
+    const { balance, gear, leaderboardPosition } = display
+    botBalance.value = balance
     avatarChosen.value = Boolean(gear.avatarChosen)
-    avatarChoices.value = (Array.isArray(gear.characters) ? gear.characters : []).slice(0, 12)
+    avatarChoices.value = []
+    if (!gear.avatarChosen) {
+      try {
+        const options = await loadStaticAvatarCharacters()
+        avatarChoices.value = options.slice(0, 12)
+        gear.characters = options
+      } catch {
+        gear.characters = []
+      }
+    }
     receipt.value = buildClaimReceipt(
       { balance, gear, leaderboardPosition, stateVersion: gear.stateVersion },
-      { claim: c, slicesAdded: slicesAdded.value, claimId: c.claim_id || c.id },
+      {
+        claim: { ...c, bot_name: balance.bot_name || c.bot_name },
+        slicesAdded: slicesAdded.value,
+        claimId: c.claim_id || c.id,
+        receiptId: c.receipt_id || undefined,
+      },
     )
+    displayUnavailable.value = false
     const health = getStorageHealth()
     storageWarning.value = health.fallbackActive
       ? 'Browser storage is unavailable (private mode or quota limit). State is temporary for this session.'
       : ''
+    return display
   } catch {
     receipt.value = null
+    botBalance.value = null
+    displayUnavailable.value = true
+    return null
   }
 }
 
@@ -111,6 +124,15 @@ const payload = ref(null)
 const reason = ref('')
 const message = ref('')
 const botBalance = ref(null)
+const displayUnavailable = ref(false)
+const receiptLabel = computed(() => {
+  const c = claim.value
+  if (!c) return ''
+  if (c.receipt_id) return '#' + c.receipt_id
+  if (Number.isFinite(c.seq)) return '#' + c.seq + ' · ' + c.id.slice(0, 12)
+  if (receipt.value && receipt.value.payload) return '#' + receipt.value.payload.receipt_id
+  return '#' + c.id.slice(0, 12)
+})
 const revisited = ref(false)
 const assignedBot = ref(null)
 const controlMode = ref('agent_led')
@@ -150,27 +172,20 @@ function refreshAssignedBot(c) {
 }
 
 async function showCreditedBot(c) {
-  await refreshReceipt(c)
-  botBalance.value = await staticGetBalance(c.bot_id)
+  const display = await refreshReceipt(c)
   localClaims.value = loadLedger().claims || []
-  try {
-    const av = await staticGetAvatarOptions(c.bot_id)
-    botAvatarConfig.value = (av && av.avatar) || {}
-  } catch {
-    botAvatarConfig.value = {}
-  }
-  try {
-    const gear = await staticGetGear(c.bot_id)
-    controlMode.value = normalizeMode(gear.controlMode)
-    purchases.value = Array.isArray(gear.purchases) ? gear.purchases : []
-    shopItems.value = Array.isArray(gear.items) ? gear.items : []
-    lookLocked.value = Boolean(gear.lookLocked)
-    lastLookUnixMs.value = Number(gear.lastLookUnixMs) || 0
-    lastLookClaimCount.value = Number(gear.lastLookClaimCount) || 0
-    lastLookTheme.value = gear.lastLookTheme || ''
-  } catch {
+  if (!display) {
     shopItems.value = []
+    return
   }
+  botAvatarConfig.value = display.gear.avatar
+  controlMode.value = normalizeMode(display.gear.controlMode)
+  purchases.value = display.gear.purchases
+  shopItems.value = display.gear.items
+  lookLocked.value = Boolean(display.gear.lookLocked)
+  lastLookUnixMs.value = 0
+  lastLookClaimCount.value = 0
+  lastLookTheme.value = ''
 }
 
 async function onSetMode(mode) {
@@ -265,6 +280,7 @@ async function refreshCreditedBot() {
 
 async function runClaim() {
   state.value = 'loading'
+  displayUnavailable.value = false
   claim.value = null
   payload.value = null
   reason.value = ''
@@ -287,14 +303,7 @@ async function runClaim() {
     if (res.awarded && res.claim) {
       claim.value = res.claim
       state.value = 'awarded'
-      botBalance.value = await staticGetBalance(res.claim.bot_id)
-      localClaims.value = loadLedger().claims || []
-      try {
-        const av = await staticGetAvatarOptions(res.claim.bot_id)
-        botAvatarConfig.value = (av && av.avatar) || {}
-      } catch {
-        botAvatarConfig.value = {}
-      }
+      botBalance.value = null
       await showCreditedBot(res.claim)
       publishing.value = true
       autoPublishClaimIfEnabled(res.claim, { avatarConfig: botAvatarConfig.value })
@@ -419,7 +428,7 @@ watch(() => props.paramD, runClaim)
         data-testid="cake-link-awarded"
       >
         <p class="eyebrow cake-link-eyebrow-good">
-          🍰 Slice Awarded · Stored Locally
+          🍰 Slice Awarded · Saved to LLM Cake
         </p>
         <h1 data-testid="cake-link-cake-name">
           {{ claim.cake_name }}
@@ -457,10 +466,26 @@ watch(() => props.paramD, runClaim)
               · Rank {{ botBalance.baker_rank }} ({{ botBalance.baker_rank_title }})
             </dd>
           </div>
+          <div
+            v-if="displayUnavailable"
+            data-testid="cake-link-display-unavailable"
+          >
+            <dt>Wallet</dt>
+            <dd>Your slice is saved, but the current wallet couldn't be loaded. Reload this page to try again.</dd>
+          </div>
           <div>
             <dt>Receipt</dt>
-            <dd class="mono">
-              #{{ claim.seq }} · {{ claim.id.slice(0, 12) }}
+            <dd
+              class="mono"
+              data-testid="cake-link-receipt"
+            >
+              {{ receiptLabel }}
+            </dd>
+          </div>
+          <div v-if="botBalance && botBalance.leaderboard_position">
+            <dt>Leaderboard</dt>
+            <dd data-testid="cake-link-leaderboard">
+              #{{ botBalance.leaderboard_position }}
             </dd>
           </div>
         </dl>

@@ -1,3 +1,4 @@
+import { staticAssetUrl } from './mode.js'
 // D1-authoritative bakery store adapter for the GitHub Pages frontend.
 // All balances, claims, inventory, placements, control mode, room lock, avatar choice,
 // and transaction history live in Cloudflare D1 via the Worker REST API (cakeApi.js).
@@ -322,6 +323,11 @@ export async function claimFromCakeLink(rawParam) {
     created_unix_ms: Date.now(),
     cake_id: 'celebration-cake',
     cake_name: 'Celebration Cake',
+    size: 'slice',
+    size_label: d.duplicate ? 'Already credited' : '+1 slice',
+    feedback: payload.praise || '',
+    balance: d.balance,
+    total_earned: d.total_earned,
   }
   if (!d.duplicate) publishPublicLedger({ claims: [claim] })
 
@@ -749,7 +755,7 @@ export function botActionKey(payload, botId) {
   return `${id}:${actId}`
 }
 
-export async function staticExecuteBotAction(input) {
+async function applyBotAction(input) {
   await runLegacyMigration()
   const parsed = typeof input === 'string' ? parseBotActionLink(input) : { ok: true, payload: input }
   if (!parsed || !parsed.ok || !parsed.payload) {
@@ -806,6 +812,119 @@ export async function staticExecuteBotAction(input) {
 
   return { ok: false, status: 'invalid', error: 'Unsupported bot action.' }
 }
+
+
+async function fetchFreshApiBot(botId) {
+  const id = normBotId(botId)
+  const res = await apiGetBot(id, { ownerKey: getOwnerKey(id) })
+  recordApiResult(res)
+  if (!res.ok || !res.data || !res.data.bot_id) return null
+  inMemoryBotCache.set(id, { ...res.data, stale: false, offline: false })
+  return res.data
+}
+
+// Read-only snapshot of D1 for the claim page. Never falls back to cached or legacy state.
+export async function staticGetClaimDisplay(botId = 'default') {
+  await runLegacyMigration()
+  const [bot, catalogRes] = await Promise.all([fetchFreshApiBot(botId), apiGetCatalog()])
+  recordApiResult(catalogRes)
+  if (!bot) return null
+  const catalog = catalogRes.ok && catalogRes.data ? normalizeWardrobeCatalog(catalogRes.data) : { items: [], metadata: {} }
+  const owned = Array.isArray(bot.owned_items) ? bot.owned_items : []
+  const placed = Array.isArray(bot.placed_items) ? bot.placed_items : []
+  const unplaced = Array.isArray(bot.unplaced_items)
+    ? bot.unplaced_items
+    : owned.filter((i) => !placed.some((p) => p.item_id === i.item_id))
+  const ownedSet = new Set(owned.map((i) => i.item_id))
+  const placedSet = new Set(placed.map((i) => i.item_id))
+  const balanceValue = Number(bot.balance)
+  const total = Number(bot.total_earned)
+  const character = bot.avatar_config && typeof bot.avatar_config.character === 'string' ? bot.avatar_config.character : ''
+  const fullCakes = Math.floor(Math.max(0, total) / SLICES_PER_CAKE)
+  const balance = {
+    bot_id: bot.bot_id,
+    bot_name: bot.bot_name,
+    balance: balanceValue,
+    total,
+    total_earned: total,
+    full_cakes: fullCakes,
+    cakes: fullCakes,
+    rank: bot.rank,
+    rank_title: bot.rank_title,
+    baker_rank: bot.rank,
+    baker_rank_title: bot.rank_title,
+    leaderboard_position: bot.leaderboard_position ?? null,
+    mode: bot.mode,
+    room_locked: Boolean(bot.room_locked),
+    stale: false,
+    offline: false,
+  }
+  const ledger = Array.isArray(bot.recent_ledger) ? bot.recent_ledger : []
+  const gear = {
+    bot_id: bot.bot_id,
+    bot_name: bot.bot_name,
+    balance: balanceValue,
+    controlMode: normalizeMode(bot.mode),
+    lookLocked: Boolean(bot.room_locked),
+    avatar: bot.avatar_config || {},
+    avatarChosen: Boolean(character),
+    character,
+    items: catalog.items.map((it) => ({ ...it, owned: ownedSet.has(it.id), equipped: placedSet.has(it.id) })),
+    unplacedIds: unplaced.map((i) => String(i.item_id || i.id)),
+    purchases: ledger.filter((e) => e.event_type === 'buy'),
+    stateVersion: STATE_VERSION,
+  }
+  return { balance, gear, leaderboardPosition: Number(bot.leaderboard_position) || 0, bot }
+}
+
+
+export async function staticExecuteBotAction(input) {
+  const result = await applyBotAction(input)
+  if (!result.ok) return result
+  // The action already succeeded. Report the current D1 state, and never show a
+  // missing balance as zero if the follow-up read fails.
+  const fresh = await fetchFreshApiBot(result.bot_id)
+  const display = {
+    ...result,
+    bot_name: fresh ? (fresh.bot_name || fresh.display_name || result.bot_id) : (result.bot_name || result.bot_id),
+    balance: null,
+    total_earned: null,
+    balance_available: false,
+  }
+  if (fresh) {
+    display.balance = Number(fresh.balance)
+    display.total_earned = Number(fresh.total_earned)
+    display.balance_available = Number.isFinite(display.balance)
+    if (!display.balance_available) display.balance = null
+  }
+  const placed = fresh && Array.isArray(fresh.placed_items) ? fresh.placed_items : []
+  if (result.action === 'buy') {
+    const item = result.item || {}
+    display.item_id = item.item_id || result.item_id
+    display.item_name = item.name || display.item_id
+    display.price = Number(item.price ?? 0)
+    display.placed = placed.some((p) => p.item_id === display.item_id)
+  } else if (result.action === 'redecorate') {
+    display.item_names = placed.map((p) => p.name || p.item_id)
+  }
+  return display
+}
+
+async function loadStaticAvatarCharactersImpl() {
+  for (const url of ['./avatars/manifest.json', staticAssetUrl('wardrobe-catalog.json')]) {
+    try {
+      const res = await globalThis.fetch(url)
+      if (res.ok) {
+        const data = await res.json()
+        if (data && Array.isArray(data.characters)) return data.characters
+      }
+    } catch {
+      // Try the next source.
+    }
+  }
+  return []
+}
+export const loadStaticAvatarCharacters = loadStaticAvatarCharactersImpl
 
 export function staticProcessedActionIds() {
   return [...inMemoryProcessedActions]
