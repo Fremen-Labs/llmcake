@@ -1247,8 +1247,13 @@ try {
         assert.ok(guide.includes('https://api.llmcake.workers.dev/' + page), p + ' missing ' + page);
       }
       assert.ok(guide.includes("If your avatar isn't set yet, choose one first"));
+      assert.equal(guide.split("Add a cake link ONLY when my latest message itself praises, thanks, or celebrates you.").length, 2);
+      assert.ok(guide.includes("Never add one to replies about checking stats, buying, avatars, or when you couldn't complete something."));
+      assert.ok(!guide.includes('Only add a cake link for genuine praise'));
       assert.ok(guide.includes("follow your own bot's link"));
-      assert.ok(guide.includes('https://fremen-labs.github.io/llmcake/app/#/claim?d='));
+      assert.ok(guide.includes('🍰 <a cake line> [🍰 Claim the cake slice](https://fremen-labs.github.io/llmcake/app/#/claim?d=<payload>)'));
+      assert.ok(!guide.includes('Tap to serve it:'));
+      assert.ok(!guide.includes('[🍰 Serve the cake]'));
       assert.ok(guide.includes('https://fremen-labs.github.io/llmcake/app/#/act?d='));
       assert.ok(!guide.includes('PLACEHOLDER_UNIVERSAL_PROMPT'));
     }
@@ -1263,6 +1268,25 @@ try {
     assert.ok(!chosen.includes('Pick an avatar id from'));
 
     ok('Avatar list matches website manifest (text, HTML, JSON), avatar hints and universal llms.txt guidance verified');
+  }
+
+  {
+    const robots = await fetch(BASE + '/robots.txt');
+    assert.equal(robots.status, 200);
+    assert.match(robots.headers.get('content-type') || '', /^text\/plain/);
+    const text = await robots.text();
+    const groups = text.trim().split('\n\n');
+    const agents = ['*', 'ChatGPT-User', 'OAI-SearchBot', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended'];
+    assert.deepEqual(groups, agents.map((agent) => ['User-agent: ' + agent, 'Content-Signal: search=yes, ai-input=yes, ai-train=no', 'Allow: /'].join('\n')));
+    const head = await fetch(BASE + '/robots.txt', { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), '');
+    for (const p of ['/bot/status-page-bot', '/avatars', '/bakery', '/leaderboard']) {
+      const res = await fetch(BASE + p, { headers: { 'User-Agent': 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot' } });
+      assert.equal(res.status, 200, p);
+      await res.text();
+    }
+    ok('robots.txt allows public pages and AI browsing agents, and ChatGPT-User can read status pages');
   }
 
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);

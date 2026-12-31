@@ -1,4 +1,4 @@
-/* global document, window */
+/* global document, window, getComputedStyle */
 import { test, expect } from '@playwright/test'
 import { startPage } from './home-server.js'
 
@@ -66,3 +66,79 @@ test('how it works art is about half width on phones and unchanged on desktop', 
   await page.setViewportSize({ width: 1440, height: 900 })
   for (const s of await sizes()) expect(s.w).toBeGreaterThan(300)
 })
+
+for (const [name, viewport, rabbitWidth] of [
+  ['desktop', { width: 1440, height: 900 }, 206],
+  ['1024px', { width: 1024, height: 638 }, 206],
+  ['820px', { width: 820, height: 530 }, 206],
+  ['mobile', { width: 390, height: 844 }, 103],
+]) {
+  test('landing hero keeps the original banner and rabbit size on ' + name, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize(viewport)
+    await page.goto(ctx.origin + '/')
+    const banner = page.locator('.arcade-banner img')
+    const rabbit = page.locator('.arcade-hero-rabbit')
+    await expect(banner).toBeVisible()
+    await expect(rabbit).toBeVisible()
+    await page.waitForFunction(() => [...document.querySelectorAll('.arcade-banner img, .arcade-hero-rabbit')]
+      .every((img) => img.complete && img.naturalWidth > 0))
+
+    const bannerBox = await banner.boundingBox()
+    expect(Math.abs(bannerBox.width - viewport.width)).toBeLessThanOrEqual(2)
+    expect(Math.abs(bannerBox.width / bannerBox.height - 1248 / 832)).toBeLessThan(0.03)
+
+    const rabbitBox = await rabbit.boundingBox()
+    expect(Math.abs(rabbitBox.width - rabbitWidth)).toBeLessThanOrEqual(2)
+    expect(Math.abs(rabbitBox.height - rabbitWidth * 302 / 206)).toBeLessThanOrEqual(3)
+    await expect(rabbit).toHaveCSS('image-rendering', 'pixelated')
+    if (name !== 'mobile') {
+      const bannerBottom = bannerBox.y + bannerBox.height
+      const headline = await page.locator('#top h1').boundingBox()
+      const stage = await page.locator('.arcade-stage').boundingBox()
+      expect(headline.y).toBeGreaterThanOrEqual(bannerBottom)
+      expect(headline.x).toBeLessThan(stage.x)
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+  })
+}
+
+for (const [name, viewport, reducedMotion] of [
+  ['desktop', { width: 1440, height: 900 }, 'no-preference'],
+  ['mobile', { width: 390, height: 844 }, 'no-preference'],
+  ['reduced motion', { width: 1440, height: 900 }, 'reduce'],
+]) {
+  test('landing hero rabbit and decorations stay still on ' + name, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+    await page.setViewportSize(viewport)
+    await page.goto(ctx.origin + '/')
+    const stage = page.locator('.arcade-stage')
+    await expect(stage.locator('.arcade-hero-rabbit')).toBeVisible()
+    await expect(stage.locator('.arcade-unlock')).toHaveCount(3)
+    await page.evaluate(() => document.fonts.ready.then(() => true))
+
+    const sample = () => stage.evaluate((el) => {
+      const nodes = [el, ...el.querySelectorAll('*')]
+      return {
+        positions: [el.querySelector('.arcade-hero-rabbit'), ...el.querySelectorAll('.arcade-unlock')].map((node) => {
+          const r = node.getBoundingClientRect()
+          return { x: r.x + window.scrollX, y: r.y + window.scrollY }
+        }),
+        animations: nodes.flatMap((node) => ['', '::before', '::after'].map((pseudo) => {
+          const c = getComputedStyle(node, pseudo || null)
+          return { name: c.animationName, transform: pseudo ? 'none' : c.transform }
+        })).filter((item) => item.name !== 'none' || item.transform !== 'none'),
+      }
+    })
+
+    const initial = await sample()
+    expect(initial.animations).toEqual([])
+    for (let i = 0; i < 5; i++) {
+      await page.waitForTimeout(250)
+      const current = await sample()
+      expect(current.positions).toEqual(initial.positions)
+      expect(current.animations).toEqual([])
+    }
+  })
+}

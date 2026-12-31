@@ -576,6 +576,14 @@ async function handleDeleteBot(request, env, origin, rawBotId) {
   return jsonResponse({ ok: true, deleted: botId }, 200, origin);
 }
 
+const ROBOTS_TXT = ['*', 'ChatGPT-User', 'OAI-SearchBot', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended']
+  .map((agent) => [
+    'User-agent: ' + agent,
+    'Content-Signal: search=yes, ai-input=yes, ai-train=no',
+    'Allow: /',
+  ].join('\n'))
+  .join('\n\n') + '\n';
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
@@ -601,6 +609,17 @@ export default {
         return await handleMcpEndpoint(request, env, origin, {
           checkIpLimit: checkAndRecordIpRateLimit,
           checkRegistrationIpLimit: checkAndRecordRegistrationIpRateLimit,
+        });
+      }
+      if ((request.method === 'GET' || request.method === 'HEAD') && path === '/robots.txt') {
+        return new Response(request.method === 'HEAD' ? null : ROBOTS_TXT, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            ...corsHeaders(origin),
+          },
         });
       }
       if ((request.method === 'GET' || request.method === 'HEAD') && path === '/llms.txt') {

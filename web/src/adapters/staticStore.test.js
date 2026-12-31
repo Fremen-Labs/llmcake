@@ -279,3 +279,129 @@ describe('D1-authoritative staticStore adapter (zero localStorage authoritative 
   })
 
 })
+
+describe('static art merged into the D1 catalog', () => {
+  it('gives API items their art while keeping D1 prices, ranks, featuring and availability', async () => {
+    const { mkdtempSync, readFileSync, rmSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { execFileSync } = await import('node:child_process')
+    const { fileURLToPath } = await import('node:url')
+    const store = await import('./staticStore.js')
+    const root = fileURLToPath(new URL('../../../', import.meta.url))
+    const dir = mkdtempSync(join(tmpdir(), 'llmcake-art-'))
+    const originalFetch = globalThis.fetch
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    const storage = makeStorage()
+    try {
+      // The generator copies images; build only into a temporary directory.
+      execFileSync(globalThis.process.execPath, [join(root, 'scripts/generate-static-catalog.mjs')], {
+        cwd: root,
+        env: { ...globalThis.process.env, STATIC_ASSETS_OUT: dir },
+        stdio: 'pipe',
+      })
+      const art = JSON.parse(readFileSync(join(dir, 'wardrobe-catalog.json'), 'utf8'))
+      Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true })
+      store.resetApiStoreCache()
+      const apiItems = [
+        { item_id: 'baseball-cap', name: 'Baseball Cap', description: 'Cap', price: 9, category: 'outfits_hats', slot: 'head', min_rank: 3, featured: true },
+        { item_id: 'snowflake-beanie', name: 'Snowflake Beanie', description: 'Beanie', price: 6, category: 'outfits_hats', slot: 'head', min_rank: 1, featured: false },
+        { item_id: 'couch-front', name: 'Front Couch', description: 'Couch', price: 11, category: 'furniture', slot: 'furniture:couch-front', min_rank: 1, featured: false },
+        { item_id: 'living_room', name: 'Living Room', description: 'Room', price: 12, category: 'rooms', slot: 'room', min_rank: 2, featured: true },
+        { item_id: 'new-d1-item', name: 'New Item', description: '', price: 1, category: 'hobbies', slot: 'hand', min_rank: 1, featured: false },
+      ]
+      const placedItems = [apiItems[0], apiItems[2], apiItems[3]].map((it, i) => ({ id: 'placement-' + i, ...it }))
+      const bot = {
+        bot_id: 'art-bot', bot_name: 'Art Bot', balance: 20, total_earned: 20,
+        mode: 'agent_led', avatar_config: { character: 'bacondude', stage: 'living_room' },
+        owned_items: [apiItems[0], apiItems[1], apiItems[2], apiItems[3]],
+        placed_items: placedItems, unplaced_items: [apiItems[1]], recent_ledger: [],
+      }
+      let apiOnline = true
+      let artOnline = true
+      globalThis.fetch = async (url, init = {}) => {
+        const u = String(url)
+        if (u.endsWith('/static-assets/wardrobe-catalog.json')) {
+          return artOnline ? { ok: true, status: 200, json: async () => art } : { ok: false, status: 404, json: async () => ({}) }
+        }
+        if (!apiOnline) throw new Error('network down')
+        const parsed = new URL(u)
+        if ((init.method || 'GET') === 'POST' && parsed.pathname === '/api/buy') {
+          return { ok: true, status: 201, json: async () => ({ ok: true, status: 'purchased', item: apiItems[0], balance: 20 }) }
+        }
+        if (parsed.pathname === '/api/catalog') return { ok: true, status: 200, json: async () => ({ ok: true, items: apiItems, metadata: {} }) }
+        if (parsed.pathname === '/api/bot/art-bot') return { ok: true, status: 200, json: async () => ({ ok: true, ...bot }) }
+        return { ok: false, status: 404, json: async () => ({}) }
+      }
+
+      artOnline = false
+      const withoutArt = await store.loadStaticWardrobeCatalog()
+      assert.equal(withoutArt.items.length, apiItems.length)
+      assert.equal(withoutArt.items[0].url, undefined)
+      artOnline = true
+
+      const catalog = await store.loadStaticWardrobeCatalog()
+      const byId = new Map(catalog.items.map((it) => [it.id, it]))
+      assert.equal(byId.get('baseball-cap').url, './static-assets/gear/head/ball-cap.png')
+      assert.equal(byId.get('baseball-cap').sku, 'baseball-cap')
+      assert.equal(byId.get('couch-front').url, './static-assets/stages/furniture/couch-front.png')
+      assert.equal(byId.get('living_room').stage_id, 'living_room')
+      assert.equal(byId.get('living_room').url, './static-assets/stages/living_room.png')
+      assert.equal(byId.get('new-d1-item').url, undefined)
+      assert.deepEqual(catalog.items.map((it) => it.id), apiItems.map((it) => it.item_id))
+      for (const source of apiItems) {
+        const merged = byId.get(source.item_id)
+        assert.equal(merged.price, source.price)
+        assert.equal(merged.cost, source.price)
+        assert.equal(merged.min_rank, source.min_rank)
+        assert.equal(merged.featured, source.featured)
+        assert.equal(merged.slot, source.slot)
+        assert.equal(merged.category, source.category)
+      }
+
+      const gear = await store.staticGetGear('art-bot')
+      assert.equal(gear.items.find((it) => it.id === 'snowflake-beanie').owned, true)
+      assert.ok(gear.items.find((it) => it.id === 'snowflake-beanie').url)
+      assert.equal(gear.owned_items[0].url, './static-assets/gear/head/ball-cap.png')
+      assert.equal(gear.placed_items[0].id, 'placement-0')
+      assert.equal(gear.placed_items[0].url, './static-assets/gear/head/ball-cap.png')
+      assert.equal(gear.unplaced_items[0].url, './static-assets/gear/head/chef-hat.png')
+
+      const claim = await store.staticGetClaimDisplay('art-bot')
+      assert.equal(claim.gear.items[0].url, './static-assets/gear/head/ball-cap.png')
+
+      const options = await store.staticGetAvatarOptions('art-bot')
+      assert.equal(options.avatar.character, 'bacondude')
+      assert.equal(options.avatar.stage, 'living_room')
+      assert.equal(options.all_stages.find((st) => st.id === 'living_room').price, 12)
+      const room = await store.staticGetRoomView('art-bot')
+      assert.equal(room.stage_url, './static-assets/stages/living_room.png')
+      assert.ok(room.furniture.some((piece) => piece.id === 'couch-front'))
+
+      const action = await store.staticExecuteBotAction(encodeBotActionLink({
+        v: 1, bot_id: 'art-bot', action: 'buy', action_id: 'art-buy', item_id: 'baseball-cap',
+      }))
+      assert.equal(action.ok, true)
+      assert.equal(action.item.url, './static-assets/gear/head/ball-cap.png')
+      assert.equal(action.price, 9)
+
+      bot.placed_items = []
+      assert.equal((await store.staticGetAvatarOptions('art-bot')).avatar.stage, 'none')
+
+      apiOnline = false
+      const cached = await store.loadStaticWardrobeCatalog()
+      assert.equal(cached.items[0].url, './static-assets/gear/head/ball-cap.png')
+      apiOnline = true
+      apiItems.splice(0, apiItems.length)
+      assert.deepEqual((await store.loadStaticWardrobeCatalog()).items, [])
+      assert.equal(storage.getItem('llmcake.publicLedger.v1'), null)
+      assert.equal(storage.getItem('llmcake.publicWardrobe.v1'), null)
+    } finally {
+      globalThis.fetch = originalFetch
+      if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage)
+      else delete globalThis.localStorage
+      store.resetApiStoreCache()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

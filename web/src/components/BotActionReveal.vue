@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BrandLogo from './BrandLogo.vue'
+import WardrobeItemArt from './WardrobeItemArt.vue'
 import { staticExecuteBotAction } from '../adapters/staticStore.js'
 
 const props = defineProps({
@@ -39,6 +40,13 @@ function slices(n) {
   const v = Math.max(0, Number(n))
   return v + ' ' + (v === 1 ? 'slice' : 'slices')
 }
+
+const displayItems = computed(() => {
+  const r = result.value || {}
+  if (r.action === 'buy' && r.item && r.item.url) return [r.item]
+  if (r.action === 'redecorate' && Array.isArray(r.display_items)) return r.display_items
+  return []
+})
 
 const eyebrow = computed(() => {
   if (state.value === 'already') return '🎁 Already claimed'
@@ -148,6 +156,23 @@ watch(() => props.paramD, run)
           {{ eyebrow }}
         </p>
         <div
+          v-if="displayItems.length"
+          class="bot-action-gift bot-action-art"
+          aria-hidden="true"
+          data-testid="bot-action-art"
+        >
+          <div
+            v-for="item in displayItems"
+            :key="item.id"
+            class="bot-action-art-item"
+            :class="{ 'is-room': item.category === 'rooms' }"
+            :data-item-id="item.id"
+          >
+            <WardrobeItemArt :item="item" />
+          </div>
+        </div>
+        <div
+          v-else
           class="bot-action-gift"
           aria-hidden="true"
         >
@@ -223,6 +248,20 @@ watch(() => props.paramD, run)
   line-height: 1;
   margin: 0.25rem 0 0.5rem;
   animation: bot-action-pop 0.6s ease-out;
+}
+.bot-action-art {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.bot-action-art-item {
+  width: 5rem;
+  height: 5rem;
+}
+.bot-action-art-item.is-room {
+  width: 12rem;
+  height: 6.8rem;
 }
 @keyframes bot-action-pop {
   0% { transform: scale(0.4) rotate(-12deg); opacity: 0; }

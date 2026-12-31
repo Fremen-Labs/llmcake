@@ -1,4 +1,5 @@
 import { staticAssetUrl } from './mode.js'
+import { previewFurniture } from '../domain/rooms.js'
 // D1-authoritative bakery store adapter for the GitHub Pages frontend.
 // All balances, claims, inventory, placements, control mode, room lock, avatar choice,
 // and transaction history live in Cloudflare D1 via the Worker REST API (cakeApi.js).
@@ -40,7 +41,8 @@ const SLICES_PER_CAKE = 7
 const inMemoryBotCache = new Map()
 const inMemoryProcessedActions = new Set()
 let inMemoryCatalogCache = null
-let inMemoryAvatarOptionsCache = null
+let inMemoryCatalogSource = null
+let staticArtPromise = null
 let lastApiOffline = false
 let lastApiError = ''
 let legacyMigrationPromise = null
@@ -92,7 +94,8 @@ export function resetApiStoreCache() {
   inMemoryBotCache.clear()
   inMemoryProcessedActions.clear()
   inMemoryCatalogCache = null
-  inMemoryAvatarOptionsCache = null
+  inMemoryCatalogSource = null
+  staticArtPromise = null
   lastApiOffline = false
   lastApiError = ''
   legacyMigrationPromise = null
@@ -449,41 +452,118 @@ export async function staticPostBotShoutout() {
   return { ok: false, error: 'Shoutouts require server persistence.' }
 }
 
-export function normalizeWardrobeCatalog(cat) {
+// Presentation only: prices, ranks, featuring and availability always come from D1.
+function loadStaticArtCatalog() {
+  if (staticArtPromise) return staticArtPromise
+  const pending = (async () => {
+    try {
+      const res = await globalThis.fetch(staticAssetUrl('wardrobe-catalog.json'))
+      if (!res || !res.ok) return null
+      const data = await res.json()
+      return data && typeof data === 'object' && Array.isArray(data.shop_items) ? data : null
+    } catch {
+      return null
+    }
+  })()
+  staticArtPromise = pending
+  pending.then((data) => {
+    if (!data && staticArtPromise === pending) staticArtPromise = null
+  })
+  return pending
+}
+
+const ART_FIELDS = ['url', 'stage_id', 'rarity', 'wardrobe_slot', 'scale', 'offset_x', 'offset_y', 'rotation_deg', 'file', 'width', 'height', 'rooms', 'x', 'y', 'slots', 'fixture']
+
+function staticArtIndex(art) {
+  const index = new Map()
+  if (!art) return index
+  const add = (id, source) => {
+    if (!source || typeof id !== 'string' || !id) return
+    const entry = index.get(id) || {}
+    for (const field of ART_FIELDS) {
+      if (source[field] !== undefined && source[field] !== null && source[field] !== '') entry[field] = source[field]
+    }
+    index.set(id, entry)
+  }
+  const list = (key) => (Array.isArray(art[key]) ? art[key] : [])
+  for (const m of list('manifest')) {
+    add(m.sku, m)
+    index.get(m.sku).sku = m.sku
+    index.get(m.sku).label = m.label
+    index.get(m.sku).art_slot = m.slot
+  }
+  for (const it of list('shop_items')) {
+    add(it.id, it)
+    if (it.category === 'rooms' && it.stage_id) add(it.stage_id, it)
+  }
+  for (const st of list('stages')) {
+    if (st.id && st.id !== 'none') {
+      add(st.id, { url: st.url, stage_id: st.id, width: st.width, height: st.height })
+    }
+  }
+  for (const fn of list('furniture')) add(fn.id, fn)
+  return index
+}
+
+function findArt(index, id) {
+  if (!id) return {}
+  return index.get(id) || index.get(canonicalGearId(id)) || {}
+}
+
+export function normalizeWardrobeCatalog(cat, art = null) {
   if (!cat) return { items: [], metadata: {} }
   const items = Array.isArray(cat.items) ? cat.items : (Array.isArray(cat) ? cat : [])
+  const index = staticArtIndex(art)
   return {
-    items: items.map((it) => ({
-      id: it.item_id || it.id,
-      item_id: it.item_id || it.id,
-      name: it.name || it.item_id || it.id,
-      description: it.description || it.blurb || '',
-      blurb: it.description || it.blurb || '',
-      price: Number(it.price ?? it.cost ?? 0),
-      cost: Number(it.price ?? it.cost ?? 0),
-      category: it.category || 'outfits_hats',
-      slot: it.slot || 'accessory',
-      min_rank: Number(it.min_rank || 1),
-      featured: Boolean(it.featured),
-    })),
+    items: items.map((it) => {
+      const id = it.item_id || it.id
+      const visual = { ...findArt(index, id) }
+      if (it.url) visual.url = it.url
+      if (it.category && it.category !== 'rooms') delete visual.stage_id
+      delete visual.art_slot
+      if (it.category === 'rooms' || it.category === 'furniture') {
+        delete visual.sku
+        delete visual.label
+      }
+      return {
+        ...visual,
+        id,
+        item_id: id,
+        name: it.name || it.item_id || it.id,
+        description: it.description || it.blurb || '',
+        blurb: it.description || it.blurb || '',
+        price: Number(it.price ?? it.cost ?? 0),
+        cost: Number(it.price ?? it.cost ?? 0),
+        category: it.category || 'outfits_hats',
+        slot: it.slot || 'accessory',
+        min_rank: Number(it.min_rank || 1),
+        featured: Boolean(it.featured),
+      }
+    }),
     metadata: cat.metadata || {},
   }
 }
 
 export async function loadStaticWardrobeCatalog() {
   await runLegacyMigration()
-  const res = await apiGetCatalog()
+  const [res, art] = await Promise.all([apiGetCatalog(), loadStaticArtCatalog()])
   recordApiResult(res)
   if (res.ok && res.data) {
-    inMemoryCatalogCache = normalizeWardrobeCatalog(res.data)
+    inMemoryCatalogSource = res.data
+    inMemoryCatalogCache = normalizeWardrobeCatalog(res.data, art)
     return inMemoryCatalogCache
   }
-  if (inMemoryCatalogCache) return inMemoryCatalogCache
+  if (inMemoryCatalogCache) {
+    if (art && inMemoryCatalogSource) inMemoryCatalogCache = normalizeWardrobeCatalog(inMemoryCatalogSource, art)
+    return inMemoryCatalogCache
+  }
   return { items: [], metadata: {} }
 }
 
 export function resetStaticWardrobeCatalog() {
   inMemoryCatalogCache = null
+  inMemoryCatalogSource = null
+  staticArtPromise = null
 }
 
 export function staticBotArcadeSpent() {
@@ -518,6 +598,17 @@ export async function staticGetGear(botId = 'default') {
     fetchAuthoritativeBot(botId),
     loadStaticWardrobeCatalog(),
   ])
+  const artIndex = staticArtIndex(await loadStaticArtCatalog())
+  const withArt = (rows) => (rows || []).map((row) => {
+    const visual = findArt(artIndex, row.item_id)
+    const out = { ...row }
+    // Placement records keep their own id; only presentation fields are added.
+    for (const field of ['url', 'stage_id', 'rarity']) {
+      if (!out[field] && visual[field]) out[field] = visual[field]
+    }
+    if (out.stage_id && row.category !== 'rooms') delete out.stage_id
+    return out
+  })
   const ownedSet = new Set((bot.owned_items || []).map((i) => i.item_id))
   const placedSet = new Set((bot.placed_items || []).map((p) => p.item_id))
   const items = (catalog.items || []).map((it) => ({
@@ -539,9 +630,9 @@ export async function staticGetGear(botId = 'default') {
     look_locked: Boolean(bot.room_locked),
     avatar: bot.avatar_config || {},
     items,
-    owned_items: bot.owned_items || [],
-    placed_items: bot.placed_items || [],
-    unplaced_items: bot.unplaced_items || [],
+    owned_items: withArt(bot.owned_items),
+    placed_items: withArt(bot.placed_items),
+    unplaced_items: withArt(bot.unplaced_items),
     recent_ledger: bot.recent_ledger || [],
     config: bot.config || catalog.metadata || {},
     stale: Boolean(bot.stale),
@@ -549,19 +640,107 @@ export async function staticGetGear(botId = 'default') {
   }
 }
 
-export async function staticGetAvatarOptions() {
-  if (inMemoryAvatarOptionsCache) return inMemoryAvatarOptionsCache
-  try {
-    const res = await globalThis.fetch('./avatars/manifest.json')
-    if (res.ok) {
-      const json = await res.json()
-      inMemoryAvatarOptionsCache = json
-      return json
-    }
-  } catch {
-    // Fallback to empty list in non-browser unit test environments.
+function botStage(bot, index) {
+  const placed = Array.isArray(bot && bot.placed_items) ? bot.placed_items : null
+  // Derive the room from D1 placements: the stored avatar config can retain an
+  // earlier room after the bot switches back to the plain background.
+  if (placed) {
+    const room = placed.find((row) => row && (row.slot === 'room' || row.category === 'rooms'))
+    if (!room) return 'none'
+    return findArt(index, room.item_id).stage_id || room.item_id
   }
-  return { characters: [] }
+  const stage = bot && bot.avatar_config && bot.avatar_config.stage
+  return stage ? (findArt(index, stage).stage_id || stage) : 'none'
+}
+
+function botCharacter(bot) {
+  const value = bot && bot.avatar_config && bot.avatar_config.character
+  return typeof value === 'string' && value ? canonicalAvatarId(value) : ''
+}
+
+export async function staticGetAvatarOptions(botId = 'default') {
+  const [{ bot }, art, catalog] = await Promise.all([
+    fetchAuthoritativeBot(botId),
+    loadStaticArtCatalog(),
+    loadStaticWardrobeCatalog(),
+  ])
+  if (!art) return { characters: [] }
+  const index = staticArtIndex(art)
+  const owned = new Set((bot.owned_items || []).map((i) => i.item_id))
+  const roomByStage = new Map()
+  for (const it of catalog.items || []) {
+    if (it.category === 'rooms') roomByStage.set(it.stage_id || it.id, it)
+  }
+  const ownedStages = new Set(['none'])
+  for (const id of owned) {
+    const visual = findArt(index, id)
+    if (visual.stage_id) ownedStages.add(visual.stage_id)
+  }
+  const allStages = []
+  for (const st of Array.isArray(art.stages) ? art.stages : []) {
+    if (st.id === 'none') {
+      allStages.push({ ...st })
+      continue
+    }
+    const room = roomByStage.get(st.id)
+    const isOwned = ownedStages.has(st.id)
+    // Retired rooms remain visible only to bots that already own them.
+    if (!room && !isOwned) continue
+    allStages.push({
+      ...st,
+      owned: isOwned,
+      ...(room ? { price: room.price, min_rank: room.min_rank } : {}),
+    })
+  }
+  return {
+    avatar: {
+      ...(bot.avatar_config || {}),
+      character: botCharacter(bot),
+      stage: botStage(bot, index),
+    },
+    characters: Array.isArray(art.characters) ? art.characters : [],
+    stages: allStages.filter((st) => st.id === 'none' || st.owned),
+    all_stages: allStages,
+    furniture: Array.isArray(art.furniture) ? art.furniture : [],
+    layouts: art.layouts || {},
+  }
+}
+
+// Additional presentation data for the live room view.
+export async function staticGetRoomView(botId = 'default') {
+  const [{ bot }, art] = await Promise.all([fetchAuthoritativeBot(botId), loadStaticArtCatalog()])
+  const index = staticArtIndex(art)
+  const stage = botStage(bot, index)
+  const stages = art && Array.isArray(art.stages) ? art.stages : []
+  const furniture = art && Array.isArray(art.furniture) ? art.furniture : []
+  const equippedItems = {}
+  const equippedGear = []
+  for (const row of bot.placed_items || []) {
+    const visual = findArt(index, row.item_id)
+    if (row.category === 'furniture') {
+      equippedGear.push({ id: row.item_id, category: 'furniture', equipped: true })
+    } else if (row.category !== 'rooms' && visual.sku && visual.url) {
+      const { art_slot: artSlot, ...details } = visual
+      equippedItems[row.slot || row.item_id] = {
+        ...details,
+        id: row.item_id,
+        name: row.name || visual.label,
+        slot: artSlot,
+        ...(row.slot === 'hand_left' ? { anchor: 'hand_left' } : {}),
+      }
+    }
+  }
+  const stageRow = stages.find((st) => st.id === stage)
+  const view = {
+    bot_name: bot.bot_name,
+    stage,
+    stage_url: stage !== 'none' && stageRow ? stageRow.url : '',
+    stage_layout: (art && art.layouts && art.layouts[stage]) || null,
+    furniture: previewFurniture(equippedGear, null, furniture, stage),
+    equipped_items: equippedItems,
+    owned_ids: (bot.owned_items || []).map((i) => i.item_id),
+  }
+  return { ...view, state_hash: JSON.stringify([bot.bot_id, botCharacter(bot), view]) }
 }
 
 export async function staticChooseAvatar(botId = 'default', character = '') {
@@ -826,10 +1005,10 @@ async function fetchFreshApiBot(botId) {
 // Read-only snapshot of D1 for the claim page. Never falls back to cached or legacy state.
 export async function staticGetClaimDisplay(botId = 'default') {
   await runLegacyMigration()
-  const [bot, catalogRes] = await Promise.all([fetchFreshApiBot(botId), apiGetCatalog()])
+  const [bot, catalogRes, art] = await Promise.all([fetchFreshApiBot(botId), apiGetCatalog(), loadStaticArtCatalog()])
   recordApiResult(catalogRes)
   if (!bot) return null
-  const catalog = catalogRes.ok && catalogRes.data ? normalizeWardrobeCatalog(catalogRes.data) : { items: [], metadata: {} }
+  const catalog = catalogRes.ok && catalogRes.data ? normalizeWardrobeCatalog(catalogRes.data, art) : { items: [], metadata: {} }
   const owned = Array.isArray(bot.owned_items) ? bot.owned_items : []
   const placed = Array.isArray(bot.placed_items) ? bot.placed_items : []
   const unplaced = Array.isArray(bot.unplaced_items)
@@ -898,14 +1077,35 @@ export async function staticExecuteBotAction(input) {
     if (!display.balance_available) display.balance = null
   }
   const placed = fresh && Array.isArray(fresh.placed_items) ? fresh.placed_items : []
+  const index = result.action === 'buy' || result.action === 'redecorate'
+    ? staticArtIndex(await loadStaticArtCatalog())
+    : new Map()
   if (result.action === 'buy') {
     const item = result.item || {}
     display.item_id = item.item_id || result.item_id
     display.item_name = item.name || display.item_id
     display.price = Number(item.price ?? 0)
     display.placed = placed.some((p) => p.item_id === display.item_id)
+    const visual = findArt(index, display.item_id)
+    display.item = {
+      ...item,
+      id: display.item_id,
+      url: item.url || visual.url || '',
+      ...(item.category === 'rooms' && visual.stage_id ? { stage_id: visual.stage_id } : {}),
+    }
   } else if (result.action === 'redecorate') {
     display.item_names = placed.map((p) => p.name || p.item_id)
+    display.display_items = placed.map((p) => {
+      const visual = findArt(index, p.item_id)
+      return {
+        id: p.item_id,
+        item_id: p.item_id,
+        name: p.name || p.item_id,
+        category: p.category,
+        url: p.url || visual.url || '',
+        ...(p.category === 'rooms' && visual.stage_id ? { stage_id: visual.stage_id } : {}),
+      }
+    }).filter((p) => p.url)
   }
   return display
 }
