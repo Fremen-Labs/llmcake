@@ -297,7 +297,7 @@ useRegistryRefresh(() => loadData(true))
   padding: 0.125rem 0.5rem;
   border-radius: 62.4375rem;
   background: rgba(255, 200, 44, 0.16);
-  border: 0.0625rem solid rgba(255, 200, 44, 0.4);
+  border: 0.0625rem solid var(--ui-border);
 }
 .reg-row-score {
   display: flex;

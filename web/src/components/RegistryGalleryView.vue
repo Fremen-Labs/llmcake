@@ -301,7 +301,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
 .reg-search-input {
   padding: 0.45rem 0.75rem;
   border-radius: 0.625rem;
-  border: 0.125rem solid var(--border);
+  border: 0.125rem solid var(--ui-border);
   background: var(--surface-alt);
   color: var(--fg);
   font-size: 0.88rem;
@@ -351,7 +351,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
   padding: 0.125rem 0.4375rem;
   border-radius: 62.4375rem;
   background: rgba(255, 200, 44, 0.16);
-  border: 0.0625rem solid rgba(255, 200, 44, 0.4);
+  border: 0.0625rem solid var(--ui-border);
 }
 .reg-bot-card-stats {
   display: flex;
@@ -360,7 +360,7 @@ useRegistryRefresh(() => Promise.all([loadMyBots(true), loadGallery(true)]))
   font-size: 0.84rem;
   opacity: 0.92;
   padding-top: 0.4rem;
-  border-top: 0.0625rem solid rgba(255, 255, 255, 0.12);
+  border-top: 0.0625rem solid var(--ui-border);
 }
 .reg-source-tag {
   margin-left: auto;

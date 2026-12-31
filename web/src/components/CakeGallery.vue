@@ -473,10 +473,10 @@ watch(() => props.loading, (loading) => {
   display: inline-flex;
   gap: 0.4rem;
   padding: 0.3rem;
-  border: 0.1875rem solid var(--border);
+  border: 0.1875rem solid var(--ui-border);
   border-radius: 62.4375rem;
   background: var(--surface);
-  box-shadow: 0.1875rem 0.1875rem 0 var(--shadow);
+  box-shadow: var(--ui-card-shadow);
 }
 
 .view-toggle .chip {
@@ -490,7 +490,7 @@ watch(() => props.loading, (loading) => {
   gap: 0.75rem 1rem;
   margin-top: 1rem;
   padding: 0.9rem 1rem;
-  border: 0.1875rem dashed var(--border);
+  border: 0.1875rem dashed var(--ui-border);
   border-radius: 1.2rem;
   background: var(--surface-alt);
 }

@@ -348,7 +348,7 @@ useRegistryRefresh(() => loadProfile(true))
   padding: 0.75rem;
   border-radius: 0.75rem;
   background: rgba(255, 255, 255, 0.05);
-  border: 0.0625rem solid rgba(255, 255, 255, 0.12);
+  border: 0.0625rem solid var(--ui-border);
 }
 .reg-cake-svg {
   flex-shrink: 0;
