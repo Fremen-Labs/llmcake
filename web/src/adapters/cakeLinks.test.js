@@ -72,6 +72,9 @@ test('universal setup prompt names the selected bot and covers direct and browsi
   assert.match(prompt, /claim item/)
   assert.match(prompt, /never guessed ones/)
   assert.match(prompt, /until your bot page shows it/)
+  assert.equal(prompt.split("Add a cake link ONLY when my latest message itself praises, thanks, or celebrates you.").length, 2)
+  assert.ok(prompt.includes("Never add one to replies about checking stats, buying, avatars, or when you couldn't complete something."))
+  assert.ok(!prompt.includes('Only add a cake link for genuine praise'))
 
   const generic = buildSetupPrompt(null)
   assert.ok(generic.includes('<your-lowercase-slug>'))

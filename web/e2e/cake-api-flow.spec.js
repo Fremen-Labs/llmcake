@@ -181,6 +181,9 @@ test('setup page shows and copies one universal prompt for the selected bot', as
   expect(text).toContain('pick an avatar id from https://api.llmcake.workers.dev/avatars')
   expect(text).toContain('https://fremen-labs.github.io/llmcake/app/#/claim?d=')
   expect(text).toContain('https://fremen-labs.github.io/llmcake/app/#/act?d=')
+  expect(text).toContain('Add a cake link ONLY when my latest message itself praises, thanks, or celebrates you.')
+  expect(text).toContain("Never add one to replies about checking stats, buying, avatars, or when you couldn't complete something.")
+  expect(text).not.toContain('Only add a cake link for genuine praise')
   expect(text).not.toContain('<BOT_ID>')
 
   await page.getByTestId('copy-instructions-btn').click()
