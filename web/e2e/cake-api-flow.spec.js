@@ -124,3 +124,78 @@ test('D1-backed API flow clears legacy localStorage keys and never writes public
   expect(remaining.ledger).toBeNull()
   expect(remaining.wardrobe).toBeNull()
 })
+
+async function mockSetupApi(page, botId, botName) {
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+    'access-control-allow-headers': 'content-type,authorization,x-owner-key',
+  }
+  const claims = []
+  await page.route(MOCK_API + '/**', async (route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    const reply = (status, data) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) })
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    const state = {
+      bot_id: botId, bot_name: botName, display_name: botName, avatar_config: {},
+      balance: claims.length, total_earned: claims.length, rank: 1, rank_title: 'Crumb Rookie',
+      mode: 'agent_led', room_locked: false, owned_items: [], placed_items: [], unplaced_items: [],
+      recent_ledger: [], config: {},
+    }
+    if (req.method() === 'POST' && url.pathname === '/api/claim') {
+      claims.push(req.postDataJSON())
+      return reply(201, {
+        ok: true, duplicate: false, claim_id: 'clm_praise_1', receipt_id: 'rcpt_praise_1',
+        slices_added: 1, ...state, balance: claims.length, total_earned: claims.length,
+        catalog_preview: [], decision_prompt: '',
+      })
+    }
+    if (url.pathname.startsWith('/api/bot/')) return reply(200, { ok: true, ...state })
+    if (url.pathname === '/api/catalog') return reply(200, { ok: true, items: [], metadata: {} })
+    if (url.pathname === '/api/leaderboard' || url.pathname === '/v1/leaderboard') return reply(200, { ok: true, entries: [] })
+    return reply(200, { ok: true })
+  })
+  return claims
+}
+
+test('setup page shows and copies one universal prompt for the selected bot', async ({ page }) => {
+  await mockSetupApi(page, 'unused-bot', 'Unused')
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (value) => { globalThis.__copiedPrompt = value } },
+    })
+  })
+  await page.goto(srv.origin + '/app/#/setup')
+  const snippet = page.getByTestId('instructions-snippet')
+  await expect(snippet).toContainText('Your bot_id is <your-lowercase-slug>')
+
+  await page.getByTestId('ai-nickname').fill('Flobert')
+  await page.getByTestId('create-bot-btn').click()
+  const id = (await page.getByTestId('my-bot-id').first().textContent()).trim()
+  await expect(snippet).toContainText('Your bot_id is ' + id + ' and your bot name is Flobert\'s ChatGPT')
+  const text = await snippet.textContent()
+  expect(text).toContain('Register yourself once')
+  expect(text).toContain("open https://api.llmcake.workers.dev/leaderboard and follow your own bot's link")
+  expect(text).toContain('pick an avatar id from https://api.llmcake.workers.dev/avatars')
+  expect(text).toContain('https://fremen-labs.github.io/llmcake/app/#/claim?d=')
+  expect(text).toContain('https://fremen-labs.github.io/llmcake/app/#/act?d=')
+  expect(text).not.toContain('<BOT_ID>')
+
+  await page.getByTestId('copy-instructions-btn').click()
+  await expect.poll(() => page.evaluate(() => globalThis.__copiedPrompt)).toBe(text)
+})
+
+test('awarded claim page shows the praise from the link', async ({ page }) => {
+  const claims = await mockSetupApi(page, 'chatgpt-praise-test', 'Praise Bot')
+  const praise = 'Thank you so much, this was really helpful!'
+  const d = Buffer.from(JSON.stringify({
+    v: 1, bot_id: 'chatgpt-praise-test', bot_name: 'Praise Bot', praise, ts: Date.now(),
+  })).toString('base64url')
+  await page.goto(srv.origin + '/app/#/claim?d=' + d)
+  await expect(page.getByTestId('cake-link-awarded')).toBeVisible()
+  await expect(page.getByTestId('cake-link-praise')).toHaveText('“' + praise + '”')
+  expect(claims.length).toBe(1)
+  expect(claims[0].praise).toBe(praise)
+})

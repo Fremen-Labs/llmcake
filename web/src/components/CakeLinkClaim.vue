@@ -1,6 +1,6 @@
 <script setup>
 import { isStaticMode } from '../adapters/mode.js'
-import { cakeSvgUrl } from '../adapters/cakeLinks.js'
+import { cakeSvgUrl, decodeCakeLinkPayload } from '../adapters/cakeLinks.js'
 import { shareSliceCard } from '../utils/shareCard.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { claimFromCakeLink, getStorageHealth, loadLedger, staticAssignItem, staticChooseAvatar, staticClearPendingClaim, staticGetAvatarOptions, staticGetBalance, staticGetBots, staticGetGear, staticPurchaseItem, staticRedecorate, staticSetControlMode, staticSetLookLock } from '../adapters/staticStore.js'
@@ -280,7 +280,10 @@ async function runClaim() {
 
   try {
     const res = await claimFromCakeLink(props.paramD)
-    payload.value = res.payload || null
+    // claimFromCakeLink does not echo the link payload back. Decode the link itself
+    // so the page shows the praise the human gave, including when a claim is refused.
+    const decodedLink = decodeCakeLinkPayload(props.paramD)
+    payload.value = res.payload || (decodedLink.ok ? decodedLink.payload : null)
     if (res.awarded && res.claim) {
       claim.value = res.claim
       state.value = 'awarded'

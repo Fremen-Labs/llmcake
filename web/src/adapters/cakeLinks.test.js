@@ -52,3 +52,54 @@ test('encodeCakeLinkPayload still emits only the v1 claim fields', () => {
   assert.equal(decoded.payload.v, 1)
   assert.equal(decoded.payload.ts, 9)
 })
+
+import { buildSetupPrompt } from './setupPrompt.js'
+import { parseBotActionLink } from '../domain/botActionLink.js'
+
+test('universal setup prompt names the selected bot and covers direct and browsing bots', () => {
+  const prompt = buildSetupPrompt({ bot_id: 'chatgpt-3kwuyb', bot_name: "Flobert's ChatGPT" })
+  assert.match(prompt, /Your bot_id is chatgpt-3kwuyb and your bot name is Flobert's ChatGPT/)
+  assert.ok(!prompt.includes('<BOT_ID>'))
+  assert.ok(!prompt.includes('<BOT_NAME>'))
+  assert.match(prompt, /Register yourself once/)
+  assert.match(prompt, /keep the bot_token/)
+  assert.ok(prompt.includes("open https://api.llmcake.workers.dev/leaderboard and follow your own bot's link"))
+  assert.ok(prompt.includes('https://api.llmcake.workers.dev/bot/chatgpt-3kwuyb'))
+  assert.ok(prompt.includes('https://api.llmcake.workers.dev/bakery'))
+  assert.ok(prompt.includes("If your avatar isn't set yet, choose one first: pick an avatar id from https://api.llmcake.workers.dev/avatars"))
+  assert.ok(prompt.includes('https://fremen-labs.github.io/llmcake/app/#/claim?d='))
+  assert.ok(prompt.includes('https://fremen-labs.github.io/llmcake/app/#/act?d='))
+  assert.match(prompt, /claim item/)
+  assert.match(prompt, /never guessed ones/)
+  assert.match(prompt, /until your bot page shows it/)
+
+  const generic = buildSetupPrompt(null)
+  assert.ok(generic.includes('<your-lowercase-slug>'))
+  assert.ok(generic.includes('<Your Name>'))
+
+  const quoted = buildSetupPrompt({ bot_id: 'cool-bot', bot_name: 'The "Cool" Bot' })
+  assert.ok(quoted.includes('"bot_name":' + JSON.stringify('The "Cool" Bot')));
+});
+
+test('links built from the universal setup prompt decode to valid claim and action payloads', () => {
+  const prompt = buildSetupPrompt({ bot_id: 'chatgpt-3kwuyb', bot_name: "Flobert's ChatGPT" })
+  const filled = prompt
+    .split('<my exact praise words>').join("You're the best")
+    .split('<avatar_id>').join('cool-cone')
+    .split('<unique id>').join('act-1')
+    .split('<item_id>').join('baseball-cap')
+    .split('<unix_ms>').join('1798683319839');
+  const objects = filled.match(/\{"v":1.*?\}/g) || [];
+  assert.equal(objects.length, 4);
+  const parsed = objects.map((o) => JSON.parse(o));
+  const claim = decodeCakeLinkPayload(Buffer.from(JSON.stringify(parsed[0])).toString('base64url'));
+  assert.equal(claim.ok, true);
+  assert.equal(claim.payload.praise, "You're the best");
+  assert.equal(claim.payload.bot_id, 'chatgpt-3kwuyb');
+  assert.deepEqual(parsed.slice(1).map((p) => p.action), ['choose_avatar', 'buy', 'redecorate']);
+  for (const p of parsed.slice(1)) {
+    const link = 'https://fremen-labs.github.io/llmcake/app/#/act?d=' + Buffer.from(JSON.stringify(p)).toString('base64url');
+    const res = parseBotActionLink(link);
+    assert.equal(res.ok, true, res.reason);
+  }
+});

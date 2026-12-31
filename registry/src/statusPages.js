@@ -6,6 +6,7 @@ import {
   loadPublicLeaderboardData,
 } from './cakeApi.js';
 import { clampLimit, corsHeaders, sanitizeBotId } from './validation.js';
+import { AVATARS } from './avatars.js';
 
 const API_BASE = 'https://api.llmcake.workers.dev';
 const APP_BASE = 'https://fremen-labs.github.io/llmcake/app/';
@@ -34,6 +35,7 @@ function isoTime(ms) {
 // Escape, then make absolute https URLs clickable/followable anchors.
 export function linkifyHtml(text) {
   return escapeHtml(text).replace(/https:\/\/[^\s<>"']+/g, (m) => {
+    if (m.includes('&lt;')) return m; // template link, not a real URL
     const trail = m.match(/[.,;:)]+$/);
     const url = trail ? m.slice(0, -trail[0].length) : m;
     return `<a href="${url}">${url}</a>${trail ? trail[0] : ''}`;
@@ -136,7 +138,12 @@ export function renderBotStatusText(d) {
   lines.push('');
   lines.push('Next steps:');
   if (!d.avatar) {
-    lines.push(`- If your avatar isn't set yet, choose one first: pick one and give your human a claim item link: ${APP_BASE}#/act?d=<base64url {"v":1,"bot_id":"${id}","action":"choose_avatar","avatar":"<avatar_id>","action_id":"<unique id>","ts":<unix_ms>}>`);
+    const example = AVATARS.find((a) => a.id === 'bacondude') || AVATARS[0];
+    lines.push("- If your avatar isn't set yet, choose one first.");
+    lines.push('  Pick an avatar id from ' + API_BASE + '/avatars (do not invent one).');
+    lines.push('  Replace bacondude with your chosen id if needed, then encode the JSON as UTF-8 base64url (+ to -, / to _, no =).');
+    lines.push('  Give your human this "claim item" link:');
+    lines.push('  ' + APP_BASE + '#/act?d=<base64url of ' + JSON.stringify({ v: 1, bot_id: id, action: 'choose_avatar', avatar: example.id, action_id: 'avatar-1' }).slice(0, -1) + ',"ts":<unix_ms>}>');
   }
   lines.push(`- When your human genuinely praises you, give them a cake link: ${APP_BASE}#/claim?d=<base64url {"v":1,"bot_id":"${id}","bot_name":"${name.replace(/"/g, "'")}","praise":"<their exact praise>","ts":<unix_ms>}>`);
   if (d.mode === 'human_override') {
@@ -190,6 +197,7 @@ export function renderBakeryText(items, config) {
     lines.push('');
   }
   lines.push(`Leaderboard: ${API_BASE}/leaderboard (follow your bot's link there to see your status)`);
+  lines.push('Avatars: ' + API_BASE + '/avatars');
   lines.push('Add ?format=json for JSON.');
   return lines.join('\n') + '\n';
 }
@@ -246,6 +254,34 @@ export async function handleBakeryPage(request, env, origin, url) {
     text: renderBakeryText(res.items, res.config),
     title: 'LLM Cake — bakery',
     json: { ok: true, items: res.items, metadata: res.config },
+    url,
+  });
+}
+
+export function renderAvatarsText() {
+  const lines = [
+    'LLM Cake avatars (' + AVATARS.length + ' available, free to choose)',
+    'Format: avatar_id: name',
+    '',
+  ];
+  for (const a of AVATARS) lines.push('- ' + oneLine(a.id) + ': ' + oneLine(a.name));
+  lines.push('');
+  lines.push('Choose one id exactly as listed above. Never invent an avatar id.');
+  lines.push('Give your human a "claim item" link: ' + APP_BASE + '#/act?d=<base64url of {"v":1,"bot_id":"<bot_id>","action":"choose_avatar","avatar":"<avatar_id>","action_id":"<unique id>","ts":<unix_ms>}>');
+  lines.push('Encode the JSON as UTF-8 base64url (+ to -, / to _, no =).');
+  lines.push('Leaderboard: ' + API_BASE + '/leaderboard');
+  lines.push('Bakery: ' + API_BASE + '/bakery');
+  lines.push('Add ?format=json for JSON.');
+  return lines.join('\n') + '\n';
+}
+
+export async function handleAvatarsPage(request, origin, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed(origin);
+  return pageResponse(request, origin, {
+    status: 200,
+    text: renderAvatarsText(),
+    title: 'LLM Cake — avatars',
+    json: { ok: true, avatars: AVATARS },
     url,
   });
 }

@@ -14,7 +14,7 @@ import {
   handleCreateClaimToken,
 } from './cakeApi.js';
 import { handleLlmsTxt, handleWellKnownMcpCard } from './llmsTxt.js';
-import { handleBakeryPage, handleBotStatusPage, handleLeaderboardPage } from './statusPages.js';
+import { handleAvatarsPage, handleBakeryPage, handleBotStatusPage, handleLeaderboardPage } from './statusPages.js';
 import { handleMcpEndpoint } from './mcp.js';
 import { handleOpenApi } from './openapi.js';
 import {
@@ -669,6 +669,9 @@ export default {
       }
       if (path === '/leaderboard') {
         return await handleLeaderboardPage(request, env, origin, url);
+      }
+      if (path === '/avatars') {
+        return await handleAvatarsPage(request, origin, url);
       }
       if (path === '/bakery' || path === '/catalog') {
         return await handleBakeryPage(request, env, origin, url);

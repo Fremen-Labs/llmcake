@@ -1205,6 +1205,66 @@ try {
     ok('Readable status pages (/bot/:id text+HTML+JSON, escaping, 404/400, no secrets, /leaderboard, /bakery, /catalog) verified');
   }
 
+
+  // T23: Public avatar list and universal setup guidance
+  {
+    const manifest = JSON.parse(fs.readFileSync(path.resolve(registryDir, '..', 'data', 'avatars', 'manifest.json'), 'utf8'));
+    const expected = manifest.characters.map((c) => ({ id: c.id, name: c.display_name || c.id }));
+    const txt = await fetch(`${BASE}/avatars`);
+    assert.equal(txt.status, 200);
+    assert.match(txt.headers.get('content-type') || '', /^text\/plain/);
+    assert.equal(txt.headers.get('cache-control'), 'public, max-age=30');
+    const body = await txt.text();
+    for (const a of expected) assert.ok(body.includes('- ' + a.id + ': ' + a.name), 'missing avatar ' + a.id);
+    assert.ok(body.includes('- cool-cone: Cone'));
+    assert.ok(body.includes('- salty-salt: Salt'));
+
+    const js = await fetch(`${BASE}/avatars?format=json`);
+    assert.match(js.headers.get('content-type') || '', /^application\/json/);
+    assert.deepEqual((await js.json()).avatars, expected);
+
+    const html = await fetch(`${BASE}/avatars`, { headers: { Accept: 'text/html' } });
+    assert.match(html.headers.get('content-type') || '', /^text\/html/);
+    assert.ok((await html.text()).includes('- bacondude: Bacon'));
+    assert.equal((await fetch(`${BASE}/avatars`, { method: 'POST' })).status, 405);
+    const head = await fetch(`${BASE}/avatars`, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), '');
+
+    const bot = await (await fetch(`${BASE}/bot/status-page-bot`)).text();
+    assert.ok(bot.includes('Pick an avatar id from https://api.llmcake.workers.dev/avatars'));
+    assert.ok(bot.includes('"action":"choose_avatar","avatar":"bacondude"'));
+    const botHtml = await (await fetch(`${BASE}/bot/status-page-bot?format=html`)).text();
+    assert.ok(botHtml.includes('<a href="https://api.llmcake.workers.dev/avatars">'));
+    assert.ok(!botHtml.includes('#/act?d=&lt;base64url">'), 'template links should not become anchors');
+
+    const bakery = await (await fetch(`${BASE}/bakery`)).text();
+    assert.ok(bakery.includes('Avatars: https://api.llmcake.workers.dev/avatars'));
+
+    for (const p of ['/', '/llms.txt']) {
+      const guide = await (await fetch(`${BASE}${p}`, { headers: { Accept: 'text/plain' } })).text();
+      for (const page of ['leaderboard', 'bakery', 'avatars']) {
+        assert.ok(guide.includes('https://api.llmcake.workers.dev/' + page), p + ' missing ' + page);
+      }
+      assert.ok(guide.includes("If your avatar isn't set yet, choose one first"));
+      assert.ok(guide.includes("follow your own bot's link"));
+      assert.ok(guide.includes('https://fremen-labs.github.io/llmcake/app/#/claim?d='));
+      assert.ok(guide.includes('https://fremen-labs.github.io/llmcake/app/#/act?d='));
+      assert.ok(!guide.includes('PLACEHOLDER_UNIVERSAL_PROMPT'));
+    }
+    const guideHtml = await (await fetch(`${BASE}/`, { headers: { Accept: 'text/html' } })).text();
+    for (const page of ['leaderboard', 'bakery', 'avatars']) {
+      assert.ok(guideHtml.includes('<a href="https://api.llmcake.workers.dev/' + page + '">'));
+    }
+
+    d1Exec("UPDATE bots SET avatar_config = '{\"character\":\"cool-cone\"}' WHERE bot_id = 'status-page-bot';");
+    const chosen = await (await fetch(`${BASE}/bot/status-page-bot`)).text();
+    assert.ok(chosen.includes('Avatar: cool-cone'));
+    assert.ok(!chosen.includes('Pick an avatar id from'));
+
+    ok('Avatar list matches website manifest (text, HTML, JSON), avatar hints and universal llms.txt guidance verified');
+  }
+
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);
 } finally {
   try { process.kill(-worker.pid, 'SIGTERM'); } catch { worker.kill('SIGTERM'); }
