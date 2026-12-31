@@ -199,7 +199,7 @@ export function LiveAvatarProvider(props: LiveAvatarProps) {
         ...rows,
         {
           value: "", label: "Bakery Rabbit · Default kitchen showcase",
-          title: "Bakery Rabbit", details: "Default kitchen showcase", image: portraitSrc("rabbit", 0),
+          title: "Bakery Rabbit", details: "Default kitchen showcase", image: portraitSrc("cool-bunny", 0),
         },
       ];
     }

@@ -240,7 +240,7 @@ export async function loadShowcase(): Promise<LiveData> {
     botId: "",
     name: "Bakery Rabbit",
     showcase: true,
-    character: "rabbit",
+    character: "cool-bunny",
     characters: (cat.characters || []).map((c: Row) => ({ ...c, display_name: c.display_name || c.name || c.id })),
     stage: "kitchen",
     items: [...items.filter((it) => it.id !== kitchen.id), kitchen],

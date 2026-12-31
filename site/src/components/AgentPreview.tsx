@@ -330,7 +330,7 @@ function AgentPreviewView() {
               <ThemedSelect
                 testId="avatar-character"
                 value={avatarCharacter}
-                options={avatarCharacters.map((row) => ({ value: row.id, label: row.display_name }))}
+                options={avatarCharacters.map((row) => ({ value: row.id, label: isShowcase && row.id === "cool-bunny" ? "Cool Bunny" : row.display_name }))}
                 onChange={(next) => pickCharacter(next)}
               />
             </label>
