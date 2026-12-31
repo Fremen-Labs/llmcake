@@ -1042,7 +1042,7 @@ const portionBreakdown = computed(() => {
 
 .case-kicker {
   margin: 0 0 0.2rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -1102,7 +1102,7 @@ const portionBreakdown = computed(() => {
 }
 
 .stat dt {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1112,7 +1112,7 @@ const portionBreakdown = computed(() => {
 
 .stat dd {
   margin: 0.1rem 0 0;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.8rem;
   font-weight: 700;
   line-height: 1.1;
@@ -1202,7 +1202,7 @@ const portionBreakdown = computed(() => {
 }
 
 .control-label {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1429,7 +1429,7 @@ const portionBreakdown = computed(() => {
   inset: 0;
   display: grid;
   place-items: center;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 2.2rem;
   color: var(--fg);
@@ -1445,7 +1445,7 @@ const portionBreakdown = computed(() => {
   border: 0.125rem solid #2a1b2e;
   background: var(--accent-gold);
   color: #2a1b2e;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 0.74rem;
 }
@@ -1462,7 +1462,7 @@ const portionBreakdown = computed(() => {
 }
 
 .dex-name {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.08rem;
   line-height: 1.2;
   color: var(--fg);
@@ -1507,7 +1507,7 @@ const portionBreakdown = computed(() => {
   padding: 0.05rem 0.55rem;
   border: 0.125rem solid var(--border);
   border-radius: 62.4375rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -1750,7 +1750,7 @@ const portionBreakdown = computed(() => {
   inset: 0;
   display: grid;
   place-items: center;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 3rem;
   color: var(--fg);
@@ -1761,7 +1761,7 @@ const portionBreakdown = computed(() => {
   padding: 0.1rem 0.6rem;
   border: 0.125rem solid var(--border);
   border-radius: 62.4375rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -1862,7 +1862,7 @@ const portionBreakdown = computed(() => {
 }
 
 .dex-dialog .portion-chip strong {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.1rem;
 }
 
@@ -1883,7 +1883,7 @@ const portionBreakdown = computed(() => {
 
 .dex-dialog .dialog-history h4 {
   margin: 0 0 0.5rem;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;

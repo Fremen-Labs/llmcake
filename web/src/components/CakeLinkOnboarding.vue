@@ -19,6 +19,9 @@ import {
 } from '../adapters/myBots.js'
 import { checkPublicName, NAME_NOT_ALLOWED_MESSAGE } from '../../../shared/namefilter.js'
 
+defineProps({
+  embedded: { type: Boolean, default: false },
+})
 const emit = defineEmits(['open-bench'])
 
 const appUrl = computed(() => canonicalAppOriginUrl())
@@ -205,7 +208,7 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
     data-testid="cake-link-onboarding"
   >
     <div class="cake-link-shell setup-shell">
-      <div class="cake-link-nav">
+      <div v-if="!embedded" class="cake-link-nav">
         <BrandLogo />
         <button
           class="top-nav-btn"
@@ -222,8 +225,7 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
         </p>
         <h1>Set up in three steps</h1>
         <p class="card-sub" data-testid="setup-storage-note">
-          Free, with no account. Your slices, avatars, and items are stored on the LLM Cake server.
-          This browser keeps only your owner key and preferences; clearing site data only removes this browser's owner key.
+          Free, with no account.
         </p>
       </section>
 

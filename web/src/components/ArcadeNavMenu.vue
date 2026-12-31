@@ -19,7 +19,6 @@ const current = computed(() => props.tabs.find((tab) => tab.id === props.active)
 let homeMenu = null
 let tabMenu = null
 let stopEscape = null
-let media = null
 
 function homeOptions() {
   return {
@@ -64,9 +63,6 @@ function tabOptions() {
 function outside(event) {
   if (open.value && root.value && !root.value.contains(event.target)) open.value = false
 }
-function onResize() {
-  if (media && media.matches) open.value = false
-}
 function onFocusOut(event) {
   if (open.value && event.relatedTarget && root.value && !root.value.contains(event.relatedTarget)) open.value = false
 }
@@ -90,15 +86,12 @@ onMounted(() => {
   homeMenu = mountArcadeNavItems(homeHost.value, homeOptions())
   tabMenu = mountArcadeNavItems(tabsHost.value, tabOptions())
   globalThis.document.addEventListener('pointerdown', outside)
-  media = globalThis.matchMedia('(min-width: 1024px)')
-  media.addEventListener('change', onResize)
 })
 onBeforeUnmount(() => {
   homeMenu?.destroy()
   tabMenu?.destroy()
   if (stopEscape) stopEscape()
   globalThis.document.removeEventListener('pointerdown', outside)
-  media?.removeEventListener('change', onResize)
 })
 </script>
 
@@ -120,7 +113,6 @@ onBeforeUnmount(() => {
       :aria-label="open ? 'Close section menu' : 'Open section menu, current section ' + current.label"
       @click="open = !open"
     >
-      <span class="arcade-nav-link">{{ current.label }}</span>
       <svg
         aria-hidden="true"
         width="24"
@@ -149,6 +141,7 @@ onBeforeUnmount(() => {
         ref="tabsHost"
         class="bakery-menu-tabs"
         role="tablist"
+        aria-orientation="vertical"
         aria-label="Bakery sections"
       />
     </div>

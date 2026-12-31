@@ -259,7 +259,7 @@ function openDetail() {
   border-radius: 62.4375rem;
   background: var(--accent-gold);
   color: #2a1b2e;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 700;
   transform: rotate(3deg);
@@ -330,7 +330,7 @@ function openDetail() {
   border-radius: 62.4375rem;
   background: var(--accent-gold);
   color: #2a1b2e;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -418,7 +418,7 @@ function openDetail() {
 
 .quote-mark {
   color: var(--pink-text);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 1.15em;
 }

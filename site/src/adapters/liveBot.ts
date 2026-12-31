@@ -330,14 +330,13 @@ export async function loadBot(id: string): Promise<LiveData> {
     }
 
     const pieces: FurniturePiece[] = [];
-    if (stage !== "none") {
-      for (const row of placed) {
-        const rid = rowId(row);
-        const item = items.find((it) => it.id === rid);
-        if (row.category !== "furniture" && item?.category !== "furniture") continue;
-        const f = furniture.find((piece) => piece.id === rid);
-        if (f && f.rooms.includes(stage)) pieces.push(withRoom(f, stage));
-      }
+    const displayRoom = stage === "none" ? "living_room" : stage;
+    for (const row of placed) {
+      const rid = rowId(row);
+      const item = items.find((it) => it.id === rid);
+      if (row.category !== "furniture" && item?.category !== "furniture") continue;
+      const f = furniture.find((piece) => piece.id === rid);
+      if (f && (stage === "none" || f.rooms.includes(stage))) pieces.push(withRoom(f, displayRoom));
     }
 
     // Respect the hand the bot actually placed an item in.
@@ -384,9 +383,10 @@ export async function loadBot(id: string): Promise<LiveData> {
   }));
   const stage = typeof options.avatar?.stage === "string" && options.avatar.stage ? options.avatar.stage : "none";
   const furniture: FurniturePiece[] = options.furniture || [];
-  const pieces: FurniturePiece[] = stage === "none" ? [] : furniture
-    .filter((f) => f.rooms.includes(stage) && items.some((it) => it.id === f.id && it.category === "furniture" && it.owned && it.equipped))
-    .map((f) => withRoom(f, stage));
+  const displayRoom = stage === "none" ? "living_room" : stage;
+  const pieces: FurniturePiece[] = furniture
+    .filter((f) => (stage === "none" || f.rooms.includes(stage)) && items.some((it) => it.id === f.id && it.category === "furniture" && it.owned && it.equipped))
+    .map((f) => withRoom(f, displayRoom));
   const c = state.character;
   return {
     botId: id || "default",

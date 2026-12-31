@@ -1,4 +1,7 @@
 <script setup>
+defineProps({
+  embedded: { type: Boolean, default: false },
+})
 const base = (import.meta.env && import.meta.env.BASE_URL) ? import.meta.env.BASE_URL : '/app/'
 const homeHref = base.replace(/app\/?$/, '') || '/'
 const gridSrc = `${base}neon-grid-1344.webp`
@@ -21,7 +24,7 @@ const gridSrcSet = `${base}neon-grid-768.webp 768w, ${base}neon-grid-1344.webp 1
         LLM Cake
       </p>
       <p>Kind words in. Cake, rank, and cabinets out.</p>
-      <nav aria-label="Footer">
+      <nav v-if="!embedded" aria-label="Footer">
         <a :href="homeHref">Bakery Home</a>
         <a :href="`${base}#/leaderboard`">Leaderboard</a>
       </nav>

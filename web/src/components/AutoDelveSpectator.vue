@@ -384,7 +384,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.spectator-tv { background: #100b1e; border: 0.125rem solid #4c3b7a; border-radius: 0.875rem; padding: 1rem; color: #f8fafc; font-family: ui-monospace, monospace; }
+.spectator-tv { background: #100b1e; border: 0.125rem solid #4c3b7a; border-radius: 0.875rem; padding: 1rem; color: #f8fafc; font-family: var(--font-sans); }
 .tv-topbar { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.85rem; }
 .tv-eyebrow { margin: 0 0 0.2rem; font-size: 0.72rem; color: #38bdf8; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
 .tv-topbar h3 { margin: 0; font-size: 1.05rem; color: #ffd24d; }

@@ -171,7 +171,10 @@ async function chooseBot(page, live, id) {
 async function expectPlain(live, glasses = false) {
   await expect(live).toHaveAttribute('data-status', 'ready')
   await expect(live).toHaveAttribute('data-stage', 'none')
-  await expect(live.getByTestId('avatar-stage-plate')).toHaveCount(0)
+  const plate = live.getByTestId('avatar-stage-plate')
+  await expect(plate).toBeVisible()
+  await expect(plate).toHaveAttribute('src', /stages\/living_room\.png$/)
+  await expect.poll(() => plate.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0)
   await expect(live.locator('.room-furniture')).toHaveCount(0)
   await expect(live.getByTestId('avatar-outfits_hats-pick')).toHaveAttribute('data-value', '')
   await expect(live.getByTestId('avatar-eyewear-pick')).toHaveAttribute('data-value', glasses ? 'round-glasses' : '')
@@ -187,7 +190,7 @@ async function expectPlain(live, glasses = false) {
   }
   await expect(live.getByTestId('avatar-eyewear-pick')).toHaveText(glasses ? 'Round Glasses' : 'None')
   await expect(live.getByTestId('avatar-stage-pick')).toHaveText('Plain')
-  const sceneImages = await live.locator('.avatar-stage img').evaluateAll((els) => els.map((el) => el.getAttribute('src') || ''))
+  const sceneImages = await live.locator('.avatar-stage img:not(.avatar-stage-plate)').evaluateAll((els) => els.map((el) => el.getAttribute('src') || ''))
   expect(sceneImages.filter((src) => /\/(stages|furniture|rooms)\//.test(src))).toEqual([])
 }
 
@@ -409,3 +412,71 @@ for (const botId of ['new-bot', 'glasses-bot']) {
     expect(calls.writes).toEqual([])
   })
 }
+
+
+test('chosen bot walks on the live canvas on the homepage and in the app', async ({ page }) => {
+  await mock(page)
+  await page.addInitScript(() => localStorage.setItem('llmcake.activeBotId', 'chatgpt-3kwuyb'))
+  for (const url of [origin + '/', origin + '/app/#/?tab=avatar&bot=chatgpt-3kwuyb']) {
+    await page.goto('about:blank')
+    await page.goto(url)
+    const live = page.locator(url === origin + '/' ? '#shop' : '#bakery-panel-avatar').getByTestId('shared-live-avatar')
+    await expect(live).toHaveAttribute('data-character', 'robothead')
+    const avatar = live.getByTestId('agent-avatar')
+    await expect(avatar.locator('canvas.agent-avatar-walk')).toBeVisible()
+    await expect(avatar).toHaveAttribute('data-walk-cycle', '1')
+    await expect(avatar).toHaveCSS('position', 'absolute')
+    const stage = await live.locator('.avatar-stage').boundingBox()
+    const sprite = await avatar.boundingBox()
+    expect(sprite.height).toBeLessThan(stage.height * 0.8)
+
+    const start = await avatar.boundingBox()
+    let moved = false
+    const deadline = Date.now() + 8000
+    // Sample every 1.5 seconds to allow for the normal pause at the end of a walk.
+    while (Date.now() < deadline && !moved) {
+      await page.waitForTimeout(1500)
+      const next = await avatar.boundingBox()
+      moved = Math.abs(next.x - start.x) > 1
+    }
+    expect(moved).toBe(true)
+    await expect(live.locator('.agent-avatar-gear')).toHaveAttribute('src', /round-glasses\.png$/)
+  }
+})
+
+test('chosen bot renders a plain room with lighting, zoom and fullscreen', async ({ page }) => {
+  await mock(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => localStorage.setItem('llmcake.activeBotId', 'other-bot'))
+  for (const url of [origin + '/', origin + '/app/#/?tab=avatar&bot=other-bot']) {
+    await page.goto('about:blank')
+    await page.goto(url)
+    const live = page.locator(url === origin + '/' ? '#shop' : '#bakery-panel-avatar').getByTestId('shared-live-avatar')
+    await expect(live).toHaveAttribute('data-bot-id', 'other-bot')
+    const plate = live.getByTestId('avatar-stage-plate')
+    await expect(plate).toBeVisible()
+    await expect(plate).toHaveAttribute('src', /stages\/living_room\.png$/)
+    await expect.poll(() => plate.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0)
+    await expect(live.locator('.room-furniture')).toHaveCount(0)
+    await expect(live.getByTestId('avatar-stage-pick')).toHaveText('Plain')
+    await expect(live.getByTestId('stage-tod-layer')).toBeAttached()
+    await expect(live.getByTestId('stage-zoom-in')).toBeVisible()
+    await expect(live.getByTestId('stage-zoom-out')).toBeVisible()
+
+    const label = live.getByText('Live avatar', { exact: true })
+    await live.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await expect(label).toBeVisible()
+    const unclipped = await label.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const pinned = globalThis.document.querySelector('[data-testid="bakery-pinned"]')
+      const top = pinned ? Math.max(0, pinned.getBoundingClientRect().bottom) : 0
+      return r.top >= top - 1 && el.scrollHeight <= el.clientHeight + 1
+    })
+    expect(unclipped).toBe(true)
+
+    await live.getByTestId('stage-fullscreen').click()
+    await expect(live.locator('.avatar-stage')).toHaveClass(/stage-fullscreen/)
+    await live.getByTestId('stage-fullscreen-exit').click()
+    await expect(live.locator('.avatar-stage')).not.toHaveClass(/stage-fullscreen/)
+  }
+})

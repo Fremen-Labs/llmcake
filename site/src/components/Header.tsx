@@ -5,9 +5,18 @@ import { avatarLibraryPath, bakeryPath, siteAsset } from "@/lib/utils";
 import { ArcadeNavItems } from "@/components/ArcadeNavItems";
 import { watchNavEscape } from "../../../shared/arcadeNavMenu.js";
 
+function currentBotParam(): string {
+  const search = new URLSearchParams(window.location.search);
+  const hash = window.location.hash;
+  const q = hash.indexOf("?");
+  const inner = new URLSearchParams(q >= 0 ? hash.slice(q + 1) : "");
+  const bot = (search.get("bot") || search.get("bot_id") || inner.get("bot") || inner.get("bot_id") || "").trim();
+  return bot && bot !== "default" && bot !== ":showcase:" ? bot : "";
+}
+
 const NAV_LINKS = [
   { href: "#how", label: "How It Works" },
-  { href: bakeryPath + "#/?tab=wardrobe", label: "Wardrobe" },
+  { href: bakeryPath + "#/?tab=bakery", label: "Bakery" },
   { href: "#rewards", label: "Rewards" },
   { href: "#leaderboard", label: "Leaderboard" },
   { href: avatarLibraryPath, label: "Avatars" },
@@ -17,6 +26,21 @@ export function Header() {
   const { balanceLabel } = useCake();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [bot, setBot] = useState(currentBotParam);
+
+  useEffect(() => {
+    const sync = () => setBot(currentBotParam());
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, []);
+
+  const links = NAV_LINKS.map((link) => link.label === "Bakery" && bot
+    ? { ...link, href: bakeryPath + "#/?tab=bakery&bot=" + encodeURIComponent(bot) }
+    : link);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -41,11 +65,7 @@ export function Header() {
           />
         </a>
 
-        <nav className="hidden items-center gap-5 lg:flex" aria-label="Primary">
-          <ArcadeNavItems items={NAV_LINKS.map((link) => ({ key: link.href, ...link }))} />
-        </nav>
-
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-5 ms-auto lg:flex">
           <span className="voxel-chip whitespace-nowrap">{balanceLabel}</span>
           <a href={bakeryPath} className="toy-btn arcade-btn-gold py-2 text-sm">
             Get Started
@@ -54,21 +74,24 @@ export function Header() {
 
         <button
           type="button"
-          className="voxel-press arcade-menu-btn grid h-11 w-11 place-items-center lg:hidden"
+          className="voxel-press arcade-menu-btn grid h-11 w-11 shrink-0 place-items-center"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => {
+              setBot(currentBotParam());
+              setOpen((value) => !value);
+            }}
         >
           {open ? <X /> : <Menu />}
         </button>
       </div>
 
       {open && (
-        <div id="mobile-nav" className="arcade-mobile-nav lg:hidden">
-          <nav className="container mx-auto flex flex-col gap-3 py-4" aria-label="Mobile">
+        <div id="mobile-nav" className="arcade-mobile-nav">
+          <nav className="container mx-auto flex flex-col gap-3 py-4" aria-label="Menu">
             <ArcadeNavItems
-              items={[...NAV_LINKS, { href: "#docs", label: "Docs" }].map((link) => ({ key: link.href, ...link }))}
+              items={[...links, { href: "#docs", label: "Docs" }].map((link) => ({ key: link.href, ...link }))}
               onSelect={() => setOpen(false)}
             />
             <a href={bakeryPath} className="toy-btn arcade-btn-gold" onClick={() => setOpen(false)}>

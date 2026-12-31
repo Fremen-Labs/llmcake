@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openBakeryTab } from './nav.js'
 import { URL } from 'node:url'
 import { startPage } from './home-server.js'
 
@@ -51,7 +52,7 @@ test('/app/ renders the avatar preview with no runtime errors and hover try-on w
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('avatar-character-listbox')).toHaveCount(0)
 
-  await page.getByTestId('bakery-tab-bakery').click()
+  await openBakeryTab(page, 'bakery')
   const card = page.locator('.shop-card').filter({
     has: page.getByRole('heading', { name: 'Baseball Cap', exact: true }),
   })
@@ -78,7 +79,7 @@ test('/app/ renders the avatar preview with no runtime errors and hover try-on w
   await expect(heroCap).toHaveCount(0)
   await expect(page.locator('.tryon-pill')).toHaveCount(0)
 
-  await page.getByTestId('bakery-tab-stats').click()
+  await openBakeryTab(page, 'stats')
   const dex = page.getByTestId('cake-dex')
   await dex.scrollIntoViewIfNeeded()
   await expect(dex).toBeVisible()
@@ -122,7 +123,7 @@ test('/app/avatar shows the live stage and updates after a claim', async ({ page
   expect(claim.ok()).toBeTruthy()
   await expect(stats).not.toHaveText(before)
 
-  await page.getByTestId('bakery-tab-wardrobe').click()
+  await openBakeryTab(page, 'wardrobe')
   const picker = page.getByTestId('avatar-character')
   const current = await picker.getAttribute('data-value')
   const next = current === 'jimmy' ? 'zombie' : 'jimmy'
@@ -136,10 +137,10 @@ test('/app/avatar shows the live stage and updates after a claim', async ({ page
   await expect(page.locator('select')).toHaveCount(0)
   await page.keyboard.press('Escape')
 
-  await page.getByTestId('bakery-tab-avatar').click()
+  await openBakeryTab(page, 'avatar')
   await expect(live).toHaveAttribute('data-character', next)
-  await expect(live.getByTestId('avatar-stage-plate')).toHaveCount(0)
-  await page.getByTestId('bakery-tab-bakery').click()
+  await expect(live.getByTestId('avatar-stage-plate')).toHaveAttribute('src', /stages\/living_room\.png$/)
+  await openBakeryTab(page, 'bakery')
   await page.getByTestId('bakery-shop-panel').getByRole('tab', { name: 'Rooms' }).click()
   const kitchen = page.locator('.shop-card').filter({
     has: page.getByRole('heading', { name: 'Kitchen', exact: true }),

@@ -23,6 +23,7 @@ import LoreCodexModal from './LoreCodexModal.vue'
 import SugarCryptGame from './SugarCryptGame.vue'
 
 const props = defineProps({
+  embedded: { type: Boolean, default: false },
   botId: { type: String, default: 'default' },
   botName: { type: String, default: '' },
 })
@@ -634,6 +635,7 @@ onUnmounted(() => {
         <ChiptuneJukebox />
 
         <button
+          v-if="!embedded"
           class="arcade-btn btn-cyan btn-sm"
           type="button"
           @click="emit('close')"
@@ -1356,7 +1358,7 @@ onUnmounted(() => {
   border: 0.125rem solid #5cff7e;
   border-radius: 0.625rem;
   padding: 0.65rem 0.9rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 0.85rem;
   font-weight: 700;
 }
@@ -1631,7 +1633,7 @@ onUnmounted(() => {
 }
 .award-foot {
   font-size: 0.68rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-sans);
 }
 .award-done { color: #fde047; font-weight: 700; }
 .award-prog { color: #94a3b8; font-weight: 600; }
@@ -1639,7 +1641,7 @@ onUnmounted(() => {
 .v6-seed-row { display: flex; gap: 0.5rem; margin-top: 0.625rem; }
 .v6-seed-input { flex: 1; min-width: 0; font-family: monospace; text-transform: uppercase; }
 .v6-mini-list { display: flex; flex-direction: column; gap: 0.375rem; margin-top: 0.625rem; }
-.v6-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 0.625rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; background: rgba(255,255,255,0.04); font-size: 0.84rem; font-family: monospace; }
+.v6-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 0.625rem; padding: 0.375rem 0.625rem; border-radius: 0.375rem; background: rgba(255,255,255,0.04); font-size: 0.84rem; font-family: var(--font-sans); }
 .daily-reset { margin: 0.5rem 0 0; }
 .bot-ledger-row { flex-wrap: wrap; justify-content: flex-start; row-gap: 0.25rem; }
 .bot-ledger-row > :first-child { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
@@ -1651,7 +1653,7 @@ onUnmounted(() => {
   border-radius: 62.4375rem;
   background: var(--surface);
   color: var(--fg);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
@@ -1659,14 +1661,14 @@ onUnmounted(() => {
 .badge-cyan { padding: 0.1875rem 0.5rem; border-radius: 62.4375rem; background: rgba(56,189,248,0.16); color: #7dd3fc; font-size: 0.78rem; font-weight: 700; }
 .btn-crimson { background: linear-gradient(135deg, #9f1239, #e11d48); color: #fff1f2; border-color: #fb7185; box-shadow: 0 0 0.875rem rgba(244, 63, 94, 0.45); }
 .crypt-difficulty { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1875rem 0.375rem; border: 0.125rem solid #3b3352; border-radius: 0.375rem; background: #15111f; }
-.crypt-difficulty-label { font-family: monospace; font-size: 0.625rem; letter-spacing: 0.08em; color: #94a3b8; margin-right: 0.25rem; }
-.crypt-diff-btn { font-family: monospace; font-size: 0.6875rem; font-weight: 700; color: #cbd5e1; background: #221c31; border: 0.0625rem solid #3b3352; border-radius: 0.25rem; padding: 0.25rem 0.5rem; cursor: pointer; }
+.crypt-difficulty-label { font-family: var(--font-sans); font-size: 0.625rem; letter-spacing: 0.08em; color: #94a3b8; margin-right: 0.25rem; }
+.crypt-diff-btn { font-family: var(--font-sans); font-size: 0.6875rem; font-weight: 700; color: #cbd5e1; background: #221c31; border: 0.0625rem solid #3b3352; border-radius: 0.25rem; padding: 0.25rem 0.5rem; cursor: pointer; }
 .crypt-diff-btn small { opacity: 0.75; margin-left: 0.125rem; }
 .crypt-diff-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .crypt-diff-btn.active.diff-casual { background: #14532d; border-color: #4ade80; color: #dcfce7; }
 .crypt-diff-btn.active.diff-standard { background: #1e3a5f; border-color: #60a5fa; color: #dbeafe; }
 .crypt-diff-btn.active.diff-nightmare { background: #581c3f; border-color: #f472b6; color: #fce7f3; }
-.crypt-diff-burnt { font-family: monospace; font-size: 0.6875rem; font-weight: 700; color: #fecaca; }
+.crypt-diff-burnt { font-family: var(--font-sans); font-size: 0.6875rem; font-weight: 700; color: #fecaca; }
 @media (max-width: 40rem) {
   .crypt-difficulty {
     display: grid;
