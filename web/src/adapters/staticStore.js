@@ -379,9 +379,11 @@ export async function staticGetClaims(botId = '') {
 
 export async function staticGetCakes() {
   try {
-    return await getWasmCatalog()
+    const cat = await getWasmCatalog()
+    // Match the local API adapter, which returns the cake array itself.
+    return Array.isArray(cat?.cakes) ? cat.cakes : []
   } catch {
-    return { cakes: [] }
+    return []
   }
 }
 
@@ -457,8 +459,7 @@ export async function staticGetPraise() {
 }
 
 export async function staticGetCakesGallery() {
-  const cat = await staticGetCakes()
-  return { cakes: Array.isArray(cat?.cakes) ? cat.cakes : [] }
+  return { cakes: await staticGetCakes() }
 }
 
 export async function staticPostCakeNote() {
