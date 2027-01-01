@@ -24,14 +24,14 @@ import (
 )
 
 const (
-	tokensFileName = "bot_tokens.json"
-	filePerm       = 0o600
-	dirPerm        = 0o700
-	maxFileBytes   = 1 << 20
-	DefaultTTL     = 10 * time.Minute
-	PollInterval   = 2
-	maxPending     = 256
-	codeAlphabet   = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	storeFileName = "bot_tokens.json"
+	filePerm      = 0o600
+	dirPerm       = 0o700
+	maxFileBytes  = 1 << 20
+	DefaultTTL    = 10 * time.Minute
+	PollInterval  = 2
+	maxPending    = 256
+	codeAlphabet  = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 )
 
 var (
@@ -420,8 +420,15 @@ func (s *Store) loadTokensLocked() (tokensDoc, error) {
 	if strings.TrimSpace(s.home) == "" {
 		return tokensDoc{V: 1}, nil
 	}
-	path := filepath.Join(s.home, tokensFileName)
-	f, err := os.Open(path)
+	r, err := os.OpenRoot(s.home)
+	if errors.Is(err, fs.ErrNotExist) {
+		return tokensDoc{V: 1}, nil
+	}
+	if err != nil {
+		return tokensDoc{}, err
+	}
+	defer func() { _ = r.Close() }()
+	f, err := r.Open(storeFileName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return tokensDoc{V: 1}, nil
 	}
@@ -434,7 +441,7 @@ func (s *Store) loadTokensLocked() (tokensDoc, error) {
 		return tokensDoc{}, err
 	}
 	if len(raw) > maxFileBytes {
-		return tokensDoc{}, fmt.Errorf("pairing: %s exceeds %d bytes", tokensFileName, maxFileBytes)
+		return tokensDoc{}, fmt.Errorf("pairing: %s exceeds %d bytes", storeFileName, maxFileBytes)
 	}
 	var doc tokensDoc
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -457,8 +464,8 @@ func (s *Store) writeTokensLocked(doc tokensDoc) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(s.home, tokensFileName+".tmp")
-	dst := filepath.Join(s.home, tokensFileName)
+	tmp := filepath.Join(s.home, storeFileName+".tmp")
+	dst := filepath.Join(s.home, storeFileName)
 	if err := os.WriteFile(tmp, raw, filePerm); err != nil {
 		return err
 	}

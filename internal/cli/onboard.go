@@ -208,7 +208,7 @@ func runDevicePair(ctx context.Context, out io.Writer, client *http.Client, pair
 			return TargetCredentials{}, err
 		}
 		praw, _ := io.ReadAll(io.LimitReader(presp.Body, 16<<10))
-		presp.Body.Close()
+		_ = presp.Body.Close()
 		var polled struct {
 			Status   string `json:"status"`
 			BotID    string `json:"bot_id"`
@@ -292,7 +292,7 @@ func postRevoke(ctx context.Context, client *http.Client, endpoint, hostHdr, tok
 	}
 	resp, err := client.Do(req)
 	if err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 	}
 }
 
@@ -339,7 +339,7 @@ func probeHealth(ctx context.Context, client *http.Client, endpoint, hostHdr str
 	if err != nil {
 		return false
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	return resp.StatusCode == http.StatusOK
 }
 

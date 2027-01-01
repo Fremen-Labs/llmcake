@@ -53,7 +53,15 @@ func CredentialsPath(lookupEnv func(string) string) (string, error) {
 
 // LoadCredentials reads credentials.json if present. Missing file returns empty v1 doc.
 func LoadCredentials(path string) (Credentials, error) {
-	f, err := os.Open(path)
+	r, err := os.OpenRoot(filepath.Dir(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return Credentials{V: 1}, nil
+	}
+	if err != nil {
+		return Credentials{}, err
+	}
+	defer func() { _ = r.Close() }()
+	f, err := r.Open(filepath.Base(path))
 	if errors.Is(err, fs.ErrNotExist) {
 		return Credentials{V: 1}, nil
 	}
@@ -84,7 +92,6 @@ func SaveCredentials(path string, doc Credentials) error {
 	if err := os.MkdirAll(dir, credsDirPerm); err != nil {
 		return err
 	}
-	_ = os.Chmod(dir, credsDirPerm)
 	doc.V = 1
 	raw, err := jsonx.Encode(doc)
 	if err != nil {

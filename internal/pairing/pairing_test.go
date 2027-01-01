@@ -57,12 +57,12 @@ func TestPairingLifecycleAndSecurity(t *testing.T) {
 	}
 
 	// Plaintext token must NEVER appear on disk
-	raw, err := os.ReadFile(filepath.Join(dir, tokensFileName))
+	raw, err := os.ReadFile(filepath.Join(dir, storeFileName))
 	if err != nil {
 		t.Fatalf("read tokens file: %v", err)
 	}
 	if strings.Contains(string(raw), p2.BotToken) {
-		t.Fatalf("plaintext token leaked into %s", tokensFileName)
+		t.Fatalf("plaintext token leaked into %s", storeFileName)
 	}
 
 	// VerifyToken succeeds for matching bot, fails for wrong bot
