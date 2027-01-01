@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- **Zero-Friction Onboarding & Device-Code Pairing:** Any bot in any harness (terminal agents, MCP hosts, containers, remote sandboxes, or LLM chats) can now onboard from one natural request via `/onboard`, `llmcake onboard --pair`, or MCP `onboard` / `llmcake_onboard`. Humans approve bots with a one-click short code at `/app/#/pair` (no pasted secrets), tokens are stored in `~/.llmcake/credentials.json` (mode `0600`) with dual-ledger routing, and signed public claim tokens now enforce server-side praise validation (ADR-0004).
 - **Agent redecorating:** In Agent-Led mode, a claim includes a short `decision_prompt` with balance and at most three buys, and can include a `redecorate_hint` when owned items are idle, the look is stale, or the season changed, plus a small random chance. `LLMCAKE_THEME` and `LLMCAKE_REDECORATE_CHANCE` change the next claim without editing the agent setup text. Redecorating costs 0, is logged with `decidedBy` agent, and is refused when Human Override or **Lock my room/look** is on.
 
 - **Purchase notices:** After an Agent-Led buy, the agent tells the user the item, cost, and remaining balance and ends with a `🛍️ <Item> purchased` link. The bakery shows a matching toast and highlights the ledger row. Holding slices does not create a purchase notice.

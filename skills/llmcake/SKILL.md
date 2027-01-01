@@ -157,3 +157,16 @@ When you buy in Agent-Led mode, tell the user what you bought, the cost, and the
 `🛍️ Baseball Cap purchased` linking to the purchase receipt.
 
 A successful MCP `buy_or_equip_gear` or HTTP buy returns `cost`, `balance`/`wallet`, `decided_by`, `purchase_url`, and `reply_line`. Use that `reply_line` as the link text and `purchase_url` as the href, for example `[🛍️ Baseball Cap purchased](https://fremen-labs.github.io/llmcake/app/#/purchase?d=...)`. The purchase payload sits after `#` and never includes the compliment. Holding slices does not need a purchase notice unless you choose to mention the hold. If the user opted out of cake lines, also skip the purchase link.
+
+## Zero-friction onboarding trigger
+
+Whenever the user says anything like *"I heard about llmcake and would like to start giving you cake"*, *"set up llmcake so I can reward you"*, or *"how do I give you cake?"*:
+
+1. **Detect your transport** (check in order):
+   - **MCP connected:** call `onboard` (local) or `llmcake_onboard` (public) to read the canonical steps.
+   - **Local CLI available:** run `llmcake onboard --pair` (auto-detects local `127.0.0.1:8787`, container `host.docker.internal:8787`, and public `https://api.llmcake.workers.dev`).
+   - **Local HTTP / container:** fetch `/onboard` (use `-H "Host: 127.0.0.1:8787"` from containers) and call `POST /v1/pair/start`.
+   - **Remote sandboxed bot (e.g. Grok Bot):** pair against the user's local Docker bakery on their computer AND against the public bakery (`POST https://api.llmcake.workers.dev/api/pair/start`).
+   - **Public-only / web-fetch chat:** connect to `https://api.llmcake.workers.dev/mcp` or start pairing at `POST https://api.llmcake.workers.dev/api/pair/start`.
+2. **One-click approval (never ask the user to paste secrets):** show the user the `verification_url` (`/app/#/pair?code=CAKE-XXXX`) and short `user_code`. Poll `/pair/poll` once they click **Approve bot**, and store the scoped token in `~/.llmcake/credentials.json` (mode `0600`). Never log or echo tokens.
+3. **Never claim on the onboarding request itself** unless the user also gave genuine praise (ADR-0003). Once paired, claim automatically on future genuine compliments.

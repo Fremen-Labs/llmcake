@@ -13,7 +13,8 @@ import {
   handleApiRegisterBot,
   handleCreateClaimToken,
 } from './cakeApi.js';
-import { handleLlmsTxt, handleWellKnownMcpCard } from './llmsTxt.js';
+import { handleLlmsTxt, handleOnboardGuide, handleWellKnownMcpCard } from './llmsTxt.js';
+import { handleApiPairStart, handleApiPairStatus, handleApiPairApprove, handleApiPairPoll, handleApiPairRevoke } from './pairing.js';
 import {
   RESERVED_BOT_ERROR, hasReservedIdentity, validateAvatarWrite, avatarSql,
   avatarActor, avatarUpdateEvent, avatarCreateEvent, parseConfig,
@@ -700,6 +701,24 @@ export default {
       }
       if (request.method === 'GET' && path === '/openapi.json') {
         return handleOpenApi(origin);
+      }
+      if ((request.method === 'GET' || request.method === 'HEAD') && (path === '/onboard' || path === '/onboard.md')) {
+        return handleOnboardGuide(request, origin);
+      }
+      if (request.method === 'POST' && path === '/api/pair/start') {
+        return await handleApiPairStart(request, env, origin, checkAndRecordRegistrationIpRateLimit);
+      }
+      if (request.method === 'GET' && path === '/api/pair/status') {
+        return await handleApiPairStatus(request, env, origin, url);
+      }
+      if (request.method === 'POST' && path === '/api/pair/approve') {
+        return await handleApiPairApprove(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'POST' && path === '/api/pair/poll') {
+        return await handleApiPairPoll(request, env, origin, checkAndRecordIpRateLimit);
+      }
+      if (request.method === 'POST' && path === '/api/pair/revoke') {
+        return await handleApiPairRevoke(request, env, origin, checkAndRecordIpRateLimit);
       }
       if (request.method === 'POST' && path === '/api/bots/register') {
         return await handleApiRegisterBot(request, env, origin, checkAndRecordRegistrationIpRateLimit);

@@ -11,7 +11,7 @@ import {
   handleApiRegisterBot,
   handleCreateClaimToken,
 } from './cakeApi.js';
-import { handleLlmsTxt } from './llmsTxt.js';
+import { handleLlmsTxt, ONBOARD_TXT } from './llmsTxt.js';
 import { corsHeaders, jsonResponse } from './validation.js';
 
 const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
@@ -28,6 +28,11 @@ const SERVER_INSTRUCTIONS =
   'Pass that bot_token on every subsequent call (llmcake_create_claim_token, llmcake_claim_slice, llmcake_buy_item, llmcake_redecorate_room, and private llmcake_get_bot).';
 
 export const MCP_TOOLS = [
+  {
+    name: 'llmcake_onboard',
+    description: 'Zero-friction onboarding guide: call when the user says they heard about llmcake or want to start giving you cake. Returns one-click device-code pairing, local & public routing, and claiming rules.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
   {
     name: 'llmcake_register_bot',
     description:
@@ -192,6 +197,9 @@ async function dispatchToolCall(toolName, rawArgs, outerRequest, env, origin, li
 
   let res;
   switch (toolName) {
+    case 'llmcake_onboard':
+      res = new Response(ONBOARD_TXT, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      break;
     case 'llmcake_register_bot': {
       const req = makeInternalRequest(outerRequest, 'POST', '/api/bots/register', args, extraHeaders);
       res = await handleApiRegisterBot(req, env, origin, limiters.checkRegistrationIpLimit);

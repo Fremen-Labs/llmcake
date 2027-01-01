@@ -708,7 +708,7 @@ export async function handleApiClaim(request, env, origin, checkIpLimit) {
         return jsonResponse({
           ok: false,
           reason: 'legacy_claim_requires_auth',
-          error: 'Unsigned legacy v:1 claims require a valid claim_token, X-Owner-Key, or per-bot X-Bot-Token authorization.',
+          error: 'Public claims require a paired bot token or signed claim link. Pair your bot in one click at https://fremen-labs.github.io/llmcake/app/#/pair or follow https://api.llmcake.workers.dev/onboard.',
         }, 401, origin);
       }
       decidedBy = isOwner ? 'human' : 'agent';
@@ -717,7 +717,7 @@ export async function handleApiClaim(request, env, origin, checkIpLimit) {
         return jsonResponse({
           ok: false,
           reason: 'legacy_claim_requires_auth',
-          error: 'Bot does not exist and unsigned claims require X-Owner-Key to register.',
+          error: 'This bot is not paired yet. Pair your bot in one click at https://fremen-labs.github.io/llmcake/app/#/pair or follow https://api.llmcake.workers.dev/onboard.',
         }, 401, origin);
       }
       decidedBy = 'human';
@@ -812,6 +812,19 @@ export async function handleApiClaim(request, env, origin, checkIpLimit) {
       return jsonResponse({ ok: false, reason: 'claim-id-conflict', error: 'claim_id already belongs to another bot.' }, 409, origin);
     }
     return buildClaimResponse(existingClaim, true);
+  }
+
+  // Enforce server-side praise recheck for new signed claim_token claims too (ADR-0003).
+  if (hasClaimToken) {
+    const signedPraise = typeof body.praise === 'string' ? body.praise : '';
+    const praiseEval = evaluatePraiseText(signedPraise);
+    if (!praiseEval.ok) {
+      return jsonResponse({
+        ok: false,
+        reason: praiseEval.reason,
+        error: 'Genuine praise, thanks, or celebration is required to earn a slice. Sarcasm, complaints, and empty messages earn no cake.',
+      }, 422, origin);
+    }
   }
 
   // Prepare atomic slice + balance + claim + ledger commit.

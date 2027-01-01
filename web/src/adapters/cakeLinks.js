@@ -110,6 +110,9 @@ export function parseHashRoute(hashStr = '') {
   if (pathPart === 'setup' || pathPart === 'onboarding' || pathPart === 'arcade') {
     return { route: 'bench', paramD: '' }
   }
+  if (pathPart === 'pair') {
+    return { route: 'pair', paramD: params.get('code') || params.get('user_code') || '' }
+  }
   if (pathPart === 'sync') {
     return { route: 'sync', paramD: params.get('d') || '' }
   }
