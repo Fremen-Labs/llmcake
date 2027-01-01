@@ -1,4 +1,6 @@
 // Shared human-facing header. details/summary works without JavaScript.
+import { BAKERY_SECTIONS } from '../../shared/bakerySections.js';
+
 const SITE = 'https://fremen-labs.github.io/llmcake/';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -27,10 +29,7 @@ export function pageHeader(url, data) {
   }
   const suffix = bot && bot !== 'default' ? '&bot=' + encodeURIComponent(bot) : '';
   const links = [['Home', SITE + (suffix ? '?bot=' + encodeURIComponent(bot) : '')]];
-  for (const [id, label] of [
-    ['avatar', 'Avatar'], ['wardrobe', 'Wardrobe'], ['bakery', 'Bakery'],
-    ['stats', 'Stats'], ['leaderboard', 'Leaderboard'], ['setup', 'Setup'], ['arcade', 'Arcade'],
-  ]) links.push([label, SITE + 'app/#/?tab=' + id + suffix]);
+  for (const [id, label] of BAKERY_SECTIONS) links.push([label, SITE + 'app/#/?tab=' + id + suffix]);
   return '<header class="cake-page-header">' +
     '<a class="cake-page-logo" href="' + esc(SITE) + '"><img src="' + esc(SITE + 'app/llm-cake-logo.webp') + '" alt="LLM Cake" width="128" height="64"></a>' +
     '<details class="cake-page-menu"><summary aria-label="Open menu" data-testid="worker-menu-toggle">' +

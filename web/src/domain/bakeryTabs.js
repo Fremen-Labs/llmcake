@@ -1,12 +1,6 @@
-export const BAKERY_TABS = [
-  { id: 'avatar', label: 'Avatar' },
-  { id: 'wardrobe', label: 'Wardrobe' },
-  { id: 'bakery', label: 'Bakery' },
-  { id: 'stats', label: 'Stats' },
-  { id: 'leaderboard', label: 'Leaderboard' },
-  { id: 'setup', label: 'Setup' },
-  { id: 'arcade', label: 'Arcade' },
-]
+import { BAKERY_SECTIONS } from '../../../shared/bakerySections.js'
+
+export const BAKERY_TABS = BAKERY_SECTIONS.map(([id, label]) => ({ id, label }))
 
 const ALIASES = {
   'wardrobe-heading': 'bakery',
@@ -34,7 +28,7 @@ export function readBakeryTab(hash = '', search = '') {
   if (Object.prototype.hasOwnProperty.call(ALIASES, clean)) return ALIASES[clean]
   const outer = new globalThis.URLSearchParams(search || '')
   if (outer.get('shop')) return 'bakery'
-  if (outer.has('cake') || outer.has('base')) return 'stats'
+  if (outer.has('cake') || outer.has('base') || outer.has('q') || outer.has('region')) return 'bakery'
   return 'avatar'
 }
 

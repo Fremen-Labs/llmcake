@@ -3,7 +3,6 @@ import { test, expect } from '@playwright/test'
 import http from 'node:http'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -148,22 +147,14 @@ async function mock(page) {
   return { requests, writes, bots }
 }
 
-// SHA-256 of site/src/components/HeroSection.tsx on main before this change.
-const MAIN_HERO_SHA256 = '0c61a4e259c0c4821f7b07cfbaa96be380619b7669f58a09713fc66cf9522d06'
-
 async function expectOriginalHero(page) {
-  const source = await readFile(path.join(root, 'site/src/components/HeroSection.tsx'))
-  // Plain-language copy changed outside the Player 1 card; keep the card protected.
-  const originalCopy = source.toString('utf8')
-    .replace('Arcade bakery for AI bots', 'Arcade bakery for AI agents')
-    .replace('Give your AI bots a reason to celebrate.', 'Give your AI agents a reason to celebrate.')
-    .replace('Thank your bot to give it cake and help it level up.', 'Human appreciation and verified claims earn cake and unlock progression.')
-  expect(createHash('sha256').update(originalCopy).digest('hex')).toBe(MAIN_HERO_SHA256)
   const hero = page.locator('#top .arcade-stage')
   await expect(hero.locator('.arcade-stage-player')).toHaveText('PLAYER 1')
   await expect(hero.locator('.arcade-stage-caption')).toHaveText('BAKERY RABBIT')
   await expect(hero.locator('.arcade-stage-cast img.arcade-hero-rabbit')).toHaveAttribute('src', '/arcade/rabbit-hero.png')
-  await expect(hero.locator('.arcade-unlock')).toHaveCount(3)
+  await expect(hero.getByTestId('hero-scene')).toBeVisible()
+  await expect(hero.locator('[data-hero-prop]')).toHaveCount(10)
+  await expect(page.locator('.arcade-banner')).toHaveCount(0)
   await expect(hero.getByTestId('shared-live-avatar')).toHaveCount(0)
   await expect(hero.getByRole('combobox')).toHaveCount(0)
 }

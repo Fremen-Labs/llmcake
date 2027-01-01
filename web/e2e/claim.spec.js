@@ -27,6 +27,10 @@ test('CLI thank you shows that cake card and the cake name in the log', async ({
   await expect(
     page.getByTestId('cake-card').and(page.locator(`[data-cake-id="${cakeId}"]`)),
   ).toBeVisible()
+  await expect(
+    page.locator('#bakery-panel-bakery').getByTestId('cake-card').and(page.locator('[data-cake-id="' + cakeId + '"]')),
+  ).toBeVisible()
+  await page.goto(ctx.origin + '/app/#/?tab=stats')
   await expect(page.getByTestId('claim-log')).toContainText(cakeName)
 })
 

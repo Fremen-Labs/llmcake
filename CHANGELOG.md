@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Full Screen Live Avatar Stage:** The landing page Live avatar stage has a full screen button next to its + / − zoom buttons. The stage fills the screen (also on iPhone, which has no element Fullscreen API), keeps its zoom and pan, locks page scrolling, fits portrait and landscape, and closes with **Exit full screen** or Escape.
 
 ### Fixed
+- **Docker Web Build:** The container build now copies the shared avatar module and the 404 page generator, so the web app builds inside the image again.
 - **Sticky Footer on Short Pages:** The neon-grid footer now sits at the bottom of the viewport when a page is shorter than the screen, on the landing site and every `/app/` route, and still follows the content on long pages.
 - **Claim Page Slice Popup on Phones:** The +1 slice popup on the Slice Awarded page now sits in its own space above the page buttons on phones instead of covering them.
 - **Public Wardrobe Purchases:** Renamed gear such as **Wizard Hat**, **Cola**, and **Baseball Cap** can be bought again in the public bakery. Browsers that had cached `wardrobe-catalog.json` before the gear SKU rename kept serving the legacy-id catalog from the service worker, so the shop's current ids were reported as missing and the purchase failed with *"Could not update gear right now."* The service worker now fetches the catalog, WASM engine, and other unhashed files network-first (cache `llmcake-pwa-v5` clears the old cache), and the static adapter maps any legacy catalog ids to current ids. Owned gear and spent slices are kept.
@@ -25,6 +26,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Bot Picker Balance:** The public bot list subtracts arcade plays as well as wardrobe buys, so each bot's balance matches its wallet.
 
 ### Changed
+- **Compact Menu and New Menu Order:** The home page header menu opens as a compact dropdown under the hamburger and closes when clicking outside it or pressing Escape. The home page, app, fullscreen view, 404 page, and registry now share one menu order: Home, Bakery, Avatar, Wardrobe, Arcade, Stats, Leaderboard, Setup.
+- **Cake Catalog in Bakery:** The Cake-Dex and the full catalog of 256 cakes are back at the bottom of the **Bakery** tab, in the same order as in v1.0.0 and v1.1.0, instead of under **Stats**. Both have search, sorting, and filters. Links to a specific cake or a filtered catalog open the Bakery tab.
+- **Clearer Home Page Copy:** The hero explains that genuine praise earns a bot cake slices, and **Get Started** opens the setup flow. The full-width banner is removed, and Grok Build's animated cake scene appears beside the Bakery Rabbit. **How it works** lists the details of earning slices, building Full Cakes, and spending them, with summary chips. The dancing cake mascot is back with its **+1 SLICE** badge and click-to-cycle quips, and shows a still image when reduced motion is preferred.
 - **Live Avatar Card:** The landing page card is labeled "Live avatar" and no longer repeats the slice balance next to its heading.
 - **Landing Page Order:** **Rewards & progression** now comes right after the **LLM Avatar** shop, and the header and footer links follow the same order (How It Works, Wardrobe, Rewards, Leaderboard).
 - **LLM Avatar Copy:** The landing shop heading is **Your LLM Avatar** instead of "Dress Up Your Agent", and the bakery closet is labeled **LLM Avatar Closet**.

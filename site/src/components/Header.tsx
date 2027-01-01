@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { bakeryPath, homePath, siteAsset } from "@/lib/utils";
 import { ArcadeNavItems } from "@/components/ArcadeNavItems";
 import { watchNavEscape } from "../../../shared/arcadeNavMenu.js";
+import { BAKERY_SECTIONS } from "../../../shared/bakerySections.js";
 
 function currentBotParam(): string {
   const search = new URLSearchParams(window.location.search);
@@ -13,15 +14,11 @@ function currentBotParam(): string {
   return bot && bot !== "default" && bot !== ":showcase:" ? bot : "";
 }
 
-const SECTIONS = [
-  ["avatar", "Avatar"], ["wardrobe", "Wardrobe"], ["bakery", "Bakery"],
-  ["stats", "Stats"], ["leaderboard", "Leaderboard"], ["setup", "Setup"], ["arcade", "Arcade"],
-];
-
 export function Header({ library = false }: { library?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [bot, setBot] = useState(currentBotParam);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const sync = () => setBot(currentBotParam());
@@ -35,7 +32,7 @@ export function Header({ library = false }: { library?: boolean }) {
 
   const links = [
     { href: homePath, label: "< Home" },
-    ...SECTIONS.map(([id, label]) => ({
+    ...BAKERY_SECTIONS.map(([id, label]) => ({
       href: bakeryPath + "#/?tab=" + id + (bot ? "&bot=" + encodeURIComponent(bot) : ""),
       label,
     })),
@@ -49,7 +46,15 @@ export function Header({ library = false }: { library?: boolean }) {
 
   useEffect(() => {
     if (!open) return;
-    return watchNavEscape(() => setOpen(false));
+    const onPointer = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    const stopEscape = watchNavEscape(() => setOpen(false));
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      stopEscape();
+    };
   }, [open]);
 
   return (
@@ -64,32 +69,33 @@ export function Header({ library = false }: { library?: boolean }) {
           />
         </a>
 
-        <button
-          type="button"
-          className="voxel-press arcade-menu-btn ms-auto grid h-11 w-11 shrink-0 place-items-center"
-          data-testid="home-menu-toggle"
-          aria-expanded={open}
-          aria-controls="mobile-nav"
-          aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => {
+        <div className="arcade-menu-wrap ms-auto" ref={menuRef}>
+          <button
+            type="button"
+            className="voxel-press arcade-menu-btn grid h-11 w-11 shrink-0 place-items-center"
+            data-testid="home-menu-toggle"
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => {
               setBot(currentBotParam());
               setOpen((value) => !value);
             }}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
-      </div>
-
-      {open && (
-        <div id="mobile-nav" className="arcade-mobile-nav">
-          <nav className="container mx-auto flex flex-col gap-3 py-4" aria-label="Menu">
-            <ArcadeNavItems
-              items={links.map((link) => ({ key: link.href, ...link }))}
-              onSelect={() => setOpen(false)}
-            />
-          </nav>
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+          {open && (
+            <div id="mobile-nav" className="arcade-mobile-nav">
+              <nav aria-label="Menu">
+                <ArcadeNavItems
+                  items={links.map((link) => ({ key: link.href, ...link }))}
+                  onSelect={() => setOpen(false)}
+                />
+              </nav>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </header>
   );
 }

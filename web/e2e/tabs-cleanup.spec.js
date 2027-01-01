@@ -1,10 +1,9 @@
 import { test, expect } from '@playwright/test'
 import { startPage } from './home-server.js'
 
-const TABS = [
-  ['avatar', 'Avatar'], ['wardrobe', 'Wardrobe'], ['bakery', 'Bakery'],
-  ['stats', 'Stats'], ['leaderboard', 'Leaderboard'], ['setup', 'Setup'], ['arcade', 'Arcade'],
-]
+import { BAKERY_SECTIONS } from '../../shared/bakerySections.js'
+
+const TABS = BAKERY_SECTIONS
 const READY = {
   avatar: '[data-testid="shared-live-avatar"]',
   wardrobe: '[data-testid="wardrobe-preview"]',

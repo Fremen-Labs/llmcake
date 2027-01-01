@@ -109,7 +109,7 @@ for (const scheme of ['light', 'dark']) {
 
     // Other dropdowns on the bench.
     for (const id of ['dex-sort', 'dex-origin', 'catalog-sort', 'avatar-character', 'avatar-stage-pick']) {
-      const tab = id.startsWith('avatar-') ? 'wardrobe' : 'stats'
+      const tab = id.startsWith('avatar-') ? 'wardrobe' : 'bakery'
       await page.evaluate((tab) => { globalThis.location.hash = '#/?tab=' + tab }, tab)
       await expect(page.getByTestId('bakery-tab-' + tab)).toHaveAttribute('aria-selected', 'true')
       if ((await page.getByTestId(id).count()) === 0) continue

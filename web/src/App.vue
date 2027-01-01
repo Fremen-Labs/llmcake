@@ -2249,6 +2249,22 @@ provide('app-header-navigation', {
         @copy-prompt="onCopyDecisionPrompt"
         @hold="onHoldSlices"
       />
+      <div v-show="activeTab === 'bakery'" data-testid="bakery-cake-catalog">
+        <CakeDex
+          :bots="crewBots"
+          :cakes="cakes"
+          :claims="claims"
+          :loading="cakesLoading"
+        />
+        <CakeGallery
+          :cakes="cakes"
+          :claims="claims"
+          :error="cakesError"
+          :loading="cakesLoading"
+          :query="query"
+          @change="onQuery"
+        />
+      </div>
       </div>
 
       <div v-show="activeTab === 'wardrobe'" class="bakery-panel bakery-panel-extra">
@@ -2336,20 +2352,6 @@ provide('app-header-navigation', {
         :error="claimsError"
         :loading="claimsLoading"
         :unverified="unverified"
-      />
-      <CakeDex
-        :bots="crewBots"
-        :cakes="cakes"
-        :claims="claims"
-        :loading="cakesLoading"
-      />
-      <CakeGallery
-        :cakes="cakes"
-        :claims="claims"
-        :error="cakesError"
-        :loading="cakesLoading"
-        :query="query"
-        @change="onQuery"
       />
       </div>
     </template>
