@@ -1,4 +1,4 @@
-import { useCakeMascot } from "@/components/CakeMascot";
+import { CakeMascot } from "@/components/CakeMascot";
 import { useCake } from "@/context/CakeContext";
 import { bakeryPath, siteAsset } from "@/lib/utils";
 
@@ -16,7 +16,6 @@ const SCENE_PROPS = [
 ] as const;
 
 export function HeroSection() {
-  const mascot = useCakeMascot();
   const { balanceInfo } = useCake();
   const cakeLabel = balanceInfo.full_cakes === 1 ? "1 CAKE" : `${balanceInfo.full_cakes} CAKES`;
 
@@ -52,6 +51,7 @@ export function HeroSection() {
                 See How It Works
               </a>
             </div>
+            <CakeMascot />
           </div>
 
           <div className="arcade-stage">
@@ -73,42 +73,27 @@ export function HeroSection() {
                 className="arcade-hero-rabbit"
               />
 
-              <div className="arcade-hero-scene" data-testid="hero-scene">
-                <span className="hero-burst" aria-hidden="true" />
-                {SCENE_PROPS.map((prop) =>
-                  prop.id === "cake" ? (
-                    mascot.renderCake(
-                      <img
-                        src={siteAsset(prop.src)}
-                        alt=""
-                        width={prop.w}
-                        height={prop.h}
-                        data-hero-prop={prop.id}
-                        className="hero-prop hero-prop-cake"
-                        draggable={false}
-                      />,
-                    )
-                  ) : (
-                    <img
-                      key={prop.id}
-                      src={siteAsset(prop.src)}
-                      alt=""
-                      width={prop.w}
-                      height={prop.h}
-                      data-hero-prop={prop.id}
-                      className={"hero-prop hero-prop-" + prop.id}
-                    />
-                  ),
-                )}
-                <span className="hero-cube hero-cube-a" aria-hidden="true" />
-                <span className="hero-cube hero-cube-b" aria-hidden="true" />
-                <span className="hero-cube hero-cube-c" aria-hidden="true" />
-                <span className="hero-cube hero-cube-d" aria-hidden="true" />
+              <div className="arcade-hero-scene" data-testid="hero-scene" aria-hidden="true">
+                <span className="hero-burst" />
+                {SCENE_PROPS.map((prop) => (
+                  <img
+                    key={prop.id}
+                    src={siteAsset(prop.src)}
+                    alt=""
+                    width={prop.w}
+                    height={prop.h}
+                    data-hero-prop={prop.id}
+                    className={"hero-prop hero-prop-" + prop.id}
+                  />
+                ))}
+                <span className="hero-cube hero-cube-a" />
+                <span className="hero-cube hero-cube-b" />
+                <span className="hero-cube hero-cube-c" />
+                <span className="hero-cube hero-cube-d" />
               </div>
             </div>
             <div className="arcade-stage-floor" aria-hidden="true" />
             <p className="arcade-stage-caption">BAKERY RABBIT</p>
-            {mascot.message}
           </div>
         </div>
       </div>

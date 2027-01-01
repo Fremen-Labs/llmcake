@@ -2197,7 +2197,7 @@ body.arcade-home .avatar-stage {
 
 .hero-prop-logo {
   left: 18%;
-  top: 23%;
+  top: 30%;
   width: 64%;
   z-index: 3;
   animation: hero-bob 3.4s ease-in-out infinite;
@@ -2850,42 +2850,51 @@ ul[role="listbox"] label:has(input:checked) * {
   color: var(--option-selected-fg);
 }
 
-/* Interactive cake in the dancing scene beside the Bakery Rabbit. */
+/* Hero introduction and restored interactive cake mascot. */
+.hero-cake {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  margin-top: 2rem;
+  text-align: left;
+}
+
+@media (min-width: 768px) {
+  .hero-cake {
+    justify-content: flex-start;
+  }
+}
+
 .hero-cake-button {
-  position: absolute;
-  left: 24%;
-  bottom: 0;
-  z-index: 5;
-  width: 54%;
-  padding: 0;
+  position: relative;
+  flex: 0 0 auto;
+  width: 9.5rem;
+  padding: 1.75rem 0.5rem 0.25rem;
   border: 0;
   border-radius: 0.75rem;
   background: transparent;
   cursor: pointer;
 }
 
-.hero-cake-button:focus-visible {
-  outline: 0.1875rem solid #3ce0ff;
-  outline-offset: 0.1875rem;
+@media (min-width: 768px) {
+  .hero-cake-button {
+    width: 11rem;
+  }
 }
 
-.hero-cake-button .hero-prop-cake {
-  position: relative;
-  inset: auto;
+.hero-cake-image {
   display: block;
   width: 100%;
   height: auto;
+  image-rendering: pixelated;
 }
 
 body.arcade-home .hero-cake-badge {
   position: absolute;
   top: 0;
-  left: 50%;
-  z-index: 5;
-  width: max-content;
-  max-width: none;
-  translate: -50% -35%;
-  padding: 0.15rem 0.4rem;
+  right: -0.5rem;
+  z-index: 2;
   background: #ffd24a;
   color: #12081c;
   white-space: nowrap;
@@ -2894,41 +2903,37 @@ body.arcade-home .hero-cake-badge {
 }
 
 .hero-cake-message {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
+  flex: 0 1 22rem;
   min-width: 0;
-  min-height: 2.75rem;
-  margin-top: 0.65rem;
-  text-align: center;
+  min-height: 3rem;
 }
 
 .hero-cake-hint {
-  font-size: 0.9rem;
   font-weight: 600;
-  color: #f6ebd4;
+  color: #c9b6ff;
 }
 
 body.arcade-home .hero-cake-quip {
-  max-width: 100%;
   background: #f6ebd4;
   color: #12081c;
   line-height: 1.6;
   white-space: normal;
   overflow-wrap: anywhere;
-  text-align: center;
+  text-align: left;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body.arcade-home .hero-cake-badge,
-  .arcade-hero-scene *,
-  .hero-cake-button {
-    animation: none !important;
-    transform: none !important;
-    transition: none !important;
+  body.arcade-home .hero-cake-badge {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
+
+  .hero-cake-button,
+  .hero-cake-image {
+    animation: none;
+    transform: none;
+    transition: none;
   }
 }
 
@@ -3052,14 +3057,6 @@ body.arcade-home .hero-cake-quip {
 body.arcade-home #top .toy-btn.arcade-btn-cyan {
   color: #f6ebd4;
   border-color: #3ce0ff;
-}
-
-@media (max-width: 767px) {
-  body.arcade-home .hero-cake-badge {
-    left: 55%;
-    font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, "Trebuchet MS", system-ui, sans-serif;
-    letter-spacing: 0;
-  }
 }
 
 @media (min-width: 1280px) {

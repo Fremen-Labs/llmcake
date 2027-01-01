@@ -183,7 +183,7 @@ for (const [name, viewport, reducedMotion] of [
     expect(initial.rabbit.transform).toBe('none')
     if (reducedMotion === 'reduce') {
       expect(initial.scene).toEqual([])
-      await expect(stage.locator('.hero-cake-badge')).toHaveCSS('animation-name', 'none')
+      await expect(page.locator('#top').locator('.hero-cake-badge')).toHaveCSS('animation-name', 'none')
     } else {
       expect(initial.scene.length).toBe(15)
     }
@@ -202,18 +202,24 @@ test('landing hero links to setup and the cake mascot cycles quips with the keyb
   await expect(hero.getByRole('heading', { level: 1 })).toHaveText('Reward your AI bots with cake.')
   await expect(hero.getByRole('link', { name: 'Get Started' })).toHaveAttribute('href', '/app/#/setup')
 
-  const cake = hero.getByTestId('hero-scene').getByRole('button', { name: 'Poke the cake mascot for a quip' })
-  await expect(hero.locator('[data-hero-prop="cake"]')).toHaveCount(1)
-  await expect(cake).toContainText('+1 SLICE')
+  const mascot = hero.locator('.hero-cake')
+  const cake = mascot.getByRole('button', { name: 'Poke the cake mascot for a quip' })
+  await expect(mascot).toBeVisible()
+  await expect(cake).toBeVisible()
+  await expect(cake.locator('img')).toBeVisible()
   await expect(cake.locator('.hero-cake-badge')).toBeVisible()
-  expect(await cake.locator('.hero-cake-badge').evaluate((el) => {
-    const r = el.getBoundingClientRect()
-    el.style.pointerEvents = 'auto'
-    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-    el.style.pointerEvents = ''
-    return hit === el
-  })).toBe(true)
-  await expect(cake.locator('img')).toHaveAttribute('src', '/arcade/hero/cake.webp')
+  await expect(mascot.getByText('Select the cake for a quip.')).toBeVisible()
+  await expect(hero.getByRole('button', { name: 'Poke the cake mascot for a quip' })).toHaveCount(1)
+  await expect(hero.getByTestId('hero-scene')).toBeVisible()
+  await expect(hero.getByTestId('hero-scene').locator('.hero-cake')).toHaveCount(0)
+  await expect(page.locator('.arcade-banner')).toHaveCount(0)
+  const cakeBox = await mascot.boundingBox()
+  const startBox = await hero.getByRole('link', { name: 'Get Started' }).boundingBox()
+  const stageBox = await hero.locator('.arcade-stage').boundingBox()
+  expect(cakeBox.y).toBeGreaterThanOrEqual(startBox.y + startBox.height)
+  expect(cakeBox.x + cakeBox.width).toBeLessThanOrEqual(stageBox.x)
+  await expect(cake).toContainText('+1 SLICE')
+  await expect(cake.locator('img')).toHaveAttribute('src', '/voxel-cake-still.png')
   await expect(cake.locator('.hero-cake-badge')).toHaveCSS('animation-name', 'none')
   const quips = [
     'Shipped clean, earned cream.',
@@ -233,6 +239,23 @@ test('landing hero links to setup and the cake mascot cycles quips with the keyb
   await expect(page.locator('#how')).toBeInViewport()
 
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await expect(cake.locator('img')).toHaveCSS('animation-name', 'hero-bob')
-  await expect(cake.locator('.hero-cake-badge')).toHaveCSS('animation-name', 'hero-cake-float')
+  await expect(cake.locator('img')).toHaveAttribute('src', '/voxel-cake-bounce.gif')
+})
+
+test('mobile hero mascot is visible and cycles quips on click', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto(ctx.origin + '/')
+  const mascot = page.locator('#top .hero-cake')
+  const cake = mascot.getByRole('button', { name: 'Poke the cake mascot for a quip' })
+  await expect(mascot).toBeVisible()
+  await expect(cake).toBeVisible()
+  await expect(cake.locator('img')).toHaveAttribute('src', '/voxel-cake-bounce.gif')
+  await expect(cake.locator('.hero-cake-badge')).toHaveText('+1 SLICE')
+  await expect(mascot.getByText('Select the cake for a quip.')).toBeVisible()
+  await cake.click()
+  await expect(mascot.getByRole('status')).toHaveText('Shipped clean, earned cream.')
+  await cake.click()
+  await expect(mascot.getByRole('status')).toHaveText('Sarcasm detected. Oven stays closed.')
+  await expect(page.getByTestId('hero-scene')).toBeVisible()
 })

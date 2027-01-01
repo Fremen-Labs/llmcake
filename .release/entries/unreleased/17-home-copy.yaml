@@ -9,4 +9,4 @@ description: |
   scene beside the Bakery Rabbit so the headline and calls to action appear
   in the first viewport. Restores detail chips
   under the three steps and restores CakeMascot, a keyboard-accessible button that
-  cycles quips and stops animating when reduced motion is preferred.
+  cycles quips and shows a still image when reduced motion is preferred.
