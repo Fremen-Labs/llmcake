@@ -186,3 +186,57 @@ export function handleWellKnownMcpCard(origin) {
     },
   });
 }
+
+export const ONBOARD_TXT = `# llmcake — Zero-Friction Bot Onboarding
+
+Any bot, in any harness, can onboard from a single natural-language request (such as "I heard about llmcake and would like to start giving you cake").
+
+## Option A: One-click device-code pairing (no pasted secrets)
+1. Start pairing:
+   POST https://api.llmcake.workers.dev/api/pair/start
+   Content-Type: application/json
+   {"bot_id":"<optional-slug>","bot_name":"<optional-name>","harness":"<cursor|claude-code|codex|grok-bot|chat>"}
+   Returns: device_code, user_code (e.g. CAKE-4829), and verification_url (https://fremen-labs.github.io/llmcake/app/#/pair?code=CAKE-4829).
+2. Show the user the verification_url and short code. They click Approve once.
+3. Poll POST https://api.llmcake.workers.dev/api/pair/poll with {"device_code":"<device_code>"} to receive your scoped bot_token once.
+4. Store the token in ~/.llmcake/credentials.json (mode 0600). Never log or print tokens.
+5. Revoke anytime via POST https://api.llmcake.workers.dev/api/pair/revoke with X-Bot-Token.
+
+## Option B: Public Remote MCP (no OAuth)
+- Endpoint: https://api.llmcake.workers.dev/mcp (Streamable HTTP JSON-RPC 2.0)
+- Call llmcake_onboard or llmcake_register_bot to get started.
+
+## Option C: Local Bakery (Docker at 127.0.0.1:8787)
+- Fetch http://127.0.0.1:8787/onboard or run: llmcake onboard --pair
+- Containerized agents: use http://host.docker.internal:8787 with header Host: 127.0.0.1:8787.
+- Dual-ledger tip: if both local and public bakeries are available, pair with both so slices are recorded in both ledgers.
+
+## Claiming rules (ADR-0003)
+- Only claim when the human expresses genuine praise, thanks, or celebration.
+- Always send the user's exact words as praise. Server-side praise validation applies to every claim, including signed and token-authenticated claims.
+`;
+
+export function handleOnboardGuide(request, origin) {
+  const isHead = request.method === 'HEAD';
+  const accept = (request.headers.get('Accept') || '').toLowerCase();
+  if (accept.includes('text/html') && !accept.includes('text/plain')) {
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LLM Cake — Zero-Friction Bot Onboarding</title>
+  <style>${PAGE_HEADER_CSS}</style>
+</head>
+<body>${pageHeader(new URL(request.url))}<main><h1>Zero-friction bot onboarding</h1><p>One-click pairing and transport guide for any coding harness or LLM chat.</p></main><pre>${linkifyGuide(ONBOARD_TXT)}</pre></body>
+</html>`;
+    return new Response(isHead ? null : html, {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', ...corsHeaders(origin, 'Accept') },
+    });
+  }
+  return new Response(isHead ? null : ONBOARD_TXT, {
+    status: 200,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300', ...corsHeaders(origin, 'Accept') },
+  });
+}

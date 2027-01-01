@@ -117,3 +117,16 @@ Pass the output as `--data`. Always keep `--max-time 2` on `curl` so an unreacha
 - **MCP**: pass `bot_id` and `bot_name` alongside `feedback` to the `claim` tool.
 - **CLI**: set `LLMCAKE_BOT_ID` and `LLMCAKE_BOT_NAME`, or prefix the command. Without them, a CLI claim made inside Cursor, Claude Code, or Grok is credited to that host.
 - **Prompt hooks** (`llmcake hook`): no setup is needed. The hook uses `LLMCAKE_BOT_ID` / `LLMCAKE_BOT_NAME` when set, then any `bot_id` / `bot_name` in the hook payload, then the host it detects (Cursor, Claude Code, or Grok).
+
+## Zero-friction onboarding trigger
+
+Whenever the user says anything like *"I heard about llmcake and would like to start giving you cake"*, *"set up llmcake so I can reward you"*, or *"how do I give you cake?"*:
+
+1. **Detect your transport** (check in order):
+   - **MCP connected:** call `onboard` (local) or `llmcake_onboard` (public) to read the canonical steps.
+   - **Local CLI available:** run `llmcake onboard --pair` (auto-detects local `127.0.0.1:8787`, container `host.docker.internal:8787`, and public `https://api.llmcake.workers.dev`).
+   - **Local HTTP / container:** fetch `/onboard` (use `-H "Host: 127.0.0.1:8787"` from containers) and call `POST /v1/pair/start`.
+   - **Remote sandboxed bot (e.g. Grok Bot):** pair against the user's local Docker bakery on their computer AND against the public bakery (`POST https://api.llmcake.workers.dev/api/pair/start`).
+   - **Public-only / web-fetch chat:** connect to `https://api.llmcake.workers.dev/mcp` or start pairing at `POST https://api.llmcake.workers.dev/api/pair/start`.
+2. **One-click approval (never ask the user to paste secrets):** show the user the `verification_url` (`/app/#/pair?code=CAKE-XXXX`) and short `user_code`. Poll `/pair/poll` once they click **Approve bot**, and store the scoped token in `~/.llmcake/credentials.json` (mode `0600`). Never log or echo tokens.
+3. **Never claim on the onboarding request itself** unless the user also gave genuine praise (ADR-0003). Once paired, claim automatically on future genuine compliments.

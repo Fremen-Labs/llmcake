@@ -21,6 +21,7 @@ import CakeLinkClaim from './components/CakeLinkClaim.vue'
 import CakeLinkOnboarding from './components/CakeLinkOnboarding.vue'
 import SyncHubCard from './components/SyncHubCard.vue'
 import SyncHandoffView from './components/SyncHandoffView.vue'
+import PairApproveView from './components/PairApproveView.vue'
 import BotProfileCard from './components/BotProfileCard.vue'
 import RegistryLeaderboardView from './components/RegistryLeaderboardView.vue'
 import RegistryGalleryView from './components/RegistryGalleryView.vue'
@@ -1514,8 +1515,13 @@ provide('app-header-navigation', {
       {{ liveToast }}
     </div>
   </div>
+  <PairApproveView
+    v-if="hashRoute.route === 'pair'"
+    :initial-code="hashRoute.paramD"
+    @open-bench="openBench"
+  />
   <PurchaseReceipt
-    v-if="hashRoute.route === 'purchase'"
+    v-else-if="hashRoute.route === 'purchase'"
     :param-d="hashRoute.paramD"
     @open-bench="openBench"
   />

@@ -325,7 +325,7 @@ try {
   // Give bakery-tester 1 more slice (total 3) for purchase + insufficient funds testing
   {
     const tok = await api('POST', '/api/claim-token', { ownerKey: OWNER_KEY, body: { bot_id: 'bakery-tester', claim_id: 'clm_signed_003' } });
-    const c3 = await api('POST', '/api/claim', { body: { bot_id: 'bakery-tester', claim_id: 'clm_signed_003', claim_token: tok.json.claim_token } });
+    const c3 = await api('POST', '/api/claim', { body: { bot_id: 'bakery-tester', praise: 'Thank you for the great help!', claim_id: 'clm_signed_003', claim_token: tok.json.claim_token } });
     assert.equal(c3.status, 201);
     assert.equal(c3.json.balance, 3);
     assert.equal(c3.json.total_earned, 3);
@@ -511,7 +511,7 @@ try {
     assert.equal(cat2.json.metadata.season, 'neon-winter');
 
     const tok4 = await api('POST', '/api/claim-token', { ownerKey: OWNER_KEY, body: { bot_id: 'bakery-tester', claim_id: 'clm_cyber_004' } });
-    const c4 = await api('POST', '/api/claim', { body: { bot_id: 'bakery-tester', claim_id: 'clm_cyber_004', claim_token: tok4.json.claim_token } });
+    const c4 = await api('POST', '/api/claim', { body: { bot_id: 'bakery-tester', praise: 'Awesome work on the theme!', claim_id: 'clm_cyber_004', claim_token: tok4.json.claim_token } });
     assert.equal(c4.status, 201);
     assert.equal(c4.json.config.theme, 'cyberpunk');
     assert.equal(c4.json.config.season, 'neon-winter');
@@ -607,7 +607,7 @@ try {
     const claimA1 = await api('POST', '/api/claim', {
       ip: '198.51.100.24',
       botToken: selfBotAToken,
-      body: { bot_id: 'self-bot-a', claim_id: 'clm_self_a_1', claim_token: ctA.json.claim_token },
+      body: { bot_id: 'self-bot-a', praise: 'Thank you so much!', claim_id: 'clm_self_a_1', claim_token: ctA.json.claim_token },
     });
     assert.equal(claimA1.status, 201);
     assert.equal(claimA1.json.balance, 1);
@@ -622,7 +622,7 @@ try {
     const claimA2 = await api('POST', '/api/claim', {
       ip: '198.51.100.24',
       bearer: selfBotAToken,
-      body: { bot_id: 'self-bot-a', claim_id: 'clm_self_a_2', claim_token: ctA2.json.claim_token },
+      body: { bot_id: 'self-bot-a', praise: 'Great job on that fix!', claim_id: 'clm_self_a_2', claim_token: ctA2.json.claim_token },
     });
     assert.equal(claimA2.status, 201);
     assert.equal(claimA2.json.balance, 2);
@@ -805,7 +805,7 @@ try {
     // Claim slice with bot_token in body
     const clmBody = await api('POST', '/api/claim', {
       ip: '198.51.100.81',
-      body: { bot_id: 'body-token-bot', claim_id: 'clm_body_1', claim_token: ctBody.json.claim_token, bot_token: bodyTok },
+      body: { bot_id: 'body-token-bot', praise: 'Thank you for helping!', claim_id: 'clm_body_1', claim_token: ctBody.json.claim_token, bot_token: bodyTok },
     });
     assert.equal(clmBody.status, 201);
     assert.equal(clmBody.json.balance, 1);
@@ -817,7 +817,7 @@ try {
     assert.equal(ctBody2.status, 201);
     const clmBody2 = await api('POST', '/api/claim', {
       ip: '198.51.100.81',
-      body: { bot_id: 'body-token-bot', claim_id: 'clm_body_2', claim_token: ctBody2.json.claim_token, bot_token: bodyTok },
+      body: { bot_id: 'body-token-bot', praise: 'Brilliant solution, thanks!', claim_id: 'clm_body_2', claim_token: ctBody2.json.claim_token, bot_token: bodyTok },
     });
     assert.equal(clmBody2.status, 201);
     assert.equal(clmBody2.json.balance, 2);
@@ -929,7 +929,7 @@ try {
 
     const mcpClaim = await api('POST', '/mcp', {
       ip: '198.51.100.82',
-      body: { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'llmcake_claim_slice', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, claim_id: 'clm_mcp_1', claim_token: mcpCtData.claim_token } } },
+      body: { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'llmcake_claim_slice', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, praise: 'Thank you for fixing the tests!', claim_id: 'clm_mcp_1', claim_token: mcpCtData.claim_token } } },
     });
     assert.equal(mcpClaim.json.result.isError, false);
     assert.equal(JSON.parse(mcpClaim.json.result.content[0].text).balance, 1);
@@ -941,7 +941,7 @@ try {
     const mcpCt2Data = JSON.parse(mcpCt2.json.result.content[0].text);
     const mcpClaim2 = await api('POST', '/mcp', {
       ip: '198.51.100.82',
-      body: { jsonrpc: '2.0', id: 52, method: 'tools/call', params: { name: 'llmcake_claim_slice', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, claim_id: 'clm_mcp_2', claim_token: mcpCt2Data.claim_token } } },
+      body: { jsonrpc: '2.0', id: 52, method: 'tools/call', params: { name: 'llmcake_claim_slice', arguments: { bot_id: 'mcp-claude-bot', bot_token: mcpToken, praise: 'Awesome job today!', claim_id: 'clm_mcp_2', claim_token: mcpCt2Data.claim_token } } },
     });
     assert.equal(mcpClaim2.json.result.isError, false);
     assert.equal(JSON.parse(mcpClaim2.json.result.content[0].text).balance, 2);
@@ -1538,7 +1538,7 @@ try {
     d1Exec("UPDATE bots SET balance = 6, total_earned = 6 WHERE bot_id = 'preview-room-bot'");
     const tok = await api('POST', '/api/claim-token', { ownerKey: OWNER_KEY, body: { bot_id: id, claim_id: 'clm_preview_001' } });
     const claim = await api('POST', '/api/claim', {
-      ip, body: { bot_id: id, claim_id: 'clm_preview_001', claim_token: tok.json.claim_token },
+      ip, body: { bot_id: id, praise: 'Thank you for decorating!', claim_id: 'clm_preview_001', claim_token: tok.json.claim_token },
     });
     assert.equal(claim.status, 201, JSON.stringify(claim.json));
     assert.ok(claim.json.catalog_preview.length > 0);
@@ -1556,7 +1556,7 @@ try {
     assert.equal(buyKitchen.status, 201, JSON.stringify(buyKitchen.json));
     const tok2 = await api('POST', '/api/claim-token', { ownerKey: OWNER_KEY, body: { bot_id: id, claim_id: 'clm_preview_002' } });
     const claim2 = await api('POST', '/api/claim', {
-      ip, body: { bot_id: id, claim_id: 'clm_preview_002', claim_token: tok2.json.claim_token },
+      ip, body: { bot_id: id, praise: 'Great work on the kitchen!', claim_id: 'clm_preview_002', claim_token: tok2.json.claim_token },
     });
     assert.equal(claim2.status, 201, JSON.stringify(claim2.json));
     for (const it of claim2.json.catalog_preview) {
@@ -1568,6 +1568,98 @@ try {
     }
     assert.equal(claim2.json.catalog_preview.some((it) => it.item_id === 'sofa' || it.item_id === 'bed'), false);
     ok('Claim catalog_preview lists purchasable items and limits furniture to the bot room');
+  }
+
+
+  // T32: Signed claim_token praise recheck, /onboard, MCP llmcake_onboard, and device-code pairing lifecycle
+  {
+    const tokRes = await api('POST', '/api/claim-token', {
+      ownerKey: OWNER_KEY,
+      body: { bot_id: 'bakery-tester', claim_id: 'clm_signed_sarcasm_001' },
+    });
+    assert.equal(tokRes.status, 201);
+    const badPraise = await api('POST', '/api/claim', {
+      body: {
+        bot_id: 'bakery-tester',
+        praise: 'great job, I guess',
+        claim_id: 'clm_signed_sarcasm_001',
+        claim_token: tokRes.json.claim_token,
+      },
+    });
+    assert.equal(badPraise.status, 422, 'signed claim_token must enforce praise recheck');
+
+    const obRes = await fetch(BASE + '/onboard');
+    assert.equal(obRes.status, 200);
+    const obText = await obRes.text();
+    assert.ok(obText.includes('/api/pair/start'));
+    assert.ok(obText.includes('ADR-0003'));
+
+    const mcpOb = await fetch(BASE + '/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 3201, method: 'tools/call', params: { name: 'llmcake_onboard', arguments: {} } }),
+    });
+    assert.equal(mcpOb.status, 200);
+    const mcpObJson = await mcpOb.json();
+    assert.ok(mcpObJson.result?.content?.[0]?.text?.includes('Zero-Friction Bot Onboarding'));
+
+    const pStart = await api('POST', '/api/pair/start', {
+      body: { bot_id: 'pair-e2e-bot', bot_name: 'Pair E2E Bot', harness: 'cursor' },
+    });
+    assert.equal(pStart.status, 201);
+    assert.ok(pStart.json.device_code);
+    assert.ok(pStart.json.user_code.startsWith('CAKE-'));
+    assert.ok(pStart.json.verification_url.includes('#/pair?code='));
+
+    const pStat = await api('GET', '/api/pair/status?user_code=' + encodeURIComponent(pStart.json.user_code));
+    assert.equal(pStat.status, 200);
+    assert.equal(pStat.json.status, 'pending');
+    assert.equal(pStat.json.device_code, undefined);
+
+    const pPending = await api('POST', '/api/pair/poll', { body: { device_code: pStart.json.device_code } });
+    assert.equal(pPending.status, 202);
+
+    const pApprove = await api('POST', '/api/pair/approve', {
+      ownerKey: OWNER_KEY,
+      body: { user_code: pStart.json.user_code, approve: true },
+    });
+    assert.equal(pApprove.status, 200);
+    assert.equal(pApprove.json.status, 'approved');
+
+    const pPoll = await api('POST', '/api/pair/poll', { body: { device_code: pStart.json.device_code } });
+    assert.equal(pPoll.status, 200);
+    assert.ok(pPoll.json.bot_token.startsWith('lck_'));
+
+    const pReplay = await api('POST', '/api/pair/poll', { body: { device_code: pStart.json.device_code } });
+    assert.equal(pReplay.status, 409);
+
+    const pairedClaim = await api('POST', '/api/claim', {
+      botToken: pPoll.json.bot_token,
+      body: { bot_id: 'pair-e2e-bot', praise: 'Thank you so much for pairing seamlessly!', ts: Date.now() },
+    });
+    assert.equal(pairedClaim.status, 201);
+    assert.equal(pairedClaim.json.slices_added, 1);
+
+    const pairedSarc = await api('POST', '/api/claim', {
+      botToken: pPoll.json.bot_token,
+      body: { bot_id: 'pair-e2e-bot', praise: 'whatever, not helpful at all', ts: Date.now() },
+    });
+    assert.equal(pairedSarc.status, 422);
+
+    const pRev = await api('POST', '/api/pair/revoke', {
+      botToken: pPoll.json.bot_token,
+      body: { bot_id: 'pair-e2e-bot' },
+    });
+    assert.equal(pRev.status, 200);
+    assert.equal(pRev.json.revoked, true);
+
+    const afterRev = await api('POST', '/api/claim', {
+      botToken: pPoll.json.bot_token,
+      body: { bot_id: 'pair-e2e-bot', praise: 'Thank you again!', ts: Date.now() },
+    });
+    assert.equal(afterRev.status, 401);
+    assert.ok(afterRev.json.error.includes('/onboard') || afterRev.json.error.includes('#/pair'));
+    ok('Signed claim praise recheck, /onboard, MCP llmcake_onboard, and device-code pairing verified');
   }
 
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);
