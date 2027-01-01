@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Full Screen Live Avatar Stage:** The landing page Live avatar stage has a full screen button next to its + / − zoom buttons. The stage fills the screen (also on iPhone, which has no element Fullscreen API), keeps its zoom and pan, locks page scrolling, fits portrait and landscape, and closes with **Exit full screen** or Escape.
 
 ### Fixed
+- **Public Bakery Cakes:** The public GitHub Pages Bakery shows the full Cake-Dex and searchable cake catalog with their images again, even for visitors who haven't claimed any slices.
 - **Docker Web Build:** The container build now copies the shared avatar module and the 404 page generator, so the web app builds inside the image again.
 - **Sticky Footer on Short Pages:** The neon-grid footer now sits at the bottom of the viewport when a page is shorter than the screen, on the landing site and every `/app/` route, and still follows the content on long pages.
 - **Claim Page Slice Popup on Phones:** The +1 slice popup on the Slice Awarded page now sits in its own space above the page buttons on phones instead of covering them.
