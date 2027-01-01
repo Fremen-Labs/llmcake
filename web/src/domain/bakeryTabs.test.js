@@ -29,3 +29,9 @@ test('homepage prefers the last selected bot, then linked owner keys', () => {
   assert.deepEqual(homeBotCandidates(store({ 'llmcake.registryState.v1': registryState })), ['owned-bot'])
   assert.deepEqual(homeBotCandidates(store({})), [])
 })
+
+test('cake catalog links open the Bakery tab', () => {
+  for (const search of ['?cake=sachertorte', '?base=sponge', '?q=chocolate', '?region=asia']) {
+    assert.equal(readBakeryTab('', search), 'bakery')
+  }
+})

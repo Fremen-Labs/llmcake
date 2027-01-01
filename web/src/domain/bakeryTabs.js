@@ -34,7 +34,7 @@ export function readBakeryTab(hash = '', search = '') {
   if (Object.prototype.hasOwnProperty.call(ALIASES, clean)) return ALIASES[clean]
   const outer = new globalThis.URLSearchParams(search || '')
   if (outer.get('shop')) return 'bakery'
-  if (outer.has('cake') || outer.has('base')) return 'stats'
+  if (outer.has('cake') || outer.has('base') || outer.has('q') || outer.has('region')) return 'bakery'
   return 'avatar'
 }
 
