@@ -69,37 +69,81 @@ test('how it works art is about half width on phones and unchanged on desktop', 
   for (const s of await sizes()) expect(s.w).toBeGreaterThan(300)
 })
 
+async function expectHowItWorksBaseline(page, viewport) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize(viewport)
+  await page.goto(ctx.origin + '/')
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  await expect(page.locator('#how .arcade-step-art img').first()).toBeVisible()
+  await page.waitForFunction(() => [...document.querySelectorAll('#how .arcade-step-art img')].every((img) => img.complete && img.naturalWidth > 0))
+  await page.locator('#how').scrollIntoViewIfNeeded()
+  const rows = await page.locator('#how .arcade-step').evaluateAll((cards) => {
+    return cards.map((card) => {
+      const title = card.querySelector('h3').getBoundingClientRect()
+      const body = card.querySelector('p').getBoundingClientRect()
+      const chips = card.querySelector('.arcade-step-chips').getBoundingClientRect()
+      return { titleTop: title.top, bodyTop: body.top, chipsBottom: chips.bottom }
+    })
+  })
+  expect(rows.length).toBe(3)
+  const titleSpread = Math.max(...rows.map((row) => row.titleTop)) - Math.min(...rows.map((row) => row.titleTop))
+  const bodySpread = Math.max(...rows.map((row) => row.bodyTop)) - Math.min(...rows.map((row) => row.bodyTop))
+  const chipsSpread = Math.max(...rows.map((row) => row.chipsBottom)) - Math.min(...rows.map((row) => row.chipsBottom))
+  expect(titleSpread).toBeLessThan(4)
+  expect(bodySpread).toBeLessThan(4)
+  expect(chipsSpread).toBeLessThan(4)
+}
+
+test('how it works card titles, bodies and chips align on tablet', async ({ page }) => {
+  await expectHowItWorksBaseline(page, { width: 768, height: 900 })
+})
+
+test('how it works card titles, bodies and chips align on desktop', async ({ page }) => {
+  await expectHowItWorksBaseline(page, { width: 1440, height: 900 })
+})
+
 for (const [name, viewport, rabbitWidth] of [
   ['desktop', { width: 1440, height: 900 }, 206],
   ['1024px', { width: 1024, height: 638 }, 206],
   ['820px', { width: 820, height: 530 }, 206],
+  ['tablet', { width: 768, height: 900 }, 206],
+  ['4K', { width: 3840, height: 2160 }, 412],
   ['mobile', { width: 390, height: 844 }, 103],
 ]) {
-  test('landing hero keeps the original banner and rabbit size on ' + name, async ({ page }) => {
+  test('landing hero keeps the rabbit size and scene beside it on ' + name, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize(viewport)
     await page.goto(ctx.origin + '/')
-    const banner = page.locator('.arcade-banner img')
+    await expect(page.locator('.arcade-banner')).toHaveCount(0)
     const rabbit = page.locator('.arcade-hero-rabbit')
-    await expect(banner).toBeVisible()
+    const scene = page.getByTestId('hero-scene')
     await expect(rabbit).toBeVisible()
-    await page.waitForFunction(() => [...document.querySelectorAll('.arcade-banner img, .arcade-hero-rabbit')]
+    await expect(scene).toBeVisible()
+    await page.waitForFunction(() => [...document.querySelectorAll('.arcade-hero-rabbit, .arcade-hero-scene img')]
       .every((img) => img.complete && img.naturalWidth > 0))
-
-    const bannerBox = await banner.boundingBox()
-    expect(Math.abs(bannerBox.width - viewport.width)).toBeLessThanOrEqual(2)
-    expect(Math.abs(bannerBox.width / bannerBox.height - 1248 / 832)).toBeLessThan(0.03)
 
     const rabbitBox = await rabbit.boundingBox()
     expect(Math.abs(rabbitBox.width - rabbitWidth)).toBeLessThanOrEqual(2)
     expect(Math.abs(rabbitBox.height - rabbitWidth * 302 / 206)).toBeLessThanOrEqual(3)
     await expect(rabbit).toHaveCSS('image-rendering', 'pixelated')
-    const headline = await page.locator('#top h1').boundingBox()
-    const stage = await page.locator('.arcade-stage').boundingBox()
-    // The introduction comes first so visitors see what llmcake is without scrolling past the banner.
-    expect(bannerBox.y).toBeGreaterThanOrEqual(headline.y + headline.height)
-    expect(bannerBox.y).toBeGreaterThanOrEqual(stage.y + stage.height)
-    if (name !== 'mobile') expect(headline.x).toBeLessThan(stage.x)
+
+    const sceneBox = await scene.boundingBox()
+    const stageBox = await page.locator('.arcade-stage').boundingBox()
+    expect(sceneBox.x).toBeGreaterThanOrEqual(rabbitBox.x + rabbitBox.width - 8)
+    expect(Math.abs(sceneBox.height - rabbitBox.height)).toBeLessThanOrEqual(8)
+    expect(sceneBox.x + sceneBox.width).toBeLessThanOrEqual(stageBox.x + stageBox.width + 2)
+    expect(rabbitBox.x).toBeGreaterThanOrEqual(stageBox.x - 2)
+    await expect(scene.locator('[data-hero-prop]')).toHaveCount(10)
+    if (name !== 'mobile') {
+      const headline = await page.locator('#top h1').boundingBox()
+      const stage = await page.locator('.arcade-stage').boundingBox()
+      const start = await page.locator('#top').getByRole('link', { name: 'Get Started' }).boundingBox()
+      expect(headline.x).toBeLessThan(stage.x)
+      expect(headline.y).toBeGreaterThanOrEqual(0)
+      // 820 x 530 is a short tablet viewport; desktop and 4K show the call to action immediately.
+      if (name === 'desktop' || name === '4K') expect(start.y + start.height).toBeLessThanOrEqual(viewport.height)
+    }
+    expect(await scene.locator('img').evaluateAll((imgs) => imgs.every((img) => img.complete && img.naturalWidth > 0))).toBe(true)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
   })
@@ -110,37 +154,43 @@ for (const [name, viewport, reducedMotion] of [
   ['mobile', { width: 390, height: 844 }, 'no-preference'],
   ['reduced motion', { width: 1440, height: 900 }, 'reduce'],
 ]) {
-  test('landing hero rabbit and decorations stay still on ' + name, async ({ page }) => {
+  test('landing hero rabbit stays still and scene motion follows preference on ' + name, async ({ page }) => {
     await page.emulateMedia({ reducedMotion })
     await page.setViewportSize(viewport)
     await page.goto(ctx.origin + '/')
     const stage = page.locator('.arcade-stage')
     await expect(stage.locator('.arcade-hero-rabbit')).toBeVisible()
-    await expect(stage.locator('.arcade-unlock')).toHaveCount(3)
+    await expect(stage.getByTestId('hero-scene')).toBeVisible()
     await page.evaluate(() => document.fonts.ready.then(() => true))
 
     const sample = () => stage.evaluate((el) => {
-      const nodes = [el, ...el.querySelectorAll('*')]
+      const rabbit = el.querySelector('.arcade-hero-rabbit')
+      const props = [...el.querySelectorAll('[data-hero-prop], .hero-cube, .hero-burst')]
+      const rabbitStyle = getComputedStyle(rabbit)
       return {
-        positions: [el.querySelector('.arcade-hero-rabbit'), ...el.querySelectorAll('.arcade-unlock')].map((node) => {
-          const r = node.getBoundingClientRect()
-          return { x: r.x + window.scrollX, y: r.y + window.scrollY }
-        }),
-        animations: nodes.flatMap((node) => ['', '::before', '::after'].map((pseudo) => {
-          const c = getComputedStyle(node, pseudo || null)
-          return { name: c.animationName, transform: pseudo ? 'none' : c.transform }
-        })).filter((item) => item.name !== 'none' || item.transform !== 'none'),
+        rabbit: {
+          x: rabbit.getBoundingClientRect().x + window.scrollX,
+          y: rabbit.getBoundingClientRect().y + window.scrollY,
+          animation: rabbitStyle.animationName,
+          transform: rabbitStyle.transform,
+        },
+        scene: props.map((node) => getComputedStyle(node).animationName).filter((name) => name && name !== 'none'),
       }
     })
 
     const initial = await sample()
-    expect(initial.animations).toEqual([])
-    for (let i = 0; i < 5; i++) {
-      await page.waitForTimeout(250)
-      const current = await sample()
-      expect(current.positions).toEqual(initial.positions)
-      expect(current.animations).toEqual([])
+    expect(initial.rabbit.animation).toBe('none')
+    expect(initial.rabbit.transform).toBe('none')
+    if (reducedMotion === 'reduce') {
+      expect(initial.scene).toEqual([])
+      await expect(stage.locator('.hero-cake-badge')).toHaveCSS('animation-name', 'none')
+    } else {
+      expect(initial.scene.length).toBe(15)
     }
+    await page.waitForTimeout(250)
+    const current = await sample()
+    expect(current.rabbit).toEqual(initial.rabbit)
+    expect(current.scene).toEqual(initial.scene)
   })
 }
 
@@ -152,9 +202,18 @@ test('landing hero links to setup and the cake mascot cycles quips with the keyb
   await expect(hero.getByRole('heading', { level: 1 })).toHaveText('Reward your AI bots with cake.')
   await expect(hero.getByRole('link', { name: 'Get Started' })).toHaveAttribute('href', '/app/#/setup')
 
-  const cake = hero.getByRole('button', { name: 'Poke the cake mascot for a quip' })
+  const cake = hero.getByTestId('hero-scene').getByRole('button', { name: 'Poke the cake mascot for a quip' })
+  await expect(hero.locator('[data-hero-prop="cake"]')).toHaveCount(1)
   await expect(cake).toContainText('+1 SLICE')
-  await expect(cake.locator('img')).toHaveAttribute('src', '/voxel-cake-still.png')
+  await expect(cake.locator('.hero-cake-badge')).toBeVisible()
+  expect(await cake.locator('.hero-cake-badge').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    el.style.pointerEvents = 'auto'
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    el.style.pointerEvents = ''
+    return hit === el
+  })).toBe(true)
+  await expect(cake.locator('img')).toHaveAttribute('src', '/arcade/hero/cake.webp')
   await expect(cake.locator('.hero-cake-badge')).toHaveCSS('animation-name', 'none')
   const quips = [
     'Shipped clean, earned cream.',
@@ -174,5 +233,6 @@ test('landing hero links to setup and the cake mascot cycles quips with the keyb
   await expect(page.locator('#how')).toBeInViewport()
 
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await expect(cake.locator('img')).toHaveAttribute('src', '/voxel-cake-bounce.gif')
+  await expect(cake.locator('img')).toHaveCSS('animation-name', 'hero-bob')
+  await expect(cake.locator('.hero-cake-badge')).toHaveCSS('animation-name', 'hero-cake-float')
 })

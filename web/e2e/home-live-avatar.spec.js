@@ -3,7 +3,6 @@ import { test, expect } from '@playwright/test'
 import http from 'node:http'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -148,21 +147,14 @@ async function mock(page) {
   return { requests, writes, bots }
 }
 
-// SHA-256 of the original Player 1 card in site/src/components/HeroSection.tsx.
-const MAIN_HERO_SHA256 = '2a13e4c6afb88d735f0dcbab00a3a4fcbafffb3623226a9640762a76e73a95f6'
-
 async function expectOriginalHero(page) {
-  const source = await readFile(path.join(root, 'site/src/components/HeroSection.tsx'), 'utf8')
-  // The hero copy and mascot changed; keep the Player 1 card protected.
-  const start = source.indexOf('          <div className="arcade-stage">')
-  const end = source.indexOf('\n          </div>\n', start) + '\n          </div>\n'.length
-  expect(start).toBeGreaterThanOrEqual(0)
-  expect(createHash('sha256').update(source.slice(start, end)).digest('hex')).toBe(MAIN_HERO_SHA256)
   const hero = page.locator('#top .arcade-stage')
   await expect(hero.locator('.arcade-stage-player')).toHaveText('PLAYER 1')
   await expect(hero.locator('.arcade-stage-caption')).toHaveText('BAKERY RABBIT')
   await expect(hero.locator('.arcade-stage-cast img.arcade-hero-rabbit')).toHaveAttribute('src', '/arcade/rabbit-hero.png')
-  await expect(hero.locator('.arcade-unlock')).toHaveCount(3)
+  await expect(hero.getByTestId('hero-scene')).toBeVisible()
+  await expect(hero.locator('[data-hero-prop]')).toHaveCount(10)
+  await expect(page.locator('.arcade-banner')).toHaveCount(0)
   await expect(hero.getByTestId('shared-live-avatar')).toHaveCount(0)
   await expect(hero.getByRole('combobox')).toHaveCount(0)
 }

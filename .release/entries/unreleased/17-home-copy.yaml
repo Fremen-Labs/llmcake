@@ -5,7 +5,8 @@ customerImpact: The home page now explains up front how genuine praise earns you
 author: jonathan
 description: |
   Updates HeroSection and EconomySection copy and metadata, and links Get Started
-  to app/#/setup. Moves the introduction above the full-width banner so the
-  headline and calls to action appear in the first viewport. Restores detail chips
+  to app/#/setup. Replaces the full-width banner with Grok Build's animated
+  scene beside the Bakery Rabbit so the headline and calls to action appear
+  in the first viewport. Restores detail chips
   under the three steps and restores CakeMascot, a keyboard-accessible button that
-  cycles quips and shows a still image when reduced motion is preferred.
+  cycles quips and stops animating when reduced motion is preferred.

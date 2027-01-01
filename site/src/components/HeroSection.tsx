@@ -1,8 +1,22 @@
-import { CakeMascot } from "@/components/CakeMascot";
+import { useCakeMascot } from "@/components/CakeMascot";
 import { useCake } from "@/context/CakeContext";
 import { bakeryPath, siteAsset } from "@/lib/utils";
 
+const SCENE_PROPS = [
+  { id: "logo", src: "arcade/llm-cake-logo.webp", w: 256, h: 144 },
+  { id: "cake", src: "arcade/hero/cake.webp", w: 256, h: 188 },
+  { id: "soda", src: "arcade/hero/soda.webp", w: 130, h: 191 },
+  { id: "crayon", src: "arcade/hero/crayon.webp", w: 143, h: 256 },
+  { id: "stick", src: "arcade/hero/stick.webp", w: 121, h: 238 },
+  { id: "bunny", src: "arcade/hero/bunny.webp", w: 151, h: 256 },
+  { id: "candle", src: "arcade/hero/candle.webp", w: 153, h: 256 },
+  { id: "cloud", src: "arcade/hero/cloud.webp", w: 170, h: 155 },
+  { id: "slice", src: "arcade/hero/slice.webp", w: 204, h: 241 },
+  { id: "cupcake", src: "arcade/hero/cupcake.webp", w: 189, h: 256 },
+] as const;
+
 export function HeroSection() {
+  const mascot = useCakeMascot();
   const { balanceInfo } = useCake();
   const cakeLabel = balanceInfo.full_cakes === 1 ? "1 CAKE" : `${balanceInfo.full_cakes} CAKES`;
 
@@ -38,7 +52,6 @@ export function HeroSection() {
                 See How It Works
               </a>
             </div>
-            <CakeMascot />
           </div>
 
           <div className="arcade-stage">
@@ -51,13 +64,6 @@ export function HeroSection() {
             </p>
             <div className="arcade-stage-cast">
               <img
-                src={siteAsset("arcade/unlock-lock.png")}
-                alt=""
-                width={96}
-                height={92}
-                className="arcade-unlock arcade-unlock-lock"
-              />
-              <img
                 src={siteAsset("arcade/rabbit-hero.png")}
                 srcSet={`${siteAsset("arcade/rabbit-hero.png")} 206w, ${siteAsset("arcade/rabbit-hero-2x.png")} 412w`}
                 sizes="(min-width: 768px) 206px, 103px"
@@ -66,36 +72,46 @@ export function HeroSection() {
                 height={302}
                 className="arcade-hero-rabbit"
               />
-              <img
-                src={siteAsset("arcade/unlock-brush.png")}
-                alt=""
-                width={96}
-                height={81}
-                className="arcade-unlock arcade-unlock-brush"
-              />
-              <img
-                src={siteAsset("arcade/unlock-pad.png")}
-                alt=""
-                width={110}
-                height={88}
-                className="arcade-unlock arcade-unlock-pad"
-              />
+
+              <div className="arcade-hero-scene" data-testid="hero-scene">
+                <span className="hero-burst" aria-hidden="true" />
+                {SCENE_PROPS.map((prop) =>
+                  prop.id === "cake" ? (
+                    mascot.renderCake(
+                      <img
+                        src={siteAsset(prop.src)}
+                        alt=""
+                        width={prop.w}
+                        height={prop.h}
+                        data-hero-prop={prop.id}
+                        className="hero-prop hero-prop-cake"
+                        draggable={false}
+                      />,
+                    )
+                  ) : (
+                    <img
+                      key={prop.id}
+                      src={siteAsset(prop.src)}
+                      alt=""
+                      width={prop.w}
+                      height={prop.h}
+                      data-hero-prop={prop.id}
+                      className={"hero-prop hero-prop-" + prop.id}
+                    />
+                  ),
+                )}
+                <span className="hero-cube hero-cube-a" aria-hidden="true" />
+                <span className="hero-cube hero-cube-b" aria-hidden="true" />
+                <span className="hero-cube hero-cube-c" aria-hidden="true" />
+                <span className="hero-cube hero-cube-d" aria-hidden="true" />
+              </div>
             </div>
             <div className="arcade-stage-floor" aria-hidden="true" />
             <p className="arcade-stage-caption">BAKERY RABBIT</p>
+            {mascot.message}
           </div>
         </div>
       </div>
-      <figure className="arcade-banner arcade-banner-after">
-        <img
-          src={siteAsset("arcade/llm-cake-banner-1248.webp")}
-          srcSet={`${siteAsset("arcade/llm-cake-banner-640.webp")} 640w, ${siteAsset("arcade/llm-cake-banner-960.webp")} 960w, ${siteAsset("arcade/llm-cake-banner-1248.webp")} 1248w`}
-          sizes="100vw"
-          alt="LLM Cake key art: cakes, pixel bakery characters, and the bakery rabbit"
-          width={1248}
-          height={832}
-        />
-      </figure>
     </section>
   );
 }

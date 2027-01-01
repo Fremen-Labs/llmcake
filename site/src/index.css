@@ -1149,6 +1149,9 @@ body.stage-fullscreen-open .arcade-nav {
   .animate-pop-float,
   .animate-flame,
   .animate-toast-in,
+  .hero-prop,
+  .hero-cube,
+  .hero-burst,
   .agent-avatar-strip,
   .agent-avatar-motion,
   .agent-avatar-shadow,
@@ -2069,26 +2072,11 @@ body.arcade-home .avatar-stage {
   color: #12081c;
 }
 
-.arcade-banner {
-  width: 100%;
-  margin: 0;
-  background: transparent;
-}
-
-.arcade-banner img {
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: auto;
-  filter:
-    drop-shadow(0 0 1.1rem rgba(255, 61, 181, 0.38))
-    drop-shadow(0 0 1.8rem rgba(60, 224, 255, 0.22));
-}
-
 .arcade-stage {
   position: relative;
   display: grid;
   justify-items: center;
+  min-width: 0;
   min-height: 0;
   padding: 0.85rem 0.7rem 0.9rem;
   border: 0.125rem solid #3ce0ff;
@@ -2142,9 +2130,14 @@ body.arcade-home .avatar-stage {
 .arcade-stage-cast {
   position: relative;
   z-index: 1;
-  display: grid;
-  place-items: end center;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.35rem;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 10.5rem;
   margin-top: 0.3rem;
 }
@@ -2154,30 +2147,223 @@ body.arcade-home .avatar-stage {
   z-index: 1;
   width: 103px;
   height: 151px;
+  flex: 0 0 auto;
   image-rendering: pixelated;
 }
 
-.arcade-unlock {
+.arcade-hero-scene {
+  position: relative;
+  z-index: 1;
+  width: 152px;
+  height: 151px;
+  flex: 0 1 152px;
+  min-width: 0;
+  max-width: calc(100% - 103px - 0.35rem);
+}
+
+.hero-burst {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 8%,
+    rgba(255, 210, 74, 0.42) 10%,
+    transparent 16%,
+    rgba(255, 61, 181, 0.28) 22%,
+    transparent 28%,
+    rgba(60, 224, 255, 0.28) 34%,
+    transparent 42%,
+    rgba(255, 210, 74, 0.38) 48%,
+    transparent 56%,
+    rgba(255, 61, 181, 0.22) 64%,
+    transparent 72%,
+    rgba(60, 224, 255, 0.24) 80%,
+    transparent 100%
+  );
+  filter: blur(0.05rem);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 55%, #000 38%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 55%, #000 38%, transparent 78%);
+  animation: hero-spin-slow 14s linear infinite;
+}
+
+.hero-prop {
+  position: absolute;
+  z-index: 1;
+  height: auto;
+  pointer-events: none;
+  transform-origin: 50% 80%;
+}
+
+.hero-prop-logo {
+  left: 18%;
+  top: 23%;
+  width: 64%;
+  z-index: 3;
+  animation: hero-bob 3.4s ease-in-out infinite;
+}
+
+.hero-prop-cake {
+  left: 26%;
+  bottom: 1%;
+  width: 48%;
+  z-index: 4;
+  animation: hero-bob 2.3s ease-in-out infinite;
+}
+
+.hero-prop-soda {
+  left: 1%;
+  top: 28%;
+  width: 24%;
+  animation: hero-sway 2.8s ease-in-out infinite;
+}
+
+.hero-prop-crayon {
+  left: 3%;
+  bottom: 6%;
+  width: 22%;
+  animation: hero-sway 3.2s ease-in-out infinite reverse;
+}
+
+.hero-prop-stick {
+  left: 26%;
+  top: 1%;
+  width: 20%;
+  animation: hero-float 2.6s ease-in-out infinite;
+}
+
+.hero-prop-bunny {
+  right: 4%;
+  top: 2%;
+  width: 24%;
+  animation: hero-float 2.9s ease-in-out infinite 0.2s;
+}
+
+.hero-prop-candle {
+  right: 1%;
+  top: 30%;
+  width: 20%;
+  animation: hero-bob 2.2s ease-in-out infinite 0.35s;
+}
+
+.hero-prop-cloud {
+  right: 2%;
+  bottom: 8%;
+  width: 26%;
+  animation: hero-float 3.5s ease-in-out infinite 0.1s;
+}
+
+.hero-prop-slice {
+  left: 20%;
+  top: 16%;
+  width: 18%;
+  animation: hero-spin 4.2s ease-in-out infinite;
+}
+
+.hero-prop-cupcake {
+  right: 20%;
+  bottom: 30%;
+  width: 18%;
+  animation: hero-bob 2.7s ease-in-out infinite 0.15s;
+}
+
+.hero-cube {
   position: absolute;
   z-index: 2;
-  width: auto;
-  height: 28px;
-  image-rendering: pixelated;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 0.12rem;
+  animation: hero-cube 3s ease-in-out infinite;
 }
 
-.arcade-unlock-lock {
-  left: 4%;
-  top: 18%;
+.hero-cube-a {
+  left: 8%;
+  top: 10%;
+  background: #ff4fa3;
+  animation-duration: 2.6s;
 }
 
-.arcade-unlock-brush {
-  right: 3%;
+.hero-cube-b {
+  right: 10%;
+  top: 22%;
+  background: #3ce0ff;
+  animation-duration: 3.1s;
+  animation-delay: 0.3s;
+}
+
+.hero-cube-c {
+  left: 14%;
+  bottom: 28%;
+  background: #ffd24a;
+  animation-duration: 2.4s;
+  animation-delay: 0.5s;
+}
+
+.hero-cube-d {
+  right: 18%;
   top: 8%;
+  background: #7c6bff;
+  animation-duration: 3.4s;
+  animation-delay: 0.15s;
 }
 
-.arcade-unlock-pad {
-  right: 6%;
-  bottom: 12%;
+@keyframes hero-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.45rem);
+  }
+}
+
+@keyframes hero-sway {
+  0%,
+  100% {
+    transform: rotate(-8deg) translateY(0);
+  }
+  50% {
+    transform: rotate(8deg) translateY(-0.35rem);
+  }
+}
+
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(0.28rem, -0.5rem);
+  }
+}
+
+@keyframes hero-spin {
+  0%,
+  100% {
+    transform: rotate(-12deg) translateY(0);
+  }
+  50% {
+    transform: rotate(12deg) translateY(-0.3rem);
+  }
+}
+
+@keyframes hero-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hero-cube {
+  0%,
+  100% {
+    transform: translateY(0) rotate(12deg);
+  }
+  50% {
+    transform: translateY(-0.55rem) rotate(40deg);
+  }
 }
 
 .arcade-stage-floor {
@@ -2208,6 +2394,17 @@ body.arcade-home .avatar-stage {
   gap: 1rem;
 }
 
+.arcade-step {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.arcade-step .voxel-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .arcade-step-art {
   position: relative;
   overflow: hidden;
@@ -2222,12 +2419,31 @@ body.arcade-home .avatar-stage {
   image-rendering: auto;
 }
 
+.arcade-step-copy {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
 /* Phones (one column): the How it works art is half width, centered, so the
    three steps take less scrolling. Tablets and desktop are unchanged. */
 @media (max-width: 767px) {
   .arcade-step-art {
     width: 50%;
     margin-inline: auto;
+  }
+}
+
+/* Keep titles and body copy on one baseline across the three cards when
+   the art aspect ratios differ or a title wraps. */
+@media (min-width: 768px) {
+  .arcade-step-copy h3 {
+    min-height: 4rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .arcade-step-copy p {
+    min-height: 4.875rem;
   }
 }
 
@@ -2433,19 +2649,38 @@ body.arcade-home .avatar-stage {
 @media (min-width: 768px) {
   .arcade-stage-cast {
     min-height: 20rem;
+    gap: 0.25rem;
   }
 
   .arcade-hero-rabbit {
     width: 206px;
     height: 302px;
   }
+
+  .arcade-hero-scene {
+    width: 220px;
+    height: 302px;
+    flex-basis: 220px;
+    max-width: calc(100% - 206px - 0.25rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .arcade-stage-cast {
+    gap: 0.55rem;
+  }
+
+  .arcade-hero-scene {
+    max-width: calc(100% - 206px - 0.55rem);
+  }
+
+  .hero-cube {
+    width: 0.7rem;
+    height: 0.7rem;
+  }
 }
 
 @media (max-width: 480px) {
-  .arcade-unlock {
-    height: 24px;
-  }
-
   .arcade-stage-badge {
     font-size: 0.42rem;
   }
@@ -2453,7 +2688,9 @@ body.arcade-home .avatar-stage {
 
 @media (prefers-reduced-motion: reduce) {
   .arcade-hero-rabbit,
-  .arcade-unlock {
+  .arcade-hero-scene .hero-prop,
+  .arcade-hero-scene .hero-cube,
+  .arcade-hero-scene .hero-burst {
     animation: none;
   }
 }
@@ -2613,55 +2850,42 @@ ul[role="listbox"] label:has(input:checked) * {
   color: var(--option-selected-fg);
 }
 
-/* Hero introduction and restored interactive cake mascot. */
-.arcade-banner-after {
-  margin-top: 3.5rem;
-}
-
-.hero-cake {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.25rem;
-  margin-top: 2rem;
-  text-align: left;
-}
-
-@media (min-width: 768px) {
-  .hero-cake {
-    justify-content: flex-start;
-  }
-}
-
+/* Interactive cake in the dancing scene beside the Bakery Rabbit. */
 .hero-cake-button {
-  position: relative;
-  flex: 0 0 auto;
-  width: 9.5rem;
-  padding: 1.75rem 0.5rem 0.25rem;
+  position: absolute;
+  left: 24%;
+  bottom: 0;
+  z-index: 5;
+  width: 54%;
+  padding: 0;
   border: 0;
   border-radius: 0.75rem;
   background: transparent;
   cursor: pointer;
 }
 
-@media (min-width: 768px) {
-  .hero-cake-button {
-    width: 11rem;
-  }
+.hero-cake-button:focus-visible {
+  outline: 0.1875rem solid #3ce0ff;
+  outline-offset: 0.1875rem;
 }
 
-.hero-cake-image {
+.hero-cake-button .hero-prop-cake {
+  position: relative;
+  inset: auto;
   display: block;
   width: 100%;
   height: auto;
-  image-rendering: pixelated;
 }
 
 body.arcade-home .hero-cake-badge {
   position: absolute;
   top: 0;
-  right: -0.5rem;
-  z-index: 2;
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  max-width: none;
+  translate: -50% -35%;
+  padding: 0.15rem 0.4rem;
   background: #ffd24a;
   color: #12081c;
   white-space: nowrap;
@@ -2670,37 +2894,41 @@ body.arcade-home .hero-cake-badge {
 }
 
 .hero-cake-message {
-  flex: 0 1 22rem;
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
   min-width: 0;
-  min-height: 3rem;
+  min-height: 2.75rem;
+  margin-top: 0.65rem;
+  text-align: center;
 }
 
 .hero-cake-hint {
+  font-size: 0.9rem;
   font-weight: 600;
-  color: #c9b6ff;
+  color: #f6ebd4;
 }
 
 body.arcade-home .hero-cake-quip {
+  max-width: 100%;
   background: #f6ebd4;
   color: #12081c;
   line-height: 1.6;
   white-space: normal;
   overflow-wrap: anywhere;
-  text-align: left;
+  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body.arcade-home .hero-cake-badge {
-    animation: none;
-    transform: none;
-    opacity: 1;
-  }
-
-  .hero-cake-button,
-  .hero-cake-image {
-    animation: none;
-    transform: none;
-    transition: none;
+  body.arcade-home .hero-cake-badge,
+  .arcade-hero-scene *,
+  .hero-cake-button {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
   }
 }
 
@@ -2742,4 +2970,106 @@ body.arcade-home .hero-cake-quip {
 @keyframes hero-cake-float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-0.3rem); }
+}
+
+/* Align How It Works cards while keeping the highlight chips at the bottom. */
+@media (min-width: 768px) {
+  @supports (grid-template-rows: subgrid) {
+    #how .arcade-steps {
+      row-gap: 0;
+    }
+
+    #how .arcade-steps > div > div,
+    #how .arcade-steps > div > div > .arcade-step {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-row: 1 / span 5;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+
+    #how .arcade-step-copy {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      margin-top: 0;
+      row-gap: 0;
+    }
+
+    #how .arcade-step-copy h3,
+    #how .arcade-step-copy p {
+      min-height: 0;
+      align-self: start;
+    }
+
+    #how .arcade-step-arrow {
+      grid-row: 1 / span 5;
+    }
+  }
+}
+
+/* Give the dancing scene more room on large and 4K displays. */
+@media (min-width: 1280px) {
+  .arcade-hero-scene {
+    width: 290px;
+    flex-basis: 290px;
+  }
+
+  .arcade-stage-floor {
+    width: min(26rem, 88%);
+  }
+}
+
+@media (min-width: 2560px) and (min-height: 1400px) {
+  .arcade-stage-cast {
+    min-height: 620px;
+    gap: 1.5rem;
+  }
+
+  .arcade-hero-rabbit {
+    width: 412px;
+    height: 604px;
+  }
+
+  .arcade-hero-scene {
+    width: 560px;
+    height: 604px;
+    flex-basis: 560px;
+    max-width: calc(100% - 412px - 1.5rem);
+  }
+
+  .arcade-stage-floor {
+    width: min(54rem, 88%);
+  }
+
+  .hero-cube {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+body.arcade-home #top .toy-btn.arcade-btn-cyan {
+  color: #f6ebd4;
+  border-color: #3ce0ff;
+}
+
+@media (max-width: 767px) {
+  body.arcade-home .hero-cake-badge {
+    left: 55%;
+    font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, "Trebuchet MS", system-ui, sans-serif;
+    letter-spacing: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .arcade-stage-floor {
+    width: min(490px, 88%);
+  }
+}
+
+@media (min-width: 2560px) and (min-height: 1400px) {
+  .arcade-stage-floor {
+    width: min(1000px, 88%);
+  }
 }

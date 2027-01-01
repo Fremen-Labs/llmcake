@@ -60,8 +60,10 @@ export function EconomySection() {
                   <div className="arcade-step-art">
                     <img src={siteAsset(step.art)} alt={step.alt} width={340} height={280} />
                   </div>
-                  <h3 className="mt-4 font-display text-2xl font-bold uppercase tracking-wide">{step.title}</h3>
-                  <p className="mt-3 font-semibold leading-relaxed text-lavender">{step.body}</p>
+                  <div className="arcade-step-copy">
+                    <h3 className="font-display text-2xl font-bold uppercase tracking-wide">{step.title}</h3>
+                    <p className="mt-3 font-semibold leading-relaxed text-lavender">{step.body}</p>
+                  </div>
                   <ul className="arcade-step-chips mt-auto flex flex-wrap gap-2 pt-5" aria-label={`Step ${index + 1} highlights`}>
                     {step.chips.map((chip) => (
                       <li key={chip} className={`voxel-chip arcade-step-chip arcade-step-chip-${step.tone}`}>
