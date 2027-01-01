@@ -786,7 +786,7 @@ for (const mobile of [false, true]) {
         await expect(page.getByTestId('bakery-menu-toggle')).toHaveAttribute('aria-expanded', 'false')
       }
       await openMenu()
-      await expect(tabs).toHaveText(['Avatar', 'Wardrobe', 'Bakery', 'Stats', 'Leaderboard', 'Setup', 'Arcade'])
+      await expect(tabs).toHaveText(['Bakery', 'Avatar', 'Wardrobe', 'Arcade', 'Stats', 'Leaderboard', 'Setup'])
       const home = page.getByTestId('bakery-tab-home')
       await expect(home).toHaveText('< Home')
       expect(await home.evaluate((el) => new URL(el.href).pathname)).toBe('/')

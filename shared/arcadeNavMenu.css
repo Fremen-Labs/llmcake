@@ -1,8 +1,46 @@
-.arcade-nav.is-scrolled,
-.arcade-mobile-nav {
+.arcade-nav.is-scrolled {
   background: #0b0614;
   border-bottom: 0.125rem solid var(--ui-border);
   box-shadow: var(--ui-card-shadow);
+}
+
+.arcade-menu-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.arcade-mobile-nav {
+  position: absolute;
+  z-index: 70;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  box-sizing: border-box;
+  width: min(16rem, calc(100vw - 2rem));
+  padding: 0.6rem;
+  background: #0b0614;
+  border: 0.125rem solid var(--ui-border);
+  border-radius: 0.35rem;
+  box-shadow: var(--ui-floating-shadow, 0 0.5rem 1.5rem rgba(0, 0, 0, 0.35));
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.arcade-mobile-nav nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.arcade-mobile-nav .arcade-nav-link {
+  display: block;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.35rem;
+  text-align: left;
+}
+
+.arcade-mobile-nav .arcade-nav-link:first-child {
+  border-bottom: 1px solid var(--ui-border);
+  border-radius: 0;
 }
 
 .arcade-nav-items {

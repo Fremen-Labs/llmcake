@@ -4,7 +4,7 @@ import { BAKERY_TABS, readBakeryTab, readHashBot, bakeryTabHash } from './bakery
 import { homeBotCandidates } from '../../../shared/homeBot.js'
 
 test('bakery tabs use the requested order and preserve old links', () => {
-  assert.deepEqual(BAKERY_TABS.map((t) => t.label), ['Avatar', 'Wardrobe', 'Bakery', 'Stats', 'Leaderboard', 'Setup', 'Arcade'])
+  assert.deepEqual(BAKERY_TABS.map((t) => t.label), ['Bakery', 'Avatar', 'Wardrobe', 'Arcade', 'Stats', 'Leaderboard', 'Setup'])
   assert.equal(readBakeryTab('#/?tab=wardrobe'), 'wardrobe')
   assert.equal(readBakeryTab('#/?tab=closet'), 'wardrobe')
   assert.equal(readBakeryTab('#/closet'), 'wardrobe')

@@ -1,15 +1,13 @@
 // GitHub Pages serves 404.html for unknown paths.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BAKERY_SECTIONS } from '../shared/bakerySections.js';
 
 const out = process.argv[2] || 'web/dist';
 const raw = process.env.PAGES_BASE || '/';
 const base = raw.endsWith('/') ? raw : raw + '/';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-const links = [['Home', base], ...[
-  ['avatar', 'Avatar'], ['wardrobe', 'Wardrobe'], ['bakery', 'Bakery'],
-  ['stats', 'Stats'], ['leaderboard', 'Leaderboard'], ['setup', 'Setup'], ['arcade', 'Arcade'],
-].map(([id, label]) => [label, base + 'app/#/?tab=' + id])];
+const links = [['Home', base], ...BAKERY_SECTIONS.map(([id, label]) => [label, base + 'app/#/?tab=' + id])];
 
 const html = '<!doctype html>' +
 '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +

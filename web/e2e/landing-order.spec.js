@@ -34,11 +34,17 @@ for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mob
     await expect(page.getByText('Slice cabinet')).toHaveCount(0)
     await expect(page.getByText('+1 SLICE · VERIFIED CLAIM')).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Open menu' }).click()
+    const toggle = page.getByTestId('home-menu-toggle')
+    await toggle.click()
     const nav = page.getByRole('navigation', { name: 'Menu' })
-    const sections = ['avatar', 'wardrobe', 'bakery', 'stats', 'leaderboard', 'setup', 'arcade']
+    const sections = ['bakery', 'avatar', 'wardrobe', 'arcade', 'stats', 'leaderboard', 'setup']
     const hrefs = await nav.locator('a').evaluateAll((els) => els.map((el) => el.getAttribute('href')))
     expect(hrefs).toEqual(['/', ...sections.map((tab) => '/app/#/?tab=' + tab)])
+    const toggleBox = await toggle.boundingBox()
+    const navBox = await nav.boundingBox()
+    expect(navBox.width).toBeLessThanOrEqual(272)
+    expect(navBox.y).toBeGreaterThanOrEqual(toggleBox.y + toggleBox.height - 4)
+    expect(Math.abs((navBox.x + navBox.width) - (toggleBox.x + toggleBox.width))).toBeLessThan(24)
 
     await expect(nav.getByRole('link', { name: 'Bakery', exact: true })).toHaveAttribute('href', '/app/#/?tab=bakery')
     await nav.getByRole('link', { name: 'Wardrobe', exact: true }).click()

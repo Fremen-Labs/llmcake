@@ -1,8 +1,5 @@
 // Adds navigation inside full-screen views, where the normal page header is hidden.
-const SECTIONS = [
-  ['avatar', 'Avatar'], ['wardrobe', 'Wardrobe'], ['bakery', 'Bakery'],
-  ['stats', 'Stats'], ['leaderboard', 'Leaderboard'], ['setup', 'Setup'], ['arcade', 'Arcade'],
-];
+import { BAKERY_SECTIONS } from './bakerySections.js';
 
 function currentBot() {
   const search = new URLSearchParams(window.location.search);
@@ -38,7 +35,7 @@ export function installFullscreenMenus(paths, doc = document) {
     function refresh() {
       const bot = currentBot();
       nav.replaceChildren();
-      const links = [['Home', paths.home], ...SECTIONS.map(([id, label]) => [
+      const links = [['Home', paths.home], ...BAKERY_SECTIONS.map(([id, label]) => [
         label, paths.app + '#/?tab=' + id + (bot ? '&bot=' + encodeURIComponent(bot) : ''),
       ])];
       for (const [label, href] of links) {
