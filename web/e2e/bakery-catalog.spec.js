@@ -22,9 +22,15 @@ for (const [name, width, height] of [['mobile', 390, 844], ['desktop', 1440, 900
     await expect(catalog.getByText('Showing 24 of 256 cakes')).toBeVisible()
     await expect(cards).toHaveCount(24)
 
+    const dex = panel.getByTestId('cake-dex')
+    await expect(dex).toBeVisible()
+    await expect(dex.getByTestId('dex-search')).toBeVisible()
     const shop = await panel.getByTestId('bakery-shop-panel').boundingBox()
+    const dexBox = await dex.boundingBox()
+    expect(dexBox.y).toBeGreaterThanOrEqual(shop.y + shop.height - 1)
     const box = await catalog.boundingBox()
     expect(box.y).toBeGreaterThanOrEqual(shop.y + shop.height - 1)
+    expect(box.y).toBeGreaterThanOrEqual(dexBox.y + dexBox.height - 1)
     expect(await catalog.evaluate((el) => {
       const main = document.querySelector('main')
       return [...main.querySelectorAll('.bakery-panel')].every((other) => {

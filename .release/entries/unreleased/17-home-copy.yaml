@@ -10,5 +10,5 @@ description: |
   in the first viewport. Restores detail chips
   under the three steps and restores CakeMascot, a keyboard-accessible button that
   cycles quips and shows a still image when reduced motion is preferred.
-  Restores the existing CakeGallery catalog from Stats to the bottom of the Bakery
+  Restores the v1.1.0 CakeDex and CakeGallery catalogs from Stats to the bottom of the Bakery
   tab and routes cake and filter links there.

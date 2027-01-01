@@ -2250,6 +2250,12 @@ provide('app-header-navigation', {
         @hold="onHoldSlices"
       />
       <div v-show="activeTab === 'bakery'" data-testid="bakery-cake-catalog">
+        <CakeDex
+          :bots="crewBots"
+          :cakes="cakes"
+          :claims="claims"
+          :loading="cakesLoading"
+        />
         <CakeGallery
           :cakes="cakes"
           :claims="claims"
@@ -2346,12 +2352,6 @@ provide('app-header-navigation', {
         :error="claimsError"
         :loading="claimsLoading"
         :unverified="unverified"
-      />
-      <CakeDex
-        :bots="crewBots"
-        :cakes="cakes"
-        :claims="claims"
-        :loading="cakesLoading"
       />
       </div>
     </template>

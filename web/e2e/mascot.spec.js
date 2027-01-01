@@ -79,7 +79,7 @@ test('/app/ renders the avatar preview with no runtime errors and hover try-on w
   await expect(heroCap).toHaveCount(0)
   await expect(page.locator('.tryon-pill')).toHaveCount(0)
 
-  await openBakeryTab(page, 'stats')
+  await openBakeryTab(page, 'bakery')
   const dex = page.getByTestId('cake-dex')
   await dex.scrollIntoViewIfNeeded()
   await expect(dex).toBeVisible()

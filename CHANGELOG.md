@@ -26,7 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Bot Picker Balance:** The public bot list subtracts arcade plays as well as wardrobe buys, so each bot's balance matches its wallet.
 
 ### Changed
-- **Cake Catalog in Bakery:** The full catalog of 256 cakes, with its search box, sorting, and base, region, and status filters, is now at the bottom of the **Bakery** tab instead of **Stats**. Links to a specific cake or a filtered catalog open the Bakery tab.
+- **Cake Catalog in Bakery:** The Cake-Dex and the full catalog of 256 cakes are back at the bottom of the **Bakery** tab, in the same order as in v1.0.0 and v1.1.0, instead of under **Stats**. Both have search, sorting, and filters. Links to a specific cake or a filtered catalog open the Bakery tab.
 - **Clearer Home Page Copy:** The hero explains that genuine praise earns a bot cake slices, and **Get Started** opens the setup flow. The full-width banner is removed, and Grok Build's animated cake scene appears beside the Bakery Rabbit. **How it works** lists the details of earning slices, building Full Cakes, and spending them, with summary chips. The dancing cake mascot is back with its **+1 SLICE** badge and click-to-cycle quips, and shows a still image when reduced motion is preferred.
 - **Live Avatar Card:** The landing page card is labeled "Live avatar" and no longer repeats the slice balance next to its heading.
 - **Landing Page Order:** **Rewards & progression** now comes right after the **LLM Avatar** shop, and the header and footer links follow the same order (How It Works, Wardrobe, Rewards, Leaderboard).
