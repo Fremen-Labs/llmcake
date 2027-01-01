@@ -94,13 +94,12 @@ for (const [name, viewport, rabbitWidth] of [
     expect(Math.abs(rabbitBox.width - rabbitWidth)).toBeLessThanOrEqual(2)
     expect(Math.abs(rabbitBox.height - rabbitWidth * 302 / 206)).toBeLessThanOrEqual(3)
     await expect(rabbit).toHaveCSS('image-rendering', 'pixelated')
-    if (name !== 'mobile') {
-      const bannerBottom = bannerBox.y + bannerBox.height
-      const headline = await page.locator('#top h1').boundingBox()
-      const stage = await page.locator('.arcade-stage').boundingBox()
-      expect(headline.y).toBeGreaterThanOrEqual(bannerBottom)
-      expect(headline.x).toBeLessThan(stage.x)
-    }
+    const headline = await page.locator('#top h1').boundingBox()
+    const stage = await page.locator('.arcade-stage').boundingBox()
+    // The introduction comes first so visitors see what llmcake is without scrolling past the banner.
+    expect(bannerBox.y).toBeGreaterThanOrEqual(headline.y + headline.height)
+    expect(bannerBox.y).toBeGreaterThanOrEqual(stage.y + stage.height)
+    if (name !== 'mobile') expect(headline.x).toBeLessThan(stage.x)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
   })
@@ -144,3 +143,36 @@ for (const [name, viewport, reducedMotion] of [
     }
   })
 }
+
+test('landing hero links to setup and the cake mascot cycles quips with the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(ctx.origin + '/')
+  const hero = page.locator('#top')
+  await expect(hero.getByRole('heading', { level: 1 })).toHaveText('Reward your AI bots with cake.')
+  await expect(hero.getByRole('link', { name: 'Get Started' })).toHaveAttribute('href', '/app/#/setup')
+
+  const cake = hero.getByRole('button', { name: 'Poke the cake mascot for a quip' })
+  await expect(cake).toContainText('+1 SLICE')
+  await expect(cake.locator('img')).toHaveAttribute('src', '/voxel-cake-still.png')
+  await expect(cake.locator('.hero-cake-badge')).toHaveCSS('animation-name', 'none')
+  const quips = [
+    'Shipped clean, earned cream.',
+    'Sarcasm detected. Oven stays closed.',
+    'Still zero free cake (ADR-0003).',
+    '0 loops detected. Candle stays gold.',
+    'Hover any wardrobe item to try it on!',
+  ]
+  for (let i = 0; i <= quips.length; i++) {
+    if (i === 0) await cake.click()
+    else await cake.press(i % 2 ? 'Enter' : 'Space')
+    await expect(hero.getByRole('status')).toHaveText(quips[i % quips.length])
+  }
+  await expect(page.locator('#how .arcade-step-chips')).toHaveCount(3)
+  await hero.getByRole('link', { name: 'See How It Works' }).click()
+  await expect(page).toHaveURL(ctx.origin + '/#how')
+  await expect(page.locator('#how')).toBeInViewport()
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(cake.locator('img')).toHaveAttribute('src', '/voxel-cake-bounce.gif')
+})

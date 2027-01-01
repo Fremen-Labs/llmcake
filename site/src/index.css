@@ -2612,3 +2612,134 @@ ul[role="listbox"] label:has(input:checked):focus-within {
 ul[role="listbox"] label:has(input:checked) * {
   color: var(--option-selected-fg);
 }
+
+/* Hero introduction and restored interactive cake mascot. */
+.arcade-banner-after {
+  margin-top: 3.5rem;
+}
+
+.hero-cake {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  margin-top: 2rem;
+  text-align: left;
+}
+
+@media (min-width: 768px) {
+  .hero-cake {
+    justify-content: flex-start;
+  }
+}
+
+.hero-cake-button {
+  position: relative;
+  flex: 0 0 auto;
+  width: 9.5rem;
+  padding: 1.75rem 0.5rem 0.25rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .hero-cake-button {
+    width: 11rem;
+  }
+}
+
+.hero-cake-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+body.arcade-home .hero-cake-badge {
+  position: absolute;
+  top: 0;
+  right: -0.5rem;
+  z-index: 2;
+  background: #ffd24a;
+  color: #12081c;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hero-cake-float 2.8s ease-in-out infinite;
+}
+
+.hero-cake-message {
+  flex: 0 1 22rem;
+  min-width: 0;
+  min-height: 3rem;
+}
+
+.hero-cake-hint {
+  font-weight: 600;
+  color: #c9b6ff;
+}
+
+body.arcade-home .hero-cake-quip {
+  background: #f6ebd4;
+  color: #12081c;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.arcade-home .hero-cake-badge {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
+
+  .hero-cake-button,
+  .hero-cake-image {
+    animation: none;
+    transform: none;
+    transition: none;
+  }
+}
+
+.arcade-step-chips {
+  list-style: none;
+  margin-left: 0;
+  margin-right: 0;
+  margin-bottom: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+#how .toy-card .arcade-step-chips .arcade-step-chip {
+  max-width: 100%;
+  padding: 0.25rem 0.55rem;
+  font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, "Trebuchet MS", system-ui, sans-serif;
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  background-color: var(--ui-surface-raised);
+  color: #f6ebd4;
+  box-shadow: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+#how .toy-card .arcade-step-chips .arcade-step-chip-magenta {
+  border-color: rgba(255, 77, 141, 0.65);
+}
+
+#how .toy-card .arcade-step-chips .arcade-step-chip-cyan {
+  border-color: rgba(60, 224, 255, 0.55);
+}
+
+#how .toy-card .arcade-step-chips .arcade-step-chip-gold {
+  border-color: rgba(255, 210, 74, 0.6);
+}
+
+@keyframes hero-cake-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.3rem); }
+}

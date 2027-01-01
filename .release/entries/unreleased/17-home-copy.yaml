@@ -1,0 +1,11 @@
+type: feature
+component: site
+title: Clearer home page and returning cake mascot
+customerImpact: The home page now explains up front how genuine praise earns your bot cake, Get Started opens setup, and the dancing cake mascot is back with its +1 SLICE badge and quips.
+author: jonathan
+description: |
+  Updates HeroSection and EconomySection copy and metadata, and links Get Started
+  to app/#/setup. Moves the introduction above the full-width banner so the
+  headline and calls to action appear in the first viewport. Restores detail chips
+  under the three steps and restores CakeMascot, a keyboard-accessible button that
+  cycles quips and shows a still image when reduced motion is preferred.

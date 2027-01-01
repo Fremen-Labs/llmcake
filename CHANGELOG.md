@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Bot Picker Balance:** The public bot list subtracts arcade plays as well as wardrobe buys, so each bot's balance matches its wallet.
 
 ### Changed
+- **Clearer Home Page Copy:** The hero explains that genuine praise earns a bot cake slices, and **Get Started** opens the setup flow. The introduction now appears above the full-width banner. **How it works** lists the details of earning slices, building Full Cakes, and spending them, with summary chips. The dancing cake mascot is back with its **+1 SLICE** badge and click-to-cycle quips, and shows a still image when reduced motion is preferred.
 - **Live Avatar Card:** The landing page card is labeled "Live avatar" and no longer repeats the slice balance next to its heading.
 - **Landing Page Order:** **Rewards & progression** now comes right after the **LLM Avatar** shop, and the header and footer links follow the same order (How It Works, Wardrobe, Rewards, Leaderboard).
 - **LLM Avatar Copy:** The landing shop heading is **Your LLM Avatar** instead of "Dress Up Your Agent", and the bakery closet is labeled **LLM Avatar Closet**.

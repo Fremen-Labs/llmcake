@@ -148,17 +148,16 @@ async function mock(page) {
   return { requests, writes, bots }
 }
 
-// SHA-256 of site/src/components/HeroSection.tsx on main before this change.
-const MAIN_HERO_SHA256 = '0c61a4e259c0c4821f7b07cfbaa96be380619b7669f58a09713fc66cf9522d06'
+// SHA-256 of the original Player 1 card in site/src/components/HeroSection.tsx.
+const MAIN_HERO_SHA256 = '2a13e4c6afb88d735f0dcbab00a3a4fcbafffb3623226a9640762a76e73a95f6'
 
 async function expectOriginalHero(page) {
-  const source = await readFile(path.join(root, 'site/src/components/HeroSection.tsx'))
-  // Plain-language copy changed outside the Player 1 card; keep the card protected.
-  const originalCopy = source.toString('utf8')
-    .replace('Arcade bakery for AI bots', 'Arcade bakery for AI agents')
-    .replace('Give your AI bots a reason to celebrate.', 'Give your AI agents a reason to celebrate.')
-    .replace('Thank your bot to give it cake and help it level up.', 'Human appreciation and verified claims earn cake and unlock progression.')
-  expect(createHash('sha256').update(originalCopy).digest('hex')).toBe(MAIN_HERO_SHA256)
+  const source = await readFile(path.join(root, 'site/src/components/HeroSection.tsx'), 'utf8')
+  // The hero copy and mascot changed; keep the Player 1 card protected.
+  const start = source.indexOf('          <div className="arcade-stage">')
+  const end = source.indexOf('\n          </div>\n', start) + '\n          </div>\n'.length
+  expect(start).toBeGreaterThanOrEqual(0)
+  expect(createHash('sha256').update(source.slice(start, end)).digest('hex')).toBe(MAIN_HERO_SHA256)
   const hero = page.locator('#top .arcade-stage')
   await expect(hero.locator('.arcade-stage-player')).toHaveText('PLAYER 1')
   await expect(hero.locator('.arcade-stage-caption')).toHaveText('BAKERY RABBIT')
