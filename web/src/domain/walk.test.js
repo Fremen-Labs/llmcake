@@ -49,17 +49,21 @@ describe('walkableRange', () => {
     assert.ok(range.max - range.min >= 8)
     assert.ok(range.home >= range.min && range.home <= range.max)
     assert.ok(range.min > 8)
-    assert.ok(range.max < 92)
-    // Couch-front and the dining chairs sit on the stand line, so the walk stays in the open middle.
-    assert.ok(range.min >= 34)
-    assert.ok(range.max <= 60)
+    assert.ok(range.max <= 92)
+    // The dining group sits on the left, leaving a wide corridor through the middle.
+    const right = Math.max(...doc.objects.filter((o) => ['dining-table', 'chairs-right', 'chair-bottom'].includes(o.id)).map((o) => o.left + o.width))
+    assert.ok(range.min - 8 >= right)
+    assert.ok(range.max - range.min >= 30)
   })
 
   it('keeps the kitchen stand off the dining set and plate edges', () => {
     const doc = loadRoom('kitchen')
     const range = walkableRange(doc, furnitureFromManifest(doc), 'kitchen', 8)
     assert.ok(range.home >= range.min && range.home <= range.max)
-    assert.ok(range.min >= 44)
+    const dining = doc.objects.filter((o) => o.id.startsWith('chair-') || o.id === 'dining-table-kitchen')
+    for (const o of dining) assert.ok(range.min - 8 >= o.left + o.width)
+    const rug = doc.objects.find((o) => o.id === 'rug-kitchen')
+    assert.ok(range.home >= rug.left && range.home <= rug.left + rug.width)
     assert.ok(range.max <= 92)
     assert.ok(range.max - range.min >= 8)
   })

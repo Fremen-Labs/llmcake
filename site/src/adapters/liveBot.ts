@@ -150,33 +150,6 @@ function catalog(): Promise<Row> {
   return catalogPromise;
 }
 
-// Spread repeated wall and floor objects out so every kitchen option is visible.
-const SHOWCASE_LAYOUT: Record<string, [number, number, number]> = {
-  "window": [2, 25, 22],
-  "painting-city": [24, 18, 13],
-  "window-double-left": [40, 24, 20],
-  "window-double-right": [59, 24, 20],
-  "doorway": [80, 48, 44],
-  "wooden-door": [11, 49, 32],
-  "stairs-left": [0, 63, 38],
-  "kitchen-cabinet": [20, 59, 34],
-  "fridge": [32, 62, 39],
-  "refrigerator": [41, 63, 39],
-  "sink-cabinet": [51, 60, 31],
-  "stove-oven": [63, 61, 29],
-  "counter-drawers": [73, 74, 28],
-  "plant-yellow-pot": [8, 78, 22],
-  "rug-kitchen": [40, 96, 17],
-  "dining-table-kitchen": [23, 84, 20],
-  "chair-top-kitchen": [27, 69, 13],
-  "chair-left": [17, 86, 21],
-  "chair-right": [35, 86, 21],
-  "chair-front": [26, 98, 17],
-  "potted-tree": [90, 88, 28],
-  "plant-grey-pot": [82, 96, 18],
-  "fridge-white": [1, 99, 30],
-};
-
 function legacySlot(f: FurniturePiece): FurnitureSlot {
   const height = Math.min(100, (Number(f.height) || 96) / 512 * 0.82 * 100);
   return {
@@ -211,24 +184,10 @@ export async function loadShowcase(): Promise<LiveData> {
     items = (gear.items || []).map((it: GearItem) => ({ ...it, owned: false, equipped: false }));
     manifest = [];
   }
+  // Showcase and owned furniture share the kitchen slots in the stage manifest.
   const pieces = furniture
-    .filter((f) => Array.isArray(f.rooms) && f.rooms.includes("kitchen"))
-    .map((f) => {
-      const pos = SHOWCASE_LAYOUT[f.id];
-      if (!pos) return withRoom(f, "kitchen");
-      const [left, bottom, height] = pos;
-      const width = height * (f.width / f.height) / (512 / 290);
-      return {
-        ...f,
-        slots: {
-          ...f.slots,
-          kitchen: {
-            left, top: bottom - height, width, height, anchor: "center",
-            z: f.id === "rug-kitchen" ? -1 : Math.round(bottom / 10),
-          },
-        },
-      };
-    });
+    .filter((f) => Array.isArray(f.rooms) && f.rooms.includes("kitchen") && !["window", "kitchen-cabinet", "fridge", "potted-tree", "doorway", "wooden-door"].includes(f.id))
+    .map((f) => withRoom(f, "kitchen"));
   const kitchen: GearItem = {
     ...(items.find((it) => it.category === "rooms" && ((it as Row).stage_id === "kitchen" || ["kitchen", "room-kitchen"].includes(it.id))) || {
       id: "room-kitchen", name: "Bakery Kitchen", price: 7, rarity: "common", category: "rooms", min_rank: 1, blurb: "",

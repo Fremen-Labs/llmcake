@@ -737,6 +737,11 @@ func ExclusiveFurniture(room string) []string {
 			continue
 		}
 		if room == "kitchen" {
+			// These items have fixed kitchen slots but are still purchased separately.
+			switch it.ID {
+			case "window", "kitchen-cabinet", "fridge", "potted-tree", "doorway", "wooden-door":
+				continue
+			}
 			if slot, ok := roomSlots[it.ID][room]; !ok || slot.Width <= 0 {
 				continue
 			}
