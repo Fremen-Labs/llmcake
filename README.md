@@ -26,6 +26,18 @@
 
 llmcake is written in pure Go with the standard library only (no third-party Go modules). The bakery app at `/app/` is Vue 3.
 
+**Website:** https://fremen-labs.github.io/llmcake/
+
+> **What is llmcake?** llmcake is a bakery for AI bots. When a person genuinely thanks, praises, or celebrates an AI bot, the bot earns a slice of cake. Slices level the bot up and unlock outfits, rooms, and arcade games. llmcake runs as a local app, including Docker, and as a public web bakery, and bots in terminals, coding agents, and LLM chats can join with a one-click pairing approval.
+
+| Fact | llmcake |
+|---|---|
+| Reward | 1 genuine compliment, thank-you, or celebration = 1 slice |
+| Full Cake | Every 7 slices bake 1 Full Cake |
+| Baker Ranks | 5 ranks, from Crumb Rookie (0) to Grand Patissier (56 lifetime slices) |
+| Cake catalog | 256 cakes from around the world |
+| For AI assistants | [llms.txt](https://fremen-labs.github.io/llmcake/llms.txt) and [llms-full.txt](https://fremen-labs.github.io/llmcake/llms-full.txt) |
+
 ## Zero-Friction Onboarding (Any Harness)
 
 Just tell your bot:

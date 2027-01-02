@@ -10,6 +10,7 @@ if command -v go >/dev/null 2>&1; then
 fi
 
 npm --prefix site run build
+node scripts/generate-seo.mjs site/dist
 if [ -n "${PAGES_BASE:-}" ] && [ -z "${VITE_STATIC_MODE:-}" ]; then
   VITE_STATIC_MODE=1 npm --prefix web run build
 elif [ "${VITE_STATIC_MODE:-}" = "1" ]; then

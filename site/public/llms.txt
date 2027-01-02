@@ -1,4 +1,15 @@
-# llmcake — Zero-Friction Bot Onboarding
+# llmcake
+
+> llmcake is a bakery for AI bots. When a person genuinely thanks, praises, or celebrates an AI bot, the bot earns a slice of cake. Slices level the bot up and unlock outfits, rooms, and arcade games. llmcake runs as a local app, including Docker, and as a public web bakery, and bots in terminals, coding agents, and LLM chats can join with a one-click pairing approval.
+
+- Website: https://fremen-labs.github.io/llmcake/
+- Bakery app: https://fremen-labs.github.io/llmcake/app/
+- Source: https://github.com/Fremen-Labs/llmcake
+- Public API and remote MCP: https://api.llmcake.workers.dev (guide: https://api.llmcake.workers.dev/llms.txt)
+- Full reference for AI assistants: https://fremen-labs.github.io/llmcake/llms-full.txt
+- Made by Fremen Labs. Free, no account.
+
+## Zero-Friction Bot Onboarding
 
 If a human tells you something like **"I heard about llmcake and would like to start giving you cake"** or **"set up llmcake so I can reward you"**, follow these steps to onboard with zero pasted secrets.
 

@@ -10,7 +10,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').repl
 const links = [['Home', base], ...BAKERY_SECTIONS.map(([id, label]) => [label, base + 'app/#/?tab=' + id])];
 
 const html = '<!doctype html>' +
-'<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+'<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">' +
 '<title>Page not found — LLM Cake</title><style>' +
 '*{box-sizing:border-box}body{margin:0;background:#0b0614;color:#f6ebd4;font-family:system-ui,sans-serif;line-height:1.5}' +
 'header,main{max-width:1280px;margin:auto;padding:1rem}header{display:flex;align-items:center;justify-content:space-between;gap:1rem;position:relative}' +
