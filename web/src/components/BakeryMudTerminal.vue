@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { postCartridgeAction } from '../adapters/api.js'
 import { chiptune } from '../audio/chiptune.js'
 import { exportCartridgeCardPNG } from '../utils/cartridgeCard.js'
+import { useTouchDevice } from '../domain/useTouchDevice.js'
 
 const props = defineProps({
   session: { type: Object, required: true },
@@ -21,6 +22,10 @@ const outputRef = ref(null)
 const awardToast = ref(null)
 const mudRootRef = ref(null)
 const isFullscreen = ref(false)
+const { isTouch } = useTouchDevice()
+const showMobileDrawer = ref(false)
+const isPaused = ref(false)
+let savedScrollY = 0
 let usedNativeFullscreen = false
 let tickTimer = null
 let tickInFlight = false
@@ -365,6 +370,7 @@ async function runCommand(raw) {
 }
 
 async function runAmbientTick() {
+  if (isPaused.value || globalThis.document?.hidden) return
   if (busy.value || tickInFlight || props.session?.status !== 'active' || !props.session?.id) return
   tickInFlight = true
   try {
@@ -414,19 +420,37 @@ watch(() => props.session?.log?.length, () => {
 
 function setPageScrollLock(lock) {
   const doc = globalThis.document
+  const win = globalThis.window
   if (!doc) return
+  if (lock) savedScrollY = win ? win.scrollY || 0 : 0
   for (const el of [doc.documentElement, doc.body]) {
-    if (el) el.style.overflow = lock ? 'hidden' : ''
+    if (el) {
+      el.style.overflow = lock ? 'hidden' : ''
+      el.style.overscrollBehavior = lock ? 'none' : ''
+    }
   }
   const app = doc.getElementById('app')
   if (app) app.style.display = lock ? 'none' : ''
-  if (lock) globalThis.window.scrollTo(0, 0)
+  if (lock) {
+    if (win) win.scrollTo(0, 0)
+  } else if (win && savedScrollY > 0) {
+    globalThis.requestAnimationFrame?.(() => win.scrollTo(0, savedScrollY))
+  }
 }
 
 function applyFullscreenState(next) {
   isFullscreen.value = next
+  if (!next) showMobileDrawer.value = false
   setPageScrollLock(next)
   scrollBottom()
+}
+
+function onVisibilityChange() {
+  if (globalThis.document?.hidden) {
+    isPaused.value = true
+  } else {
+    isPaused.value = false
+  }
 }
 
 async function toggleFullscreen() {
@@ -469,6 +493,7 @@ onMounted(() => {
   emitMusicContext()
   scrollBottom()
   globalThis.document.addEventListener('fullscreenchange', onFsChange)
+  globalThis.document.addEventListener('visibilitychange', onVisibilityChange)
   globalThis.window.addEventListener('keydown', onWindowKeyDown)
   tickTimer = globalThis.setInterval(runAmbientTick, 25000)
 })
@@ -479,6 +504,7 @@ onUnmounted(() => {
     tickTimer = null
   }
   globalThis.document.removeEventListener('fullscreenchange', onFsChange)
+  globalThis.document.removeEventListener('visibilitychange', onVisibilityChange)
   globalThis.window.removeEventListener('keydown', onWindowKeyDown)
   if (isFullscreen.value && globalThis.document.fullscreenElement) {
     globalThis.document.exitFullscreen().catch(() => {})
@@ -494,7 +520,7 @@ onUnmounted(() => {
   >
     <section
       ref="mudRootRef"
-      :class="['mud-terminal', 'phosphor-' + phosphor, { 'is-fullscreen': isFullscreen }]"
+      :class="['mud-terminal', 'phosphor-' + phosphor, { 'is-fullscreen': isFullscreen, 'is-touch': isTouch, 'drawer-open': showMobileDrawer }]"
       data-testid="bakery-mud-terminal"
     >
       <div class="mud-topbar">
@@ -540,12 +566,21 @@ onUnmounted(() => {
             Phosphor: {{ phosphor === 'green' ? 'P31 Green' : 'P3 Amber' }}
           </button>
           <button
+            v-if="isFullscreen"
+            class="arcade-btn btn-secondary btn-sm mud-drawer-btn"
+            data-testid="mud-map-drawer-btn"
+            type="button"
+            @click="showMobileDrawer = !showMobileDrawer"
+          >
+            {{ showMobileDrawer ? '✕ Hide Map' : '🗺 Map & Gear' }}
+          </button>
+          <button
             class="arcade-btn btn-secondary btn-sm"
             data-testid="mud-fullscreen-btn"
             type="button"
             @click="toggleFullscreen"
           >
-            {{ isFullscreen ? 'Exit Fullscreen [Esc]' : '⛶ Fullscreen' }}
+            {{ isFullscreen ? '✕ Exit' : '⛶ Fullscreen' }}
           </button>
           <button
             class="arcade-btn btn-secondary btn-sm"
@@ -637,6 +672,26 @@ onUnmounted(() => {
               SEND
             </button>
           </form>
+
+          <div
+            v-if="isTouch"
+            class="mud-touch-pad"
+            data-testid="mud-touch-pad"
+          >
+            <div class="mud-compass" aria-label="Compass movement">
+              <button class="mud-dir up" :disabled="busy || session.status !== 'active'" data-testid="mud-move-n" type="button" @click="runCommand('n')">▲ N</button>
+              <button class="mud-dir left" :disabled="busy || session.status !== 'active'" data-testid="mud-move-w" type="button" @click="runCommand('w')">◀ W</button>
+              <button class="mud-dir center" :disabled="busy || session.status !== 'active'" data-testid="mud-look-btn" type="button" @click="runCommand('look')">LOOK</button>
+              <button class="mud-dir right" :disabled="busy || session.status !== 'active'" data-testid="mud-move-e" type="button" @click="runCommand('e')">E ▶</button>
+              <button class="mud-dir down" :disabled="busy || session.status !== 'active'" data-testid="mud-move-s" type="button" @click="runCommand('s')">▼ S</button>
+            </div>
+            <div class="mud-touch-actions">
+              <button class="mud-act" :disabled="busy || session.status !== 'active'" type="button" @click="runCommand('map')">🗺 Map</button>
+              <button class="mud-act" :disabled="busy || session.status !== 'active'" type="button" @click="runCommand('inv')">🎒 Inv</button>
+              <button class="mud-act" :disabled="busy || session.status !== 'active'" type="button" @click="runCommand('search')">🔍 Search</button>
+              <button class="mud-act" :disabled="busy || session.status !== 'active'" type="button" @click="runCommand('status')">📊 Status</button>
+            </div>
+          </div>
 
           <div class="quick-cmds">
             <button
@@ -1035,4 +1090,120 @@ onUnmounted(() => {
   font-size: 0.65rem;
   color: #67e8f9;
 }
+
+/* === Mobile-first MUD touch compass, iOS zoom fix & safe-area fullscreen === */
+.mud-terminal.is-fullscreen {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-right: max(0.6rem, env(safe-area-inset-right));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: max(0.6rem, env(safe-area-inset-left));
+  overscroll-behavior: none;
+}
+
+.mud-drawer-btn {
+  display: none;
+}
+
+.mud-touch-pad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.45rem;
+  border-radius: 0.65rem;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--crt-border);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mud-compass {
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 4px;
+}
+
+.mud-dir {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--crt-border);
+  background: rgba(74, 222, 128, 0.12);
+  color: var(--crt-fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mud-dir.up { grid-column: 2; grid-row: 1; }
+.mud-dir.left { grid-column: 1; grid-row: 2; }
+.mud-dir.center { grid-column: 2; grid-row: 2; background: rgba(253, 224, 71, 0.14); color: #fde047; }
+.mud-dir.right { grid-column: 3; grid-row: 2; }
+.mud-dir.down { grid-column: 2; grid-row: 3; }
+
+.mud-touch-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(72px, 1fr));
+  gap: 6px;
+  flex: 1 1 auto;
+}
+
+.mud-act {
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--crt-border);
+  background: rgba(15, 23, 42, 0.75);
+  color: var(--crt-fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .mud-terminal .crt-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .mud-terminal .crt-send,
+  .mud-terminal .cmd-chip,
+  .mud-terminal .arcade-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .mud-terminal.is-fullscreen .mud-drawer-btn {
+    display: inline-flex;
+  }
+  .mud-terminal.is-fullscreen .mud-topbar .eyebrow,
+  .mud-terminal.is-fullscreen [data-testid="mud-seed-code-btn"],
+  .mud-terminal.is-fullscreen [data-testid="export-mud-card-btn"] {
+    display: none;
+  }
+  .mud-terminal.is-fullscreen .mud-grid {
+    position: relative;
+    grid-template-columns: 1fr;
+    overflow: hidden;
+  }
+  .mud-terminal.is-fullscreen .mud-sidebar {
+    display: none;
+  }
+  .mud-terminal.is-fullscreen.drawer-open .mud-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(2, 8, 5, 0.97);
+    padding: 0.75rem;
+    overflow-y: auto;
+  }
+}
+
 </style>

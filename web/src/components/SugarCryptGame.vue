@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { postCartridgeAction } from '../adapters/api.js'
 import { chiptune } from '../audio/chiptune.js'
 import { exportCartridgeCardPNG } from '../utils/cartridgeCard.js'
+import { useTouchDevice } from '../domain/useTouchDevice.js'
+import MobileGamePad from './MobileGamePad.vue'
 
 const props = defineProps({
   session: { type: Object, required: true },
@@ -34,6 +36,13 @@ const activeLoreToast = ref('')
 
 // Fullscreen + auto-hiding controls state
 const isFullscreen = ref(false)
+const { isTouch, isLandscape } = useTouchDevice()
+const isPaused = ref(false)
+const pauseReason = ref('')
+let savedScrollY = 0
+let touchKonami = []
+let canvasSwipe = null
+let suppressCanvasClick = false
 const noteInput = ref('')
 const seedCopied = ref(false)
 const showControls = ref(true)
@@ -153,17 +162,24 @@ function scheduleInlineFit() {
 
 function setPageScrollLock(lock) {
   const doc = globalThis.document
+  const win = globalThis.window
   if (!doc) return
-  for (const el of [doc.documentElement, doc.body]) {
-    if (el) el.style.overflow = lock ? 'hidden' : ''
+  if (lock) {
+    savedScrollY = win ? win.scrollY || 0 : 0
   }
-  // The fullscreen root is teleported to <body>; hide the page behind it so the
-  // document itself has no leftover scroll range while fullscreen.
+  for (const el of [doc.documentElement, doc.body]) {
+    if (el) {
+      el.style.overflow = lock ? 'hidden' : ''
+      el.style.overscrollBehavior = lock ? 'none' : ''
+    }
+  }
   const app = doc.getElementById('app')
   if (app) app.style.display = lock ? 'none' : ''
-  // The page may be scrolled down to reach the game; pin it so the fixed
-  // fullscreen layer starts at the very top with no leftover scroll range.
-  if (lock) globalThis.window.scrollTo(0, 0)
+  if (lock) {
+    if (win) win.scrollTo(0, 0)
+  } else if (win && savedScrollY > 0) {
+    globalThis.requestAnimationFrame?.(() => win.scrollTo(0, savedScrollY))
+  }
 }
 
 function toggleAudioMute() {
@@ -1183,7 +1199,7 @@ async function onLeaveNote() {
 }
 
 async function sendAction(action) {
-  if (busy.value || props.session.status !== 'active') return
+  if (busy.value || isPaused.value || props.session.status !== 'active') return
   if (action?.type === 'move' && action?.dir) {
     const dirMap = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }
     const [dx, dy] = dirMap[action.dir] || [0, 0]
@@ -1244,7 +1260,64 @@ async function sendAction(action) {
   }
 }
 
+function onCanvasPointerDown(e) {
+  if (isPaused.value || props.session.status !== 'active') return
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  canvasSwipe = { id: e.pointerId, x: e.clientX, y: e.clientY, handled: false }
+}
+
+function onCanvasPointerMove(e) {
+  if (!canvasSwipe || e.pointerId !== canvasSwipe.id || canvasSwipe.handled) return
+  const dx = e.clientX - canvasSwipe.x
+  const dy = e.clientY - canvasSwipe.y
+  if (Math.hypot(dx, dy) < 24) return
+  canvasSwipe.handled = true
+  suppressCanvasClick = true
+  const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : (dy > 0 ? 's' : 'n')
+  sendAction({ type: 'move', dir })
+}
+
+function onCanvasPointerUp(e) {
+  if (canvasSwipe && e.pointerId === canvasSwipe.id) {
+    canvasSwipe = null
+  }
+}
+
+function pauseGame(reason = 'manual') {
+  if (props.session.status !== 'active') return
+  isPaused.value = true
+  pauseReason.value = reason
+}
+
+function resumeGame() {
+  isPaused.value = false
+  pauseReason.value = ''
+  scheduleFit()
+}
+
+function onTouchKonamiDir(dir) {
+  const seq = ['n', 'n', 's', 's', 'w', 'e', 'w', 'e']
+  touchKonami.push(dir)
+  if (touchKonami.length > seq.length) touchKonami.shift()
+  if (touchKonami.length === seq.length && seq.every((v, i) => touchKonami[i] === v)) {
+    touchKonami = []
+    notice.value = '🕹️ 90s Handheld Code! Up-Up-Down-Down-Left-Right-Left-Right — retro power!'
+    chiptune.playSFX('secret')
+  }
+}
+
+function onVisibilityChange() {
+  if (globalThis.document?.hidden && props.session.status === 'active' && !isPaused.value) {
+    pauseGame('background')
+  }
+}
+
 function onCanvasClick(e) {
+  if (suppressCanvasClick) {
+    suppressCanvasClick = false
+    return
+  }
+  if (isPaused.value) return
   const canvas = canvasRef.value
   const st = gameState.value
   if (!canvas || !st || !st.player) return
@@ -1267,8 +1340,8 @@ function onCanvasClick(e) {
 
 function applyFullscreenState(next) {
   isFullscreen.value = next
-  // Auto-hide controls when entering fullscreen so the 8-bit dungeon maximizes!
-  showControls.value = !next
+  // Desktop maximizes dungeon by hiding click buttons; touch devices keep MobileGamePad accessible.
+  showControls.value = !next || isTouch.value
   setPageScrollLock(next)
   if (!next) {
     fsSize.value = { w: 0, h: 0 }
@@ -1439,6 +1512,17 @@ function onKeyDown(e) {
   if (e.metaKey || e.ctrlKey || e.altKey) return
   const key = e.key.toLowerCase()
 
+  if (key === 'p' && props.session.status === 'active') {
+    e.preventDefault()
+    if (isPaused.value) resumeGame()
+    else pauseGame('manual')
+    return
+  }
+  if (key === 'escape' && isPaused.value) {
+    e.preventDefault()
+    resumeGame()
+    return
+  }
   if (key === 'escape') {
     if (showKeymap.value) {
       e.preventDefault()
@@ -1696,6 +1780,13 @@ function animationStep(now) {
   renderCanvas()
 }
 
+watch(isLandscape, () => {
+  if (isTouch.value && props.session.status === 'active' && !isPaused.value) {
+    pauseGame('rotated')
+  }
+  scheduleFit()
+})
+
 onMounted(() => {
   syncCryptMusic()
   renderCanvas()
@@ -1704,7 +1795,10 @@ onMounted(() => {
   globalThis.window.addEventListener('scroll', scheduleInlineFit, { passive: true })
   globalThis.window.addEventListener('keyup', onKeyUp)
   globalThis.document.addEventListener('fullscreenchange', onFsChange)
+  globalThis.document.addEventListener('visibilitychange', onVisibilityChange)
   globalThis.window.addEventListener('resize', onWindowResize)
+  globalThis.window.addEventListener('orientationchange', onWindowResize)
+  globalThis.window.visualViewport?.addEventListener('resize', onWindowResize)
   unsubscribeAudio = chiptune.subscribe((st) => {
     audioMuted.value = Boolean(st.muted)
     sfxMuted.value = Boolean(st.sfxMuted)
@@ -1724,7 +1818,10 @@ onUnmounted(() => {
   globalThis.window.removeEventListener('keydown', onKeyDown)
   globalThis.window.removeEventListener('keyup', onKeyUp)
   globalThis.document.removeEventListener('fullscreenchange', onFsChange)
+  globalThis.document.removeEventListener('visibilitychange', onVisibilityChange)
   globalThis.window.removeEventListener('resize', onWindowResize)
+  globalThis.window.removeEventListener('orientationchange', onWindowResize)
+  globalThis.window.visualViewport?.removeEventListener('resize', onWindowResize)
   globalThis.window.removeEventListener('scroll', scheduleInlineFit)
   if (fitObserver) fitObserver.disconnect()
   if (unsubscribeAudio) unsubscribeAudio()
@@ -1751,6 +1848,8 @@ onUnmounted(() => {
         'biome-' + activeBiome,
         {
           'is-fullscreen': isFullscreen,
+          'is-touch': isTouch,
+          'is-landscape': isLandscape,
           'is-boss-floor': Boolean(gameState?.boss_alive),
           'is-low-hp': isLowHp,
         },
@@ -2029,13 +2128,23 @@ onUnmounted(() => {
             📜 <span class="util-lbl">Lore</span>
           </button>
           <button
+            v-if="session.status === 'active'"
+            class="fs-icon-btn fs-pause-btn"
+            data-testid="fs-pause-btn"
+            title="Pause [P]"
+            type="button"
+            @click="isPaused ? resumeGame() : pauseGame('manual')"
+          >
+            {{ isPaused ? '▶' : '⏸' }} <span class="util-lbl">{{ isPaused ? 'Resume' : 'Pause' }}</span>
+          </button>
+          <button
             class="fs-icon-btn exit-btn"
             data-testid="exit-fullscreen-btn"
             title="Exit Fullscreen [G or Esc]"
             type="button"
             @click="toggleFullscreen"
           >
-            ✕ <span class="util-lbl">Esc</span>
+            ✕ <span class="util-lbl">Exit</span>
           </button>
         </div>
       </header>
@@ -2052,8 +2161,12 @@ onUnmounted(() => {
                 :class="['crypt-canvas', { 'fs-canvas': isFullscreen }]"
                 :style="fsCanvasStyle"
                 data-testid="dungeon-canvas"
-                title="Click adjacent tiles to move or attack!"
+                :title="isTouch ? 'Swipe to move or tap adjacent tiles' : 'Click adjacent tiles to move or attack!'"
                 @click="onCanvasClick"
+                @pointerdown="onCanvasPointerDown"
+                @pointermove="onCanvasPointerMove"
+                @pointerup="onCanvasPointerUp"
+                @pointercancel="onCanvasPointerUp"
               />
               <transition name="floor-banner-fade">
                 <div
@@ -2074,6 +2187,24 @@ onUnmounted(() => {
               </transition>
             </div>
           </div>
+
+          <!-- Touch GamePad in fullscreen: portrait docked below canvas, landscape flanking canvas -->
+          <MobileGamePad
+            v-if="isFullscreen && isTouch && session.status === 'active'"
+            :burst-cooldown="player?.burst_cooldown || 0"
+            :burst-ready="(player?.burst_cooldown || 0) === 0"
+            :disabled="busy || isPaused"
+            :heal-count="healPotionCount"
+            :interact-active="interactActive"
+            :interact-label="interactHint"
+            :layout="isLandscape ? 'landscape-split' : 'portrait'"
+            @burst="sendAction({ type: 'cake_burst' })"
+            @heal="quickHeal"
+            @interact="smartInteract"
+            @konami-dir="onTouchKonamiDir"
+            @move="sendAction({ type: 'move', dir: $event })"
+            @wait="sendAction({ type: 'wait' })"
+          />
 
           <div
             v-if="gameState?.victory_ready && session.status === 'active'"
@@ -2154,7 +2285,32 @@ onUnmounted(() => {
           </div>
 
           <div
-            v-if="showControls"
+            v-if="showControls && !isFullscreen && isTouch && session.status === 'active'"
+            class="mobile-inline-dock"
+            data-testid="dungeon-controls"
+          >
+            <p class="touch-tip">
+              Use the joystick or swipe the dungeon to move · Tap Burst, Heal, or Interact
+            </p>
+            <MobileGamePad
+              :burst-cooldown="player?.burst_cooldown || 0"
+              :burst-ready="(player?.burst_cooldown || 0) === 0"
+              :disabled="busy || isPaused"
+              :heal-count="healPotionCount"
+              :interact-active="interactActive"
+              :interact-label="interactHint"
+              layout="portrait"
+              @burst="sendAction({ type: 'cake_burst' })"
+              @heal="quickHeal"
+              @interact="smartInteract"
+              @konami-dir="onTouchKonamiDir"
+              @move="sendAction({ type: 'move', dir: $event })"
+              @wait="sendAction({ type: 'wait' })"
+            />
+          </div>
+
+          <div
+            v-if="showControls && !isTouch"
             class="controls-dock"
             data-testid="dungeon-controls"
           >
@@ -2646,10 +2802,62 @@ onUnmounted(() => {
             v-else-if="!notice"
             class="fs-feed-line"
           >
-            WASD move · Space Cake Burst · Q heal · E interact · 1–5 belt · ? keys
+            {{ isTouch ? 'Joystick or swipe to move · Tap Burst / Heal / Act · Tap tiles to step' : 'WASD move · Space Cake Burst · Q heal · E interact · 1–5 belt · ? keys' }}
           </p>
         </div>
       </footer>
+
+      <!-- Pause overlay (manual, backgrounded, or orientation change) -->
+      <div
+        v-if="isPaused && session.status === 'active'"
+        class="crypt-overlay pause-overlay"
+        data-testid="pause-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Game paused"
+      >
+        <div class="pause-card">
+          <p class="pause-kicker">
+            {{ pauseReason === 'background' ? 'AUTO-PAUSED · APP BACKGROUNDED' : pauseReason === 'rotated' ? 'AUTO-PAUSED · SCREEN ROTATED' : 'PAUSED' }}
+          </p>
+          <h3>Sugar Crypt Paused</h3>
+          <p class="pause-hint">
+            {{ isTouch ? 'Joystick or swipe to move · Tap Burst / Heal / Interact · Tap tiles to step' : 'WASD / Arrows to move · Space Cake Burst · Q Heal · E Interact · P Resume' }}
+          </p>
+          <div class="pause-actions">
+            <button
+              class="arcade-btn btn-cyan pause-btn-lg"
+              data-testid="resume-btn"
+              type="button"
+              @click="resumeGame"
+            >
+              ▶ Resume Run
+            </button>
+            <button
+              class="arcade-btn btn-secondary pause-btn-lg"
+              type="button"
+              @click="toggleAudioMute"
+            >
+              {{ audioMuted ? '🔇 Unmute Music' : '🎵 Mute Music' }}
+            </button>
+            <button
+              v-if="isFullscreen"
+              class="arcade-btn btn-secondary pause-btn-lg"
+              type="button"
+              @click="resumeGame(); toggleFullscreen()"
+            >
+              ✕ Exit Fullscreen
+            </button>
+            <button
+              class="arcade-btn btn-secondary pause-btn-lg"
+              type="button"
+              @click="resumeGame(); emit('exit')"
+            >
+              ⏏ Eject to Lobby
+            </button>
+          </div>
+        </div>
+      </div>
 
       <!-- Goblin Baker shop overlay: reachable with [E] in fullscreen, where the HUD sidebar is hidden -->
       <div
@@ -4224,4 +4432,222 @@ onUnmounted(() => {
   }
   .util-lbl { display: none; }
 }
+
+/* === Mobile-first touch & pseudo-fullscreen polish === */
+.sugar-crypt .crypt-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sugar-crypt.is-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  box-sizing: border-box;
+  overscroll-behavior: none;
+}
+
+.mobile-inline-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  margin-top: 0.45rem;
+}
+
+.touch-tip {
+  margin: 0;
+  font-size: 0.78rem;
+  color: rgba(235, 224, 255, 0.78);
+  text-align: center;
+}
+
+.pause-overlay {
+  z-index: 95;
+}
+
+.pause-card {
+  width: min(92vw, 380px);
+  background: rgba(18, 11, 29, 0.96);
+  border: 2px solid rgba(192, 132, 252, 0.55);
+  border-radius: 16px;
+  padding: 1.25rem;
+  text-align: center;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75);
+}
+
+.pause-kicker {
+  margin: 0 0 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #38e8ff;
+}
+
+.pause-card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  color: #fff;
+}
+
+.pause-hint {
+  margin: 0 0 1rem;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: rgba(235, 225, 255, 0.82);
+}
+
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.pause-btn-lg {
+  min-height: 48px;
+  width: 100%;
+  font-size: 0.95rem;
+  justify-content: center;
+}
+
+/* Mobile fullscreen topbar, canvas & dock: never clip Exit, zero horizontal overflow */
+@media (max-width: 960px), (pointer: coarse) {
+  .sugar-crypt .arcade-btn,
+  .sugar-crypt .fs-icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding: 0.35rem 0.5rem;
+    min-height: 52px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-vitals-cluster {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-hp-block {
+    min-width: 80px;
+    max-width: 136px;
+    flex: 1 1 80px;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-xp-block,
+  .sugar-crypt.is-fullscreen .fs-telemetry-cluster {
+    display: none;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-utils-cluster {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex: 0 0 auto;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.55rem;
+    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-icon-btn .util-lbl {
+    display: none;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-icon-btn.exit-btn .util-lbl {
+    display: inline;
+    font-size: 0.72rem;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-icon-btn:not(.exit-btn):not(.fs-pause-btn):not([data-testid="fullscreen-mute-btn"]) {
+    display: none;
+  }
+
+  .sugar-crypt.is-fullscreen .canvas-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .sugar-crypt.is-fullscreen .canvas-fit {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem;
+    box-sizing: border-box;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-bottom-dock {
+    padding: 0.35rem 0.5rem;
+    gap: 0.35rem;
+    max-width: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-dock-actions {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    padding-bottom: 0.1rem;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-gear-chip,
+  .sugar-crypt.is-fullscreen .fs-dock-feed {
+    display: none;
+  }
+
+  .sugar-crypt.is-fullscreen .fs-burst-orb,
+  .sugar-crypt.is-fullscreen .fs-belt-slot,
+  .sugar-crypt.is-fullscreen .fs-interact-pill {
+    min-height: 44px;
+    min-width: 44px;
+    flex: 0 0 auto;
+  }
+
+  .sugar-crypt.is-fullscreen.is-landscape .fs-bottom-dock {
+    display: none;
+  }
+
+  .sugar-crypt.is-touch .keycap,
+  .sugar-crypt.is-touch .tile-key {
+    display: none;
+  }
+}
+
 </style>

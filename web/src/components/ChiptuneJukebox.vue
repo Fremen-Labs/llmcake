@@ -291,4 +291,12 @@ function onToggleAuto() {
 .jb-chip-bpm { margin-left: auto; color: #94a3b8; font-size: 0.64rem; }
 .jb-track-chip.active { border-color: var(--ui-border); background: #2b1d4d; color: #ffffff; }
 .jb-dot { width: 0.5rem; height: 0.5rem; border-radius: 62.4375rem; flex-shrink: 0; }
+
+@media (max-width: 900px), (pointer: coarse) {
+  .jukebox-wrap button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 </style>
