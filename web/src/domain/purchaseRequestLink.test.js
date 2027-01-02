@@ -13,7 +13,7 @@ test('plain purchase links carry only public ids and route to the buy page', () 
 })
 
 test('purchase link params reject missing or unsafe ids', () => {
-  const p = (q) => parsePurchaseRequestParams(new URLSearchParams(q))
+  const p = (q) => parsePurchaseRequestParams(new globalThis.URLSearchParams(q))
   assert.equal(p('bot=a&item=nap-mask').ok, true)
   assert.equal(p('bot_id=a&item_id=nap-mask').ok, true)
   assert.equal(p('bot=a').ok, false)

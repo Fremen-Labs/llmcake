@@ -32,7 +32,7 @@ describe('chat purchase links', () => {
       const u = new URL(String(url), 'https://api.llmcake.workers.dev')
       const method = (init.method || 'GET').toUpperCase()
       calls.push({ method, path: u.pathname, headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : null })
-      const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
+      const json = (data, status = 200) => new globalThis.Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
       if (method === 'GET' && u.pathname === '/api/catalog') {
         return json({ ok: true, items: [
           { item_id: 'nap-mask', name: 'Nap Mask', price: 2, category: 'outfits_hats', slot: 'eyewear' },
