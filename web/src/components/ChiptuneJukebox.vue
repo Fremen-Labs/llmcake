@@ -299,4 +299,11 @@ function onToggleAuto() {
   }
 }
 
+
+/* Phones: keep the track name on one line instead of breaking it letter by letter */
+@media (max-width: 640px), (pointer: coarse) {
+  .jukebox-pill { flex-wrap: wrap; max-width: 100%; row-gap: 0.35rem; }
+  .jb-meta-btn { flex: 1 1 auto; min-width: max-content; }
+  .jb-title, .jb-bpm { white-space: nowrap; }
+}
 </style>

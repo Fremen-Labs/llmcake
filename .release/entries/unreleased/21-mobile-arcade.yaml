@@ -14,5 +14,5 @@ description: |
   page scroll with position restoration, and an always-reachable Exit button on
   iOS Safari where native element fullscreen is unavailable. Added auto-pause on
   tab hide and orientation change, mobile audio gesture unlock and background
-  suspend, anti-zoom 16px inputs, and Playwright mobile E2E coverage.
+  suspend, anti-zoom 16px inputs, and Playwright mobile E2E coverage. A polish pass makes the Sugar Crypt portrait play view fill the screen with a follow camera, replaces the clipped dock with a Gear sheet available in landscape, and tightens the Bakery MUD compass, More drawer, and header menu for touch.
 docs:

@@ -569,7 +569,7 @@ onUnmounted(() => {
 
 <template>
   <section
-    class="arcade-cabinet"
+    :class="['arcade-cabinet', { 'is-playing': Boolean(activeSession || activeReplay) }]"
     data-testid="cartridge-arcade"
   >
     <header class="cabinet-bezel">
@@ -1764,4 +1764,12 @@ onUnmounted(() => {
   }
 }
 
+
+/* Phones: once a cartridge is inserted, drop the lobby bezel so the game starts on screen */
+@media (max-width: 760px) {
+  .arcade-cabinet.is-playing > .cabinet-bezel,
+  .arcade-cabinet.is-playing > .secret-banner {
+    display: none;
+  }
+}
 </style>

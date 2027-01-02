@@ -178,3 +178,108 @@ test.describe('mobile touch arcade (iPhone Air portrait & landscape, no native F
     await expect(page.getByTestId('mud-map-drawer-btn')).toHaveCount(0)
   })
 })
+
+async function assertInsideViewport(locator, vw, vh) {
+  const box = await locator.boundingBox()
+  expect(box).not.toBeNull()
+  expect(box.x).toBeGreaterThanOrEqual(-1)
+  expect(box.y).toBeGreaterThanOrEqual(-1)
+  expect(box.x + box.width).toBeLessThanOrEqual(vw + 1)
+  expect(box.y + box.height).toBeLessThanOrEqual(vh + 1)
+}
+
+async function assertLabelsInsideButtons(page, selector) {
+  const bad = await page.locator(selector).evaluateAll((buttons) => {
+    const out = []
+    for (const btn of buttons) {
+      const b = btn.getBoundingClientRect()
+      if (b.width < 2 || b.height < 2) continue
+      const nodes = btn.querySelectorAll('span')
+      const targets = nodes.length ? [...nodes] : [btn]
+      for (const node of targets) {
+        const r = node.getBoundingClientRect()
+        if (r.width < 1) continue
+        if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1) {
+          out.push((btn.getAttribute('data-testid') || btn.textContent || '').trim())
+        }
+      }
+      if (btn.scrollWidth > btn.clientWidth + 1) out.push('overflow:' + (btn.getAttribute('data-testid') || btn.textContent || '').trim())
+    }
+    return out
+  })
+  expect(bad, 'labels clipped by buttons: ' + bad.join(', ')).toEqual([])
+}
+
+test.describe('mobile layout polish', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  for (const vp of [{ width: 420, height: 912 }, { width: 375, height: 667 }]) {
+    test('Sugar Crypt portrait play view fills height and gear stays on screen at ' + vp.width + 'x' + vp.height, async ({ page }) => {
+      await page.setViewportSize(vp)
+      await page.addInitScript(() => {
+        Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { value: undefined, configurable: true })
+        Object.defineProperty(Document.prototype, 'fullscreenEnabled', { value: false, configurable: true })
+      })
+      await page.goto(ctx.origin + '/app/#/arcade', { waitUntil: 'networkidle' })
+      const unlock = page.getByTestId('unlock-dungeon-crawler')
+      if (await unlock.count()) await unlock.click()
+      await page.locator('[data-testid="play-dungeon-crawler"], [data-testid="practice-dungeon-crawler"]').first().click()
+      await page.getByTestId('fullscreen-btn').click()
+      await expect(page.getByTestId('dungeon-canvas')).toBeVisible()
+      const canvas = await page.getByTestId('dungeon-canvas').boundingBox()
+      expect(canvas.height).toBeGreaterThan(vp.height * 0.55)
+      expect(canvas.width).toBeGreaterThan(vp.width * 0.8)
+
+      const dock = page.locator('.fs-bottom-dock')
+      if (await dock.count()) {
+        const hidden = await dock.evaluate((el) => getComputedStyle(el).display === 'none')
+        expect(hidden).toBeTruthy()
+      }
+      for (const id of ['touch-gear-btn', 'touch-interact-btn', 'touch-heal-btn', 'touch-wait-btn', 'touch-burst-btn']) {
+        await expect(page.getByTestId(id)).toBeVisible()
+        await assertInsideViewport(page.getByTestId(id), vp.width, vp.height)
+      }
+      await assertLabelsInsideButtons(page, '[data-testid="mobile-gamepad"] button')
+
+      await page.getByTestId('touch-gear-btn').dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch' })
+      await expect(page.getByTestId('gear-sheet')).toBeVisible()
+      await assertInsideViewport(page.getByTestId('gear-sheet'), vp.width, vp.height)
+
+      await page.getByTestId('gear-sheet-close').click()
+      await page.setViewportSize({ width: vp.height, height: vp.width })
+      if (await page.getByTestId('resume-btn').isVisible().catch(() => false)) await page.getByTestId('resume-btn').click()
+      await expect(page.getByTestId('touch-gear-btn')).toBeVisible()
+      await assertInsideViewport(page.getByTestId('touch-gear-btn'), vp.height, vp.width)
+      await assertNoHorizontalOverflow(page)
+    })
+
+    test('Bakery MUD compass labels stay inside buttons at ' + vp.width + 'x' + vp.height, async ({ page }) => {
+      await page.setViewportSize(vp)
+      await page.addInitScript(() => {
+        Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { value: undefined, configurable: true })
+        Object.defineProperty(Document.prototype, 'fullscreenEnabled', { value: false, configurable: true })
+      })
+      await page.goto(ctx.origin + '/app/#/arcade', { waitUntil: 'networkidle' })
+      await page.locator('.secret-term-btn, button:has-text(">_")').first().click()
+      await expect(page.getByTestId('cartridge-hidden-mud')).toBeVisible()
+      const unlockMud = page.getByTestId('unlock-hidden-mud')
+      if (await unlockMud.isVisible().catch(() => false)) {
+        await unlockMud.click()
+        await expect(page.getByTestId('play-hidden-mud')).toBeVisible()
+      }
+      await page.getByTestId('play-hidden-mud').click()
+      await page.getByTestId('mud-fullscreen-btn').click()
+      await expect(page.getByTestId('mud-touch-pad')).toBeVisible()
+      await assertLabelsInsideButtons(page, '.mud-compass .mud-dir, .mud-touch-actions .mud-act')
+      for (const id of ['mud-move-n', 'mud-move-s', 'mud-move-e', 'mud-move-w', 'mud-look-btn', 'mud-more-btn']) {
+        await assertInsideViewport(page.getByTestId(id), vp.width, vp.height)
+      }
+      const placeholder = await page.getByTestId('mud-input').getAttribute('placeholder')
+      expect(placeholder || '').not.toMatch(/Tab to autocomplete/i)
+      await page.getByTestId('mud-menu-btn').click()
+      await expect(page.getByText('Reconnect', { exact: true })).toBeVisible()
+      await expect(page.getByTestId('mud-fullscreen-btn')).toBeHidden()
+      await assertNoHorizontalOverflow(page)
+    })
+  }
+})

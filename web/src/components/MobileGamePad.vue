@@ -5,13 +5,15 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
   burstReady: { type: Boolean, default: false },
   burstCooldown: { type: Number, default: 0 },
+  showGear: { type: Boolean, default: false },
+  gearCount: { type: Number, default: 0 },
   healCount: { type: Number, default: 0 },
   interactLabel: { type: String, default: 'Search' },
   interactActive: { type: Boolean, default: false },
   layout: { type: String, default: 'portrait' }, // 'portrait' | 'landscape-split'
 })
 
-const emit = defineEmits(['move', 'burst', 'heal', 'interact', 'wait', 'konami-dir'])
+const emit = defineEmits(['move', 'burst', 'heal', 'interact', 'wait', 'konami-dir', 'gear'])
 
 const stickRef = ref(null)
 const stickActive = ref(false)
@@ -248,6 +250,18 @@ onUnmounted(() => {
         </button>
       </div>
       <div class="pad-action-row">
+        <button
+          v-if="showGear"
+          :disabled="disabled"
+          aria-label="Gear and belt"
+          class="pad-btn pad-btn-gear"
+          data-testid="touch-gear-btn"
+          type="button"
+          @pointerdown="onAction('gear', $event)"
+        >
+          <span class="pad-ico">🎒</span>
+          <span class="pad-lbl">Gear<em v-if="gearCount > 0"> {{ gearCount }}</em></span>
+        </button>
         <button
           :disabled="disabled"
           class="pad-btn pad-btn-wait"
@@ -486,5 +500,11 @@ onUnmounted(() => {
 .mobile-gamepad.layout-landscape-split .pad-btn-burst {
   min-width: 68px;
   min-height: 54px;
+}
+.pad-btn-gear {
+  border-color: rgba(255, 210, 77, 0.5);
+}
+.pad-btn .pad-lbl {
+  white-space: nowrap;
 }
 </style>

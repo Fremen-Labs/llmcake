@@ -24,6 +24,8 @@ const mudRootRef = ref(null)
 const isFullscreen = ref(false)
 const { isTouch } = useTouchDevice()
 const showMobileDrawer = ref(false)
+const showMudMenu = ref(false)
+const showMoreCmds = ref(false)
 const isPaused = ref(false)
 let savedScrollY = 0
 let usedNativeFullscreen = false
@@ -33,7 +35,20 @@ let tickInFlight = false
 const mudState = computed(() => props.session?.state || {})
 const asciiLines = computed(() => props.session?.avatar_ascii || [])
 const attributed = computed(() => props.session?.attributed_cakes || [])
-const logLines = computed(() => props.session?.log || [])
+const rawLogLines = computed(() => props.session?.log || [])
+// On touch screens, keyboard-centric tutorial wording ("Type 'examine'") becomes
+// tap-centric. Display-only: the underlying log and game state are unchanged.
+function touchifyGuide(line) {
+  if (typeof line !== 'string' || !line.includes('[GUIDE')) return line
+  return line
+    .replace(/\(or 'skip tutorial' anytime\)/g, '(or tap Skip tutorial anytime)')
+    .replace(/type 'skip tutorial'/gi, 'tap Skip tutorial')
+    .replace(/Move 'north' \(Clinic\) or 'east' \(Hardware\)/g, 'Tap ▲ N (Clinic) or E ▶ (Hardware)')
+    .replace(/[Tt]ype '([^']+)'/g, (m, cmd) => 'tap ' + cmd.charAt(0).toUpperCase() + cmd.slice(1))
+    .replace(/\('talk'\)/g, '(Talk)')
+    .replace(/\('recipes'\)/g, '(Recipes)')
+}
+const logLines = computed(() => (isTouch.value ? rawLogLines.value.map(touchifyGuide) : rawLogLines.value))
 const currentRoom = computed(() => mudState.value?.rooms?.[mudState.value?.room_id] || null)
 
 const activeQuestCount = computed(() => {
@@ -92,6 +107,32 @@ function emitMusicContext() {
 watch(musicContext, () => {
   emitMusicContext()
 }, { immediate: true })
+
+const touchPrimaryCommands = computed(() => {
+  const all = contextQuickCommands.value
+  const hot = all.filter((q) => !['look', 'examine', 'scan', 'scavenge', 'eq', 'quests', 'recipes', 'help', 'search'].includes(q) && q !== 'skip tutorial')
+  const picks = hot.slice(0, 2)
+  for (const fallback of ['examine', 'scavenge']) {
+    if (picks.length < 2 && !picks.includes(fallback)) picks.push(fallback)
+  }
+  picks.push('inv')
+  return picks
+})
+
+const touchDrawerCommands = computed(() => {
+  const primary = new Set(touchPrimaryCommands.value)
+  const rest = contextQuickCommands.value.filter((q) => !primary.has(q) && q !== 'look')
+  for (const extra of ['map', 'status']) {
+    if (!rest.includes(extra) && !primary.has(extra)) rest.push(extra)
+  }
+  return rest
+})
+
+function commandLabel(q) {
+  const labels = { inv: 'Inv', map: 'Map', status: 'Status', eq: 'Gear', 'skip tutorial': 'Skip tutorial' }
+  if (labels[q]) return labels[q]
+  return q.charAt(0).toUpperCase() + q.slice(1)
+}
 
 const contextQuickCommands = computed(() => {
   const st = mudState.value || {}
@@ -540,7 +581,7 @@ onUnmounted(() => {
             >🏆 {{ mudState.victory_ending }}</span>
           </h3>
         </div>
-        <div class="mud-controls">
+        <div :class="['mud-controls', { 'menu-open': showMudMenu }]">
           <button
             v-if="session.seed_code || mudState.seed_code"
             class="arcade-btn btn-secondary btn-sm"
@@ -566,13 +607,25 @@ onUnmounted(() => {
             Phosphor: {{ phosphor === 'green' ? 'P31 Green' : 'P3 Amber' }}
           </button>
           <button
+            v-if="isTouch"
+            :aria-expanded="showMudMenu"
+            aria-label="More options"
+            class="arcade-btn btn-secondary btn-sm mud-menu-btn"
+            data-testid="mud-menu-btn"
+            type="button"
+            @click="showMudMenu = !showMudMenu"
+          >
+            {{ showMudMenu ? '✕ Close menu' : '☰' }}
+          </button>
+          <button
             v-if="isFullscreen"
             class="arcade-btn btn-secondary btn-sm mud-drawer-btn"
             data-testid="mud-map-drawer-btn"
             type="button"
             @click="showMobileDrawer = !showMobileDrawer"
           >
-            {{ showMobileDrawer ? '✕ Hide Map' : '🗺 Map & Gear' }}
+            <template v-if="isTouch">{{ showMobileDrawer ? '✕ Map' : '🗺 Map' }}</template>
+            <template v-else>{{ showMobileDrawer ? '✕ Hide Map' : '🗺 Map & Gear' }}</template>
           </button>
           <button
             class="arcade-btn btn-secondary btn-sm"
@@ -660,7 +713,7 @@ onUnmounted(() => {
               autocomplete="off"
               class="crt-input"
               data-testid="mud-input"
-              placeholder="Tab to autocomplete · examine, consider, attack, guard, loot, talk, recipes, search..."
+              :placeholder="isTouch ? 'Type a command…' : 'Tab to autocomplete · examine, consider, attack, guard, loot, talk, recipes, search...'"
               type="text"
               @keydown="onInputKeyDown"
             >
@@ -678,22 +731,59 @@ onUnmounted(() => {
             class="mud-touch-pad"
             data-testid="mud-touch-pad"
           >
-            <div class="mud-compass" aria-label="Compass movement">
-              <button class="mud-dir up" :disabled="busy || session.status !== 'active'" data-testid="mud-move-n" type="button" @click="runCommand('n')">▲ N</button>
-              <button class="mud-dir left" :disabled="busy || session.status !== 'active'" data-testid="mud-move-w" type="button" @click="runCommand('w')">◀ W</button>
-              <button class="mud-dir center" :disabled="busy || session.status !== 'active'" data-testid="mud-look-btn" type="button" @click="runCommand('look')">LOOK</button>
-              <button class="mud-dir right" :disabled="busy || session.status !== 'active'" data-testid="mud-move-e" type="button" @click="runCommand('e')">E ▶</button>
-              <button class="mud-dir down" :disabled="busy || session.status !== 'active'" data-testid="mud-move-s" type="button" @click="runCommand('s')">▼ S</button>
+            <div
+              aria-label="Compass movement"
+              class="mud-compass"
+            >
+              <button aria-label="Go north" class="mud-dir up" :disabled="busy || session.status !== 'active'" data-testid="mud-move-n" type="button" @click="runCommand('n')"><span aria-hidden="true">▲</span><span>N</span></button>
+              <button aria-label="Go west" class="mud-dir left" :disabled="busy || session.status !== 'active'" data-testid="mud-move-w" type="button" @click="runCommand('w')"><span aria-hidden="true">◀</span><span>W</span></button>
+              <button aria-label="Look around" class="mud-dir center" :disabled="busy || session.status !== 'active'" data-testid="mud-look-btn" type="button" @click="runCommand('look')"><span aria-hidden="true">👁</span><span>Look</span></button>
+              <button aria-label="Go east" class="mud-dir right" :disabled="busy || session.status !== 'active'" data-testid="mud-move-e" type="button" @click="runCommand('e')"><span>E</span><span aria-hidden="true">▶</span></button>
+              <button aria-label="Go south" class="mud-dir down" :disabled="busy || session.status !== 'active'" data-testid="mud-move-s" type="button" @click="runCommand('s')"><span aria-hidden="true">▼</span><span>S</span></button>
             </div>
             <div class="mud-touch-actions">
-              <button class="mud-act" :disabled="busy || session.status !== 'active'" type="button" @click="runCommand('map')">🗺 Map</button>
-              <button class="mud-act" :disabled="busy || session.status !== 'active'" type="button" @click="runCommand('inv')">🎒 Inv</button>
-              <button class="mud-act" :disabled="busy || session.status !== 'active'" type="button" @click="runCommand('search')">🔍 Search</button>
-              <button class="mud-act" :disabled="busy || session.status !== 'active'" type="button" @click="runCommand('status')">📊 Status</button>
+              <button
+                v-for="q in touchPrimaryCommands"
+                :key="q"
+                :class="['mud-act', { hot: q === 'attack' || q === 'defend' || q === 'loot' }]"
+                :disabled="busy || session.status !== 'active'"
+                type="button"
+                @click="runCommand(q)"
+              >
+                {{ commandLabel(q) }}
+              </button>
+              <button
+                :aria-expanded="showMoreCmds"
+                class="mud-act mud-more"
+                data-testid="mud-more-btn"
+                type="button"
+                @click="showMoreCmds = !showMoreCmds"
+              >
+                {{ showMoreCmds ? '✕ Close' : '⋯ More' }}
+              </button>
             </div>
           </div>
 
-          <div class="quick-cmds">
+          <div
+            v-if="isTouch && showMoreCmds"
+            class="mud-cmd-drawer"
+            data-testid="mud-cmd-drawer"
+          >
+            <button
+              v-for="q in touchDrawerCommands"
+              :key="q"
+              class="cmd-chip"
+              type="button"
+              @click="runCommand(q); showMoreCmds = false"
+            >
+              {{ commandLabel(q) }}
+            </button>
+          </div>
+
+          <div
+            v-if="!isTouch"
+            class="quick-cmds"
+          >
             <button
               v-for="q in contextQuickCommands"
               :key="q"
@@ -1206,4 +1296,201 @@ onUnmounted(() => {
   }
 }
 
+
+.mud-menu-btn { display: none; }
+
+/* Touch layout: one-row header, compact compass + actions, secondary commands in a drawer */
+.mud-terminal.is-touch .mud-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+.mud-terminal.is-touch .mud-topbar {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+.mud-terminal.is-touch .mud-topbar > div:first-child { min-width: 0; flex: 1 1 auto; }
+.mud-terminal.is-touch .mud-topbar .eyebrow { display: none; }
+.mud-terminal.is-touch .mud-topbar h3 {
+  font-size: 1rem;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mud-terminal.is-touch .mud-controls {
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+}
+.mud-terminal.is-touch .mud-controls > button:not(.mud-menu-btn):not(.mud-drawer-btn):not([data-testid="mud-fullscreen-btn"]) {
+  display: none;
+}
+.mud-terminal.is-touch .mud-controls.menu-open > button:not(.mud-menu-btn):not(.mud-drawer-btn):not([data-testid="x"]) {
+  display: inline-flex;
+}
+.mud-terminal.is-touch .mud-controls.menu-open {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 60;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 220px;
+  padding: 0.5rem;
+  border-radius: 12px;
+  background: #041109;
+  border: 1px solid var(--crt-border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+}
+
+.mud-terminal.is-touch [data-testid="mud-fullscreen-btn"] {
+  white-space: nowrap;
+}
+
+.mud-terminal.is-touch .mud-touch-pad {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem;
+}
+.mud-terminal.is-touch .mud-compass {
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 3px;
+  flex: 0 0 auto;
+}
+.mud-terminal.is-touch .mud-dir {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  width: 46px;
+  height: 44px;
+  font-size: 0.8rem;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mud-terminal.is-touch .mud-dir.up,
+.mud-terminal.is-touch .mud-dir.down { flex-direction: column; }
+.mud-terminal.is-touch .mud-dir.center { font-size: 0.68rem; flex-direction: column; }
+.mud-terminal.is-touch .mud-touch-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mud-terminal.is-touch .mud-act {
+  min-height: 44px;
+  padding: 0.3rem 0.4rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8rem;
+}
+.mud-terminal.is-touch .mud-act.hot { border-color: #fde047; color: #fde047; }
+.mud-terminal.is-touch .mud-more { border-style: dashed; }
+.mud-cmd-drawer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+  padding: 0.45rem;
+  border-radius: 0.6rem;
+  border: 1px dashed var(--crt-border);
+  background: rgba(0, 0, 0, 0.35);
+  max-height: 34vh;
+  overflow-y: auto;
+}
+.mud-terminal.is-touch .mud-cmd-drawer .cmd-chip {
+  min-height: 44px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+/* Landscape phones: compass and actions share one short band */
+@media (orientation: landscape) and (max-height: 520px) {
+  .mud-terminal.is-touch .mud-compass {
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 40px);
+  }
+  .mud-terminal.is-touch .mud-dir { height: 40px; min-height: 40px; }
+  .mud-terminal.is-touch .mud-touch-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mud-terminal.is-touch .crt-status { font-size: 0.72rem; }
+}
+
+.mud-terminal.is-touch.is-fullscreen .mud-controls.menu-open > .mud-drawer-btn,
+.mud-terminal.is-touch.is-fullscreen .mud-controls.menu-open > [data-testid="mud-fullscreen-btn"] {
+  display: none !important;
+}
+.mud-terminal.is-touch .crt-status {
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+/* Touch landscape: terminal text on the left, compact controls on the right */
+@media (orientation: landscape) and (max-height: 520px) {
+  .mud-terminal.is-touch.is-fullscreen .crt-bezel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    column-gap: 0.6rem;
+  }
+  .mud-terminal.is-touch.is-fullscreen .crt-status { grid-column: 1 / -1; grid-row: 1; }
+  .mud-terminal.is-touch.is-fullscreen .crt-output { grid-column: 1; grid-row: 2 / span 3; }
+  .mud-terminal.is-touch.is-fullscreen .inline-mud-prompt { display: none; }
+  .mud-terminal.is-touch.is-fullscreen .crt-prompt { grid-column: 2; grid-row: 2; align-self: end; }
+  .mud-terminal.is-touch.is-fullscreen .mud-touch-pad {
+    grid-column: 2;
+    grid-row: 3;
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: 0.35rem;
+  }
+  .mud-terminal.is-touch.is-fullscreen .mud-touch-pad .mud-compass { align-self: center; }
+  .mud-terminal.is-touch.is-fullscreen .mud-touch-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mud-terminal.is-touch.is-fullscreen .mud-cmd-drawer {
+    grid-column: 2;
+    grid-row: 4;
+    max-height: 22vh;
+  }
+  .mud-terminal.is-touch.is-fullscreen .tab-hint { display: none; }
+}
+
+.mud-terminal.is-touch .mud-controls.menu-open > .mud-menu-btn {
+  order: 99;
+}
+
+@media (max-width: 390px) {
+  .mud-terminal.is-touch .mud-topbar h3 { font-size: 0.86rem; }
+  .mud-terminal.is-touch .mud-controls > button { padding-left: 0.45rem; padding-right: 0.45rem; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .mud-terminal.is-touch.is-fullscreen .mud-touch-pad {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem;
+  }
+  .mud-terminal.is-touch.is-fullscreen .mud-compass {
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 38px);
+  }
+  .mud-terminal.is-touch.is-fullscreen .mud-dir { width: 40px; height: 38px; min-width: 40px; min-height: 38px; }
+  .mud-terminal.is-touch.is-fullscreen .mud-touch-actions {
+    grid-template-columns: repeat(2, minmax(64px, 1fr));
+  }
+  .mud-terminal.is-touch.is-fullscreen .mud-act { min-height: 40px; }
+  .mud-terminal.is-touch.is-fullscreen .crt-prompt { align-self: start; }
+}
 </style>
