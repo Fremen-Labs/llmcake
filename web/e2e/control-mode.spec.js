@@ -21,7 +21,8 @@ test('wardrobe defaults to Agent-Led and Human Override unlocks buying', async (
   const toggle = page.getByTestId('control-mode-toggle')
   await expect(toggle).toBeVisible()
   await expect(page.getByTestId('mode-agent-led')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('control-mode-copy')).toContainText('Your bot decides whether to spend its slices or save them.')
+  await expect(page.getByTestId('control-mode-copy')).toContainText('Your bot buys store items it can afford right away with no extra tap.')
+  await expect(page.getByTestId('mode-ask-before-buying')).toBeVisible()
   await expect(page.getByTestId('prompt-agent-decide')).toBeVisible()
 
   const buy = page.locator('.wardrobe-primary-btn').filter({ hasText: 'Bot decides' }).first()
