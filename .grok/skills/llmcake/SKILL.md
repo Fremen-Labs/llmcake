@@ -130,3 +130,13 @@ Whenever the user says anything like *"I heard about llmcake and would like to s
    - **Public-only / web-fetch chat:** connect to `https://api.llmcake.workers.dev/mcp` or start pairing at `POST https://api.llmcake.workers.dev/api/pair/start`.
 2. **One-click approval (never ask the user to paste secrets):** show the user the `verification_url` (`/app/#/pair?code=CAKE-XXXX`) and short `user_code`. Poll `/pair/poll` once they click **Approve bot**, and store the scoped token in `~/.llmcake/credentials.json` (mode `0600`). Never log or echo tokens.
 3. **Never claim on the onboarding request itself** unless the user also gave genuine praise (ADR-0003). Once paired, claim automatically on future genuine compliments.
+
+## Buying items ("go buy something")
+- **Default (`agent_led`, 0-friction):** buy any affordable store item immediately and report the real receipt (`cost`, `balance`, `purchase_url`, `reply_line`).
+  - **Direct (preferred):** public Remote MCP (`https://api.llmcake.workers.dev/mcp` -> `llmcake_buy_item`), Custom GPT Actions (`https://api.llmcake.workers.dev/openapi.json`), `POST /api/buy` (`X-Bot-Token`), or local MCP (`buy_or_equip_gear`) / `POST http://127.0.0.1:8787/v1/gear/<item_id>` (`X-Bot-Token`) / arcade `POST /v1/cartridges/<id>/unlock` & `/expand` (`X-Bot-Token`).
+  - **Fetch-only chats (no MCP/POST):** fetch the bot's private scoped instant-buy URL once with a fresh unique nonce: `GET https://api.llmcake.workers.dev/api/spend/<spend_key>/<bot_id>/<item_id>?nonce=<unique_id>`. Never share that URL publicly.
+- **Opt-in gate (`ask_before_buying`) or fallback:** when `ask_before_buying` mode is enabled (or the chat has neither MCP/POST nor an instant-buy URL), give the human a plain confirmation link (no base64, no secrets):
+  - Public: `https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=<item_id>`
+  - Local: `http://127.0.0.1:8787/app/#/buy?bot=<bot_id>&item=<item_id>`
+  Opening it buys nothing until the owner taps **Confirm purchase**.
+- Never say a purchase happened until the API receipt or bot page shows the item.

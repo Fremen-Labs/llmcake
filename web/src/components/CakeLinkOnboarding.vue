@@ -2,6 +2,9 @@
 import { computed, ref } from 'vue'
 import AppHeader from './AppHeader.vue'
 import { buildSetupPrompt } from '../adapters/setupPrompt.js'
+import { apiMintSpendKey, apiRevokeSpendKey } from '../adapters/cakeApi.js'
+import { getOwnerKey } from '../adapters/registry.js'
+import { isStaticMode } from '../adapters/api.js'
 import {
   buildCakeLinkUrl,
   buildBookmarkletCode,
@@ -136,8 +139,65 @@ function removeMyBot(bot) {
   if (activeBot.value) applyBotEverywhere(activeBot.value)
 }
 
+const spendUrlByBot = ref({})
+const spendKeyBusy = ref(false)
+const spendKeyMessage = ref('')
+
+const activeHasOwnerKey = computed(() => {
+  if (!isStaticMode || !activeBot.value) return false
+  return Boolean(getOwnerKey(activeBot.value.bot_id))
+})
+
+const activeSpendUrl = computed(() => {
+  if (!activeBot.value) return ''
+  return spendUrlByBot.value[activeBot.value.bot_id] || ''
+})
+
+async function enableInstantBuying() {
+  if (!activeBot.value) return
+  const botId = activeBot.value.bot_id
+  const ownerKey = getOwnerKey(botId)
+  if (!ownerKey) return
+  spendKeyBusy.value = true
+  spendKeyMessage.value = ''
+  try {
+    const res = await apiMintSpendKey(botId, { ownerKey })
+    if (res.ok && res.data && res.data.spend_url_template) {
+      spendUrlByBot.value = { ...spendUrlByBot.value, [botId]: res.data.spend_url_template }
+      spendKeyMessage.value = 'Instant-buy URL added to the setup prompt below. Copy it into your chat once (keep it private).'
+    } else {
+      spendKeyMessage.value = res.error || 'Could not enable instant chat buying.'
+    }
+  } finally {
+    spendKeyBusy.value = false
+  }
+}
+
+async function revokeInstantBuying() {
+  if (!activeBot.value) return
+  const botId = activeBot.value.bot_id
+  const ownerKey = getOwnerKey(botId)
+  if (!ownerKey) return
+  spendKeyBusy.value = true
+  spendKeyMessage.value = ''
+  try {
+    const res = await apiRevokeSpendKey(botId, { ownerKey })
+    if (res.ok) {
+      const next = { ...spendUrlByBot.value }
+      delete next[botId]
+      spendUrlByBot.value = next
+      spendKeyMessage.value = 'Instant-buy key revoked.'
+    } else {
+      spendKeyMessage.value = res.error || 'Could not revoke instant-buy key.'
+    }
+  } finally {
+    spendKeyBusy.value = false
+  }
+}
+
 function instructionsFor(bot) {
-  return buildSetupPrompt(bot)
+  const tpl = bot ? (spendUrlByBot.value[bot.bot_id] || '') : ''
+  return buildSetupPrompt(bot, { spendUrlTemplate: tpl })
 }
 
 const customInstructions = computed(() => instructionsFor(activeBot.value))
@@ -389,6 +449,43 @@ if (activeBot.value) applyBotEverywhere(activeBot.value)
           >
             {{ copiedSnippet ? 'Copied!' : 'Copy' }}
           </button>
+        </div>
+        <div
+          v-if="activeHasOwnerKey"
+          class="instant-buy-row"
+          data-testid="instant-buy-controls"
+        >
+          <p class="card-sub">
+            Using a fetch-only chat (no MCP)? Enable a scoped instant-buy URL for {{ activeBot.bot_name }} so it can buy affordable store items with zero human taps.
+          </p>
+          <div class="my-bot-actions">
+            <button
+              class="arcade-btn btn-secondary btn-sm"
+              data-testid="enable-instant-buy-btn"
+              type="button"
+              :disabled="spendKeyBusy"
+              @click="enableInstantBuying"
+            >
+              {{ activeSpendUrl ? 'Rotate instant-buy key' : 'Enable instant chat buying' }}
+            </button>
+            <button
+              v-if="activeSpendUrl"
+              class="arcade-btn btn-muted btn-sm"
+              data-testid="revoke-instant-buy-btn"
+              type="button"
+              :disabled="spendKeyBusy"
+              @click="revokeInstantBuying"
+            >
+              Revoke key
+            </button>
+          </div>
+          <p
+            v-if="spendKeyMessage"
+            class="card-sub"
+            data-testid="instant-buy-status"
+          >
+            {{ spendKeyMessage }}
+          </p>
         </div>
         <details class="setup-optional">
           <summary>See instructions</summary>

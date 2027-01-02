@@ -1279,8 +1279,16 @@ try {
     assert.match(robots.headers.get('content-type') || '', /^text\/plain/);
     const text = await robots.text();
     const groups = text.trim().split('\n\n');
-    const agents = ['*', 'ChatGPT-User', 'OAI-SearchBot', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended'];
-    assert.deepEqual(groups, agents.map((agent) => ['User-agent: ' + agent, 'Content-Signal: search=yes, ai-input=yes, ai-train=no', 'Allow: /'].join('\n')));
+    const agents = [
+      ['*', true], ['ChatGPT-User', false], ['OAI-SearchBot', true],
+      ['Claude-User', false], ['Claude-SearchBot', true], ['PerplexityBot', true], ['Google-Extended', true],
+    ];
+    assert.deepEqual(groups, agents.map(([agent, disallowSpend]) => [
+      'User-agent: ' + agent,
+      'Content-Signal: search=yes, ai-input=yes, ai-train=no',
+      ...(disallowSpend ? ['Disallow: /api/spend/'] : []),
+      'Allow: /',
+    ].join('\n')));
     const head = await fetch(BASE + '/robots.txt', { method: 'HEAD' });
     assert.equal(head.status, 200);
     assert.equal(await head.text(), '');
@@ -1746,6 +1754,155 @@ try {
     });
     assert.equal(revokeWrong.status, 403);
     ok('Pairing ownership rejects hijacks and allows the owner and a new bot');
+  }
+
+
+  // T34: Zero-friction fetch-to-buy spend keys, anti-prefetch/crawler guards, and opt-in ask_before_buying mode
+  {
+    const ip = '198.51.100.220';
+    const spendOwner = 'owner_spend_key_test_1234567890';
+    const otherOwner = 'other_spend_key_test_0987654321';
+
+    // Register a new bot — gets both bot_token and scoped spend_key
+    const reg = await api('POST', '/api/bots/register', {
+      ip,
+      ownerKey: spendOwner,
+      body: { bot_id: 'fetch-buyer-bot', display_name: 'Fetch Buyer', assistant_kind: 'chatgpt' },
+    });
+    assert.equal(reg.status, 201, JSON.stringify(reg.json));
+    assert.ok(reg.json.spend_key && reg.json.spend_key.startsWith('sk_'));
+    assert.ok(reg.json.spend_url_template.includes('/api/spend/' + reg.json.spend_key + '/fetch-buyer-bot/<item_id>?nonce='));
+    const initialSpendKey = reg.json.spend_key;
+
+    // Seed balance = 10 slices in D1
+    d1Exec("UPDATE bots SET balance = 10, total_earned = 10 WHERE bot_id = 'fetch-buyer-bot';");
+
+    // HEAD is rejected (405)
+    const headRes = await fetch(BASE + '/api/spend/' + initialSpendKey + '/fetch-buyer-bot/nap-mask?nonce=n1', { method: 'HEAD' });
+    assert.equal(headRes.status, 405);
+    assert.equal(headRes.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive');
+
+    // Prefetch header is blocked (403) without spending
+    const prefRes = await fetch(BASE + '/api/spend/' + initialSpendKey + '/fetch-buyer-bot/nap-mask?nonce=n1', {
+      headers: { 'Sec-Purpose': 'prefetch', 'CF-Connecting-IP': ip },
+    });
+    assert.equal(prefRes.status, 403);
+    assert.equal((await prefRes.json()).reason, 'prefetch-blocked');
+
+    // Link-preview crawler UA is blocked (403) without spending
+    const botRes = await fetch(BASE + '/api/spend/' + initialSpendKey + '/fetch-buyer-bot/nap-mask?nonce=n1', {
+      headers: { 'User-Agent': 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'CF-Connecting-IP': ip },
+    });
+    assert.equal(botRes.status, 403);
+    assert.equal((await botRes.json()).reason, 'crawler-blocked');
+
+    // Missing nonce is rejected (400)
+    const noNonce = await fetch(BASE + '/api/spend/' + initialSpendKey + '/fetch-buyer-bot/nap-mask', {
+      headers: { 'User-Agent': 'ChatGPT-User/1.0', 'CF-Connecting-IP': ip },
+    });
+    assert.equal(noNonce.status, 400);
+
+    // Scoped spend key CANNOT touch another bot or call owner/claim endpoints
+    const wrongBot = await fetch(BASE + '/api/spend/' + initialSpendKey + '/status-page-bot/nap-mask?nonce=n1', {
+      headers: { 'User-Agent': 'ChatGPT-User/1.0', 'CF-Connecting-IP': ip },
+    });
+    assert.equal(wrongBot.status, 401);
+    const tryMode = await api('PATCH', '/api/bot/fetch-buyer-bot/mode', {
+      ip,
+      ownerKey: initialSpendKey,
+      body: { mode: 'human_override' },
+    });
+    assert.equal(tryMode.status, 403);
+    const tryClaim = await api('POST', '/api/claim', {
+      ip,
+      botToken: initialSpendKey,
+      body: { bot_id: 'fetch-buyer-bot', claim_id: 'sk-claim-1', praise: 'Thank you so much!' },
+    });
+    assert.equal(tryClaim.status, 401);
+
+    // Real fetch-to-buy as ChatGPT-User succeeds immediately (201) with real receipt!
+    const buy1 = await fetch(BASE + '/api/spend/' + initialSpendKey + '/fetch-buyer-bot/nap-mask?nonce=buy-nap-1', {
+      headers: { 'User-Agent': 'Mozilla/5.0 compatible; ChatGPT-User/1.0', 'CF-Connecting-IP': ip },
+    });
+    assert.equal(buy1.status, 201);
+    assert.equal(buy1.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive');
+    assert.match(buy1.headers.get('cache-control') || '', /no-store/);
+    const buy1Json = await buy1.json();
+    assert.equal(buy1Json.ok, true);
+    assert.equal(buy1Json.status, 'purchased');
+    assert.equal(buy1Json.cost, 2);
+    assert.equal(buy1Json.balance, 8);
+    assert.equal(buy1Json.decided_by, 'agent');
+    assert.ok(buy1Json.purchase_url.includes('#/purchase?d='));
+    assert.equal(buy1Json.reply_line, '🛍️ Nap Mask purchased');
+
+    // Re-fetching with the same nonce is idempotent (200) and never double-charges
+    const replay = await fetch(BASE + '/api/spend/' + initialSpendKey + '/fetch-buyer-bot/nap-mask?nonce=buy-nap-1', {
+      headers: { 'User-Agent': 'ChatGPT-User/1.0', 'CF-Connecting-IP': ip },
+    });
+    assert.equal(replay.status, 200);
+    const replayJson = await replay.json();
+    assert.equal(replayJson.idempotent_replay, true);
+    assert.equal(replayJson.balance, 8);
+
+    // Switch to opt-in ask_before_buying mode — both POST /api/buy (bot_token) and GET /api/spend are gated with 403 + confirm_url
+    const setAsk = await api('PATCH', '/api/bot/fetch-buyer-bot/mode', {
+      ip,
+      ownerKey: spendOwner,
+      body: { mode: 'ask_before_buying' },
+    });
+    assert.equal(setAsk.status, 200, JSON.stringify(setAsk.json));
+    assert.equal(setAsk.json.mode, 'ask_before_buying');
+
+    const gatedSpend = await fetch(BASE + '/api/spend/' + initialSpendKey + '/fetch-buyer-bot/baseball-cap?nonce=buy-cap-1', {
+      headers: { 'User-Agent': 'ChatGPT-User/1.0', 'CF-Connecting-IP': ip },
+    });
+    assert.equal(gatedSpend.status, 403);
+    const gatedSpendJson = await gatedSpend.json();
+    assert.equal(gatedSpendJson.reason, 'ask_before_buying');
+    assert.ok(gatedSpendJson.confirm_url.includes('#/buy?bot=fetch-buyer-bot&item=baseball-cap'));
+
+    const gatedPost = await api('POST', '/api/buy', {
+      ip,
+      botToken: reg.json.bot_token,
+      body: { bot_id: 'fetch-buyer-bot', item_id: 'baseball-cap', request_id: 'post-cap-1' },
+    });
+    assert.equal(gatedPost.status, 403);
+    assert.equal(gatedPost.json.reason, 'ask_before_buying');
+    assert.ok(gatedPost.json.confirm_url.includes('#/buy?bot=fetch-buyer-bot&item=baseball-cap'));
+
+    // Human owner confirmation (X-Owner-Key) STILL succeeds in ask_before_buying mode
+    const ownerConfirm = await api('POST', '/api/buy', {
+      ip,
+      ownerKey: spendOwner,
+      body: { bot_id: 'fetch-buyer-bot', item_id: 'baseball-cap', request_id: 'owner-cap-1' },
+    });
+    assert.equal(ownerConfirm.status, 201, JSON.stringify(ownerConfirm.json));
+    assert.equal(ownerConfirm.json.balance, 6);
+
+    // Switch back to agent_led, rotate spend key, old key fails (401), new key works, revoke disables it (401)
+    await api('PATCH', '/api/bot/fetch-buyer-bot/mode', { ip, ownerKey: spendOwner, body: { mode: 'agent_led' } });
+    const badMint = await api('POST', '/api/bot/fetch-buyer-bot/spend-key', { ip, ownerKey: otherOwner });
+    assert.equal(badMint.status, 403);
+    const rotated = await api('POST', '/api/bot/fetch-buyer-bot/spend-key', { ip, ownerKey: spendOwner });
+    assert.equal(rotated.status, 200);
+    assert.ok(rotated.json.spend_key.startsWith('sk_') && rotated.json.spend_key !== initialSpendKey);
+
+    const oldKeyTry = await fetch(BASE + '/api/spend/' + initialSpendKey + '/fetch-buyer-bot/round-glasses?nonce=g1', {
+      headers: { 'User-Agent': 'ChatGPT-User/1.0', 'CF-Connecting-IP': ip },
+    });
+    assert.equal(oldKeyTry.status, 401);
+
+    const revoked = await api('DELETE', '/api/bot/fetch-buyer-bot/spend-key', { ip, ownerKey: spendOwner });
+    assert.equal(revoked.status, 200);
+    assert.equal(revoked.json.spend_enabled, false);
+
+    const revokedTry = await fetch(BASE + '/api/spend/' + rotated.json.spend_key + '/fetch-buyer-bot/round-glasses?nonce=g2', {
+      headers: { 'User-Agent': 'ChatGPT-User/1.0', 'CF-Connecting-IP': ip },
+    });
+    assert.equal(revokedTry.status, 401);
+
+    ok('Fetch-to-buy spend keys, anti-prefetch/crawler guards, rotation/revocation, and ask_before_buying mode verified');
   }
 
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);

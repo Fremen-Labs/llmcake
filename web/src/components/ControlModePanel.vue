@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { decidedByLabel, MODE_AGENT_LED, MODE_HUMAN_OVERRIDE } from '../domain/controlMode.js'
+import { decidedByLabel, MODE_AGENT_LED, MODE_ASK_BEFORE_BUYING, MODE_HUMAN_OVERRIDE } from '../domain/controlMode.js'
 
 const props = defineProps({
   simple: {
@@ -47,7 +47,9 @@ const props = defineProps({
 
 const emit = defineEmits(['set-mode', 'copy-prompt', 'hold', 'set-lock', 'redecorate'])
 
-const agentLed = computed(() => props.mode !== MODE_HUMAN_OVERRIDE)
+const agentLed = computed(() => props.mode !== MODE_HUMAN_OVERRIDE && props.mode !== MODE_ASK_BEFORE_BUYING)
+const askBeforeBuying = computed(() => props.mode === MODE_ASK_BEFORE_BUYING)
+const humanOverride = computed(() => props.mode === MODE_HUMAN_OVERRIDE)
 const promptBody = computed(() => props.promptText || props.decisionPrompt)
 </script>
 
@@ -72,8 +74,17 @@ const promptBody = computed(() => props.promptText || props.decisionPrompt)
         Let my bot pick items
       </button>
       <button
-        :aria-pressed="!agentLed"
-        :class="['arcade-btn', !agentLed ? 'btn-primary' : 'btn-secondary']"
+        :aria-pressed="askBeforeBuying"
+        :class="['arcade-btn', askBeforeBuying ? 'btn-primary' : 'btn-secondary']"
+        data-testid="mode-ask-before-buying"
+        type="button"
+        @click="emit('set-mode', MODE_ASK_BEFORE_BUYING)"
+      >
+        Ask me before buying
+      </button>
+      <button
+        :aria-pressed="humanOverride"
+        :class="['arcade-btn', humanOverride ? 'btn-primary' : 'btn-secondary']"
         data-testid="mode-human-override"
         type="button"
         @click="emit('set-mode', MODE_HUMAN_OVERRIDE)"
@@ -101,8 +112,10 @@ const promptBody = computed(() => props.promptText || props.decisionPrompt)
       data-testid="control-mode-copy"
     >
       {{ agentLed
-        ? 'Your bot decides whether to spend its slices or save them.'
-        : 'You choose what to buy and what your bot wears.' }}
+        ? 'Your bot buys store items it can afford right away with no extra tap.'
+        : (askBeforeBuying
+          ? 'Your bot picks items and sends a confirmation link for you to approve before slices are spent.'
+          : 'You choose what to buy and what your bot wears.') }}
     </p>
     <details
       v-if="simple && agentLed"

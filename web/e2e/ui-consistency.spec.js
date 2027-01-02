@@ -94,8 +94,11 @@ test('unplaced purchases show consistently, while locked looks stay unchanged', 
   await expect(locked).toHaveAttribute('data-status', 'ready')
   await expect(locked.getByTestId('avatar-outfits_hats-pick')).toHaveAttribute('data-value', '')
   await expect(locked.locator('.agent-avatar-gear')).toHaveCount(0)
+  await lockedPage.addInitScript((id) => globalThis.localStorage.setItem('llmcake.registryState.v1', JSON.stringify({ v: 1, published: {}, owner_keys: { [id]: 'test-owner-key-0123456789' } })), BOT)
   await lockedPage.goto(srv.origin + actPath())
-  await expect(lockedPage.locator('main').first()).toContainText('Saved in the collection because "Keep my look as is" is on.')
+  // Baseball Cap is already owned, so the buy link reports that and charges nothing.
+  await expect(lockedPage.getByTestId('purchase-confirm')).toHaveAttribute('data-state', 'already_owned')
+  await expect(lockedPage.getByTestId('purchase-request-blocked-title')).toContainText('already owns Baseball Cap')
   await context.close()
 })
 
@@ -103,8 +106,11 @@ test('surprise receipt describes the item the bot is wearing', async ({ page }) 
   const { bot, cap } = await mockBakery(page, { placed: [] })
   bot.placed_items.push(cap)
   bot.unplaced_items = bot.unplaced_items.filter((i) => i.item_id !== cap.item_id)
+  await page.addInitScript((id) => globalThis.localStorage.setItem('llmcake.registryState.v1', JSON.stringify({ v: 1, published: {}, owner_keys: { [id]: 'test-owner-key-0123456789' } })), BOT)
   await page.goto(srv.origin + actPath())
-  await expect(page.locator('main').first()).toContainText("Flobert's ChatGPT is now wearing Baseball Cap.")
+  // Baseball Cap is already owned, so the buy link reports that and charges nothing.
+  await expect(page.getByTestId('purchase-confirm')).toHaveAttribute('data-state', 'already_owned')
+  await expect(page.getByTestId('purchase-request-blocked-title')).toContainText('already owns Baseball Cap')
 })
 
 test('equipped overlays share the mirrored avatar layer', async ({ page }) => {

@@ -139,6 +139,17 @@ export function apiPatchMode(botId, patch, { ownerKey, ...opts } = {}) {
   })
 }
 
+
+export function apiMintSpendKey(botId, { ownerKey, ...opts } = {}) {
+  const id = encodeURIComponent(String(botId || '').trim())
+  return apiRequest('/api/bot/' + id + '/spend-key', { ...opts, method: 'POST', body: {}, ownerKey })
+}
+
+export function apiRevokeSpendKey(botId, { ownerKey, ...opts } = {}) {
+  const id = encodeURIComponent(String(botId || '').trim())
+  return apiRequest('/api/bot/' + id + '/spend-key', { ...opts, method: 'DELETE', ownerKey })
+}
+
 export function apiGetLeaderboard({ limit = 50, ...opts } = {}) {
   return apiRequest(`/api/leaderboard?limit=${encodeURIComponent(limit)}`, { ...opts, method: 'GET' })
 }

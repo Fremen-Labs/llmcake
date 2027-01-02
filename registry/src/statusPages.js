@@ -162,11 +162,11 @@ export function renderBotStatusText(d) {
   lines.push(`- When your human genuinely praises you, give them a cake link: ${APP_BASE}#/claim?d=<base64url {"v":1,"bot_id":"${id}","bot_name":"${name.replace(/"/g, "'")}","praise":"<their exact praise>","ts":<unix_ms>}>`);
   if (d.mode === 'human_override') {
     lines.push('- Human override is on: your human decides purchases and redecorating.');
-  } else if (d.room_locked) {
-    lines.push('- The room is locked: purchases and redecorating are blocked until your human unlocks it.');
+  } else if (d.mode === 'ask_before_buying') {
+    lines.push(`- Ask-before-buying mode is on: to buy an item (see ${API_BASE}/bakery), give your human a purchase link: ${APP_BASE}#/buy?bot=${id}&item=<item_id>. Opening it buys nothing; your human confirms with one tap.`);
   } else {
-    lines.push(`- To buy an item (see ${API_BASE}/bakery), give your human a claim item link: ${APP_BASE}#/act?d=<base64url {"v":1,"bot_id":"${id}","action":"buy","item_id":"<item_id>","action_id":"<unique id>","ts":<unix_ms>}>`);
-    if (d.unplaced_items.length) {
+    lines.push(`- To buy any item you can afford (see ${API_BASE}/bakery), buy directly via MCP (llmcake_buy_item), POST ${API_BASE}/api/buy (with bot_token), or your scoped instant-buy URL (GET ${API_BASE}/api/spend/<spend_key>/${id}/<item_id>?nonce=<unique_id>). Only if you have no tools and no instant-buy URL, give your human this fallback link: ${APP_BASE}#/buy?bot=${id}&item=<item_id>`);
+    if (!d.room_locked && d.unplaced_items.length) {
       lines.push(`- To place owned items, give your human a claim item link: ${APP_BASE}#/act?d=<base64url {"v":1,"bot_id":"${id}","action":"redecorate","items":["<item_id>"],"action_id":"<unique id>","ts":<unix_ms>}>`);
     }
   }

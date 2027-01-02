@@ -339,10 +339,14 @@ test('claim, avatar, purchase and redecoration pages show fresh authoritative va
   await expect(page.getByTestId('claim-receipt-json')).not.toBeEmpty()
   await expect.poll(async () => JSON.parse(await page.getByTestId('claim-receipt-json').textContent()).avatar).toBe('bacondude')
 
+  await page.evaluate(() => globalThis.localStorage.setItem('llmcake.registryState.v1', JSON.stringify({ v: 1, published: {}, owner_keys: { 'chatgpt-display-test': 'test-owner-key-0123456789' } })))
   await open('act', { action: 'buy', item_id: 'baseball-cap', action_id: 'display-buy' })
-  await expect(page.getByTestId('bot-action-balance')).toHaveText('15 slices')
-  await expect(page.getByTestId('bot-action-title')).toContainText('Display Bot picked out Baseball Cap')
-  await expect(page.getByTestId('bot-action-summary')).toContainText('Baseball Cap · 2 slices · 15 slices left.')
+  await expect(page.getByTestId('purchase-request-balance')).toHaveText('17 slices')
+  await expect(page.getByTestId('purchase-request-expected')).toHaveText('15 slices')
+  await page.getByTestId('purchase-request-confirm').click()
+  await expect(page.getByTestId('purchase-confirm')).toHaveAttribute('data-state', 'purchased')
+  await expect(page.getByTestId('purchase-request-done-title')).toContainText('Display Bot got Baseball Cap')
+  await expect(page.getByTestId('purchase-request-done-summary')).toContainText('15 slices left.')
 
   await open('act', { action: 'redecorate', items: ['baseball-cap'], action_id: 'display-red' })
   await expect(page.getByTestId('bot-action-balance')).toHaveText('15 slices')
@@ -442,11 +446,11 @@ test('bakery cards and other item views render art from D1 catalog items', async
     await page.goto('about:blank')
     const d = Buffer.from(JSON.stringify({ v: 1, bot_id: bot.bot_id, ...data })).toString('base64url')
     await page.goto(srv.origin + '/app/#/act?d=' + d)
-    await expect(page.getByTestId('bot-action-card')).toBeVisible()
+    await expect(page.getByTestId(data.action === 'buy' ? 'purchase-confirm' : 'bot-action-card')).toBeVisible()
   }
   await openAction({ action: 'buy', item_id: 'kitchen', action_id: 'art-action-buy' })
-  await expect(page.getByTestId('bot-action-art').locator('[data-item-id="kitchen"] img').first()).toBeVisible()
-  await expect(page.getByTestId('bot-action-art').locator('.wardrobe-art-fallback')).toHaveCount(0)
+  await expect(page.getByTestId('purchase-confirm').locator('.purchase-confirm-art').locator('img, .room-vignette-piece').first()).toBeVisible()
+  await expect(page.getByTestId('purchase-confirm').locator('.wardrobe-art-fallback')).toHaveCount(0)
 
   await openAction({ action: 'redecorate', items: ['baseball-cap'], action_id: 'art-action-red' })
   await expect(page.getByTestId('bot-action-art').locator('[data-item-id="baseball-cap"] img')).toBeVisible()

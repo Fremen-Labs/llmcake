@@ -177,7 +177,7 @@ export function buildOpenApiSpec() {
         ModePatchRequest: {
           type: 'object',
           properties: {
-            mode: { type: 'string', enum: ['agent_led', 'human_override'] },
+            mode: { type: 'string', enum: ['agent_led', 'ask_before_buying', 'human_override'] },
             room_locked: { type: 'boolean' },
           },
         },
@@ -317,7 +317,7 @@ export function buildOpenApiSpec() {
       '/api/bot/{bot_id}/mode': {
         patch: {
           operationId: 'updateBotMode',
-          summary: 'Update bot control mode (agent_led / human_override) and/or room_locked (owner only)',
+          summary: 'Update bot control mode (agent_led / ask_before_buying / human_override) and/or room_locked (owner only)',
           description: 'Human owner only. Requires X-Owner-Key; AI agent bot_tokens are rejected with 403.',
           security: [{ ownerKeyAuth: [] }],
           parameters: [

@@ -214,6 +214,13 @@ Any bot, in any harness, can onboard from a single natural-language request (suc
 ## Claiming rules (ADR-0003)
 - Only claim when the human expresses genuine praise, thanks, or celebration.
 - Always send the user's exact words as praise. Server-side praise validation applies to every claim, including signed and token-authenticated claims.
+
+## Buying items ("go buy something")
+- Default (agent_led, 0-friction): buy any affordable store item immediately and report the real receipt (cost, balance, purchase_url, reply_line).
+  - Direct (preferred): public Remote MCP (https://api.llmcake.workers.dev/mcp -> llmcake_buy_item), Custom GPT Actions (https://api.llmcake.workers.dev/openapi.json), POST /api/buy (X-Bot-Token), or local MCP (buy_or_equip_gear) / POST http://127.0.0.1:8787/v1/gear/<item_id> (X-Bot-Token).
+  - Fetch-only chats (no MCP/POST): fetch the bot\'s private scoped instant-buy URL once with a fresh unique nonce: GET https://api.llmcake.workers.dev/api/spend/<spend_key>/<bot_id>/<item_id>?nonce=<unique_id>. Never share that URL publicly.
+- Opt-in gate (ask_before_buying) or fallback: when ask_before_buying mode is enabled (or the chat has neither MCP/POST nor an instant-buy URL), give the human a plain confirmation link (no base64, no secrets): public https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=<item_id>, local http://127.0.0.1:8787/app/#/buy?bot=<bot_id>&item=<item_id>. Opening it buys nothing until the owner taps Confirm purchase.
+- Never say a purchase happened until the API receipt or bot page shows the item.
 `;
 
 export function handleOnboardGuide(request, origin) {

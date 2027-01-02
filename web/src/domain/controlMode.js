@@ -2,6 +2,7 @@
 // Claim links stay {v, bot_id, bot_name, praise, ts}; mode lives in app state.
 
 export const MODE_AGENT_LED = 'agent_led'
+export const MODE_ASK_BEFORE_BUYING = 'ask_before_buying'
 export const MODE_HUMAN_OVERRIDE = 'human_override'
 export const DECIDED_BY_AGENT = 'agent'
 export const DECIDED_BY_HUMAN = 'human'
@@ -35,7 +36,9 @@ export function resolveItemState({ owned = false, equipped = false, purchasePend
 }
 
 export function normalizeMode(mode) {
-  return mode === MODE_HUMAN_OVERRIDE ? MODE_HUMAN_OVERRIDE : MODE_AGENT_LED
+  if (mode === MODE_HUMAN_OVERRIDE) return MODE_HUMAN_OVERRIDE
+  if (mode === MODE_ASK_BEFORE_BUYING) return MODE_ASK_BEFORE_BUYING
+  return MODE_AGENT_LED
 }
 
 export function normalizeDecidedBy(value) {
