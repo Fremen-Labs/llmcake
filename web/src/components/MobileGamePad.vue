@@ -507,4 +507,35 @@ onUnmounted(() => {
 .pad-btn .pad-lbl {
   white-space: nowrap;
 }
+/* Leave room for wider fallback fonts on narrow portrait phones. */
+@media (max-width: 390px) and (orientation: portrait) {
+  .mobile-gamepad {
+    gap: 0.35rem;
+    padding-left: 0.35rem;
+    padding-right: 0.35rem;
+  }
+  .vstick-base {
+    width: 112px;
+    height: 112px;
+  }
+  .pad-action-row {
+    gap: 0.25rem;
+  }
+  .pad-btn {
+    min-width: 52px;
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
+    box-sizing: border-box;
+  }
+  .pad-btn-wait {
+    min-width: 48px;
+  }
+  .pad-btn-burst {
+    min-width: 64px;
+  }
+  .pad-btn .pad-lbl {
+    font-size: 0.65rem;
+    letter-spacing: 0;
+  }
+}
 </style>
