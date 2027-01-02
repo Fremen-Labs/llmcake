@@ -4890,8 +4890,9 @@ onUnmounted(() => {
   display: none;
 }
 .gear-sheet-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
+  max-width: 100dvw;
   z-index: 90;
   display: flex;
   align-items: flex-end;
