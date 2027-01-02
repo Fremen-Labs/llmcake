@@ -375,11 +375,61 @@ function onExportMudCard() {
   })
 }
 
-async function scrollBottom() {
-  await nextTick()
-  if (outputRef.value) {
-    outputRef.value.scrollTop = outputRef.value.scrollHeight
+let outputObserver = null
+let observedOutput = null
+let followOutput = true
+let outputWidth = 0
+let outputHeight = 0
+
+function syncOutputSize() {
+  const el = outputRef.value
+  if (!el) return
+  outputWidth = el.clientWidth
+  outputHeight = el.clientHeight
+  if (followOutput) el.scrollTop = el.scrollHeight
+}
+
+function onOutputScroll() {
+  const el = outputRef.value
+  if (!el) return
+  if (el.clientWidth !== outputWidth || el.clientHeight !== outputHeight) {
+    syncOutputSize()
+    return
   }
+  followOutput = el.scrollHeight - el.clientHeight - el.scrollTop <= 24
+}
+
+function observeOutput() {
+  const el = outputRef.value
+  if (!el || el === observedOutput) return
+  if (!outputObserver && globalThis.ResizeObserver) {
+    outputObserver = new globalThis.ResizeObserver(syncOutputSize)
+  }
+  if (outputObserver) {
+    outputObserver.disconnect()
+    outputObserver.observe(el)
+  }
+  observedOutput = el
+  outputWidth = el.clientWidth
+  outputHeight = el.clientHeight
+}
+
+async function scrollBottom() {
+  followOutput = true
+  await nextTick()
+  observeOutput()
+  syncOutputSize()
+  globalThis.requestAnimationFrame?.(() => {
+    observeOutput()
+    syncOutputSize()
+  })
+}
+
+function onWindowResize() {
+  globalThis.requestAnimationFrame?.(() => {
+    observeOutput()
+    syncOutputSize()
+  })
 }
 
 async function runCommand(raw) {
@@ -459,6 +509,13 @@ watch(() => props.session?.log?.length, () => {
   scrollBottom()
 })
 
+watch([showMoreCmds, showMudMenu, showMobileDrawer], () => {
+  nextTick(() => {
+    observeOutput()
+    syncOutputSize()
+  })
+})
+
 function setPageScrollLock(lock) {
   const doc = globalThis.document
   const win = globalThis.window
@@ -536,6 +593,7 @@ onMounted(() => {
   globalThis.document.addEventListener('fullscreenchange', onFsChange)
   globalThis.document.addEventListener('visibilitychange', onVisibilityChange)
   globalThis.window.addEventListener('keydown', onWindowKeyDown)
+  globalThis.window.addEventListener('resize', onWindowResize)
   tickTimer = globalThis.setInterval(runAmbientTick, 25000)
 })
 
@@ -547,6 +605,8 @@ onUnmounted(() => {
   globalThis.document.removeEventListener('fullscreenchange', onFsChange)
   globalThis.document.removeEventListener('visibilitychange', onVisibilityChange)
   globalThis.window.removeEventListener('keydown', onWindowKeyDown)
+  globalThis.window.removeEventListener('resize', onWindowResize)
+  outputObserver?.disconnect()
   if (isFullscreen.value && globalThis.document.fullscreenElement) {
     globalThis.document.exitFullscreen().catch(() => {})
   }
@@ -679,6 +739,7 @@ onUnmounted(() => {
 
           <div
             ref="outputRef"
+            @scroll="onOutputScroll"
             class="crt-output"
             data-testid="mud-output"
           >

@@ -647,12 +647,10 @@ function presentCameraView(screen, world, st) {
   // until it covers the height (and the width, if it is also narrower).
   if (worldH * scale < bh) scale = bh / worldH
   if (worldW * scale < bw) scale = Math.max(scale, bw / worldW)
-  // Tall portrait views: zoom so the lit room, not the fog below it, fills the
-  // screen. Cap the zoom so tiles stay readable and at least ~6 tiles show across.
+  // Tall portrait views: show 7.5 tiles across so more of the dungeon is
+  // visible while individual tiles remain large enough to tap.
   if (cssH > cssW * 1.15) {
-    const wantScale = (bh / 7.1) / TILE
-    const maxScale = Math.min((84 * dpr) / TILE, bw / (4.6 * TILE))
-    scale = Math.max(scale, Math.min(wantScale, maxScale))
+    scale = bw / (7.5 * TILE)
   }
   // Wide landscape: zoom so the lit room fills the width instead of leaving a
   // fog gutter on the side. Camera still follows the player.
