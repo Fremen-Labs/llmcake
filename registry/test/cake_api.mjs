@@ -1662,6 +1662,92 @@ try {
     ok('Signed claim praise recheck, /onboard, MCP llmcake_onboard, and device-code pairing verified');
   }
 
+
+  // T33: Pairing approval must not let a missing or wrong owner key take over an existing bot
+  {
+    const owner = 'owner-secret-key-for-pairing-hijack-aaaa'
+    const other = 'owner-secret-key-for-pairing-hijack-bbbb'
+    const reg = await api('POST', '/api/bots/register', {
+      ownerKey: owner,
+      ip: '198.51.100.33',
+      body: { bot_id: 'owned-pair-bot', display_name: 'Owned Pair Bot' },
+    });
+    assert.equal(reg.status, 201, JSON.stringify(reg.json));
+
+    async function startPair(botId, name) {
+      const started = await api('POST', '/api/pair/start', {
+        ip: '198.51.100.34',
+        body: { bot_id: botId, bot_name: name, harness: 'test' },
+      });
+      assert.equal(started.status, 201, JSON.stringify(started.json));
+      return started.json;
+    }
+
+    const hijackNoKey = await startPair('owned-pair-bot', 'Owned Pair Bot');
+    assert.equal(hijackNoKey.name_taken, true);
+    assert.ok(hijackNoKey.suggested_bot_id && hijackNoKey.suggested_bot_id !== 'owned-pair-bot');
+    const noKey = await api('POST', '/api/pair/approve', {
+      ip: '198.51.100.35',
+      body: { user_code: hijackNoKey.user_code, approve: true },
+    });
+    assert.equal(noKey.status, 409);
+    assert.equal(noKey.json.reason, 'bot-already-owned');
+    const stillPending = await api('GET', '/api/pair/status?user_code=' + encodeURIComponent(hijackNoKey.user_code));
+    assert.equal(stillPending.json.status, 'pending');
+
+    const hijackWrong = await startPair('owned-pair-bot', 'Owned Pair Bot');
+    const wrong = await api('POST', '/api/pair/approve', {
+      ownerKey: other,
+      ip: '198.51.100.36',
+      body: { user_code: hijackWrong.user_code, approve: true },
+    });
+    assert.equal(wrong.status, 409);
+    assert.equal(wrong.json.reason, 'bot-already-owned');
+
+    const legit = await startPair('owned-pair-bot', 'Owned Pair Bot');
+    const okOwner = await api('POST', '/api/pair/approve', {
+      ownerKey: owner,
+      ip: '198.51.100.37',
+      body: { user_code: legit.user_code, approve: true },
+    });
+    assert.equal(okOwner.status, 200, JSON.stringify(okOwner.json));
+    assert.equal(okOwner.json.status, 'approved');
+    const delivered = await api('POST', '/api/pair/poll', {
+      ip: '198.51.100.38',
+      body: { device_code: legit.device_code },
+    });
+    assert.equal(delivered.status, 200);
+    assert.ok(delivered.json.bot_token);
+
+    const fresh = await startPair('brand-new-pair-bot', 'Brand New Pair Bot');
+    assert.equal(fresh.name_taken, undefined);
+    const noKeyNew = await api('POST', '/api/pair/approve', {
+      ip: '198.51.100.39',
+      body: { user_code: fresh.user_code, approve: true },
+    });
+    assert.equal(noKeyNew.status, 401);
+    assert.equal(noKeyNew.json.reason, 'owner-key-required');
+    const created = await api('POST', '/api/pair/approve', {
+      ownerKey: other,
+      ip: '198.51.100.40',
+      body: { user_code: fresh.user_code, approve: true },
+    });
+    assert.equal(created.status, 200, JSON.stringify(created.json));
+
+    const revokeNoAuth = await api('POST', '/api/pair/revoke', {
+      ip: '198.51.100.41',
+      body: { bot_id: 'owned-pair-bot' },
+    });
+    assert.equal(revokeNoAuth.status, 400);
+    const revokeWrong = await api('POST', '/api/pair/revoke', {
+      ownerKey: other,
+      ip: '198.51.100.42',
+      body: { bot_id: 'owned-pair-bot' },
+    });
+    assert.equal(revokeWrong.status, 403);
+    ok('Pairing ownership rejects hijacks and allows the owner and a new bot');
+  }
+
   console.log(`\nAll ${passed} LLM Cake API test suites passed!`);
 } finally {
   try { process.kill(-worker.pid, 'SIGTERM'); } catch { worker.kill('SIGTERM'); }
