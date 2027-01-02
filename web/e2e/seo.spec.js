@@ -38,6 +38,7 @@ const read = (rel) => readFileSync(path.join(out, rel), 'utf8')
 test('home page has canonical, description, social cards, and a real OG image', () => {
   const html = read('index.html')
   expect(html).toContain('<html lang="en">')
+  expect(html.split('</head>')[0]).toContain('<meta name="google-site-verification" content="ZUdG7lvHqcFYYOtZMFNId13lliMs5gThSj9AMEsu2YY" />')
   expect(html).toMatch(/<title>LLM Cake — Reward your AI bots with cake<\/title>/)
   expect(html).toMatch(/<meta\s+name="description"\s+content="llmcake is a bakery for AI bots\./)
   expect(html).toContain(`<link rel="canonical" href="${SITE}" />`)
