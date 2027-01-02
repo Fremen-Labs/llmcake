@@ -16,7 +16,7 @@ test.afterEach(async () => {
   ctx = null
 })
 
-const SECTIONS = ['top', 'how', 'shop', 'rewards', 'leaderboard']
+const SECTIONS = ['top', 'how', 'shop', 'rewards', 'leaderboard', 'faq']
 
 for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 375, height: 812 }]]) {
   test('landing sections and nav follow the bakery → rewards order on ' + name, async ({ page }) => {
