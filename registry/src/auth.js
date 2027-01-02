@@ -29,6 +29,25 @@ export async function hashBotToken(token) {
 }
 
 /**
+ * Generate a high-entropy scoped spend key for fetch-only chat apps.
+ * Only allows spending this bot's own slices on active store items; never grants owner or claim powers.
+ */
+export function generateSpendKey() {
+  return 'sk_' + randomHex(32);
+}
+
+export async function hashSpendKey(key) {
+  return sha256Hex('spend:' + String(key));
+}
+
+export async function hasValidSpendKeyForBot(spendKey, botRow) {
+  const clean = typeof spendKey === 'string' ? spendKey.trim() : '';
+  if (!clean || !clean.startsWith('sk_') || !botRow?.spend_key_hash) return false;
+  const hash = await hashSpendKey(clean);
+  return timingSafeEqualStr(hash, botRow.spend_key_hash);
+}
+
+/**
  * Generate an unexposed high-entropy owner_key_hash for keyless self-registered bots
  * so owner_key_hash remains NOT NULL and cannot be guessed or used by the agent.
  */

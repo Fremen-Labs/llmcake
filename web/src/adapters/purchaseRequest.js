@@ -6,6 +6,7 @@
 // this browser already stores for the bot and never creates a new one.
 
 import { apiGetBot, apiGetCatalog, apiPostBuy, OFFLINE_ERROR_MESSAGE } from './cakeApi.js'
+import { isStaticMode, getGear, getBalance, postGear } from './api.js'
 import { getOwnerKey } from './registry.js'
 import { canonicalGearId } from '../domain/gearAliases.js'
 import { loadStaticWardrobeCatalog } from './staticStore.js'
@@ -19,7 +20,69 @@ function ownedIds(bot) {
 }
 
 /** Read-only preview of a purchase link. Never writes. */
+async function previewLocalPurchaseRequest({ botId, itemId, actionId = '' }) {
+  const id = String(botId || '').trim() || 'default'
+  const item = canonicalGearId(String(itemId || '').trim())
+  try {
+    const [gearRes, balRes] = await Promise.all([getGear(id), getBalance(id)])
+    const items = Array.isArray(gearRes?.items) ? gearRes.items : []
+    const found = items.find((it) => canonicalGearId(String(it.id || it.item_id || '')) === item)
+    const base = {
+      bot_id: id,
+      bot_name: balRes?.bot_name || id,
+      item_id: item,
+      request_id: purchaseRequestId(id, item, actionId),
+      owner_ready: true,
+      mode: gearRes?.control_mode || 'agent_led',
+    }
+    if (!found) {
+      return { ...base, ok: false, status: 'item_not_found', error: 'This item is not in the Bakery.' }
+    }
+    const price = Number(found.price ?? 0)
+    const balance = Number(balRes?.balance ?? 0)
+    const preview = {
+      ...base,
+      ok: true,
+      item_name: found.name || item,
+      category: found.category || '',
+      slot: found.slot || '',
+      url: found.url || '',
+      ...(found.stage_id ? { stage_id: found.stage_id } : {}),
+      price,
+      balance,
+      expected_balance: Math.max(0, balance - price),
+    }
+    if (found.owned) return { ...preview, status: 'already_owned', expected_balance: balance }
+    if (!(balance >= price)) return { ...preview, status: 'insufficient' }
+    return { ...preview, status: 'ready' }
+  } catch {
+    return { ok: false, status: 'offline', bot_id: id, item_id: item, error: OFFLINE_ERROR_MESSAGE }
+  }
+}
+
+async function confirmLocalPurchaseRequest(preview) {
+  const id = String(preview?.bot_id || '').trim() || 'default'
+  try {
+    const res = await postGear(preview.item_id, true, id)
+    return {
+      ok: true,
+      status: 'purchased',
+      bot_id: id,
+      item_id: preview.item_id,
+      item_name: preview.item_name || res?.name || preview.item_id,
+      cost: Number(res?.cost ?? preview.price ?? 0),
+      balance: Number.isFinite(Number(res?.balance)) ? Number(res.balance) : preview.expected_balance,
+      owned: true,
+      purchase_url: res?.purchase_url || '',
+      reply_line: res?.reply_line || '',
+    }
+  } catch (err) {
+    return { ok: false, status: 'failed', error: err?.message || 'The purchase could not be completed.' }
+  }
+}
+
 export async function previewPurchaseRequest({ botId, itemId, actionId = '' }) {
+  if (!isStaticMode && typeof globalThis.window !== 'undefined') return previewLocalPurchaseRequest({ botId, itemId, actionId })
   const id = String(botId || '').trim()
   const item = canonicalGearId(String(itemId || '').trim())
   const [botRes, catRes] = await Promise.all([apiGetBot(id, { ownerKey: getOwnerKey(id) }), apiGetCatalog()])
@@ -75,6 +138,7 @@ export async function previewPurchaseRequest({ botId, itemId, actionId = '' }) {
 
 /** Owner-confirmed purchase. Call only from the Confirm button. */
 export async function confirmPurchaseRequest(preview) {
+  if (!isStaticMode && typeof globalThis.window !== 'undefined') return confirmLocalPurchaseRequest(preview)
   const id = String(preview?.bot_id || '').trim()
   const ownerKey = getOwnerKey(id)
   if (!ownerKey) {

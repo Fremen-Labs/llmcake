@@ -3,6 +3,9 @@ import { checkPublicName, nameNotAllowedBody } from '../../shared/namefilter.js'
 import { evaluatePraiseText } from './positive.js';
 import {
   handleApiBuy,
+  handleApiFetchSpend,
+  handleApiMintSpendKey,
+  handleApiRevokeSpendKey,
   handleApiCatalog,
   handleApiClaim,
   handleApiGetBot,
@@ -627,13 +630,20 @@ async function handleDeleteBot(request, env, origin, rawBotId) {
   return jsonResponse({ ok: true, deleted: botId }, 200, origin);
 }
 
-const ROBOTS_TXT = ['*', 'ChatGPT-User', 'OAI-SearchBot', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended']
-  .map((agent) => [
-    'User-agent: ' + agent,
-    'Content-Signal: search=yes, ai-input=yes, ai-train=no',
-    'Allow: /',
-  ].join('\n'))
-  .join('\n\n') + '\n';
+const ROBOTS_TXT = [
+  ['*', true],
+  ['ChatGPT-User', false],
+  ['OAI-SearchBot', true],
+  ['Claude-User', false],
+  ['Claude-SearchBot', true],
+  ['PerplexityBot', true],
+  ['Google-Extended', true],
+].map(([agent, disallowSpend]) => [
+  'User-agent: ' + agent,
+  'Content-Signal: search=yes, ai-input=yes, ai-train=no',
+  ...(disallowSpend ? ['Disallow: /api/spend/'] : []),
+  'Allow: /',
+].join('\n')).join('\n\n') + '\n';
 
 export default {
   async fetch(request, env) {
@@ -740,6 +750,17 @@ export default {
       }
       if (request.method === 'GET' && path === '/api/leaderboard') {
         return await handleApiLeaderboard(request, env, origin, url);
+      }
+      const apiSpendMatch = path.match(/^\/api\/spend\/([^/]+)\/([^/]+)\/([^/]+)$/);
+      if (apiSpendMatch) {
+        return await handleApiFetchSpend(request, env, origin, url, apiSpendMatch[1], apiSpendMatch[2], apiSpendMatch[3], checkAndRecordIpRateLimit);
+      }
+      const apiBotSpendKeyMatch = path.match(/^\/api\/bot\/([^/]+)\/spend-key$/);
+      if (apiBotSpendKeyMatch && request.method === 'POST') {
+        return await handleApiMintSpendKey(request, env, origin, apiBotSpendKeyMatch[1], checkAndRecordIpRateLimit);
+      }
+      if (apiBotSpendKeyMatch && request.method === 'DELETE') {
+        return await handleApiRevokeSpendKey(request, env, origin, apiBotSpendKeyMatch[1], checkAndRecordIpRateLimit);
       }
       const apiBotModeMatch = path.match(/^\/api\/bot\/([^/]+)\/mode$/);
       if (apiBotModeMatch && request.method === 'PATCH') {

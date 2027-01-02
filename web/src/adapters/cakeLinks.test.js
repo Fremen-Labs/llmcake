@@ -110,3 +110,10 @@ test('links built from the universal setup prompt decode to valid claim and acti
     assert.equal(res.ok, true, res.reason);
   }
 });
+
+test('buildSetupPrompt embeds scoped instant-buy URL when provided', () => {
+  const tpl = 'https://api.llmcake.workers.dev/api/spend/sk_test123/chatgpt-3kwuyb/<item_id>?nonce=<unique_id>'
+  const prompt = buildSetupPrompt({ bot_id: 'chatgpt-3kwuyb', bot_name: "Flobert's ChatGPT" }, { spendUrlTemplate: tpl })
+  assert.ok(prompt.includes(tpl))
+  assert.match(prompt, /keep private/)
+})

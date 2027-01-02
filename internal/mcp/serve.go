@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"sort"
 	"strconv"
@@ -818,6 +819,9 @@ func call(ctx context.Context, eng *engine.Engine, profile string, params json.R
 		if err != nil {
 			var rl *gear.RankLockedError
 			switch {
+			case errors.Is(err, gear.ErrAskBeforeBuying):
+				confirmURL := "http://127.0.0.1:8787/app/#/buy?bot=" + url.QueryEscape(gearBotID) + "&item=" + url.QueryEscape(item.ID)
+				return toolResult{Content: []toolContent{{Type: "text", Text: fmt.Sprintf("no-cake: ask-before-buying — this bot requires owner confirmation before buying. Share %s with the human owner so they can approve %s.", confirmURL, item.Name)}}, IsError: true}
 			case errors.Is(err, gear.ErrHumanOverride):
 				return toolResult{Content: []toolContent{{Type: "text", Text: "no-cake: human-override — the operator is deciding purchases for this LLM Avatar. Hold unless they switch back to Agent-Led."}}, IsError: true}
 			case errors.Is(err, gear.ErrInsufficient):

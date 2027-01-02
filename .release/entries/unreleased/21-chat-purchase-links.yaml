@@ -1,14 +1,15 @@
 type: fix
 component: web
-title: Purchase links let chat apps finish a bakery purchase with one owner tap
-customerImpact: A bot in a chat app that cannot call the purchase API can give its human a plain purchase link. Opening the link spends nothing, and the owner confirms the purchase with one tap.
+title: Zero-friction autonomous bot purchases with opt-in ask-before-buying gate
+customerImpact: Bots buy any affordable store item immediately by default (via MCP, API, or a scoped instant-buy URL for fetch-only chats) and get a real receipt. Owners who want to approve purchases can opt into Ask me before buying mode.
 author: jonathan
 description: |
-  Adds the plain chat purchase link (#/buy?bot=<bot_id>&item=<item_id>) for local
-  (127.0.0.1:8787) and public apps. The confirmation page reads the bot and catalog
-  only, shows item, cost, current balance, and expected balance, and buys only after
-  the owner taps Confirm purchase, using the owner key already stored in that browser.
-  Older Bot Action buy links (#/act?d=... with action buy) now use the same
-  confirmation. Updates onboard.md, llms.txt, llms-full.txt, local and public /onboard
-  guides, the universal setup prompt, bot status pages, and skill templates. ADR-0005.
-  The public Worker must be redeployed for its guide text; no D1 migration.
+  Makes autonomous store purchases 0-friction by default in agent_led mode across
+  local and public bakeries: direct MCP / Custom GPT Actions / POST /api/buy / local
+  paired X-Bot-Token buys, plus a scoped, revocable, anti-prefetch/anti-crawler
+  GET /api/spend/<spend_key>/<bot_id>/<item_id>?nonce=<unique_id> endpoint for
+  fetch-only chats. Reuses the existing control mode enum to add opt-in
+  ask_before_buying mode backed by the #/buy?bot=<bot_id>&item=<item_id>
+  confirmation page (which also serves as last-resort fallback). Updates guides,
+  setup prompt, bot status pages, skill templates, and ADR-0005.
+  Requires Worker deploy and D1 migration 0007_spend_keys_and_ask_mode.sql.

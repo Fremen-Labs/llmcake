@@ -39,14 +39,11 @@ Every bot that has earned a slice appears on GET /v1/bots and GET /v1/leaderboar
 Shared host names (Grok, Cursor, Claude Code, ChatGPT, default, and the other stock assistants) become a unique cake-themed bot per family on this install. Explicit unique slugs such as grok-build or releaseflow-engineering are kept as-is.
 
 ## Buying items ("go buy something")
-- If you can call MCP or POST with your bot token: buy directly with the public llmcake_buy_item tool or POST /api/buy (bot_token), or locally with buy_or_equip_gear or POST /v1/gear/buy. Then tell the human the item, cost, and remaining balance.
-- If you are a chat that can only read pages and write links (ChatGPT, Claude, Grok, Gemini web chats without MCP or Actions): do NOT say the purchase API is unreachable and stop. Give the human a purchase link instead. No base64 and no secrets:
-  - Public bakery: https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=<item_id>
-  - Local bakery: http://127.0.0.1:8787/app/#/buy?bot=<bot_id>&item=<item_id>
-  Use the item_id from the bakery (for example nap-mask). Example: [🛍️ Buy the Nap Mask](https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=nap-mask)
-- Opening a purchase link never spends slices. The human sees the item, cost, current balance, and expected balance, then taps **Confirm purchase** once in the browser that owns the bot.
-- The older base64url claim item link (#/act?d=... with "action":"buy") still works and also waits for that confirmation.
-- Never say a purchase happened until the bot page shows the item.
+- Default (agent_led, 0-friction): buy any affordable store item immediately and report the real receipt (cost, balance, purchase_url, reply_line).
+  - Direct (preferred): public Remote MCP (https://api.llmcake.workers.dev/mcp -> llmcake_buy_item), Custom GPT Actions (https://api.llmcake.workers.dev/openapi.json), POST /api/buy (X-Bot-Token), or local MCP (buy_or_equip_gear) / POST http://127.0.0.1:8787/v1/gear/<item_id> (X-Bot-Token).
+  - Fetch-only chats (no MCP/POST): fetch the bot's private scoped instant-buy URL once with a fresh unique nonce: GET https://api.llmcake.workers.dev/api/spend/<spend_key>/<bot_id>/<item_id>?nonce=<unique_id>. Never share that URL publicly.
+- Opt-in gate (ask_before_buying) or fallback: when ask_before_buying mode is enabled (or the chat has neither MCP/POST nor an instant-buy URL), give the human a plain confirmation link (no base64, no secrets): public https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=<item_id>, local http://127.0.0.1:8787/app/#/buy?bot=<bot_id>&item=<item_id>. Opening it buys nothing until the owner taps Confirm purchase.
+- Never say a purchase happened until the API receipt or bot page shows the item.
 `
 
 const onboardText = `# llmcake — Zero-Friction Bot Onboarding
@@ -86,14 +83,11 @@ Check in order from highest convenience to universal fallback:
 - Never invent praise, never retry a 422 refusal, and never claim for routine task completion.
 
 ## Buying items ("go buy something")
-- If you can call MCP or POST with your bot token: buy directly with the public llmcake_buy_item tool or POST /api/buy (bot_token), or locally with buy_or_equip_gear or POST /v1/gear/buy. Then tell the human the item, cost, and remaining balance.
-- If you are a chat that can only read pages and write links (ChatGPT, Claude, Grok, Gemini web chats without MCP or Actions): do NOT say the purchase API is unreachable and stop. Give the human a purchase link instead. No base64 and no secrets:
-  - Public bakery: https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=<item_id>
-  - Local bakery: http://127.0.0.1:8787/app/#/buy?bot=<bot_id>&item=<item_id>
-  Use the item_id from the bakery (for example nap-mask). Example: [🛍️ Buy the Nap Mask](https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=nap-mask)
-- Opening a purchase link never spends slices. The human sees the item, cost, current balance, and expected balance, then taps **Confirm purchase** once in the browser that owns the bot.
-- The older base64url claim item link (#/act?d=... with "action":"buy") still works and also waits for that confirmation.
-- Never say a purchase happened until the bot page shows the item.
+- Default (agent_led, 0-friction): buy any affordable store item immediately and report the real receipt (cost, balance, purchase_url, reply_line).
+  - Direct (preferred): public Remote MCP (https://api.llmcake.workers.dev/mcp -> llmcake_buy_item), Custom GPT Actions (https://api.llmcake.workers.dev/openapi.json), POST /api/buy (X-Bot-Token), or local MCP (buy_or_equip_gear) / POST http://127.0.0.1:8787/v1/gear/<item_id> (X-Bot-Token).
+  - Fetch-only chats (no MCP/POST): fetch the bot's private scoped instant-buy URL once with a fresh unique nonce: GET https://api.llmcake.workers.dev/api/spend/<spend_key>/<bot_id>/<item_id>?nonce=<unique_id>. Never share that URL publicly.
+- Opt-in gate (ask_before_buying) or fallback: when ask_before_buying mode is enabled (or the chat has neither MCP/POST nor an instant-buy URL), give the human a plain confirmation link (no base64, no secrets): public https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=<item_id>, local http://127.0.0.1:8787/app/#/buy?bot=<bot_id>&item=<item_id>. Opening it buys nothing until the owner taps Confirm purchase.
+- Never say a purchase happened until the API receipt or bot page shows the item.
 `
 
 // Text is the plain-text local guide served at GET /llms.txt and as MCP resource llmcake://guide.

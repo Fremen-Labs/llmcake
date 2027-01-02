@@ -5,8 +5,11 @@ import {
   authenticateActor,
   authenticateOwnerOnly,
   generateBotToken,
+  generateSpendKey,
   generateUnclaimedOwnerKeyHash,
   hashBotToken,
+  hashSpendKey,
+  hasValidSpendKeyForBot,
   hasValidAgentAuthForBot,
   hasValidOwnerKeyForBot,
   signClaimToken,
@@ -40,6 +43,52 @@ import {
 const PUBLIC_API_BASE = 'https://api.llmcake.workers.dev';
 export const LEADERBOARD_ORDERING = 'slice_count DESC, last_slice_ts DESC, created_at ASC (same as GET /v1/leaderboard)';
 const FRONTEND_BASE = 'https://fremen-labs.github.io/llmcake/app';
+const API_BASE = 'https://api.llmcake.workers.dev';
+const VALID_MODES = new Set(['agent_led', 'ask_before_buying', 'human_override']);
+const NONCE_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
+const PREVIEW_UA_RE = /(Slackbot|Twitterbot|facebookexternalhit|Discordbot|WhatsApp|LinkedInBot|TelegramBot|Applebot|Googlebot|bingbot|Baiduspider|YandexBot|DuckDuckBot|OAI-SearchBot|Claude-SearchBot|PerplexityBot|Meta-ExternalAgent|Bytespider)/i;
+
+function normalizeBotMode(mode) {
+  return VALID_MODES.has(mode) ? mode : 'agent_led';
+}
+
+function buildConfirmPurchaseUrl(botId, itemId) {
+  return FRONTEND_BASE + '/#/buy?bot=' + encodeURIComponent(botId) + '&item=' + encodeURIComponent(itemId);
+}
+
+function buildSpendUrlTemplate(spendKey, botId) {
+  return API_BASE + '/api/spend/' + encodeURIComponent(spendKey) + '/' + encodeURIComponent(botId) + '/<item_id>?nonce=<unique_id>';
+}
+
+function buildPurchaseReceiptUrl({ bot_id, bot_name, item_id, item_name, cost, balance, decided_by }) {
+  const payload = JSON.stringify({
+    v: 1,
+    kind: 'purchase',
+    bot_id,
+    bot_name,
+    item_id,
+    item_name,
+    cost: Number(cost) || 0,
+    balance: Number(balance) || 0,
+    decided_by: decided_by === 'human' ? 'human' : 'agent',
+    ts: Date.now(),
+  });
+  const bytes = new TextEncoder().encode(payload);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+  const enc = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return FRONTEND_BASE + '/#/purchase?d=' + enc;
+}
+
+function spendResponse(body, status, origin) {
+  const res = jsonResponse(body, status, origin);
+  const headers = new Headers(res.headers);
+  headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  headers.set('Cache-Control', 'no-store, private');
+  headers.set('Referrer-Policy', 'no-referrer');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  return new Response(res.body, { status: res.status, headers });
+}
 const LEGACY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]/;
 const BOT_ACTION_WINDOW_MS = 10 * 60 * 1000;
@@ -123,7 +172,7 @@ async function loadDynamicConfig(db) {
 async function loadBotFullState(db, botId) {
   const bot = await db.prepare(
     `SELECT bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at,
-            public, owner_key_hash, agent_token_hash, balance, total_earned, mode, room_locked
+            public, owner_key_hash, agent_token_hash, (spend_key_hash IS NOT NULL) AS spend_enabled, balance, total_earned, mode, room_locked
      FROM bots WHERE bot_id = ?`
   ).bind(botId).first();
   if (!bot) return null;
@@ -190,7 +239,7 @@ async function loadBotFullState(db, botId) {
   }));
 
   const rankInfo = computeRank(bot.total_earned);
-  const mode = bot.mode === 'human_override' ? 'human_override' : 'agent_led';
+  const mode = normalizeBotMode(bot.mode);
   const roomLocked = Boolean(bot.room_locked);
 
   return {
@@ -205,6 +254,7 @@ async function loadBotFullState(db, botId) {
     rank: rankInfo.rank,
     rank_title: rankInfo.title,
     mode,
+    spend_enabled: Boolean(bot.spend_enabled),
     room_locked: roomLocked,
     owned_items: ownedItems,
     placed_items: placedItems,
@@ -225,11 +275,14 @@ function buildDecisionPrompt(state, catalogPreview) {
   const cfg = state._fullConfig;
   const affordable = catalogPreview.filter((it) => it.price <= state.balance);
   const isHumanOverride = state.mode === 'human_override';
+  const isAskBeforeBuying = state.mode === 'ask_before_buying';
   const isRoomLocked = state.room_locked;
 
   let permittedActions = ['hold'];
-  if (!isHumanOverride && !isRoomLocked) {
+  if (!isHumanOverride && !isAskBeforeBuying && !isRoomLocked) {
     permittedActions = ['hold', 'buy', 'redecorate'];
+  } else if (isAskBeforeBuying && !isRoomLocked) {
+    permittedActions = ['hold', 'redecorate'];
   } else if (!isHumanOverride && isRoomLocked) {
     permittedActions = ['hold'];
   }
@@ -243,6 +296,8 @@ function buildDecisionPrompt(state, catalogPreview) {
   let modeNotice = '';
   if (isHumanOverride) {
     modeNotice = 'Human override is active: agent purchases and redecorating recommendations are locked. Direct the user to the human frontend controls at ' + FRONTEND_BASE + '.';
+  } else if (isAskBeforeBuying) {
+    modeNotice = 'Ask-before-buying mode is active: give your human a purchase link (' + FRONTEND_BASE + '/#/buy?bot=' + encodeURIComponent(state.bot_id) + '&item=<item_id>) so they can approve with one tap.';
   } else if (isRoomLocked) {
     modeNotice = 'Room lock is active: agent purchases and room placement changes are blocked until the human owner unlocks the room.';
   } else {
@@ -512,7 +567,7 @@ export async function handleApiRegisterBot(request, env, origin, checkRegistrati
         public: Boolean(isPublic),
         balance: Number(existing.balance || 0),
         total_earned: Number(existing.total_earned || 0),
-        mode: existing.mode === 'human_override' ? 'human_override' : 'agent_led',
+        mode: normalizeBotMode(existing.mode),
         room_locked: Boolean(existing.room_locked),
         created_at: existing.created_at,
         updated_at: now,
@@ -540,11 +595,13 @@ export async function handleApiRegisterBot(request, env, origin, checkRegistrati
 
   const botToken = generateBotToken();
   const agentTokenHash = await hashBotToken(botToken);
+  const spendKey = generateSpendKey();
+  const spendKeyHash = await hashSpendKey(spendKey);
 
   const create = env.DB.prepare(
-    `INSERT INTO bots (bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at, public, owner_key_hash, agent_token_hash, balance, total_earned, mode, room_locked)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 'agent_led', 0)`
-  ).bind(botId, displayName, assistantKind, avatarConfig, now, now, isPublic, ownerKeyHash, agentTokenHash);
+    `INSERT INTO bots (bot_id, display_name, assistant_kind, avatar_config, created_at, updated_at, public, owner_key_hash, agent_token_hash, spend_key_hash, balance, total_earned, mode, room_locked)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 'agent_led', 0)`
+  ).bind(botId, displayName, assistantKind, avatarConfig, now, now, isPublic, ownerKeyHash, agentTokenHash, spendKeyHash);
   const event = avatarCreateEvent(env.DB, botId, avatarConfig, { decidedBy: avatarActor(body), now });
   if (event) await env.DB.batch([create, event]);
   else await create.run();
@@ -557,6 +614,8 @@ export async function handleApiRegisterBot(request, env, origin, checkRegistrati
     display_name: displayName,
     assistant_kind: assistantKind,
     bot_token: botToken,
+    spend_key: spendKey,
+    spend_url_template: buildSpendUrlTemplate(spendKey, botId),
     token_notice: tokenNotice,
     bot: {
       bot_id: botId,
@@ -908,6 +967,7 @@ export async function handleApiGetBot(request, env, origin, rawBotId) {
     leaderboard_position: (await loadLeaderboardPositions(env.DB)).get(state.bot_id) ?? null,
     stats_url: `${PUBLIC_API_BASE}/bot/${encodeURIComponent(state.bot_id)}`,
     mode: state.mode,
+    spend_enabled: Boolean(state.spend_enabled),
     room_locked: state.room_locked,
     owned_items: state.owned_items,
     placed_items: state.placed_items,
@@ -1051,6 +1111,14 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
         error: 'Agent purchases are blocked while this bot is in human_override mode.',
       }, 403, origin);
     }
+    if (bot.mode === 'ask_before_buying') {
+      return jsonResponse({
+        ok: false,
+        reason: 'ask_before_buying',
+        error: 'This bot is in ask_before_buying mode. Give your human the confirm_url so they can approve this purchase with one tap.',
+        confirm_url: buildConfirmPurchaseUrl(botId, itemId),
+      }, 403, origin);
+    }
     // A locked look does not prevent buying; the purchase stays in the collection.
   }
 
@@ -1168,6 +1236,16 @@ export async function handleApiBuy(request, env, origin, checkIpLimit) {
         : ' ' + bot.display_name + ' is now wearing ' + item.name + '.')
       : (roomLocked ? ' ' + item.name + ' is in the collection because the current look is locked.' : '')),
     item_link: `${FRONTEND_BASE}/#/?bot=${encodeURIComponent(botId)}&item=${encodeURIComponent(item.item_id)}`,
+    purchase_url: buildPurchaseReceiptUrl({
+      bot_id: botId,
+      bot_name: bot.display_name,
+      item_id: item.item_id,
+      item_name: item.name,
+      cost: price,
+      balance: Number(updated?.balance ?? (Number(bot.balance) - price)),
+      decided_by: actor,
+    }),
+    reply_line: '🛍️ ' + item.name + ' purchased',
   }, 201, origin);
 }
 
@@ -1425,12 +1503,12 @@ export async function handleApiPatchMode(request, env, origin, rawBotId, checkIp
     return jsonResponse({ ok: false, error: 'Supply at least one of mode or room_locked.' }, 400, origin);
   }
 
-  let nextMode = bot.mode === 'human_override' ? 'human_override' : 'agent_led';
+  let nextMode = normalizeBotMode(bot.mode);
   let nextLock = Boolean(bot.room_locked);
 
   if (hasMode) {
-    if (body.mode !== 'agent_led' && body.mode !== 'human_override') {
-      return jsonResponse({ ok: false, error: 'mode must be agent_led or human_override.' }, 400, origin);
+    if (!VALID_MODES.has(body.mode)) {
+      return jsonResponse({ ok: false, error: 'mode must be agent_led, ask_before_buying, or human_override.' }, 400, origin);
     }
     nextMode = body.mode;
   }
@@ -1618,4 +1696,296 @@ async function loadLeaderboardPositions(db) {
   const map = new Map();
   (res.results || []).forEach((r, idx) => map.set(r.bot_id, idx + 1));
   return map;
+}
+
+/**
+ * POST /api/bot/:bot_id/spend-key (owner-only: X-Owner-Key required).
+ * Mints or rotates a scoped spend_key for fetch-only chat apps.
+ */
+export async function handleApiMintSpendKey(request, env, origin, rawBotId, checkIpLimit) {
+  const botId = sanitizeBotId(decodeURIComponent(rawBotId));
+  if (!botId) return jsonResponse({ ok: false, error: 'Invalid bot_id.' }, 400, origin);
+
+  const now = Date.now();
+  const ipCheck = await checkIpLimit(env.DB, clientIp(request), now);
+  if (!ipCheck.allowed) {
+    return jsonResponse({ ok: false, reason: 'ip-rate-limited', error: 'Too many requests from this IP.', retry_after_sec: ipCheck.retryAfterSec }, 429, origin);
+  }
+
+  const bot = await env.DB.prepare(
+    'SELECT bot_id, display_name, owner_key_hash, agent_token_hash, mode, room_locked FROM bots WHERE bot_id = ?'
+  ).bind(botId).first();
+  if (!bot) return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
+
+  const auth = await authenticateOwnerOnly(request, env, bot, null);
+  if (!auth.ok) return jsonResponse({ ok: false, reason: auth.reason, error: auth.error }, auth.status, origin);
+
+  const spendKey = generateSpendKey();
+  const spendKeyHash = await hashSpendKey(spendKey);
+  await env.DB.prepare('UPDATE bots SET spend_key_hash = ?, updated_at = ? WHERE bot_id = ?')
+    .bind(spendKeyHash, now, botId).run();
+
+  return spendResponse({
+    ok: true,
+    bot_id: botId,
+    spend_enabled: true,
+    spend_key: spendKey,
+    spend_url_template: buildSpendUrlTemplate(spendKey, botId),
+    notice: 'This spend key can only buy active store items for this bot. Rotate or revoke it anytime.',
+  }, 200, origin);
+}
+
+/**
+ * DELETE /api/bot/:bot_id/spend-key (owner-only: X-Owner-Key required).
+ * Revokes any active fetch-to-buy spend_key immediately.
+ */
+export async function handleApiRevokeSpendKey(request, env, origin, rawBotId, checkIpLimit) {
+  const botId = sanitizeBotId(decodeURIComponent(rawBotId));
+  if (!botId) return jsonResponse({ ok: false, error: 'Invalid bot_id.' }, 400, origin);
+
+  const now = Date.now();
+  const ipCheck = await checkIpLimit(env.DB, clientIp(request), now);
+  if (!ipCheck.allowed) {
+    return jsonResponse({ ok: false, reason: 'ip-rate-limited', error: 'Too many requests from this IP.', retry_after_sec: ipCheck.retryAfterSec }, 429, origin);
+  }
+
+  const bot = await env.DB.prepare(
+    'SELECT bot_id, display_name, owner_key_hash, agent_token_hash, mode, room_locked FROM bots WHERE bot_id = ?'
+  ).bind(botId).first();
+  if (!bot) return jsonResponse({ ok: false, error: 'Bot not found.' }, 404, origin);
+
+  const auth = await authenticateOwnerOnly(request, env, bot, null);
+  if (!auth.ok) return jsonResponse({ ok: false, reason: auth.reason, error: auth.error }, auth.status, origin);
+
+  await env.DB.prepare('UPDATE bots SET spend_key_hash = NULL, updated_at = ? WHERE bot_id = ?')
+    .bind(now, botId).run();
+
+  return spendResponse({
+    ok: true,
+    bot_id: botId,
+    spend_enabled: false,
+  }, 200, origin);
+}
+
+/**
+ * GET /api/spend/:spend_key/:bot_id/:item_id?nonce=<unique_id>
+ * Scoped fetch-to-buy endpoint for chat apps that can read URLs (GET) but cannot POST or run MCP.
+ */
+export async function handleApiFetchSpend(request, env, origin, url, rawSpendKey, rawBotId, rawItemId, checkIpLimit) {
+  if (request.method !== 'GET') {
+    return spendResponse({ ok: false, reason: 'method-not-allowed', error: 'Only GET is accepted on /api/spend/.' }, 405, origin);
+  }
+
+  const purpose = [
+    request.headers.get('Sec-Purpose'),
+    request.headers.get('Purpose'),
+    request.headers.get('X-Purpose'),
+    request.headers.get('X-Moz'),
+  ].filter(Boolean).join(' ').toLowerCase();
+  if (purpose.includes('prefetch') || purpose.includes('preview') || purpose.includes('prerender')) {
+    return spendResponse({ ok: false, reason: 'prefetch-blocked', error: 'Prefetch and link-preview requests cannot spend slices.' }, 403, origin);
+  }
+
+  const ua = request.headers.get('User-Agent') || '';
+  if (PREVIEW_UA_RE.test(ua)) {
+    return spendResponse({ ok: false, reason: 'crawler-blocked', error: 'Link-preview and search-crawler requests cannot spend slices.' }, 403, origin);
+  }
+
+  let spendKey = '';
+  let botId = '';
+  let itemId = '';
+  try {
+    spendKey = decodeURIComponent(rawSpendKey).trim();
+    botId = sanitizeBotId(decodeURIComponent(rawBotId));
+    itemId = sanitizeSafeId(decodeURIComponent(rawItemId));
+  } catch {
+    return spendResponse({ ok: false, error: 'Malformed spend URL.' }, 400, origin);
+  }
+  const nonce = String(url.searchParams.get('nonce') || '').trim();
+  if (!botId || !itemId) {
+    return spendResponse({ ok: false, error: 'Invalid bot_id or item_id.' }, 400, origin);
+  }
+  if (!nonce || !NONCE_RE.test(nonce)) {
+    return spendResponse({ ok: false, reason: 'nonce-required', error: 'A unique nonce query parameter (?nonce=<unique_id>) is required.' }, 400, origin);
+  }
+
+  const now = Date.now();
+  const ipCheck = await checkIpLimit(env.DB, clientIp(request), now);
+  if (!ipCheck.allowed) {
+    return spendResponse({ ok: false, reason: 'ip-rate-limited', error: 'Too many requests from this IP.', retry_after_sec: ipCheck.retryAfterSec }, 429, origin);
+  }
+
+  const bot = await env.DB.prepare(
+    'SELECT bot_id, display_name, owner_key_hash, agent_token_hash, spend_key_hash, balance, total_earned, mode, room_locked FROM bots WHERE bot_id = ?'
+  ).bind(botId).first();
+  if (!bot || !(await hasValidSpendKeyForBot(spendKey, bot))) {
+    return spendResponse({ ok: false, reason: 'invalid-spend-key', error: 'Invalid or revoked spend key for this bot.' }, 401, origin);
+  }
+
+  const botLimit = await checkAndRecordBotRateLimit(env.DB, botId, now);
+  if (!botLimit.allowed) {
+    return spendResponse({ ok: false, reason: 'bot-rate-limited', error: 'Too many actions for this bot. Try again shortly.', retry_after_sec: botLimit.retryAfterSec }, 429, origin);
+  }
+
+  if (bot.mode === 'human_override') {
+    return spendResponse({ ok: false, reason: 'human_override', error: 'Agent purchases are blocked while this bot is in human_override mode.' }, 403, origin);
+  }
+  if (bot.mode === 'ask_before_buying') {
+    return spendResponse({
+      ok: false,
+      reason: 'ask_before_buying',
+      error: 'This bot is in ask_before_buying mode. Give your human the confirm_url so they can approve this purchase with one tap.',
+      confirm_url: buildConfirmPurchaseUrl(botId, itemId),
+    }, 403, origin);
+  }
+
+  const item = await env.DB.prepare(
+    'SELECT item_id, name, description, price, category, slot, min_rank, active FROM catalog WHERE item_id = ?'
+  ).bind(itemId).first();
+  if (!item) return spendResponse({ ok: false, reason: 'item-not-found', error: 'Catalog item not found.' }, 404, origin);
+  if (!item.active) return spendResponse({ ok: false, reason: 'item-inactive', error: 'Catalog item is not currently active.' }, 400, origin);
+
+  const requestId = 'spend:' + nonce;
+  const existingLedger = await env.DB.prepare(
+    `SELECT id, item_id, cost, decided_by, request_id, ts
+     FROM ledger
+     WHERE bot_id = ? AND event_type = 'buy' AND request_id = ?`
+  ).bind(botId, requestId).first();
+  if (existingLedger) {
+    const freshBot = await env.DB.prepare('SELECT balance, total_earned FROM bots WHERE bot_id = ?').bind(botId).first();
+    const bal = Number(freshBot?.balance ?? bot.balance);
+    return spendResponse({
+      ok: true,
+      status: 'already_processed',
+      idempotent_replay: true,
+      ...(await purchaseReplayPlacement(env.DB, botId, itemId)),
+      bot_id: botId,
+      bot_name: bot.display_name,
+      request_id: requestId,
+      ledger_id: existingLedger.id,
+      decided_by: existingLedger.decided_by,
+      item: { item_id: item.item_id, name: item.name, price: Number(item.price), category: item.category || '', slot: item.slot || '' },
+      cost: Number(item.price),
+      balance: bal,
+      total_earned: Number(freshBot?.total_earned ?? bot.total_earned),
+      notification: bot.display_name + ' already purchased ' + item.name + ' (request ' + requestId + ').',
+      item_link: FRONTEND_BASE + '/#/?bot=' + encodeURIComponent(botId) + '&item=' + encodeURIComponent(item.item_id),
+      purchase_url: buildPurchaseReceiptUrl({ bot_id: botId, bot_name: bot.display_name, item_id: item.item_id, item_name: item.name, cost: Number(item.price), balance: bal, decided_by: existingLedger.decided_by }),
+      reply_line: '🛍️ ' + item.name + ' purchased',
+    }, 200, origin);
+  }
+
+  const alreadyOwned = await env.DB.prepare('SELECT id FROM inventory WHERE bot_id = ? AND item_id = ?').bind(botId, itemId).first();
+  if (alreadyOwned) {
+    return spendResponse({ ok: false, reason: 'already-owned', error: 'Bot already owns ' + item.name + ' (' + itemId + ').' }, 409, origin);
+  }
+
+  const price = Number(item.price);
+  if (Number(bot.balance) < price) {
+    return spendResponse({
+      ok: false,
+      reason: 'insufficient-funds',
+      error: 'Insufficient balance: need ' + price + ' slices, have ' + bot.balance + '.',
+      balance: Number(bot.balance),
+      required: price,
+    }, 409, origin);
+  }
+
+  const invId = randomId('inv');
+  const ledgerId = randomId('ldg');
+  const purchaseSlot = purchasePlacementSlot(item, null);
+  const metadataJson = JSON.stringify({
+    item_name: item.name,
+    category: item.category || '',
+    slot: item.slot || '',
+    auth_method: 'spend_key',
+  });
+
+  try {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE bots SET balance = balance - ?, updated_at = ? WHERE bot_id = ?').bind(price, now, botId),
+      env.DB.prepare('INSERT INTO inventory (id, bot_id, item_id, acquired_at) VALUES (?, ?, ?, ?)').bind(invId, botId, itemId, now),
+      env.DB.prepare(
+        `INSERT INTO ledger (id, bot_id, event_type, item_id, cost, decided_by, request_id, claim_id, metadata_json, ts)
+         VALUES (?, ?, 'buy', ?, ?, 'agent', ?, NULL, ?, ?)`
+      ).bind(ledgerId, botId, itemId, price, requestId, metadataJson, now),
+      ...purchasePlacementStatements(env.DB, { botId, item, slot: purchaseSlot, actor: 'agent', requestId, now }),
+    ]);
+  } catch (err) {
+    const msg = String(err?.message || err);
+    const raced = await env.DB.prepare(
+      `SELECT id, decided_by FROM ledger WHERE bot_id = ? AND event_type = 'buy' AND request_id = ?`
+    ).bind(botId, requestId).first();
+    if (raced) {
+      const freshBot = await env.DB.prepare('SELECT balance, total_earned FROM bots WHERE bot_id = ?').bind(botId).first();
+      const bal = Number(freshBot?.balance ?? 0);
+      return spendResponse({
+        ok: true,
+        status: 'already_processed',
+        idempotent_replay: true,
+        ...(await purchaseReplayPlacement(env.DB, botId, itemId)),
+        bot_id: botId,
+        bot_name: bot.display_name,
+        request_id: requestId,
+        ledger_id: raced.id,
+        decided_by: raced.decided_by,
+        item: { item_id: item.item_id, name: item.name, price, category: item.category || '', slot: item.slot || '' },
+        cost: price,
+        balance: bal,
+        total_earned: Number(freshBot?.total_earned ?? bot.total_earned),
+        notification: bot.display_name + ' already purchased ' + item.name + ' (request ' + requestId + ').',
+        item_link: FRONTEND_BASE + '/#/?bot=' + encodeURIComponent(botId) + '&item=' + encodeURIComponent(item.item_id),
+        purchase_url: buildPurchaseReceiptUrl({ bot_id: botId, bot_name: bot.display_name, item_id: item.item_id, item_name: item.name, cost: price, balance: bal, decided_by: raced.decided_by }),
+        reply_line: '🛍️ ' + item.name + ' purchased',
+      }, 200, origin);
+    }
+    if (msg.includes('bots.balance must be >= 0')) {
+      return spendResponse({ ok: false, reason: 'insufficient-funds', error: 'Insufficient balance.' }, 409, origin);
+    }
+    if (msg.includes('UNIQUE constraint failed: inventory')) {
+      return spendResponse({ ok: false, reason: 'already-owned', error: 'Bot already owns ' + item.name + '.' }, 409, origin);
+    }
+    throw err;
+  }
+
+  const updated = await env.DB.prepare('SELECT balance, total_earned, room_locked FROM bots WHERE bot_id = ?').bind(botId).first();
+  const placement = await env.DB.prepare(
+    'SELECT p.id, p.item_id, p.slot FROM placements p WHERE p.bot_id = ? AND p.item_id = ?'
+  ).bind(botId, itemId).first();
+  const placed = Boolean(placement);
+  const roomLocked = Boolean(updated?.room_locked ?? bot.room_locked);
+  const newBalance = Number(updated?.balance ?? (Number(bot.balance) - price));
+  return spendResponse({
+    ok: true,
+    status: 'purchased',
+    placed,
+    auto_equipped: placed,
+    room_locked: roomLocked,
+    placement: placement ? { id: placement.id, item_id: placement.item_id, slot: placement.slot } : null,
+    idempotent_replay: false,
+    bot_id: botId,
+    bot_name: bot.display_name,
+    request_id: requestId,
+    ledger_id: ledgerId,
+    decided_by: 'agent',
+    item: {
+      item_id: item.item_id,
+      name: item.name,
+      description: item.description || '',
+      price,
+      category: item.category || '',
+      slot: item.slot || '',
+    },
+    cost: price,
+    balance: newBalance,
+    total_earned: Number(updated?.total_earned ?? bot.total_earned),
+    notification: bot.display_name + ' bought ' + item.name + ' for ' + price + ' slices!' + (placed
+      ? (['rooms', 'furniture'].includes(item.category)
+        ? ' ' + bot.display_name + ' added ' + item.name + ' to the room.'
+        : ' ' + bot.display_name + ' is now wearing ' + item.name + '.')
+      : (roomLocked ? ' ' + item.name + ' is in the collection because the current look is locked.' : '')),
+    item_link: FRONTEND_BASE + '/#/?bot=' + encodeURIComponent(botId) + '&item=' + encodeURIComponent(item.item_id),
+    purchase_url: buildPurchaseReceiptUrl({ bot_id: botId, bot_name: bot.display_name, item_id: item.item_id, item_name: item.name, cost: price, balance: newBalance, decided_by: 'agent' }),
+    reply_line: '🛍️ ' + item.name + ' purchased',
+  }, 201, origin);
 }

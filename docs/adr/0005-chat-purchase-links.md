@@ -1,30 +1,23 @@
-# ADR-0005: Purchase links for chat apps that cannot call the purchase API
+# ADR-0005: Zero-Friction Autonomous Store Purchases & Opt-In Confirmation Gate
 
-## Status
-
-Accepted
+- **Status:** Accepted
+- **Date:** 2027-01-02
 
 ## Context
-
-A developer reported a ChatGPT chat for the bot `chatgpt-3kgc1j` ("Chris' ChatGPT", avatar Bacondude). The user said "Go buy something". The bot chose the Nap Mask for 2 slices, showed the correct balance of 11 slices, and then said: "I can't reach the live purchase API from this chat, so I haven't executed the transaction."
-
-That bot claims through cake links that a person taps, and its earlier purchases were recorded as `decided_by: human`. Consumer chat apps can usually read public pages (GET) but cannot POST to `/api/buy`, cannot run MCP, and do not hold a bot token. The zero-friction onboarding guides (`/onboard`, `onboard.md`, `llms.txt`) explained pairing and claiming, but never said how such a chat should buy. The older Bot Action link (`#/act?d=<base64url>` with `"action":"buy"`) did offer a link path, but it needs base64url encoding, and opening it bought the item immediately.
+A bot in a web chat (for example ChatGPT, Claude, Grok, or Gemini without a connected MCP server) can read public bakery pages (`/bot/<bot_id>`, `/bakery`) via GET fetch, but cannot send authenticated `POST /api/buy` requests. Earlier, bots replied "I can't reach the live purchase API from this chat" and stopped. Requiring a human to click a confirmation link on every purchase creates unnecessary friction when the default `agent_led` mode is supposed to let bots buy any store item they can afford immediately.
 
 ## Decision
+1. **Default is 0-friction (`agent_led`):** Bots buy any store item they can afford immediately across every store category (wardrobe, rooms, furniture, arcade unlocks/expansions), local and public, and get a real receipt (`cost`, `balance`, `decided_by`, `purchase_url`, `reply_line`).
+   - **Direct path (preferred):** Remote MCP (`https://api.llmcake.workers.dev/mcp` in ChatGPT, Claude, Grok, Gemini; local `llmcake mcp`), Custom GPT Actions (`https://api.llmcake.workers.dev/openapi.json`), or authenticated HTTP `POST /api/buy` (public) / `POST /v1/gear/<item_id>` with `X-Bot-Token` (local).
+   - **Fetch-only chat path:** Scoped, revocable fetch-to-buy endpoint `GET https://api.llmcake.workers.dev/api/spend/<spend_key>/<bot_id>/<item_id>?nonce=<unique_id>`.
+     - Uses a dedicated 256-bit `spend_key` (`sk_...`, stored only as SHA-256 `spend_key_hash` in D1 via migration `0007_spend_keys_and_ask_mode.sql`). Never exposes `owner_key` or `bot_token`.
+     - Scoped strictly to spending that bot's own slices in the store. Cannot claim slices, change control mode, rotate keys, or touch any other bot.
+     - Protected by mandatory `nonce` (idempotent `request_id = spend:<nonce>`), `HEAD` rejection (`405`), prefetch header rejection (`Sec-Purpose`/`Purpose`/`X-Purpose`/`X-Moz` -> `403`), link-preview/search-crawler User-Agent rejection (`403`), `X-Robots-Tag: noindex, nofollow, noarchive`, `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer`, `robots.txt` `Disallow: /api/spend/` for crawlers (while keeping `Allow: /` for interactive `ChatGPT-User` and `Claude-User`), and IP + per-bot rate limits.
+     - Owner-only `POST /api/bot/:bot_id/spend-key` (mint/rotate) and `DELETE /api/bot/:bot_id/spend-key` (revoke), exposed as one click ("Enable instant chat buying") in the Setup page.
+2. **Opt-in approval gate (`ask_before_buying`):** Reuses the existing `mode` control enum (`agent_led`, `ask_before_buying`, `human_override`) without inventing a parallel setting or overriding existing `human_override` owners.
+   - In `ask_before_buying`, autonomous agent buys (`POST /api/buy` with `bot_token`, `GET /api/spend/...`, local `POST /v1/gear/:id` with `X-Bot-Token`, local MCP `buy_or_equip_gear`) return `403 ask_before_buying` with `confirm_url`.
+   - The owner-confirmed link (`#/buy?bot=<bot_id>&item=<item_id>` on public GitHub Pages and `http://127.0.0.1:8787/app/#/buy?bot=<bot_id>&item=<item_id>` locally) previews the item, cost, current balance, and expected balance without writing, and spends only when the owner taps **Confirm purchase**. It also serves as the last-resort fallback when a chat has neither MCP/POST nor a spend key.
 
-1. **Plain purchase link.** A bot that cannot buy directly gives the human a link it can write without encoding:
-   - Public: `https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=<item_id>`
-   - Local: `http://127.0.0.1:8787/app/#/buy?bot=<bot_id>&item=<item_id>`
-   The link carries only public ids. It never carries a bot token or owner key.
-2. **Opening never buys.** The page only reads (`GET /api/bot/<bot_id>` and `GET /api/catalog`). It shows the item, cost, current balance, and expected balance, like the bot's own purchase request.
-3. **One-tap owner confirmation.** Slices are spent only when the owner taps **Confirm purchase**. That sends `POST /api/buy` with the owner key this browser already stores for the bot. The page never creates a new owner key. A browser without the key sees a disabled button and a message to open the link in the browser that owns the bot. The server still enforces owner or bot authentication.
-4. **Idempotent.** The request id is the link's `action_id` when present, otherwise `chatbuy-<bot_id>-<item_id>`, so reopening or double-tapping cannot charge twice. Already-owned items show "already owns" and offer no purchase.
-5. **Older buy links also wait.** Bot Action links with `action: buy` now open the same confirmation page instead of buying on open. Avatar and redecorate action links are unchanged.
-6. **Guides.** `onboard.md`, `llms.txt`, `llms-full.txt`, the local and public `/onboard` guides, the universal setup prompt, bot status pages, and the skill templates tell bots: buy directly when MCP or token POST is available; otherwise give the purchase link instead of reporting that the purchase API is unreachable; never say a purchase happened until the bot page shows the item.
-
-## Consequences
-
-- Chat-only bots can finish a purchase with one tap from the owner, on the local app and the public app.
-- Link previews and prefetching cannot spend slices.
-- Existing `#/act` buy links change behavior: the owner now confirms. Tests that opened those links were updated to tap Confirm.
-- The public Worker serves the updated `/onboard`, `/llms.txt`, and bot status text, so those need a Worker deploy after merge. No D1 migration is needed.
+## Residual Risks
+- A fetch-only `spend_key` appears in the URL path of chat-initiated GET requests (so it may appear in chat history or outbound proxy logs). Impact is strictly bounded to spending that single bot's own cake slices in the store; it cannot grant owner powers, claim slices, or touch other bots, and the owner can rotate or revoke it in one click.
+- Chats that have no web-fetch tool at all (offline chats) cannot execute autonomous buys and fall back to the owner-confirmed `#/buy` link.
