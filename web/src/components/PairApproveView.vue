@@ -21,6 +21,34 @@ const error = ref('')
 const pairing = ref(null)
 const resultState = ref('')
 
+
+function friendlyPairError(body, approving) {
+  const reason = body && body.reason
+  if (reason === 'bot-already-owned') {
+    return 'This bot belongs to another bakery key. Open this link in the browser that owns it, or import your owner key, then try again.'
+  }
+  if (reason === 'owner-key-required') {
+    return "Approving a new bot needs this browser's bakery owner key. Reload the pairing page and try again."
+  }
+  if (reason === 'pairing-expired' || reason === 'expired') {
+    return 'This pairing code expired. Ask your bot to start a fresh pairing.'
+  }
+  if (reason === 'pairing-not-found') {
+    return 'Pairing code not found. Check the short code and try again.'
+  }
+  if (reason === 'pairing-denied' || reason === 'denied') {
+    return 'This pairing was denied.'
+  }
+  if (reason === 'pairing-approved' || reason === 'pairing-delivered') {
+    return 'This pairing code was already used. Ask your bot to start a fresh pairing.'
+  }
+  if (reason === 'ip-rate-limited') {
+    return 'Too many pairing requests from this network. Wait a minute and try again.'
+  }
+  if (body && body.error) return body.error
+  return approving ? 'Could not complete pairing approval.' : 'Pairing code not found or expired. Ask your bot to start a fresh pairing.'
+}
+
 const normalizedCode = computed(() => {
   const s = String(codeInput.value || '').trim().toUpperCase()
   return s.length === 4 ? 'CAKE-' + s : s
@@ -49,7 +77,7 @@ async function lookupCode() {
     const body = await res.json().catch(() => null)
     if (!res.ok || !body || !body.ok) {
       pairing.value = null
-      error.value = (body && body.error) || 'Pairing code not found or expired. Ask your bot to start a fresh pairing.'
+      error.value = friendlyPairError(body, false) || 'Pairing code not found or expired. Ask your bot to start a fresh pairing.'
       return
     }
     pairing.value = body
@@ -83,7 +111,7 @@ async function submitDecision(approve) {
     })
     const body = await res.json().catch(() => null)
     if (!res.ok || !body || !body.ok) {
-      error.value = (body && body.error) || 'Could not complete pairing approval.'
+      error.value = friendlyPairError(body, approve)
       return
     }
     pairing.value = { ...pairing.value, status: body.status }

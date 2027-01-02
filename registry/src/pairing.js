@@ -1,7 +1,6 @@
 // Device-code pairing & token revocation for zero-friction public bot onboarding.
 import {
   generateBotToken,
-  generateUnclaimedOwnerKeyHash,
   hasValidOwnerKeyForBot,
   hashBotToken,
 } from './auth.js';
@@ -126,7 +125,8 @@ export async function handleApiPairStart(request, env, origin, checkRegistration
      VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
   ).bind(deviceCodeHash, userCode, botId, botName, assistantKind, harness, now, expiresAt).run();
 
-  return jsonResponse({
+  const taken = await env.DB.prepare('SELECT bot_id FROM bots WHERE bot_id = ?').bind(botId).first();
+  const startBody = {
     ok: true,
     device_code: deviceCode,
     user_code: userCode,
@@ -136,7 +136,14 @@ export async function handleApiPairStart(request, env, origin, checkRegistration
     verification_url: PUBLIC_PAIR_BASE + encodeURIComponent(userCode),
     expires_in: Math.floor(PAIR_TTL_MS / 1000),
     interval: 3,
-  }, 201, origin);
+  };
+  if (taken) {
+    const suggestion = (sanitizeBotId(botId + '-' + randomHex(2)) || (botId + '-pair')).slice(0, 64);
+    startBody.name_taken = true;
+    startBody.suggested_bot_id = suggestion;
+    startBody.notice = 'The bot id "' + botId + '" is already taken on the public bakery. Only its owner key can approve this pairing. To start a new bot, use ' + suggestion + '.';
+  }
+  return jsonResponse(startBody, 201, origin);
 }
 
 export async function handleApiPairStatus(request, env, origin, url) {
@@ -202,16 +209,34 @@ export async function handleApiPairApprove(request, env, origin, checkIpLimit) {
   }
 
   const ownerKey = extractOwnerKey(request, body);
-  const ownerKeyHash = ownerKey ? await sha256Hex('owner:' + ownerKey) : await generateUnclaimedOwnerKeyHash();
+  const existingBot = await env.DB.prepare('SELECT bot_id, owner_key_hash FROM bots WHERE bot_id = ?').bind(row.bot_id).first();
+
+  // Existing bots may only be re-paired by the owner key that already owns them.
+  // A missing key is not a pass: otherwise anyone who can start a pairing could
+  // overwrite that bot's agent token.
+  if (existingBot) {
+    const presented = ownerKey ? await sha256Hex('owner:' + ownerKey) : '';
+    const owned = Boolean(ownerKey && existingBot.owner_key_hash && timingSafeEqualStr(presented, existingBot.owner_key_hash));
+    if (!owned) {
+      return jsonResponse({
+        ok: false,
+        reason: 'bot-already-owned',
+        error: 'This bot belongs to another bakery key. Open this link in the browser that owns it, or import your owner key, then try again.',
+      }, 409, origin);
+    }
+  } else if (!ownerKey) {
+    return jsonResponse({
+      ok: false,
+      reason: 'owner-key-required',
+      error: "Approving a new bot needs this browser's bakery owner key. Reload the pairing page and try again.",
+    }, 401, origin);
+  }
+
+  const ownerKeyHash = await sha256Hex('owner:' + ownerKey);
   const botToken = generateBotToken();
   const agentTokenHash = await hashBotToken(botToken);
 
-  const existingBot = await env.DB.prepare('SELECT bot_id, owner_key_hash FROM bots WHERE bot_id = ?').bind(row.bot_id).first();
   if (existingBot) {
-    if (ownerKey && !(await hasValidOwnerKeyForBot(request, existingBot))) {
-      // Existing bot owned by another key: reject hijack.
-      return jsonResponse({ ok: false, reason: 'bot-already-owned', error: 'This bot_id is already owned by another bakery account.' }, 409, origin);
-    }
     await env.DB.prepare('UPDATE bots SET agent_token_hash = ?, updated_at = ? WHERE bot_id = ?')
       .bind(agentTokenHash, now, row.bot_id).run();
   } else {
@@ -240,11 +265,8 @@ export async function handleApiPairPoll(request, env, origin, checkIpLimit) {
   const body = parsed.data || {};
   const now = Date.now();
 
-  const ipCheck = await checkIpLimit(env.DB, clientIp(request), now);
-  if (!ipCheck.allowed) {
-    return jsonResponse({ ok: false, reason: 'ip-rate-limited', error: 'Too many requests from this IP.', retry_after_sec: ipCheck.retryAfterSec }, 429, origin);
-  }
-
+  // Polling is authenticated by the device code and happens every few seconds.
+  // Counting those polls against the shared write budget locks the approver out.
   const deviceCode = typeof body.device_code === 'string' ? body.device_code.trim() : '';
   if (!deviceCode) {
     return jsonResponse({ ok: false, error: 'Missing device_code.' }, 400, origin);
