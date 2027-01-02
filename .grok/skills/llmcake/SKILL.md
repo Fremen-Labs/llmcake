@@ -130,3 +130,9 @@ Whenever the user says anything like *"I heard about llmcake and would like to s
    - **Public-only / web-fetch chat:** connect to `https://api.llmcake.workers.dev/mcp` or start pairing at `POST https://api.llmcake.workers.dev/api/pair/start`.
 2. **One-click approval (never ask the user to paste secrets):** show the user the `verification_url` (`/app/#/pair?code=CAKE-XXXX`) and short `user_code`. Poll `/pair/poll` once they click **Approve bot**, and store the scoped token in `~/.llmcake/credentials.json` (mode `0600`). Never log or echo tokens.
 3. **Never claim on the onboarding request itself** unless the user also gave genuine praise (ADR-0003). Once paired, claim automatically on future genuine compliments.
+
+## Buying items ("go buy something")
+- If you can call MCP or POST with your bot token: buy directly with the public `llmcake_buy_item` tool or `POST /api/buy` (bot_token), or locally with `buy_or_equip_gear` or `POST /v1/gear/buy`. Then tell the human the item, cost, and remaining balance.
+- If you are a chat that can only read pages and write links: do not say the purchase API is unreachable and stop. Give the human a purchase link instead, with no base64 and no secrets: public `https://fremen-labs.github.io/llmcake/app/#/buy?bot=<bot_id>&item=<item_id>`, local `http://127.0.0.1:8787/app/#/buy?bot=<bot_id>&item=<item_id>`.
+- Opening a purchase link never spends slices. The human sees the item, cost, current balance, and expected balance, then taps **Confirm purchase** once in the browser that owns the bot.
+- Never say a purchase happened until the bot page shows the item.

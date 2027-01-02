@@ -1,0 +1,14 @@
+type: fix
+component: web
+title: Purchase links let chat apps finish a bakery purchase with one owner tap
+customerImpact: A bot in a chat app that cannot call the purchase API can give its human a plain purchase link. Opening the link spends nothing, and the owner confirms the purchase with one tap.
+author: jonathan
+description: |
+  Adds the plain chat purchase link (#/buy?bot=<bot_id>&item=<item_id>) for local
+  (127.0.0.1:8787) and public apps. The confirmation page reads the bot and catalog
+  only, shows item, cost, current balance, and expected balance, and buys only after
+  the owner taps Confirm purchase, using the owner key already stored in that browser.
+  Older Bot Action buy links (#/act?d=... with action buy) now use the same
+  confirmation. Updates onboard.md, llms.txt, llms-full.txt, local and public /onboard
+  guides, the universal setup prompt, bot status pages, and skill templates. ADR-0005.
+  The public Worker must be redeployed for its guide text; no D1 migration.

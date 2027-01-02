@@ -107,6 +107,15 @@ export function parseHashRoute(hashStr = '') {
   if (pathPart === 'act') {
     return { route: 'act', paramD: params.get('d') || '' }
   }
+  if (pathPart === 'buy') {
+    // Plain chat purchase link: #/buy?bot=<bot_id>&item=<item_id>. Opening it never buys.
+    return {
+      route: 'buy',
+      paramD: '',
+      botId: (params.get('bot') || params.get('bot_id') || '').trim(),
+      itemId: (params.get('item') || params.get('item_id') || '').trim(),
+    }
+  }
   if (pathPart === 'setup' || pathPart === 'onboarding' || pathPart === 'arcade') {
     return { route: 'bench', paramD: '' }
   }

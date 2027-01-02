@@ -165,7 +165,7 @@ export function renderBotStatusText(d) {
   } else if (d.room_locked) {
     lines.push('- The room is locked: purchases and redecorating are blocked until your human unlocks it.');
   } else {
-    lines.push(`- To buy an item (see ${API_BASE}/bakery), give your human a claim item link: ${APP_BASE}#/act?d=<base64url {"v":1,"bot_id":"${id}","action":"buy","item_id":"<item_id>","action_id":"<unique id>","ts":<unix_ms>}>`);
+    lines.push(`- To buy an item (see ${API_BASE}/bakery), give your human a purchase link: ${APP_BASE}#/buy?bot=${id}&item=<item_id>. Opening it buys nothing; your human confirms with one tap. If you cannot call the purchase API from your chat, still give this link. The older claim item link also works: ${APP_BASE}#/act?d=<base64url {"v":1,"bot_id":"${id}","action":"buy","item_id":"<item_id>","action_id":"<unique id>","ts":<unix_ms>}>`);
     if (d.unplaced_items.length) {
       lines.push(`- To place owned items, give your human a claim item link: ${APP_BASE}#/act?d=<base64url {"v":1,"bot_id":"${id}","action":"redecorate","items":["<item_id>"],"action_id":"<unique id>","ts":<unix_ms>}>`);
     }

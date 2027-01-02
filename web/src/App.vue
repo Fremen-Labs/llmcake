@@ -30,6 +30,8 @@ import RegistryPublishControl from './components/RegistryPublishControl.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import PurchaseReceipt from './components/PurchaseReceipt.vue'
 import BotActionReveal from './components/BotActionReveal.vue'
+import PurchaseConfirm from './components/PurchaseConfirm.vue'
+import { parseBotActionLink } from './domain/botActionLink.js'
 import { autoPublishClaimIfEnabled } from './adapters/registry.js'
 import { isStaticMode } from './adapters/mode.js'
 import { subscribeToPublicSlices } from './adapters/sliceEvents.js'
@@ -300,6 +302,13 @@ if (globalThis.location && liveAvatarPage.value) {
 }
 
 const hashRoute = ref(parseHashRoute(globalThis.location ? globalThis.location.hash : ''))
+// Buy links from bots wait for the owner to confirm; opening one never spends slices.
+const actIsBuy = computed(() => {
+  const route = hashRoute.value
+  if (!route || route.route !== 'act' || !route.paramD) return false
+  const parsed = parseBotActionLink(route.paramD)
+  return Boolean(parsed.ok && parsed.payload && parsed.payload.action === 'buy')
+})
 
 const activeTab = ref(readBakeryTab(
   globalThis.location ? globalThis.location.hash : '',
@@ -1522,6 +1531,17 @@ provide('app-header-navigation', {
   />
   <PurchaseReceipt
     v-else-if="hashRoute.route === 'purchase'"
+    :param-d="hashRoute.paramD"
+    @open-bench="openBench"
+  />
+  <PurchaseConfirm
+    v-else-if="hashRoute.route === 'buy'"
+    :bot-id="hashRoute.botId"
+    :item-id="hashRoute.itemId"
+    @open-bench="openBench"
+  />
+  <PurchaseConfirm
+    v-else-if="hashRoute.route === 'act' && actIsBuy"
     :param-d="hashRoute.paramD"
     @open-bench="openBench"
   />
